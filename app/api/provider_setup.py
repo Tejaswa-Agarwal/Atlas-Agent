@@ -1,0 +1,107 @@
+"""Browser-managed credentials for the existing free NVIDIA and OpenRouter adapters."""
+import json
+import re
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import Field, SecretStr
+
+from app.api.admin import load_preferences
+from app.api.team import Actor, Approval
+from app.config import DEFAULTS, ProviderConfig
+from app.core.team import row
+from app.providers.base import ProviderError
+from app.providers.compatible import CompatibleProvider
+
+routes=APIRouter(prefix="/v1/provider-setup",tags=["Provider setup"])
+
+
+def eligible(name,model):
+    return model==DEFAULTS[name][1] or (name=="openrouter" and bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+:free",model)))
+
+
+class Edit(Approval):
+    base_url:str=Field(max_length=256)
+    model:str=Field(min_length=1,max_length=160)
+    key:SecretStr | None=Field(default=None,min_length=1,max_length=1024)
+    enabled:bool=True
+
+
+async def current(state,name):
+    if name not in DEFAULTS:
+        raise HTTPException(404,"Unknown provider")
+    env=next((p for p in state.settings.providers if p.name==name),None)
+    saved=await row(state.db,"SELECT base_url,model,encrypted_key,enabled FROM managed_providers WHERE name=?",(name,))
+    base,model=DEFAULTS[name]
+    if saved:
+        base,model,encrypted,enabled=saved
+        key=SecretStr(state.vault.decrypt(encrypted).decode()) if encrypted else (env.key if env else None)
+        return base,model,key,bool(enabled)
+    return (env.base_url,env.model,env.key,True) if env else (base,model,None,False)
+
+
+@routes.get("")
+async def catalog(request:Request,actor:Actor):
+    actor.require("owner","admin")
+    result=[]
+    for name in DEFAULTS:
+        base,model,key,enabled=await current(request.app.state,name)
+        result.append({"name":name,"base_url":base,"model":model,"has_key":bool(key),"enabled":enabled})
+    return result
+
+
+@routes.put("/{name}")
+async def edit(name:str,data:Edit,request:Request,actor:Actor):
+    actor.require("owner","admin")
+    state=request.app.state
+    if name not in DEFAULTS or data.base_url.rstrip("/")!=DEFAULTS[name][0] or not eligible(name,data.model):
+        raise HTTPException(422,"Choose an approved free model and its official endpoint")
+    async with state.routing_lock:
+        _,_,key,_=await current(state,name)
+        if data.enabled and not (data.key or key):
+            raise HTTPException(422,"Enter a provider key to enable this route")
+        encrypted=state.vault.encrypt(data.key.get_secret_value().encode()) if data.key else None
+        async with state.team.change(actor,"configure_provider",name,("owner","admin")) as db:
+            await db.execute("""INSERT INTO managed_providers VALUES(?,?,?,?,?)
+                ON CONFLICT(name) DO UPDATE SET base_url=excluded.base_url,model=excluded.model,
+                enabled=excluded.enabled,encrypted_key=coalesce(excluded.encrypted_key,managed_providers.encrypted_key)""",
+                (name,DEFAULTS[name][0],data.model,encrypted,data.enabled))
+        await load_preferences(state)
+        state.router.cooldowns.pop(name,None)
+    return {"saved":True}
+
+
+@routes.post("/{name}/test")
+async def test_connection(name:str,request:Request,actor:Actor):
+    actor.require("owner","admin")
+    state=request.app.state
+    base,model,key,_=await current(state,name)
+    if not key:
+        raise HTTPException(422,"Save a provider key first")
+    preference = await row(state.db, "SELECT max_tokens FROM provider_preferences WHERE name=?", (name,))
+    env = next((p for p in state.settings.providers if p.name == name), None)
+    max_tokens = preference[0] if preference else (env.max_tokens if env else 1024)
+    provider = CompatibleProvider(ProviderConfig(name, base, model, key, max_tokens), state.tool_client)
+    try:
+        await provider.complete([{"role":"user","content":"Reply with OK."}],[])
+    except ProviderError as exc:
+        raise HTTPException(502,"Provider test failed: "+exc.kind) from None
+    return {"ok":True,"model":model}
+
+
+@routes.get("/{name}/models")
+async def models(name:str,request:Request,actor:Actor):
+    actor.require("owner","admin")
+    state=request.app.state
+    base,_,key,_=await current(state,name)
+    try:
+        async with state.tool_client.stream("GET",base+"/models",headers={"Authorization":"Bearer "+key.get_secret_value()} if key else {}) as res:
+            res.raise_for_status()
+            content=bytearray()
+            async for part in res.aiter_bytes(16384):
+                content.extend(part)
+                if len(content)>4*1024*1024:
+                    raise ValueError
+        ids={entry["id"] for entry in json.loads(content)["data"] if eligible(name,entry["id"])}
+    except Exception:
+        raise HTTPException(502,"Model discovery unavailable. Enter an approved model ID manually.") from None
+    return {"models":sorted(ids)}

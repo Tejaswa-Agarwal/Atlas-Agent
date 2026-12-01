@@ -1,0 +1,111 @@
+import json
+import secrets
+import sqlite3
+
+import httpx
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from app.config import Settings
+from app.main import create_app
+
+BASE = "https://atlas.test"
+KEY = secrets.token_urlsafe(32)
+
+
+def provider(request):
+    assert request.headers["authorization"] == "Bearer " + KEY
+    if request.url.path.endswith("/models"):
+        return httpx.Response(200,json={"data":[{"id":"openrouter/free"},{"id":"test/one:free"},{"id":"paid"}]})
+    assert json.loads(request.content)["model"]=="openrouter/free"
+    return httpx.Response(200,json={"choices":[{"message":{"content":"Ready"}}]})
+
+
+def open_client(config):
+    return TestClient(create_app(config,httpx.MockTransport(provider)),base_url=BASE,headers={"origin":BASE})
+
+
+def activate(c, code, route, login):
+    result=c.post("/v1/browser/"+route,json={"code":code,"login":login,"password":"correct horse battery"})
+    result.raise_for_status()
+    c.headers["x-atlas-csrf"]=result.json()["csrf"]
+    return result
+
+
+def test_claim_invite_provider_restart_and_session_scope(tmp_path):
+    config=Settings(SecretStr(""),tmp_path/"data.sqlite3",())
+    with open_client(config) as c:
+        assert c.get("/v1/browser/state").json()["setup"]
+        proof=c.app.state.claim_path.read_text()
+        assert c.post("/v1/browser/claim",json={"login":"operator","password":"correct horse battery","code":"incorrect"*4}).status_code==403
+        claimed=activate(c,proof,"claim","operator")
+        assert "HttpOnly" in claimed.headers["set-cookie"] and "Secure" in claimed.headers["set-cookie"]
+        assert c.post("/v1/browser/claim",json={"login":"other","password":"correct horse battery","code":proof}).status_code==409
+        assert c.post("/v1/session",headers={"x-atlas-csrf":"wrong"},json={"prompt":"test"}).status_code==403
+        assert c.post("/v1/session",headers={"origin":"https://other.test"},json={"prompt":"test"}).status_code==403
+        cfg={"confirm":True,"enabled":True,"base_url":"https://openrouter.ai/api/v1","model":"openrouter/free","key":KEY}
+        path="/v1/provider-setup/openrouter"
+        assert c.put(path,json={**cfg,"model":"paid"}).status_code==422
+        assert c.put(path,json={**cfg,"base_url":"https://other.test"}).status_code==422
+        assert c.put(path,json=cfg).status_code==200
+        assert KEY not in c.get("/v1/provider-setup").text
+        assert c.get(path+"/models").json()["models"]==["openrouter/free","test/one:free"]
+        assert c.post(path+"/test").json()["ok"]
+        assert c.post("/v1/session",json={"prompt":"owner secret"}).status_code==200
+        invitation=c.post("/v1/browser/invitations",json={"name":"Alice","confirm":True}).json()
+        c.post("/v1/browser/logout").raise_for_status()
+        assert c.get("/v1/me").status_code==401
+        activate(c,invitation["code"],"accept","alice")
+        assert c.post("/v1/browser/accept",json={"login":"another","password":"correct horse battery","code":invitation["code"]}).status_code==403
+        assert c.get("/v1/session").json()==[]
+        assert c.get("/v1/provider-setup").status_code==403
+        assert c.post("/v1/session",json={"prompt":"hello"}).json()["reply"]=="Ready"
+    with open_client(config) as c:
+        assert c.get("/v1/browser/state").json()=={"setup":False,"user":None}
+        res=c.post("/v1/browser/login",json={"login":"alice","password":"correct horse battery"})
+        assert res.json()["role"]=="member"
+        assert [t["prompt"] for t in c.get("/v1/session").json()]==["hello"]
+        assert c.app.state.router.providers[0].config.key.get_secret_value()==KEY
+    with sqlite3.connect(config.database) as db:
+        dump="\n".join(db.iterdump())
+        for value in (KEY,proof,invitation["code"],"correct horse battery"):
+            assert value not in dump
+
+
+def test_legacy_token_exchanges_for_revocable_session(team):
+    client,_=team
+    assert client.get("/v1/browser/state").json()["setup"] is False
+    assert not client.app.state.claim_path.exists()
+    token=client.app.state.settings.token.get_secret_value()
+    with TestClient(client.app,base_url=BASE,headers={"origin":BASE}) as c:
+        result=c.post("/v1/browser/login",json={"token":token})
+        c.headers["x-atlas-csrf"]=result.json()["csrf"]
+        cookie=c.cookies.get("atlas_session")
+        c.post("/v1/browser/logout").raise_for_status()
+        c.cookies.set("atlas_session",cookie)
+        assert c.get("/v1/me").status_code==401
+
+
+def test_upgrade_preserves_private_history_and_provider_preferences(tmp_path):
+    from app.config import DEFAULTS, ProviderConfig
+    from app.core.team import digest
+    from app.database.store import MIGRATIONS
+
+    path = tmp_path / "upgrade.sqlite3"
+    member_token = secrets.token_urlsafe(32)
+    with sqlite3.connect(path) as db:
+        for migration in sorted(MIGRATIONS.glob("*.sql"))[:6]:
+            db.executescript(migration.read_text())
+        db.execute("PRAGMA user_version=6")
+        db.execute("INSERT INTO users(id,name,role,token_hash) VALUES('alice','Alice','member',?)",
+                   (digest(member_token),))
+        db.execute("INSERT INTO session_turns(author,prompt,reply) VALUES('alice','Before upgrade','Saved')")
+        db.execute("INSERT INTO provider_preferences VALUES('openrouter',0,450)")
+    config = Settings(SecretStr(secrets.token_urlsafe(32)), path,
+                      (ProviderConfig("openrouter", *DEFAULTS["openrouter"], SecretStr(KEY)),))
+    with open_client(config) as client:
+        assert client.get("/v1/browser/state").json()["setup"] is False
+        assert not client.app.state.claim_path.exists()
+        history = client.get("/v1/session", headers={"Authorization":"Bearer " + member_token})
+        assert history.json()[0]["reply"] == "Saved"
+        assert client.app.state.router.providers[0].config.max_tokens == 450

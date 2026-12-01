@@ -1,0 +1,68 @@
+import json
+import sqlite3
+import time
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+
+def create_user(client, role):
+    return client.post("/v1/users",json={"name":role,"role":role,"confirm":True}).json()
+
+
+def auth(user):
+    return {"Authorization":"Bearer "+user["token"]}
+
+
+def test_dashboard_access_and_assets(team):
+    c,_ = team
+    assert c.get("/").url.path=="/dashboard/"
+    assert "frame-ancestors 'none'" in c.get("/dashboard/").headers["content-security-policy"]
+    assert c.get("/dashboard/console.js").is_success
+    assert c.get("/dashboard/other").status_code==404
+    path="/v1/admin/overview"
+    assert c.get(path,headers={"Authorization":"Bearer invalid"}).status_code==401
+    for role in ("member","viewer"):
+        h=auth(create_user(c,role))
+        for section in ("overview","users","jobs","requests","projects"):
+            assert c.get("/v1/admin/"+section,headers=h).status_code==403
+        assert c.put("/v1/admin/routing",headers=h,json={"confirm":True,"providers":[{"name":"fake","max_tokens":10}]}).status_code==403
+    admin = auth(create_user(c,"admin"))
+    assert c.get(path,headers=admin).headers["cache-control"]=="no-store"
+    owner_project=c.post("/v1/projects",json={"confirm":True,"name":"Owner project"}).json()["id"]
+    assert c.get("/v1/admin/projects",headers=admin).json()==[]
+    assert c.get(f"/v1/admin/projects/{owner_project}/members",headers=admin).json()==[]
+    assert c.get("/v1/team/audit",headers=admin).status_code==403
+
+
+def test_metrics_and_private_job_projection(team):
+    c,path = team
+    c.post("/v1/chat",json={"messages":[{"role":"user","content":"personal secret"}]}).raise_for_status()
+    c.post("/v1/jobs",json={"prompt":"private job", "run_at":int(time.time())+3600}).raise_for_status()
+    with sqlite3.connect(path) as db:
+        db.execute("INSERT INTO chat_requests(id,outcome,duration_ms,created_at) VALUES('old','success',2,'2001-01-01')")
+    response=c.get("/v1/admin/overview").json()
+    assert len(response["activity"])==7 and sum(d["requests"] for d in response["activity"])==1
+    assert response["active_jobs"]==1
+    for section in ("overview","users","requests","jobs"):
+        raw=c.get("/v1/admin/"+section).text
+        assert "personal secret" not in raw and "private job" not in raw
+        assert "token_hash" not in raw and "checkpoint" not in raw
+    assert c.get("/v1/admin/requests").json()[0]["outcome"]=="success"
+
+
+def test_routing_validation_and_restart(team):
+    c,_=team
+    config=c.app.state.settings
+    entry={"name":"fake","max_tokens":777}
+    for data in ({"providers":[entry]}, {"confirm":True,"providers":[entry,entry]},
+                 {"confirm":True,"providers":[{**entry,"model":"paid"}]},
+                 {"confirm":True,"providers":[{**entry,"name":"unknown"}]}):
+        assert c.put("/v1/admin/routing",json=data).status_code==422
+    c.put("/v1/admin/routing",json={"confirm":True,"providers":[entry]}).raise_for_status()
+    assert c.app.state.router.providers[0].config.max_tokens==777
+    assert c.get("/v1/team/audit").json()[0]["action"]=="configure_routing"
+    with TestClient(create_app(config)) as restarted:
+        assert restarted.app.state.router.providers[0].config.max_tokens==777
+        assert restarted.app.state.router.providers[0].model==config.providers[0].model

@@ -1,0 +1,155 @@
+"""Administrative projections intentionally omit prompts, results and credentials."""
+from dataclasses import replace
+import math
+from pathlib import Path
+import time
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse
+from pydantic import Field
+
+from app.api.team import Actor, Approval, Input
+from app.config import ProviderConfig
+from pydantic import SecretStr
+from app.providers.compatible import CompatibleProvider
+
+assets = APIRouter(include_in_schema=False)
+DIRECTORY = Path(__file__).resolve().parents[1] / "dashboard"
+HEADERS = {"Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+           "Referrer-Policy": "no-referrer", "X-Content-Type-Options":"nosniff", "Cache-Control":"no-store"}
+
+
+@assets.get("/")
+async def home():
+    return RedirectResponse("/dashboard/")
+
+
+@assets.get("/dashboard/")
+async def dashboard():
+    return FileResponse(DIRECTORY / "index.html",headers=HEADERS)
+
+
+@assets.get("/dashboard/{asset}")
+async def asset(asset: str):
+    if asset not in {"console.css","console.js"}:
+        raise HTTPException(404)
+    return FileResponse(DIRECTORY / asset,headers=HEADERS)
+
+
+async def administrator(actor: Actor, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    actor.require("owner","admin")
+    return actor
+
+
+routes = APIRouter(prefix="/v1/admin",tags=["Dashboard"],dependencies=[Depends(administrator)])
+
+
+async def rows(db, query, args=()):
+    async with db.execute(query,args) as cursor:
+        names = [col[0] for col in cursor.description]
+        return [dict(zip(names, record)) for record in await cursor.fetchall()]
+
+
+async def load_preferences(state):
+    preferences = await rows(state.db,"SELECT * FROM provider_preferences ORDER BY priority")
+    available = {p.name:p for p in state.settings.providers}
+    for saved in await rows(state.db,"SELECT * FROM managed_providers ORDER BY rowid"):
+        name=saved["name"]
+        if not saved["enabled"]:
+            available.pop(name,None)
+            continue
+        previous=available.get(name)
+        encrypted=saved["encrypted_key"]
+        key=SecretStr(state.vault.decrypt(encrypted).decode()) if encrypted else (previous.key if previous else None)
+        if key:
+            available[name]=ProviderConfig(name,saved["base_url"],saved["model"],key,previous.max_tokens if previous else 1024)
+    ordered = []
+    for pref in preferences:
+        config = available.pop(pref["name"], None)
+        if config:
+            ordered.append(replace(config, max_tokens=pref["max_tokens"]))
+    ordered.extend(available.values())
+    state.router.providers = [CompatibleProvider(config,state.tool_client) for config in ordered]
+
+
+class ProviderSetting(Input):
+    name: str = Field(min_length=1,max_length=64)
+    max_tokens: int = Field(gt=0,le=2147483647)
+
+
+class Routing(Approval):
+    providers: list[ProviderSetting] = Field(min_length=1,max_length=5)
+
+
+@routes.put("/routing")
+async def routing(data: Routing, request: Request, actor: Actor):
+    state = request.app.state
+    names = [p.name for p in data.providers]
+    async with state.routing_lock:
+        if sorted(names) != sorted(p.name for p in state.router.providers):
+            raise HTTPException(422,"Include each enabled provider exactly once")
+        async with state.team.change(actor,"configure_routing",",".join(names),("owner","admin")) as db:
+            await db.execute("DELETE FROM provider_preferences")
+            await db.executemany("INSERT INTO provider_preferences VALUES(?,?,?)",
+                                 [(p.name,i,p.max_tokens) for i,p in enumerate(data.providers)])
+        await load_preferences(state)
+    return {"updated":True}
+
+
+@routes.get("/overview")
+async def overview(request: Request):
+    state = request.app.state
+    db = state.db
+    days = await rows(db,"""WITH RECURSIVE days(day) AS
+      (SELECT date('now','-6 days') UNION ALL SELECT date(day,'+1 day') FROM days WHERE day<date('now'))
+      SELECT day,count(r.id) AS requests,count(CASE WHEN outcome='success' THEN 1 END) AS successful,
+          coalesce(sum(duration_ms),0) AS duration_ms FROM days
+      LEFT JOIN chat_requests r ON r.created_at>=day AND r.created_at<date(day,'+1 day')
+      GROUP BY day ORDER BY day""")
+    counts, = await rows(db,"""SELECT (SELECT count(*) FROM users) AS users,
+      (SELECT count(*) FROM jobs WHERE status IN ('queued','running','waiting_approval')) AS active_jobs,
+      (SELECT count(*) FROM job_schedules WHERE enabled=1) AS schedules""")
+    journal, = await rows(db,"PRAGMA journal_mode")
+    now = time.monotonic()
+    providers = [{"name":p.name,"model":p.model,"max_tokens":p.config.max_tokens,
+                  "cooldown_seconds":max(0,math.ceil(state.router.cooldowns.get(p.name,0)-now))}
+                 for p in state.router.providers]
+    return {"activity":days,**counts,"providers":providers,"db_mode":journal["journal_mode"],
+            "version":request.app.version,"uptime_seconds":int(now-state.started),
+            "discord":("ready" if state.discord_bot.is_ready() else "disconnected") if state.settings.discord_token else "disabled",
+            "worker_access":"configured" if state.settings.worker_token else "disabled"}
+
+
+Page = Annotated[int, Query(ge=0,le=1000000)]
+
+
+@routes.get("/users")
+async def users(request: Request, offset: Page = 0):
+    return await rows(request.app.state.db,"SELECT id,name,role,discord_id FROM users ORDER BY name,id LIMIT 50 OFFSET ?",(offset,))
+
+
+@routes.get("/projects")
+async def projects(request: Request, actor: Actor, offset: Page = 0):
+    return await rows(request.app.state.db,"""SELECT id,name,discord_channel FROM projects
+        WHERE created_by=? OR ?='owner' ORDER BY name,id LIMIT 50 OFFSET ?""",(actor.id,actor.role,offset))
+
+
+@routes.get("/projects/{pid}/members")
+async def members(pid: str, request: Request, actor: Actor, offset: Page = 0):
+    return await rows(request.app.state.db,"""SELECT u.id,u.name,u.role FROM users u JOIN project_members m ON m.user_id=u.id
+        JOIN projects p ON p.id=m.project_id WHERE p.id=? AND (p.created_by=? OR ?='owner')
+        ORDER BY u.name,u.id LIMIT 50 OFFSET ?""",(pid,actor.id,actor.role,offset))
+
+
+@routes.get("/jobs")
+async def jobs(request: Request, offset: Page = 0):
+    return await rows(request.app.state.db,"""SELECT id,kind,status,run_at,finished_at,attempts,turns,calls
+        FROM jobs ORDER BY rowid DESC LIMIT 50 OFFSET ?""",(offset,))
+
+
+@routes.get("/requests")
+async def requests(request: Request, offset: Page = 0):
+    return await rows(request.app.state.db,"""SELECT id,created_at,outcome,provider,model,duration_ms
+        FROM chat_requests ORDER BY created_at DESC,rowid DESC LIMIT 50 OFFSET ?""",(offset,))

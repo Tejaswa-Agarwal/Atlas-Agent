@@ -1,0 +1,95 @@
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
+import os
+
+from dotenv import dotenv_values
+from pydantic import SecretStr
+
+TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.propose",
+                         "github.read", "web.search", "system.read", "terminal.diagnostic"})
+
+DEFAULTS = {
+    "nvidia": ("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b"),
+    "openrouter": ("https://openrouter.ai/api/v1", "openrouter/free"),
+}
+
+
+@dataclass(frozen=True)
+class ProviderConfig:
+    name: str
+    base_url: str
+    model: str
+    key: SecretStr
+    max_tokens: int = 1024
+
+
+@dataclass(frozen=True)
+class Settings:
+    token: SecretStr
+    database: Path
+    providers: tuple[ProviderConfig, ...]
+
+    tool_permissions: frozenset[str] = TOOL_GRANTS
+
+    discord_token: SecretStr | None = None
+
+    search_url: str | None = None
+
+    worker_token: SecretStr | None = None
+    job_timeout: int = 300
+    job_turns: int = 8
+    job_calls: int = 10
+
+    @classmethod
+    def load(cls):
+        env = {**dotenv_values(".env", interpolate=False), **os.environ}
+        token = env.get("ATLAS_API_TOKEN") or ""
+        if token and (len(token) < 32 or not all(
+            33 <= ord(c) <= 126 for c in token
+        )):
+            raise ValueError("ATLAS_API_TOKEN requires at least 32 printable non-space ASCII characters")
+        order = [s.strip() for s in env.get("ATLAS_PROVIDER_PRIORITY", "nvidia,openrouter").split(",")]
+        if len(order) != len(set(order)) or any(name not in DEFAULTS for name in order):
+            raise ValueError("Invalid ATLAS_PROVIDER_PRIORITY")
+        providers = []
+        for name in order:
+            prefix = name.upper()
+            key = env.get(f"{prefix}_API_KEY")
+            if not key:
+                continue
+            base, model = DEFAULTS[name]
+            base = env.get(f"{prefix}_BASE_URL", base).rstrip("/")
+            model = env.get(f"{prefix}_MODEL", model).strip()
+            free_base, free_model = DEFAULTS[name]
+            if base != free_base:
+                raise ValueError(f"{prefix}_BASE_URL must use the official free endpoint")
+            if model != free_model:
+                raise ValueError(f"{prefix}_MODEL must be {free_model} for free-only routing")
+            limit = env.get(f"{prefix}_MAX_TOKENS", "1024")
+            if not limit or not limit.isascii() or not limit.isdecimal() or int(limit) < 1:
+                raise ValueError(f"{prefix}_MAX_TOKENS must be a positive integer")
+            providers.append(ProviderConfig(name, base, model, SecretStr(key), int(limit)))
+        grants = frozenset(s.strip() for s in env.get(
+            "ATLAS_TOOL_PERMISSIONS", ",".join(sorted(TOOL_GRANTS))
+        ).split(",") if s.strip())
+        if grants - TOOL_GRANTS:
+            raise ValueError("Unknown ATLAS_TOOL_PERMISSIONS entry")
+        search_url = env.get("ATLAS_SEARCH_URL") or None
+        if search_url:
+            url = urlsplit(search_url)
+            if (not url.hostname or url.username or url.query or url.fragment or
+                    (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost","127.0.0.1","::1"}))):
+                raise ValueError("ATLAS_SEARCH_URL requires HTTPS or loopback HTTP")
+        worker = env.get("ATLAS_WORKER_TOKEN") or None
+        if worker and (worker == token or len(worker) < 32 or not all(33 <= ord(c) <= 126 for c in worker)):
+            raise ValueError("Use a distinct ATLAS_WORKER_TOKEN of at least 32 printable ASCII characters")
+        def bound(key, default, maximum):
+            raw = env.get(key, str(default))
+            if not raw or not raw.isascii() or not raw.isdecimal() or not 1 <= int(raw) <= maximum:
+                raise ValueError(f"{key} must be between 1 and {maximum}")
+            return int(raw)
+        return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
+                   SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
+                   SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
+                   bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64))

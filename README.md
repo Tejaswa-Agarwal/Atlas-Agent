@@ -1,1 +1,247 @@
-# Atlas-Agent
+# Project Atlas
+
+Atlas is a lightweight, self-hosted chat controller for Python 3.12+. Phase 1 provides an authenticated FastAPI endpoint, asynchronous NVIDIA NIM and OpenRouter access, automatic fallback, and a SQLite request ledger. Phase 2 adds a bounded tool-calling runtime. Atlas supports per-user credentials, scoped sessions, team roles, an optional Discord slash command and durable scoped memory. Clients can still supply the conversation directly to the stateless chat endpoint. Anyone holding the controller token can consume the configured provider accounts' quotas.
+
+The [web control panel architecture](ARCHITECTURE.md) and [development roadmap](ROADMAP.md) define the browser-first product target. See [project status](PROJECT_STATUS.md) for the current release and [contributor instructions](AGENTS.md) for delivery requirements.
+
+## Run locally
+
+From the repository root on a machine with Python 3.12 and its venv module, start one controller process.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 32
+```
+
+Open [the Atlas dashboard](http://127.0.0.1:8000/dashboard/). A fresh database with no configured owner token opens the owner claim form.
+
+1. The installer reads the one-time code from `data/atlas.sqlite3.claim` and gives it privately to the owner. With a custom database path, append `.claim` to the filename. Enter the code, a username and a password of at least 12 characters.
+2. In **Providers**, configure NVIDIA NIM or OpenRouter, enter the matching API key, select a free model and save. Use **Test saved connection** to send a real inference request. Configure both to enable fallback.
+3. Under **Team & projects**, choose **Invite member** and share the private invitation link with its recipient. It expires after 24 hours and can be used once. Remote members need an HTTPS dashboard address reachable from their browsers.
+4. The member follows the link, chooses a login and opens **Chat**. Private history belongs to the member. Selecting a project shares that conversation with its authorized participants. Reloading restores saved turns.
+
+**Upgrading from v0.7.** Keep the existing database and environment, including the controller token. SQLite migrates on startup. Choose **Bearer token** at the sign-in screen to use an existing credential. Browser sessions last up to 12 hours. Existing API clients can continue using their bearer headers.
+
+Programmatic clients send a messages array to `POST /v1/chat` with an Authorization bearer header. A successful response includes `request_id`, `provider`, `model`, and `reply`. Supply earlier turns in the same messages array for follow-up questions. The API accepts up to 32 messages of 16,000 characters each and requests up to the configured provider output limit (default 1,024 tokens). The local OpenAPI explorer is available at `/docs`.
+
+## Agent requests
+
+Send the following JSON to the same authenticated `POST /v1/chat` endpoint. Plain chat remains the default.
+
+```json
+{"use_tools": true, "messages": [{"role": "user", "content": "Call utc_now, then use offset_date to find the date seven days later."}]}
+```
+
+The model selects registered tools using native function calls. The executor validates each call against the server's grants and its Pydantic argument schema, then sends the result back to the model. It carries the assistant calls and their matching results together across provider fallback. Within one request, repeated calls with equivalent validated arguments reuse their first outcome. An independent HTTP request starts a fresh execution.
+
+Interactive tasks have a maximum of eight model turns, ten requested calls, 30 seconds per tool and 180 seconds overall. A batch that exceeds the remaining budget is rejected before execution. The last turn must produce the answer. Tool errors are available to the model for recovery. Budget exhaustion returns HTTP 422 and a task deadline returns HTTP 504. The request ID correlates the SQLite request record with turn and tool outcome logs on the server.
+
+### Tool access
+
+Each tool-enabled request gets the tools allowed by the operator's grants, the caller's role and the configured integrations. Atlas rechecks the caller's role and project membership at dispatch. Viewers can read session history.
+
+| Tools | Grant | What the model can do |
+| --- | --- | --- |
+| utc_now, offset_date | clock.read, calendar.calculate | Read UTC time and add days to a date |
+| file_list, file_read | files.read | List up to 100 files and read UTF-8 text up to 16 KiB in the current workspace |
+| file_write | files.propose | Propose a new file or an edit of up to 3,500 characters |
+| github_repository | github.read | Look up metadata for one public repository on api.github.com, subject to GitHub's anonymous API limit |
+| web_search | web.search | Query the operator's SearXNG endpoint and return up to five titles, links and snippets |
+| system_info | system.read | Owner/admin only. Read the OS family, architecture and Python version |
+| terminal_diagnostic | terminal.diagnostic | Owner/admin only. Run one of two fixed diagnostics, architecture or uptime in seconds |
+
+Private chats have a per-user workspace. Project members share that project's workspace. Atlas derives the directory from the authenticated identity and project and stores files under `workspaces/` beside the database. Include this directory in backups and preserve the database filename when restoring. Model-supplied filenames are flat and use the extensions .txt, .md, .csv or .json. File access rejects links and special files.
+
+**Approve a file.** Ask a tool-enabled session to create `agenda.md`. The response includes `write_proposals` IDs. Discord also includes them in its reply. Using the same user's bearer token:
+
+1. List pending items with `GET /v1/write-proposals` or inspect one with `GET /v1/write-proposals/{id}`. The detail includes the exact filename, proposed text, original text for edits, and destination project.
+2. Submit `POST /v1/write-proposals/{id}/decision` with `{"approve":true,"confirm":true}` to create the reviewed file. Set `approve` to false to decline.
+3. Read the result in a subsequent tool-enabled chat. Approval expires after ten minutes. Repeating a successful approval returns its recorded result. Creation cannot overwrite different content. For edits the model must request `replace_existing=true`. Atlas captures the original text for review and rejects conflicting changes with HTTP 409. Proposal content and decisions persist in the owner-readable SQLite database.
+
+**Configure search.** Set `ATLAS_SEARCH_URL` to a trusted SearXNG `/search` endpoint with JSON format enabled and restart Atlas. HTTPS and loopback HTTP are supported. The controller sends the model's query to that service. The tool is advertised only when an endpoint is configured. GitHub metadata access uses the public API and requires no token.
+
+**Linux diagnostics.** The Ubuntu controller uses glibc and the system `libseccomp2` package. Each diagnostic starts a short-lived isolated Python subprocess with an empty environment, closed inherited descriptors, CPU and address-space limits, and a seccomp allowlist installed before observing the diagnostic. The child gets a fixed operation name. Missing sandbox support causes the call to fail. The API exposes no shell endpoint.
+
+## Team and project sessions
+
+The controller token authenticates the owner. Keep it with the operator. Use the authenticated local `/docs` explorer to provision the team. Management requests require `"confirm": true`. Atlas logs the actor, action, subject and time in the same transaction as the change.
+
+1. Call `POST /v1/users` with `{"name":"Alice","role":"member","discord_id":"123456789012345678","confirm":true}`. Substitute the actual Discord user ID or omit the field for API-only users. Give the returned bearer token privately to that user. Atlas stores only its SHA-256 digest.
+2. Call `POST /v1/projects` with `{"name":"Engineering","confirm":true}`. Include the optional string `discord_channel` to bind one Discord channel to this project. The creator becomes its first member.
+3. Add a user with `PUT /v1/projects/{project_id}/members/{user_id}` and `{"enabled":true,"confirm":true}`. Set `enabled` to false to remove access.
+4. With the user's token, call `POST /v1/session` with `{"prompt":"Summarize our discussion"}` for private chat. Include `project_id` to use a shared project session. Set `use_tools` to true for tool access. `GET /v1/session` and `GET /v1/session?project_id=...` return the latest 15 completed turns. `GET /v1/projects` lists the caller's projects.
+
+| Role | Capabilities |
+| --- | --- |
+| Owner | Provision all roles, change roles, create projects, manage membership, view the latest 100 administrative audit entries at `GET /v1/team/audit` |
+| Admin | Provision members and viewers, create projects and manage membership on projects they created |
+| Member | Chat privately or in joined projects, use enabled tools |
+| Viewer | Read own private session and joined project histories |
+
+The owner and admins can chat. Reading project history requires membership for every role. Change a user's role through `PUT /v1/users/{user_id}/role` with `{"role":"viewer","confirm":true}`. `GET /v1/me` returns the authenticated identity. The controller owner is reserved.
+
+Session prompts and replies persist as plaintext in the owner-readable SQLite database. Atlas sends the last 15 scoped turns alongside the new prompt. Private sessions are keyed by user and project sessions by project. Per-session requests are serialized within the single controller process, and each prompt/reply pair is written atomically. Protect backups as conversation data. The stateless `/v1/chat` endpoint continues to store request metadata only.
+
+## Memory
+
+In a private or project session, send `Decision: Cedar releases use Thursday builds`. After the turn succeeds, a later question such as “When do Cedar releases build?” retrieves the decision even after it leaves the 15-turn history. The Discord command uses the same session service. Accepted markers at the start of a message are `Remember:`, `Preference:`, `Decision:`, `Result:` and `Summary:`. Atlas saves the text following the marker, up to 2,000 characters. Ordinary turns stay in session history. Previous transcripts are not backfilled.
+
+| Scope | Who can read | Who can save | Used in model context |
+| --- | --- | --- | --- |
+| Personal | Author only | Members, admins, owner | Author's private sessions |
+| Team | All registered users | Admins and owner via explicit API write | Private and project sessions |
+| Project | Current project members | Current project members with write access | Sessions for that project only |
+
+Use the authenticated API to manage notes directly:
+
+- `POST /v1/memories` with `{"scope":"team","kind":"decision","content":"Cedar releases use Thursday builds"}` saves a note and returns its ID. Exact duplicates by the same author, kind and scope return the original ID. For a project note, include `project_id`.
+- `GET /v1/memories?scope=team&q=Cedar` searches team notes. Omit `q` to list recent notes. Scope defaults to personal. Set `limit` between 1 and 50.
+- `DELETE /v1/memories/{id}?confirm=true` removes an authored note and its search entry when the caller still has write access. Transcript history, prior replies and backups have separate retention.
+
+SQLite FTS5 ranks lexical matches. Each session prompt can retrieve up to four notes across its allowed scopes. Memory lookup and extraction run locally in the controller. Selected notes travel to the configured free provider as user-authored context. The stateless chat endpoint bypasses memory. The SQLite build must include FTS5 for schema version 3.
+
+## Discord
+
+Install the optional gateway dependency on the controller and set `DISCORD_BOT_TOKEN` in the service environment or local `.env`. Development dependencies already include it for adapter tests.
+
+```sh
+.venv/bin/python -m pip install -r requirements-discord.txt
+```
+
+Create a bot application in the Discord Developer Portal and install it in your server with the bot and application-command scopes. Enable direct messages where needed. Atlas uses slash commands and requires no message-content intent. Restart Atlas to register `/atlas`. The command defers its response while processing. A bot DM uses the mapped user's private session. Running the command in a bound guild channel uses the shared Atlas project history and sends the answer ephemerally to the caller. Other project members can retrieve the shared history with their own credentials. Unmapped users and unbound guild channels are denied. `GET /health` includes Discord gateway status when enabled.
+
+## Background jobs and schedules
+
+Submit an authenticated `POST /v1/jobs` with `{"prompt":"Prepare a short release checklist"}`. Atlas returns HTTP 202 and a job ID immediately. The task continues after the client disconnects. Use `GET /v1/jobs/{id}` for progress, status, attempt and tool counts, final result, and any file proposals. `GET /v1/jobs` lists the caller's latest 100 visible jobs. `POST /v1/jobs/{id}/cancel` cancels queued, running or waiting jobs. Repeating a cancellation is safe.
+
+- Supply `run_at` as a UTC Unix timestamp in seconds to defer a job. Omit it for immediate execution.
+- For recurring work, send the same body plus `interval_seconds` (minimum 60) to `POST /v1/job-schedules`. Each occurrence has a separate job ID. When the controller comes back after downtime it creates one overdue run and advances to the next interval. `GET /v1/job-schedules` lists the caller's schedules. `POST /v1/job-schedules/{id}/stop` stops future occurrences. Cancel any existing jobs separately.
+- Jobs default to private, single-prompt agent requests. Set `project_id` for project memory and workspace access. Results belong to the requester. Atlas checks current role and project membership on execution and reads. Background agent context includes relevant scoped notes. Job prompts and replies live separately from conversation history.
+- Set `use_tools` to enable the same permission-controlled registry as interactive chat. When a file tool needs approval the job enters `waiting_approval` and yields its execution slot. Review the proposal through the file approval API. Atlas resumes the saved model turn after approval, rejection or proposal expiry, subject to the overall deadline. Cancelling or failing a job closes its pending proposals.
+- Set `notify_discord` to true for a linked Discord account and configured bot. The bot sends the owner a status-only DM on completion or when a file proposal needs review. The Discord `/atlas_job` command queues a task with this option enabled. Delivery retries up to four times. A crash between sending and recording delivery can duplicate a notification. The authenticated job endpoint remains the source of truth.
+- States are `queued`, `running`, `waiting_approval`, `succeeded`, `failed` and `cancelled`. Jobs store their inputs, checkpoints, tool outcomes and results in the owner-readable database until archived by the operator. A cancellation stops further local work and fences result publication. A provider may already have received an in-flight request.
+
+One APScheduler timer checks SQLite once per second. One background agent runs at a time on the single-process controller. SQLite holds the authoritative schedule, queue and deadlines. Tool batches are checkpointed and dispatched through a persistent per-job journal. Recovery reuses recorded tool outcomes. If the controller stopped after reserving an invocation but before recording its outcome, Atlas reports a tool failure to the model and suppresses re-execution. Time and call budgets span retries and approval waits. A provider call interrupted before its reply is saved may consume another free inference on recovery.
+
+### Optional worker VPS
+
+The worker polls an authenticated internal API for the fixed `text_stats` operation. Submit `{"kind":"text_stats","prompt":"Text to count"}` to get word, line and character counts. Model routing and tool-based agent jobs run on the controller. The remote runner needs the worker credential and controller address only. Each claim has a 30-second lease. Another worker can reclaim abandoned work up to three attempts within its job deadline. Late results cannot replace a newer result or a cancellation.
+
+Generate a distinct shared secret with `openssl rand -hex 32` and configure `ATLAS_WORKER_TOKEN` privately on both machines. Restart the controller. From the worker, use a private TLS endpoint or an SSH tunnel to the controller's loopback port. For example, `ssh -NT -L 18000:127.0.0.1:8000 user@controller` establishes the tunnel. Keep the internal API on the private network.
+
+From a copy of the repository on the worker:
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-worker.txt
+# Supply ATLAS_WORKER_TOKEN via the worker's private environment.
+ATLAS_CONTROLLER_URL=http://127.0.0.1:18000 .venv/bin/python -m app.workers.remote
+```
+
+The optional `scripts/atlas-worker.service` unit expects the worker code and virtual environment under `/opt/atlas` and both connection settings in a mode-600 `/etc/atlas-worker.env`. An operator-managed tunnel or private TLS route must be available before starting the worker. Without a worker credential the internal API rejects calls and remote job submission returns HTTP 503.
+
+## Administrative dashboard
+
+Open the dashboard and sign in. Members can open chat and select an authorized project. Owners and admins also see operational views. FastAPI serves the HTML, JavaScript and CSS directly.
+
+| View | Operations |
+| --- | --- |
+| Overview | Seven UTC days of interactive request volume, success rate, background queue size, recent requests, SQLite mode, uptime and integration configuration |
+| Team & projects | Invite members, provision API credentials, display the new token once, create projects and manage project membership. The owner can also assign roles. Admins manage the projects they created |
+| Providers | Configure, discover, test, enable or disable free routes. Reorder configured providers and change per-request output token limits. Review and confirm to apply changes to new model calls |
+| Jobs | Inspect background run state, attempts and turn/tool counts. Job inputs, checkpoints and results remain available only through their existing scoped APIs |
+| Logs | Browse request outcomes and durations. Owners can also review the latest 100 administrative audit entries |
+
+Use Refresh for a new snapshot. The activity chart counts interactive requests, not individual model attempts or background jobs. Provider eligibility reflects the router's cooldown timer. Worker access reports credential configuration rather than worker connectivity.
+
+Browser-managed provider settings take precedence over environment defaults. The controller applies changes to new calls and records configuration changes in the administrative audit. SQLite stores encrypted provider keys. Back up the owner-readable `<database>.key` file securely alongside a consistent SQLite backup and restore both together with owner-only file permissions.
+
+## Configuration
+
+Environment variables override the repository-root `.env` file when started there. Restart the process after editing configuration.
+
+| Variable | Purpose and default |
+| --- | --- |
+| ATLAS_API_TOKEN | Optional for new installations. Existing token-based installations require their original controller bearer token, at least 32 printable non-space ASCII characters |
+| NVIDIA_API_KEY | Bearer credential for NVIDIA NIM |
+| OPENROUTER_API_KEY | Bearer credential for OpenRouter |
+| ATLAS_PROVIDER_PRIORITY | Ordered comma-separated providers, default `nvidia,openrouter`. Omitted providers and providers without keys are disabled |
+| NVIDIA_BASE_URL | HTTPS API base, default `https://integrate.api.nvidia.com/v1` |
+| NVIDIA_MODEL | Default `nvidia/nemotron-3.5-lightning-30b-a3b`. Free NVIDIA developer prototyping endpoint |
+| OPENROUTER_BASE_URL | HTTPS API base, default `https://openrouter.ai/api/v1` |
+| OPENROUTER_MODEL | Default `openrouter/free` |
+| NVIDIA_MAX_TOKENS, OPENROUTER_MAX_TOKENS | Positive integer output limit per request, default 1024 each. Set this to bound response length |
+| ATLAS_TOOL_PERMISSIONS | Comma-separated grants from the tool access table. The default enables all listed grants, subject to role and integration configuration. An empty value disables tools |
+| ATLAS_SEARCH_URL | Optional operator-managed SearXNG search URL. Empty disables web search |
+| ATLAS_WORKER_TOKEN | Optional shared internal worker credential, distinct from the owner token, minimum 32 printable non-space ASCII characters |
+| ATLAS_CONTROLLER_URL | Worker-side private HTTPS base URL or loopback HTTP tunnel |
+| ATLAS_JOB_TIMEOUT_SECONDS | Background wall-clock budget starting at first claim, default 300, range 1–3600 seconds |
+| ATLAS_JOB_MAX_TURNS | Model-turn budget across background attempts, default 8, range 1–32 |
+| ATLAS_JOB_MAX_CALLS | Tool-call budget across background attempts, default 10, range 1–64 |
+| ATLAS_DB_PATH | SQLite file, default `data/atlas.sqlite3`. Relative paths resolve from the working directory |
+| DISCORD_BOT_TOKEN | Optional Discord gateway credential. Leave empty for API-only operation |
+| ATLAS_LIVE_TESTS | Set to `1` only when running the opt-in provider tests |
+
+Environment configuration uses the listed endpoint and model for each provider. The browser also accepts OpenRouter model IDs ending in `:free` at the official endpoint. OpenRouter selects among free models. NVIDIA uses the catalog’s free hosted prototyping endpoint. Each endpoint receives its own key and the full conversation. Enabling both providers authorizes sending the same conversation to either one during fallback.
+
+## Routing and storage
+
+The router consumes a small provider protocol. NVIDIA and OpenRouter have independent credentials, models, and cooldowns and share one adapter for their common chat-completions format. Each attempt has a 15-second deadline. Transient server, timeout, and transport failures get up to two retries with 250 ms and 500 ms backoff. Rate limits, explicit retry delays, credential failures, and malformed replies move immediately to the next configured provider. An upstream input rejection returns HTTP 422. Exhausting the eligible providers returns HTTP 503 with an X-Request-ID header. Retries after ambiguous network failures can incur additional free quota consumption.
+
+Cooldowns last at least 30 seconds, or five minutes for credential and billing failures. A longer Retry-After extends the cooldown. A new request can probe the preferred provider after expiry. Health state is process-local. The health endpoint checks database access without using inference quota. Warning logs include request ID, provider, attempt and failure category.
+
+SQLite starts in WAL mode and applies the versioned migration transactionally under a write lock. Request rows contain timestamps, IDs, outcomes, selected provider/model on success, and duration. The request ledger excludes message bodies, replies and keys. The separate session table stores explicitly scoped conversations. Rows accumulate until an operator archives or removes them. Use SQLite's backup API or CLI backup command for a consistent online backup.
+
+## Verification
+
+```sh
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q
+ATLAS_LIVE_TESTS=1 .venv/bin/python -m pytest -q tests/test_live.py
+```
+
+The ordinary suite uses the real application lifecycle, temporary SQLite files and an HTTPX test transport. It checks request formatting, authorization, context preservation, provider failures, retries, cooldowns, restart persistence and schema compatibility. The opt-in command sends a small free-model request through the API for each configured account independently. The live suite also checks that a model calls both tools in one task. Both accounts and both tool grants must be configured for the full suite.
+
+## Ubuntu deployment
+
+Use one Uvicorn process on the controller. HTTPX shares a bounded connection pool across requests. SQLite uses one connection and one background thread. Inference runs on the providers. Disk consumption scales with request count. The systemd unit binds to loopback and caps concurrent connections/tasks at 32. Use an SSH tunnel for remote access or configure a TLS reverse proxy with request-body and rate limits before exposing the API.
+
+With Python 3.12+ installed, run the following from the repo after local configuration. These commands install a fresh service under `/opt/atlas`.
+
+```sh
+sudo install -d /opt/atlas
+sudo cp -r app migrations requirements.txt requirements-discord.txt /opt/atlas/
+sudo python3.12 -m venv /opt/atlas/.venv
+sudo /opt/atlas/.venv/bin/python -m pip install -r /opt/atlas/requirements.txt
+if [ -f .env ]; then sudo install -m 600 .env /etc/atlas.env; else sudo install -m 600 /dev/null /etc/atlas.env; fi
+sudo sed -i '/^ATLAS_DB_PATH=/d' /etc/atlas.env
+echo 'ATLAS_DB_PATH=/var/lib/atlas/atlas.sqlite3' | sudo tee -a /etc/atlas.env >/dev/null
+sudo install -m 644 scripts/atlas.service /etc/systemd/system/atlas.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now atlas
+curl -fsS http://127.0.0.1:8000/health
+```
+
+systemd provides the dynamic service user and writable state directory. Inspect service logs with `journalctl -u atlas`.
+
+## Files and dependencies
+
+| Location | Responsibility |
+| --- | --- |
+| app/main.py, app/api/chat.py | FastAPI lifecycle, health, authorization, chat and metadata recording |
+| app/config.py, .env.example | Validated settings, endpoints and credential loading |
+| app/core/executor.py, app/tools/registry.py | Agent execution, tool schemas, permission checks, dispatch and replay handling |
+| app/tools/scoped.py, app/tools/workspace.py, app/api/writes.py | Request-scoped tools, private and project files, and human write approvals |
+| app/tools/integrations.py, app/tools/diagnostic_process.py | Search, GitHub metadata, system information and isolated diagnostics |
+| app/providers/ | Provider contract, compatible HTTP adapter and priority routing |
+| app/api/team.py, app/core/team.py | Team management, roles, sessions, audit and membership |
+| app/interfaces/discord_bot.py, requirements-discord.txt | Optional Discord gateway and slash command |
+| app/api/memory.py, app/memory/store.py | Scoped note management, selective extraction and indexed retrieval |
+| app/database/store.py, migrations/ | Async database lifecycle and ordered schema evolution |
+| tests/ | Offline acceptance tests and opt-in live provider checks |
+| app/api/jobs.py, app/workers/, requirements-worker.txt, scripts/atlas-worker.service | Persistent queue, interval scheduling, authenticated worker and optional worker deployment |
+| scripts/atlas.service | Single-process Ubuntu deployment |
+| requirements.txt, requirements-dev.txt | Runtime dependencies and pytest |
+
+FastAPI and Pydantic implement the HTTP contract and input validation. Uvicorn serves ASGI. HTTPX handles async upstream connections, aiosqlite keeps disk access off the event loop, and python-dotenv reads local settings. APScheduler provides the asyncio scheduling timer. Pytest is a development dependency. Telegram and additional model providers remain future integrations.

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#142c35"><title>Atlas · Controller</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/dashboard/console.css"><script defer src="/dashboard/console.js"></script></head>
+<body>
+<section id="login" class="login">
+  <div class="atlas-map"><canvas id="contours" aria-hidden="true"></canvas><div class="brand"><i aria-hidden="true"></i>Atlas</div></div>
+  <div class="login-side"><form id="signin" class="login-form">
+    <p class="eyebrow">Workspace access</p><h1 id="access-title">Sign in to Atlas</h1>
+    <label for="access-mode">Access method</label><select id="access-mode"><option value="login">Account</option><option value="token">Bearer token</option><option value="accept">Accept invitation</option></select>
+    <div id="proof-fields" hidden><label for="proof">Setup or invitation code</label><input id="proof" type="password" autocomplete="off"></div>
+    <div id="account-fields"><label for="username">Username</label><input id="username" autocomplete="username" maxlength="64"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" maxlength="256"></div>
+    <div id="token-fields" hidden><label for="token">Bearer token</label><input id="token" type="password" autocomplete="off"></div>
+    <p id="access-help" class="muted"></p><button class="primary" id="access-submit" type="submit">Sign in</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form></div>
+</section>
+<div id="shell" class="shell" hidden>
+  <aside><div class="brand"><i aria-hidden="true"></i>Atlas</div><p class="nav-label">Controller</p>
+    <nav aria-label="Dashboard"><button data-page="Chat">Chat</button><button data-page="Overview">Overview</button><button data-page="Team">Team &amp; projects</button><button data-page="Providers">Providers</button><button data-page="Jobs">Jobs</button><button data-page="Logs">Logs</button></nav>
+    <div class="account"><strong id="identity"></strong><button id="logout">Sign out</button></div>
+  </aside>
+  <main><header><span id="section-name">Workspace</span><button id="refresh">Refresh</button></header>
+    <div class="heading"><h1 id="title">Overview</h1><span id="updated"></span></div>
+    <p id="error" class="error" role="alert" hidden></p><div id="content" aria-live="polite"></div>
+  </main>
+</div>
+<dialog id="modal"><div class="dialog-heading"><h2 id="modal-title"></h2><button id="close" aria-label="Close dialog">×</button></div><div id="dialog-body"></div><p id="modal-error" class="error" role="alert"></p></dialog>
+</body></html>

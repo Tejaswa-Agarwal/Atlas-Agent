@@ -1,0 +1,141 @@
+import json
+import os
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from app.config import ProviderConfig, Settings
+from app.main import create_app
+from app.tools import workspace
+
+
+@pytest.fixture
+def scenario(tmp_path):
+    token = SecretStr("test-controller")
+    config = Settings(token, tmp_path/"atlas.db", (ProviderConfig("fake","https://model.test","test",token),),
+                      search_url="https://search.test/search")
+    planned = SimpleNamespace(calls=[], definitions=[])
+    def upstream(request):
+        if request.url.host == "search.test":
+            assert request.url.params["q"] == "calendar reform"
+            return httpx.Response(200,json={"results":[{"url":"https://example.org/calendar","title":"Calendar","content":"history"}]})
+        if request.url.host == "api.github.com":
+            assert request.url.path == "/repos/example/atlas"
+            assert "authorization" not in request.headers
+            return httpx.Response(200,json={"full_name":"example/atlas","description":"Project","html_url":"https://github.com/example/atlas",
+                                            "default_branch":"main","open_issues_count":3,"archived":False})
+        body = json.loads(request.content)
+        planned.definitions = [t["function"]["name"] for t in body.get("tools", [])]
+        if body["messages"][-1]["role"] == "tool":
+            msg = {"content": body["messages"][-1]["content"]}
+        else:
+            tool, args = planned.calls.pop()
+            msg = {"tool_calls":[{"id":"a","type":"function","function":{"name":tool,"arguments":json.dumps(args)}}]}
+        return httpx.Response(200,json={"choices":[{"message":msg}]})
+    with TestClient(create_app(config,httpx.MockTransport(upstream)),headers={"Authorization":"Bearer test-controller"}) as client:
+        def invoke(tool, args, headers=None, pid=None):
+            planned.calls.append((tool,args))
+            response = client.post("/v1/session",json={"prompt":"Use tool","use_tools":True,"project_id":pid},headers=headers)
+            response.raise_for_status()
+            answer = response.json()
+            return json.loads(answer["reply"]), answer["write_proposals"]
+        yield client, invoke, planned, config
+
+
+def test_private_files_approval_and_idempotency(scenario):
+    c, tool, _, cfg = scenario
+    args = {"name":"agenda.md","content":"Meeting at noon"}
+    result, ids = tool("file_write",args)
+    assert len(ids)==1 and ids[0] in result["result"]
+    assert not (cfg.database.parent/"workspaces").exists()
+    endpoint = "/v1/write-proposals/" + ids[0]
+    assert c.get(endpoint).json()["content"] == args["content"]
+    assert c.post(endpoint+"/decision",json={"approve":True,"confirm":False}).status_code == 422
+    other = c.post("/v1/users",json={"confirm":True,"name":"Bob"}).json()
+    headers = {"Authorization":"Bearer "+other["token"]}
+    assert c.get(endpoint,headers=headers).status_code == 404
+    assert c.post(endpoint+"/decision",headers=headers,json={"approve":True,"confirm":True}).status_code == 404
+    for _ in range(2):
+        assert c.post(endpoint+"/decision",json={"approve":True,"confirm":True}).json() == {"status":"applied"}
+    assert tool("file_read",{"name":"agenda.md"})[0]["result"] == args["content"]
+    assert json.loads(tool("file_list",{})[0]["result"]) == ["agenda.md"]
+    assert json.loads(tool("file_list",{},headers)[0]["result"]) == []
+    assert tool("file_read",{"name":"agenda.md"},headers)[0]["outcome"] == "failed"
+    _, conflict = tool("file_write",{**args,"content":"different"})
+    assert c.post(f"/v1/write-proposals/{conflict[0]}/decision",json={"approve":True,"confirm":True}).status_code == 409
+    assert c.post(f"/v1/write-proposals/{conflict[0]}/decision",json={"approve":False,"confirm":True}).json()["status"] == "declined"
+    assert tool("file_read",{"name":"agenda.md"})[0]["result"] == args["content"]
+
+
+def test_project_revocation_and_admin_tool_roles(scenario):
+    c, tool, plan, _ = scenario
+    user = c.post("/v1/users",json={"name":"Alice","confirm":True}).json()
+    h = {"Authorization":"Bearer "+user["token"]}
+    pid = c.post("/v1/projects",json={"name":"P","confirm":True}).json()["id"]
+    url = f"/v1/projects/{pid}/members/{user['id']}"
+    c.put(url,json={"confirm":True,"enabled":True}).raise_for_status()
+    denied,_ = tool("terminal_diagnostic",{"operation":"uptime"},h,pid)
+    assert "terminal_diagnostic" not in plan.definitions and denied["outcome"]=="denied"
+    _, ids = tool("file_write",{"name":"notes.txt","content":"P"},h,pid)
+    c.put(url,json={"confirm":True,"enabled":False}).raise_for_status()
+    assert c.get("/v1/write-proposals",headers=h).json()==[]
+    assert c.post(f"/v1/write-proposals/{ids[0]}/decision",headers=h,json={"approve":True,"confirm":True}).status_code == 404
+
+
+def test_integrations_and_diagnostics(scenario):
+    _, tool, _, _ = scenario
+    assert "example/atlas" in tool("github_repository",{"owner":"example","repo":"atlas"})[0]["result"]
+    assert "Calendar" in tool("web_search",{"query":"calendar reform"})[0]["result"]
+    assert "architecture" in tool("system_info",{})[0]["result"]
+    outcome = tool("terminal_diagnostic",{"operation":"architecture"})[0]
+    assert outcome == {"outcome":"success","result":os.uname().machine}
+    assert tool("terminal_diagnostic",{"operation":"arbitrary command"})[0]["outcome"] == "invalid"
+    assert tool("file_read",{"name":"../notes.txt"})[0]["outcome"] == "invalid"
+
+
+def test_filesystem_boundaries(tmp_path):
+    outside = tmp_path/"outside"
+    outside.write_text("private")
+    with workspace.directory(tmp_path/"db","u",None) as fd:
+        os.symlink(outside,"link.txt",dir_fd=fd)
+        os.link(outside,"hard.txt",dst_dir_fd=fd)
+        os.mkfifo("fifo.txt",dir_fd=fd)
+        for name in ("link.txt","hard.txt","fifo.txt"):
+            with pytest.raises((ValueError,OSError)):
+                workspace.read_text(fd,name)
+            with pytest.raises((ValueError,OSError)):
+                workspace.publish(fd,"id",name,"changed")
+        assert workspace.listing(fd)==[]
+    assert outside.read_text()=="private"
+
+
+def test_proposal_expiry_and_no_argument_substitution(scenario):
+    import sqlite3
+    c, tool, _, cfg = scenario
+    _, ids = tool("file_write",{"name":"a.txt","content":"approved text"})
+    url = f"/v1/write-proposals/{ids[0]}/decision"
+    assert c.post(url,json={"approve":True,"confirm":True,"content":"different"}).status_code == 422
+    with sqlite3.connect(cfg.database) as db:
+        db.execute("UPDATE write_proposals SET expires=0 WHERE id=?", (ids[0],))
+    assert c.post(url,json={"approve":True,"confirm":True}).status_code == 409
+    assert c.get("/v1/write-proposals").json()==[]
+
+
+def test_reviewed_edits_and_stale_approval(scenario):
+    client, tool, _, _ = scenario
+    def propose(text, edit):
+        _, ids = tool("file_write", {"name":"notes.md","content":text,"replace_existing":edit})
+        return "/v1/write-proposals/" + ids[0]
+    def approve(url):
+        return client.post(url+"/decision",json={"confirm":True,"approve":True})
+
+    approve(propose("first",False)).raise_for_status()
+    a = propose("second",True)
+    b = propose("third",True)
+    assert client.get(a).json()["original_content"] == "first"
+    approve(a).raise_for_status()
+    assert approve(b).status_code == 409
+    assert tool("file_read",{"name":"notes.md"})[0]["result"] == "second"

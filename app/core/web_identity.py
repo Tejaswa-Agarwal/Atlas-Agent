@@ -1,0 +1,109 @@
+import asyncio
+from collections import deque
+from hashlib import scrypt
+import os
+from pathlib import Path
+from secrets import compare_digest, token_urlsafe, token_hex
+import time
+
+from cryptography.fernet import Fernet
+from fastapi import HTTPException
+
+from app.core.team import User, digest, row
+
+COOKIE = "atlas_session"
+LIFETIME = 12 * 60 * 60
+
+
+def private_file(path: Path, generate, *, create=True):
+    if create and not path.exists():
+        temp = path.with_name("." + path.name + "." + token_hex(8))
+        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as out:
+                out.write(generate())
+                out.flush()
+                os.fsync(out.fileno())
+            try:
+                os.link(temp, path)
+            except FileExistsError:
+                pass
+        finally:
+            temp.unlink(missing_ok=True)
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as saved:
+        if os.fstat(saved.fileno()).st_mode & 0o077:
+            raise RuntimeError("Atlas secret file must have owner-only permissions")
+        return saved.read().strip()
+
+
+async def initialize(state):
+    config = state.settings
+    state.auth_attempts = deque()
+    state.password_slots = asyncio.Semaphore(2)
+    state.claim_path = Path(str(config.database) + ".claim")
+    if config.token.get_secret_value():
+        await state.db.execute("UPDATE installation SET state='legacy' WHERE state='unclaimed'")
+    mode, = await row(state.db,"SELECT state FROM installation WHERE id=1")
+    if mode == "legacy" and not config.token.get_secret_value():
+        raise RuntimeError("Restore ATLAS_API_TOKEN for this existing installation")
+    if mode == "unclaimed":
+        private_file(state.claim_path,lambda:token_urlsafe(32).encode())
+    else:
+        state.claim_path.unlink(missing_ok=True)
+    keyfile = Path(str(config.database) + ".key")
+    existing = await row(state.db,"SELECT 1 FROM managed_providers WHERE encrypted_key IS NOT NULL LIMIT 1")
+    state.vault = Fernet(private_file(keyfile,Fernet.generate_key,create=not existing))
+
+
+def origin_check(request):
+    url = request.url
+    if url.scheme != "https" and url.hostname not in {"localhost","127.0.0.1","::1"}:
+        raise HTTPException(403,"Use HTTPS or a loopback address")
+    if request.headers.get("origin") != f"{url.scheme}://{url.netloc}":
+        raise HTTPException(403,"Same-origin request required")
+
+
+def csrf_value(raw):
+    return digest("atlas/browser/csrf/" + raw)
+
+
+async def cookie_user(request):
+    raw = request.cookies.get(COOKIE,"")
+    if raw:
+        data = await row(request.app.state.db,"""SELECT u.id,u.role FROM web_sessions s JOIN users u ON u.id=s.user_id
+            WHERE s.digest=? AND s.expires>?""",(digest(raw),int(time.time())))
+        if data:
+            if request.method not in {"GET","HEAD","OPTIONS"}:
+                origin_check(request)
+                if not compare_digest(request.headers.get("x-atlas-csrf","").encode(),csrf_value(raw).encode()):
+                    raise HTTPException(403,"Invalid CSRF token")
+            return User(*data)
+    raise HTTPException(401,"Sign in required")
+
+
+async def issue(request,response,user):
+    raw = token_urlsafe(32)
+    db=request.app.state.db
+    await db.execute("DELETE FROM web_sessions WHERE expires<=? OR digest=?",
+                     (int(time.time()),digest(request.cookies.get(COOKIE,""))))
+    await db.execute("INSERT INTO web_sessions VALUES(?,?,?)",(digest(raw),user.id,int(time.time())+LIFETIME))
+    response.set_cookie(COOKIE,raw,max_age=LIFETIME,httponly=True,secure=request.url.scheme=="https",samesite="strict",path="/")
+    response.headers["Cache-Control"]="no-store"
+    return {"id":user.id,"role":user.role,"csrf":csrf_value(raw)}
+
+
+async def verifier(state,password,salt):
+    async with state.password_slots:
+        return await asyncio.to_thread(scrypt,password.encode(),salt=salt,n=2**15,r=8,p=1,maxmem=48*1024*1024,dklen=32)
+
+
+def limit_login_attempts(request):
+    # Limit expensive password verifications before queueing them, including behind a proxy.
+    attempts = request.app.state.auth_attempts
+    now = time.monotonic()
+    while attempts and attempts[0][0] <= now - 60:
+        attempts.popleft()
+    host = request.client.host if request.client else "unknown"
+    if len(attempts) >= 240 or sum(addr == host for _, addr in attempts) >= 30:
+        raise HTTPException(429, "Too many sign-in attempts. Try again in a minute.", headers={"Retry-After":"60"})
+    attempts.append((now,host))

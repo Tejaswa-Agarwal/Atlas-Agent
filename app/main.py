@@ -1,0 +1,81 @@
+from contextlib import AsyncExitStack, asynccontextmanager
+import sqlite3
+import time
+import asyncio
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+
+from app.workers.queue import Queue
+from app.api.jobs import routes as job_routes, internal as worker_routes
+from app.core.web_identity import initialize
+from app.api import admin, browser, provider_setup
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from app.api.writes import routes as write_routes
+from app.api.chat import routes
+from app.api.memory import routes as memory_routes
+from app.api.team import routes as team_routes
+from app.core.team import Team
+from app.config import Settings
+from app.database.store import open_database
+from app.providers.router import Router
+
+
+def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTransport | None = None):
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        config = settings or Settings.load()
+        async with open_database(config.database) as db, httpx.AsyncClient(
+            transport=transport, timeout=15, limits=httpx.Limits(max_connections=16, max_keepalive_connections=4)
+        ) as client:
+            app.state.tool_client = client
+            app.state.settings = config
+            app.state.db = db
+            app.state.router = Router([])
+            app.state.started = time.monotonic()
+            app.state.routing_lock = asyncio.Lock()
+            await initialize(app.state)
+            await admin.load_preferences(app.state)
+            app.state.team = Team(db, config.database)
+            async with AsyncExitStack() as stack:
+                if config.discord_token:
+                    from app.interfaces.discord_bot import connected
+                    await stack.enter_async_context(connected(app.state, config.discord_token))
+                app.state.jobs = Queue(app.state)
+                await stack.enter_async_context(app.state.jobs.running())
+                yield
+
+    app = FastAPI(title="Project Atlas", version="0.8.0", lifespan=lifespan)
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request, exc):
+        # FastAPI validation errors may otherwise echo submitted tokens or passwords.
+        return JSONResponse(status_code=422,content={"detail":[{"loc":e["loc"],"msg":e["msg"],"type":e["type"]} for e in exc.errors()]})
+
+    app.include_router(browser.routes)
+    app.include_router(provider_setup.routes)
+    app.include_router(admin.assets)
+    app.include_router(admin.routes)
+    app.include_router(routes)
+    app.include_router(team_routes)
+    app.include_router(memory_routes)
+    app.include_router(write_routes)
+    app.include_router(job_routes)
+    app.include_router(worker_routes)
+
+    @app.get("/health")
+    async def health(request: Request):
+        try:
+            async with request.app.state.db.execute("SELECT id FROM chat_requests LIMIT 1") as cursor:
+                await cursor.fetchone()
+        except sqlite3.Error:
+            raise HTTPException(503, "Database unavailable") from None
+        status = {"status": "ok"}
+        if request.app.state.settings.discord_token:
+            status["discord"] = "ready" if request.app.state.discord_bot.is_ready() else "disconnected"
+        return status
+
+    return app
+
+
+app = create_app()

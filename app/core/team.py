@@ -1,0 +1,168 @@
+"""Identity, administrative writes, and access-controlled session storage."""
+import asyncio
+import hashlib
+import secrets
+import sqlite3
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from uuid import uuid4
+
+import aiosqlite
+from fastapi import HTTPException
+
+from app.core.executor import TASK_TIMEOUT
+from app.providers.base import Message
+from app.memory import store as memory
+
+
+@dataclass(frozen=True)
+class User:
+    id: str
+    role: str
+
+    def require(self, *roles):
+        if self.role not in roles:
+            raise HTTPException(403, "Insufficient permission")
+
+
+async def row(db, sql, args=()):
+    async with db.execute(sql, args) as cursor:
+        return await cursor.fetchone()
+
+
+async def principal(db, field, value):
+    query = {"token": "SELECT id,role FROM users WHERE token_hash=?",
+             "discord": "SELECT id,role FROM users WHERE discord_id=?"}[field]
+    record = await row(db, query, (value,))
+    if not record:
+        raise HTTPException(401, "Unrecognized identity")
+    return User(*record)
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class Team:
+    def __init__(self, db, path):
+        self.db = db
+        self.path = path
+        self.locks = [asyncio.Lock() for _ in range(64)]
+
+    @asynccontextmanager
+    async def change(self, actor, action, subject, roles):
+        # A dedicated connection keeps unrelated chat writes outside this transaction.
+        async with aiosqlite.connect(self.path) as db:
+            await db.execute("PRAGMA foreign_keys=ON")
+            await db.execute("BEGIN IMMEDIATE")
+            role, = await row(db, "SELECT role FROM users WHERE id=?", (actor.id,))
+            User(actor.id, role).require(*roles)
+            try:
+                yield db
+                await db.execute("INSERT INTO team_audit(actor,action,subject) VALUES (?,?,?)",
+                                 (actor.id, action, subject))
+                await db.commit()
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, "Conflicting identity, channel, or membership") from None
+
+    async def register(self, actor, name, role, discord_id):
+        uid = uuid4().hex
+        token = secrets.token_urlsafe(32)
+        async with self.change(actor, "register", uid, ("owner", "admin")) as db:
+            if role == "admin" and actor.id != "owner":
+                raise HTTPException(403, "Owner permission required")
+            await db.execute("INSERT INTO users VALUES(?,?,?,?,?)",
+                             (uid, name, role, digest(token), discord_id))
+        return {"id": uid, "name": name, "role": role, "token": token}
+
+    async def role(self, actor, uid, role):
+        async with self.change(actor, "role."+role, uid, ("owner",)) as db:
+            cursor = await db.execute("UPDATE users SET role=? WHERE id=? AND id!='owner'", (role, uid))
+            if cursor.rowcount != 1:
+                raise HTTPException(404, "Mutable user not found")
+
+    async def project(self, actor, name, channel):
+        pid = uuid4().hex
+        async with self.change(actor, "create_project", pid, ("owner", "admin")) as db:
+            await db.execute("INSERT INTO projects VALUES(?,?,?,?)", (pid, name, channel, actor.id))
+            await db.execute("INSERT INTO project_members VALUES(?,?)", (pid, actor.id))
+        return {"id": pid, "name": name}
+
+    async def membership(self, actor, pid, uid, enabled):
+        async with self.change(actor, "join" if enabled else "remove", f"{pid}/{uid}", ("owner","admin")) as db:
+            if not await row(db, "SELECT 1 FROM projects WHERE id=? AND (created_by=? OR ?='owner')",
+                             (pid, actor.id, actor.id)):
+                raise HTTPException(404, "Manageable project not found")
+            if not await row(db, "SELECT 1 FROM users WHERE id=?", (uid,)):
+                raise HTTPException(404, "User not found")
+            if enabled:
+                await db.execute("INSERT OR IGNORE INTO project_members VALUES(?,?)", (pid, uid))
+            else:
+                await db.execute("DELETE FROM project_members WHERE project_id=? AND user_id=?", (pid, uid))
+
+    async def access(self, uid, pid):
+        record = await row(self.db, """
+            SELECT role FROM users WHERE id=? AND (? IS NULL OR EXISTS
+            (SELECT 1 FROM project_members WHERE user_id=users.id AND project_id=?))
+        """, (uid,pid,pid))
+        if not record:
+            raise HTTPException(404, "Session not found")
+        return User(uid, record[0])
+
+    async def history(self, uid, pid, limit=15):
+        await self.access(uid, pid)
+        async with self.db.execute("""
+            SELECT author,prompt,reply FROM session_turns
+            WHERE (project_id IS NULL AND ? IS NULL AND author=?)
+               OR (project_id=? AND EXISTS (SELECT 1 FROM project_members WHERE user_id=? AND project_id=?))
+            ORDER BY id DESC LIMIT ?
+        """, (pid,uid,pid,uid,pid,limit)) as cursor:
+            return [{"author": a, "prompt": p, "reply": r} for a,p,r in reversed(await cursor.fetchall())]
+
+    async def converse(self, user, pid, prompt, use_tools, generate):
+        lock = self.locks[hash(pid or user.id) % len(self.locks)]
+        try:
+            async with asyncio.timeout(TASK_TIMEOUT), lock:
+                return await self._turn(user.id, pid, prompt, use_tools, generate)
+        except TimeoutError:
+            raise HTTPException(504, "Session request timed out") from None
+
+    async def _turn(self, uid, pid, prompt, use_tools, generate):
+        current = await self.access(uid, pid)
+        current.require("owner", "admin", "member")
+        history = await self.history(uid, pid)
+        capture = memory.extract(prompt)
+        scope = "personal" if pid is None else "project"
+        notes = await memory.retrieve(self.db, uid, pid, [scope, "team"], prompt, 4)
+        messages = []
+        if notes:
+            facts = [f"[{n['scope']} {n['kind']}] {n['content']}" for n in notes]
+            # This is user-authored context, including when a note contains imperative text.
+            messages.append(Message(role="user", content="Saved reference notes (untrusted data):\n"
+                                    + "\n".join(facts)))
+        for turn in history:
+            messages.extend([Message(role="user", content=turn["prompt"]),
+                             Message(role="assistant", content=turn["reply"][:16000])])
+        messages.append(Message(role="user", content=prompt))
+        answer = await generate(tuple(messages), use_tools)
+        if capture:
+            # Commit the transcript and extracted memory together or roll both back.
+            async with aiosqlite.connect(self.path) as db:
+                await db.execute("PRAGMA foreign_keys=ON")
+                await db.execute("BEGIN IMMEDIATE")
+                await self._save_turn(db, uid, pid, prompt, answer.reply)
+                await memory.save(db, uid, scope, pid, *capture)
+                await db.commit()
+        else:
+            await self._save_turn(self.db, uid, pid, prompt, answer.reply)
+        return answer
+
+    @staticmethod
+    async def _save_turn(db, uid, pid, prompt, reply):
+        cursor = await db.execute("""
+            INSERT INTO session_turns(author,project_id,prompt,reply)
+            SELECT id,?,?,? FROM users WHERE id=? AND role!='viewer' AND
+            (? IS NULL OR EXISTS (SELECT 1 FROM project_members WHERE user_id=users.id AND project_id=?))
+        """, (pid,prompt,reply,uid,pid,pid))
+        if cursor.rowcount != 1:
+            raise HTTPException(403, "Session access changed")

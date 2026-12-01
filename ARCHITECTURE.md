@@ -1,0 +1,53 @@
+# Atlas web control panel architecture
+
+## Product contract
+
+An administrator installs Atlas, opens its web address, claims the installation, configures and tests a provider, and invites a teammate. The teammate accepts the invitation and starts a persistent private or project conversation. The same application handles settings, approvals, automation and recovery. ChatGPT and OpenClaw inform the interaction design. Atlas retains its own permission model, low-resource controller and optional messaging clients.
+
+This is the target architecture. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for current capabilities and [ROADMAP.md](ROADMAP.md) for delivery order.
+
+## Deployment and ownership of state
+
+| Component | Responsibility |
+| --- | --- |
+| Browser | Responsive chat and control views, dark and light themes, collapsible sidebar, accessible dialogs and status feedback. Build the preferred React/TypeScript client with Vite and Tailwind into versioned static assets. |
+| FastAPI controller | Serve the assets and same-origin API. Authenticate requests, authorize objects, validate settings, dispatch bounded agent runs, schedule jobs and publish scoped events. Keep one shared HTTP pool and one scheduler per controller. |
+| SQLite and scoped storage | Use WAL, versioned migrations and transactions for identities, durable configuration, conversation/message IDs, runs, memories, approvals, schedules, usage and audit events. Store bounded attachment bytes in private storage and record ownership, type and size in SQLite. |
+| Provider and integration adapters | Resolve credentials on the server, normalize requests and streamed events, report capabilities, health and limits. Web, Discord and Telegram share application services. |
+| Worker | Claim typed jobs over the authenticated internal API. Isolate expensive file processing and browser automation here. Keep credentials and access scoped to the job. |
+
+Production serves prebuilt assets without a Node.js server. Paginate lists and logs, cap upload and stream buffers, and limit concurrent runs. Measure the controller during chat, job processing and backup on a roughly 1 GB Ubuntu VPS. The current deployment runbook remains in the [README](README.md).
+
+## Setup, identity and administration
+
+The installed controller must start in a setup state with no AI credential. The installer supplies a single-use owner claim or equivalent proof of installation ownership. Claiming the owner and closing setup must be atomic. Existing installations retain their owner and data. Opening an unclaimed instance to the network must never allow an arbitrary visitor to become owner.
+
+Provide secure login/logout, expiring invites, account management, scoped API token issuance, rotation and revocation, roles, project membership, user and team usage limits, and security/audit logs. Browser sessions should use revocable secure HttpOnly cookies over HTTPS, with SameSite policy, origin checks and CSRF validation on mutations. Preserve bearer authentication for existing API clients. Enforce authorization at the route and data-query boundaries, including downloads, streaming subscriptions, exports, restores and service controls.
+
+Persist operational settings securely. Validate changes against a versioned schema, apply them consistently to runtime state, and audit the actor, affected scope and outcome. Keep the encryption root under the service account outside the database and outside exported configuration. Encrypt stored provider and integration credentials using authenticated encryption. The browser submits a new secret over TLS and subsequently sees only a masked identifier, configured state and rotation controls. Provision distinct keys for this installation's NVIDIA and OpenRouter accounts only on their approved free routes. A custom endpoint gets its own credential and must never inherit those keys or bypass the installation's free-only policy.
+
+## Conversations and events
+
+Give each conversation an ID, title, owner or project, archive state and provider/model preference. Support creation, rename, scoped search, archive and confirmed deletion. Migrate existing session history without mixing private users or projects. Store individual messages and generation attempts so editing and resending a message, or regenerating a response, has a defined history. Preserve prior approvals and tool execution records when retrying. Stop generation on the server and persist the resulting run state.
+
+Stream actual provider output, tool execution status, approval requests, job progress and terminal outcomes using SSE or WebSockets. A proposed SSE contract uses run IDs, ordered event IDs and an authenticated reconnect cursor. Deduplicate replayed events and surface interruption explicitly. Once text has been delivered, a fallback attempt must identify a new attempt so output from two models cannot silently merge. Bound event retention and honor cancellation and revoked membership.
+
+Support file and image attachments, capability-aware routing to compatible models, sanitized Markdown, syntax highlighting and copy buttons. Validate size and content type, restrict active content and enforce conversation access on every read. Keep scoped conversation history distinct from selectively retained memory.
+
+## Provider and agent settings
+
+Admins can add, edit, remove, enable and disable bundled or arbitrary custom OpenAI-compatible providers. Configure API keys, base URLs, model IDs, default models, priority, fallback chains, retries, timeouts and cooldowns. Provide explicit connection tests, model discovery where supported, capability and rate-limit indicators, and manual model entry where discovery is unavailable. Authorize outbound destinations and keep credentials bound to the intended endpoint, including discovery and tests. Route selection must reconcile conversation preferences with provider availability, model capabilities, cost policy and permission.
+
+Expose agent name, personality, system prompt, autonomy level, tool grants, execution limits, context-window strategy, memory behavior, heartbeat and background-task settings. Show the effective value and where it came from. Apply installation defaults, project policy and user preferences where appropriate. Narrower scopes may customize presentation and behavior within the enclosing safety, resource and permission limits. Check limits before and during execution.
+
+## Other operational surfaces
+
+| Surface | Required browser operations and backend effects |
+| --- | --- |
+| Memory and workspace | Browse, search, add, edit, delete, import and export personal, team and project memories. Provide a scoped explorer for upload, download, creation, editing and confirmed deletion. Reuse membership queries and approval-bound writes. Validate imports before committing and preserve ownership on export. |
+| Integrations | Configure Discord and Telegram bots, GitHub, MCP servers and external APIs. Manage credentials, connection tests, enablement and connection status live. Differentiate configured, connected, degraded and disabled states using observed evidence. |
+| Tools and skills | List capabilities and their input schemas, enable or disable tools and skills, configure permissions and approval requirements, and inspect execution history. Support administrator-authorized custom tools via a registered, validated capability contract with isolated execution. Preserve explicit approval for sensitive writes and administrative or destructive actions. |
+| Automation | Create, edit, pause, resume and delete schedules. Support cron expressions, timezones, recurring heartbeats and notification channels. Monitor progress, cancel or retry jobs, review approvals, and inspect durable history and results. Show upcoming runs and specify behavior around DST, downtime and missed runs. Retry using existing execution records so completed side effects are not blindly repeated. |
+| System management | Show CPU, memory, disk, uptime, provider health, worker heartbeats and live application logs with server-side secret redaction. Attribute token usage and estimated API costs to known models and pricing. Indicate unknown usage or prices explicitly. Provide configuration import/export, consistent database backup and restoration, and narrowly authorized service-management operations. |
+
+For restoration, verify schema compatibility, encryption-key availability and attachment/workspace dependencies. Preview the change, require owner authorization and explicit confirmation, take a recovery copy, quiesce writers and verify integrity before switching back to service. Delegate service operations to a bounded supervisor interface. Do not expose a general shell through the panel.

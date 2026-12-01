@@ -1,0 +1,81 @@
+import asyncio
+
+import aiosqlite
+from fastapi import APIRouter, HTTPException, Request
+
+from app.api.team import Actor, Approval
+from app.tools.workspace import directory, publish
+
+routes = APIRouter(prefix="/v1/write-proposals", tags=["File approvals"])
+VISIBLE = """owner_id=? AND (project_id IS NULL OR EXISTS
+    (SELECT 1 FROM project_members WHERE user_id=owner_id AND project_id=write_proposals.project_id))"""
+
+
+class Decision(Approval):
+    approve: bool
+
+
+@routes.get("")
+async def pending(request: Request, actor: Actor):
+    async with request.app.state.db.execute(f"""
+        SELECT id,request_id,project_id,name,expires FROM write_proposals
+        WHERE {VISIBLE} AND status='pending' AND expires>CAST(strftime('%s','now') AS INTEGER) ORDER BY rowid DESC LIMIT 50
+    """, (actor.id,)) as cursor:
+        keys = [c[0] for c in cursor.description]
+        return [dict(zip(keys, row)) for row in await cursor.fetchall()]
+
+
+@routes.get("/{proposal_id}")
+async def review(proposal_id: str, request: Request, actor: Actor):
+    async with request.app.state.db.execute(f"""
+        SELECT id,name,content,original_content,project_id,status,expires FROM write_proposals WHERE id=? AND {VISIBLE}
+    """, (proposal_id,actor.id)) as cursor:
+        item = await cursor.fetchone()
+        if not item:
+            raise HTTPException(404, "Proposal not found")
+        return dict(zip([c[0] for c in cursor.description], item))
+
+
+@routes.post("/{proposal_id}/decision")
+async def decide(proposal_id: str, decision: Decision, request: Request, actor: Actor):
+    config = request.app.state.settings
+    async with aiosqlite.connect(config.database) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        async with db.execute(f"""
+            SELECT name,content,original_content,project_id,status,expires<=CAST(strftime('%s','now') AS INTEGER),
+                   (SELECT role FROM users WHERE id=owner_id)
+            FROM write_proposals WHERE id=? AND {VISIBLE}
+        """, (proposal_id, actor.id)) as cursor:
+            item = await cursor.fetchone()
+        if not item:
+            raise HTTPException(404, "Proposal not found")
+        name, content, original, pid, status, expired, role = item
+        target = "applied" if decision.approve else "declined"
+        if status == target:
+            return {"status": status}
+        if status != "pending" or expired:
+            raise HTTPException(409, "Proposal expired or already decided")
+        if decision.approve:
+            async with db.execute("""SELECT 1 FROM jobs j JOIN write_proposals p ON p.request_id=j.id
+                WHERE p.id=? AND (j.status NOT IN ('running','waiting_approval','queued') OR
+                j.deadline<=CAST(strftime('%s','now') AS INTEGER))""",(proposal_id,)) as cursor:
+                if await cursor.fetchone():
+                    raise HTTPException(409, "The background job is no longer active")
+            if role == "viewer" or "files.propose" not in config.tool_permissions:
+                raise HTTPException(403, "File creation denied")
+
+            def write():
+                with directory(config.database, actor.id, pid) as fd:
+                    publish(fd, proposal_id, name, content, original)
+            # Keep the transaction until the bounded filesystem operation has finished.
+            job = asyncio.create_task(asyncio.to_thread(write))
+            try:
+                await asyncio.shield(job)
+            except asyncio.CancelledError:
+                await job
+                raise
+            except (OSError, ValueError):
+                raise HTTPException(409, "File is unavailable, conflicts with the proposal, or changed since review") from None
+        await db.execute("UPDATE write_proposals SET status=? WHERE id=?", (target,proposal_id))
+        await db.commit()
+        return {"status": target}

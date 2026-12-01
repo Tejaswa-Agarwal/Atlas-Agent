@@ -1,0 +1,84 @@
+import logging
+from secrets import compare_digest
+from time import monotonic
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.tools.scoped import bind
+from app.core.web_identity import cookie_user
+from app.core.team import User, digest, principal
+from app.core.executor import ExecutionLimit, execute
+from app.providers.base import Message, ProviderError
+from app.providers.router import Unavailable
+
+routes = APIRouter()
+bearer = HTTPBearer(auto_error=False)
+logger = logging.getLogger("atlas.chat")
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    use_tools: bool = Field(default=False, strict=True)
+    messages: tuple[Message, ...] = Field(min_length=1, max_length=32)
+
+
+class ChatResponse(BaseModel):
+    request_id: str
+    provider: str
+    model: str
+    reply: str
+    write_proposals: list[str] = Field(default_factory=list)
+
+
+async def authenticate(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    expected = request.app.state.settings.token.get_secret_value().encode()
+    if credentials:
+        if expected and compare_digest(credentials.credentials.encode(), expected):
+            return User("owner", "owner")
+        return await principal(request.app.state.db, "token", digest(credentials.credentials))
+    return await cookie_user(request)
+
+
+@routes.post("/v1/chat")
+async def chat(payload: ChatRequest, request: Request, user: User = Depends(authenticate)) -> ChatResponse:
+    user.require("owner", "admin", "member")
+    return await generate(request.app.state, payload.messages, payload.use_tools, user=user)
+
+
+async def generate(state, messages, use_tools, *, user, pid=None) -> ChatResponse:
+    request_id = str(uuid4())
+    start = monotonic()
+    provider = None
+    proposals = []
+    error = None
+    try:
+        permissions = state.settings.tool_permissions if use_tools else frozenset()
+        tools = bind(state, user, pid, request_id, proposals) if permissions else {}
+        provider, reply = await execute(state.router, messages, request_id, permissions, tools)
+        outcome = "success"
+    except Unavailable:
+        outcome = "unavailable"
+    except ProviderError:
+        outcome = "rejected"
+    except ExecutionLimit:
+        outcome = "rejected"
+        error = HTTPException(422, "Agent execution limit reached", headers={"X-Request-ID": request_id})
+    except TimeoutError:
+        outcome = "unavailable"
+        error = HTTPException(504, "Interactive task timed out", headers={"X-Request-ID": request_id})
+    duration = round((monotonic() - start) * 1000)
+    await state.db.execute(
+        "INSERT INTO chat_requests(id, outcome, provider, model, duration_ms) VALUES (?, ?, ?, ?, ?)",
+        (request_id, outcome, provider.name if provider else None, provider.model if provider else None, duration),
+    )
+    logger.info("request=%s outcome=%s duration_ms=%d", request_id, outcome, duration)
+    if error:
+        raise error
+    if outcome == "unavailable":
+        raise HTTPException(503, "Providers unavailable", headers={"X-Request-ID": request_id})
+    if outcome == "rejected":
+        raise HTTPException(422, "Provider rejected chat input", headers={"X-Request-ID": request_id})
+    return ChatResponse(request_id=request_id, provider=provider.name, model=provider.model, reply=reply, write_proposals=proposals)
