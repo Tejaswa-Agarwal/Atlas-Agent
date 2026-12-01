@@ -82,3 +82,26 @@ def test_live_background_job(tmp_path):
                 break
             time.sleep(.3)
         assert record["status"]=="succeeded" and record["result"]["reply"].strip()
+
+
+@pytest.mark.skipif(os.getenv("ATLAS_LIVE_TESTS") != "1", reason="requires explicit live inference opt-in")
+@pytest.mark.parametrize("name", ["nvidia","openrouter"])
+def test_live_streamed_conversation(name, tmp_path):
+    import time
+    config = Settings.load()
+    providers = tuple(p for p in config.providers if p.name==name)
+    assert providers, f"Configure the free {name} route"
+    config = replace(config,database=tmp_path/"stream.sqlite3",providers=providers)
+    with TestClient(create_app(config),headers={"Authorization":"Bearer "+config.token.get_secret_value()}) as client:
+        response = client.post("/v1/runs",json={"prompt":"Reply with Ready."})
+        response.raise_for_status()
+        url = "/v1/runs/"+response.json()["id"]
+        deadline = time.monotonic()+180
+        while time.monotonic()<deadline:
+            result = client.get(url).json()
+            if result["status"]!="running":
+                break
+            time.sleep(.25)
+        assert result["status"]=="completed"
+        assert any(e["kind"]=="text" for e in result["events"])
+        assert client.get("/v1/session").json()[-1]["reply"]

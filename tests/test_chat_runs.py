@@ -1,0 +1,206 @@
+import asyncio
+import json
+import sqlite3
+import time
+
+import httpx
+
+from app.config import ProviderConfig
+from app.providers.compatible import CompatibleProvider
+from pydantic import SecretStr
+
+
+async def provider(name, transport):
+    client = httpx.AsyncClient(transport=httpx.MockTransport(transport))
+    return CompatibleProvider(ProviderConfig(name,"https://test.invalid","free",SecretStr("test")),client)
+
+
+def chunk(text, finish=None):
+    return ("data: "+json.dumps({"choices":[{"delta":{"content":text},"finish_reason":finish}]})+"\n\n").encode()
+
+
+def wait(client, url, predicate):
+    for _ in range(150):
+        state = client.get(url).json()
+        if predicate(state):
+            return state
+        time.sleep(.02)
+    raise AssertionError(state)
+
+
+def test_interrupted_stream_fallback_replay_and_files(team):
+    c, path = team
+    payloads = []
+    def transport(request):
+        body = json.loads(request.content)
+        assert body["stream"] is True
+        payloads.append(body)
+        return httpx.Response(200,content=chunk("partial") if len(payloads)==1 else chunk("final","stop")+b"data: [DONE]\n\n")
+    c.app.state.router.providers = [asyncio.run(provider(n,transport)) for n in ("first","second")]
+    cid = c.post("/v1/conversations",json={"name":"Notes"}).json()["id"]
+    member = c.post("/v1/users",json={"name":"Member","confirm":True}).json()
+    auth = {"Authorization":"Bearer "+member["token"]}
+    files = "/v1/conversations/"+cid+"/files"
+    fid = c.post(files,params={"name":"hello.txt"},content=b"attachment text").json()["id"]
+    assert c.get(files+"/"+fid).content == b"attachment text"
+    assert c.get(files+"/"+fid,headers=auth).status_code==404
+    assert c.post(files,headers=auth,params={"name":"bad.txt"},content=b"x").status_code==404
+    args = {"prompt":"inspect","conversation_id":cid,"file_id":fid}
+    url = "/v1/runs/"+c.post("/v1/runs",json=args).json()["id"]
+    state = wait(c,url,lambda x:x["status"]=="completed")
+    assert [e["kind"] for e in state["events"]]==["attempt","text","attempt_failed","attempt","text"]
+    cursor = state["events"][1]["id"]
+    assert c.get(url,params={"after":cursor}).json()["events"]==state["events"][2:]
+    assert c.get(url,headers=auth).status_code==404
+    assert c.post("/v1/runs",json=args,headers=auth).status_code==404
+    assert "attachment text" in payloads[-1]["messages"][-1]["content"]
+    history = c.get("/v1/session",params={"conversation_id":cid}).json()
+    assert [t["reply"] for t in history]==["final"]
+    assert c.get("/v1/conversations?q=inspect").json()[0]["id"]==cid
+    url = "/v1/runs/"+c.post("/v1/runs",json={**args,"prompt":"edit","source_turn":history[0]["id"]}).json()["id"]
+    wait(c,url,lambda x:x["status"]=="completed")
+    assert len(payloads[-1]["messages"])==1
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT count(*) FROM session_turns").fetchone()==(2,)
+
+
+def test_shared_run_cancel_revocation_and_restart(team):
+    c, path = team
+    class Slow(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield chunk("working")
+            await asyncio.sleep(60)
+    c.app.state.router.providers=[asyncio.run(provider("slow",lambda r:httpx.Response(200,stream=Slow())))]
+    pid = c.post("/v1/projects",json={"name":"Design","confirm":True}).json()["id"]
+    member = c.post("/v1/users",json={"name":"Member","confirm":True}).json()
+    auth = {"Authorization":"Bearer "+member["token"]}
+    access = f"/v1/projects/{pid}/members/{member['id']}"
+    c.put(access,json={"enabled":True,"confirm":True}).raise_for_status()
+    url = "/v1/runs/"+c.post("/v1/runs",json={"prompt":"slow","project_id":pid}).json()["id"]
+    wait(c,url,lambda x:len(x["events"])>=2)
+    assert c.get(url,headers=auth).json()["events"][-1]["value"]=="working"
+    assert c.delete(url,headers=auth).status_code==403
+    c.put(access,json={"enabled":False,"confirm":True}).raise_for_status()
+    assert c.get(url,headers=auth).status_code==404
+    assert c.delete(url).is_success
+    assert c.get(url).json()["status"]=="cancelled"
+    assert c.get("/v1/session",params={"project_id":pid}).json()==[]
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE chat_runs SET status='running'")
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    with TestClient(create_app(c.app.state.settings),headers=c.headers) as restarted:
+        recovered = restarted.get(url).json()
+        assert recovered["status"]=="interrupted"
+        assert recovered["events"][-1]["value"]=="working"
+
+
+def test_streamed_tools_approvals_and_route_policy(team):
+    c, _ = team
+    sent = []
+    def transport(request):
+        body = json.loads(request.content)
+        sent.append(body)
+        assert body["model"]=="sample/free:free"
+        if body["messages"][-1]["role"]=="tool":
+            return httpx.Response(200,content=chunk("proposed","stop"))
+        call = {"index":0,"id":"abc","function":{"name":"file_write","arguments":json.dumps({"name":"notes.txt","content":"review"})}}
+        frame = {"choices":[{"delta":{"tool_calls":[call]},"finish_reason":"tool_calls"}]}
+        return httpx.Response(200,content="data: "+json.dumps(frame)+"\n\ndata: [DONE]\n\n")
+    c.app.state.router.providers=[asyncio.run(provider("openrouter",transport))]
+    cid = c.post("/v1/conversations",json={"name":"Files"}).json()["id"]
+    path = f"/v1/conversations/{cid}/routes"
+    assert c.put(path,json={"provider":"openrouter","model":"paid"}).status_code==422
+    c.put(path,json={"provider":"openrouter","model":"sample/free:free"}).raise_for_status()
+    assert c.get(path).json()["preferred"]==["openrouter","sample/free:free"]
+    run = c.post("/v1/runs",json={"conversation_id":cid,"prompt":"draft","use_tools":True}).json()["id"]
+    url = "/v1/runs/"+run
+    state = wait(c,url,lambda x:x["status"]=="completed")
+    assert len(sent)==2 and sent[0]["tools"]
+    assert [e["kind"] for e in state["events"]]==["attempt","tool","approval","tool","attempt","text"]
+    proposal = c.get("/v1/write-proposals").json()[0]["id"]
+    c.post(f"/v1/write-proposals/{proposal}/decision",json={"approve":False,"confirm":True}).raise_for_status()
+    assert c.get(url).json()["events"][-1]["value"]=="declined"
+
+
+def test_project_image_attachment_limits_and_membership(team):
+    c,_ = team
+    payloads=[]
+    def transport(request):
+        payloads.append(json.loads(request.content))
+        return httpx.Response(200,content=chunk("ok","stop"))
+    c.app.state.router.providers=[asyncio.run(provider("image",transport))]
+    pid=c.post("/v1/projects",json={"name":"Images","confirm":True}).json()["id"]
+    cid=c.post("/v1/conversations",json={"name":"Figures","project_id":pid}).json()["id"]
+    path=f"/v1/conversations/{cid}/files"
+    params={"project_id":pid,"name":"figure.png"}
+    assert c.post(path,params=params,content=b"<svg/>").status_code==422
+    assert c.post(path,params=params,content=b"x"*(1024*1024+1)).status_code==413
+    import base64
+    png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6jS8AAAAASUVORK5CYII=")
+    fid=c.post(path,params=params,content=png).json()["id"]
+    user=c.post("/v1/users",json={"name":"Guest","confirm":True}).json()
+    auth={"Authorization":"Bearer "+user["token"]}
+    member=f"/v1/projects/{pid}/members/{user['id']}"
+    for enabled,expected in ((False,404),(True,200),(False,404)):
+        c.put(member,json={"enabled":enabled,"confirm":True}).raise_for_status()
+        assert c.get(path+"/"+fid,params=params,headers=auth).status_code==expected
+    rid=c.post("/v1/runs",json={"project_id":pid,"conversation_id":cid,"file_id":fid,"prompt":"describe"}).json()["id"]
+    wait(c,"/v1/runs/"+rid,lambda x:x["status"]=="completed")
+    assert payloads[0]["messages"][-1]["content"][1]["image_url"]["url"].startswith("data:image/png;base64,")
+
+
+def test_schema_eight_preserves_existing_installation(tmp_path):
+    from app.database.store import open_database, MIGRATIONS
+    path=tmp_path/"old.sqlite3"
+    with sqlite3.connect(path) as db:
+        for file in sorted(MIGRATIONS.glob("*.sql"))[:8]:
+            db.executescript(file.read_text())
+        db.execute("INSERT INTO users(id,name,role,token_hash) VALUES('reader','Reader','member','old digest')")
+        db.execute("INSERT INTO projects VALUES('p','Project',NULL,'owner')")
+        db.execute("INSERT INTO project_members VALUES('p','reader')")
+        db.execute("INSERT INTO conversations VALUES('c','reader','p','Legacy',0)")
+        db.execute("INSERT INTO session_turns(author,project_id,conversation_id,prompt,reply) VALUES('reader','p','c','old','reply')")
+        db.execute("INSERT INTO memories(owner_id,scope,project_id,kind,content) VALUES('reader','project','p','fact','note')")
+        db.execute("INSERT INTO managed_providers VALUES('nvidia','base','model',?,1)",(b'opaque ciphertext',))
+        db.execute("PRAGMA user_version=8")
+        tables=("users","projects","project_members","session_turns","memories","managed_providers")
+        before={t:db.execute("SELECT * FROM "+t).fetchall() for t in tables}
+    async def upgrade():
+        async with open_database(path):
+            pass
+    asyncio.run(upgrade())
+    with sqlite3.connect(path) as db:
+        assert before=={t:db.execute("SELECT * FROM "+t).fetchall() for t in tables}
+        assert db.execute("SELECT * FROM conversations").fetchone()==("c","reader","p","Legacy",0,None,None)
+        assert db.execute("PRAGMA foreign_key_check").fetchall()==[]
+
+
+def test_sse_reconnect_cursor_and_private_isolation(team):
+    c,_=team
+    c.app.state.router.providers=[asyncio.run(provider("fake",lambda r:httpx.Response(200,content=chunk("hello","stop"))))]
+    rid=c.post("/v1/runs",json={"prompt":"test"}).json()["id"]
+    url="/v1/runs/"+rid
+    page=wait(c,url,lambda x:x["status"]=="completed")
+    cursor=page["events"][0]["id"]
+    stream=c.get(url+"/stream",headers={"Last-Event-ID":str(cursor)})
+    assert stream.headers["content-type"].startswith("text/event-stream")
+    assert "event: terminal\ndata: \"completed\"" in stream.text
+    assert len([s for s in stream.text.splitlines() if s.startswith("id:")])==1
+    assert '"value": "hello"' in stream.text
+    user=c.post("/v1/users",json={"name":"Outsider","confirm":True}).json()
+    assert c.get(url+"/stream",headers={"Authorization":"Bearer "+user["token"]}).status_code==404
+
+
+def test_job_events_scoped_and_ordered(team):
+    c,_=team
+    import time
+    user=c.post("/v1/users",json={"name":"Other","confirm":True}).json()
+    auth={"Authorization":"Bearer "+user["token"]}
+    jid=c.post("/v1/jobs",json={"prompt":"queued","run_at":int(time.time())+3600}).json()["id"]
+    initial=c.get("/v1/job-events").json()
+    assert initial[-1]["job"]==jid
+    c.post(f"/v1/jobs/{jid}/cancel").raise_for_status()
+    later=c.get("/v1/job-events",params={"after":initial[-1]["id"]}).json()
+    assert later[-1]["description"].startswith("cancelled")
+    assert c.get("/v1/job-events",headers=auth).json()==[]

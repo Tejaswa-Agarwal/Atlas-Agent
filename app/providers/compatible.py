@@ -77,3 +77,59 @@ class CompatibleProvider:
             return turn
         except (KeyError, IndexError, TypeError, ValueError):
             raise ProviderError("protocol") from None
+
+    async def stream(self, messages, tools=()):
+        """Yield text deltas only after reading them from the provider's SSE response."""
+        import json
+
+        payload = {"model": self.model, "messages": messages, "stream": True,
+                   "max_tokens": self.config.max_tokens}
+        if tools:
+            payload["tools"] = tools
+        fragments = {}
+        try:
+            async with self.client.stream("POST", self.config.base_url + "/chat/completions",
+                    headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
+                    json=payload) as response:
+                if not response.is_success:
+                    raise failure(response.status_code, retry_delay(response.headers.get("retry-after", "")))
+                finished = False
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    chunk = json.loads(data)
+                    if chunk.get("error"):
+                        raise ProviderError("server")
+                    if not chunk.get("choices"):
+                        continue
+                    choice = chunk["choices"][0]
+                    for part in choice["delta"].get("tool_calls", []):
+                        idx = part["index"]
+                        if type(idx) is not int or not 0 <= idx < 10:
+                            raise ProviderError("protocol")
+                        call = fragments.setdefault(idx, {"id":"","type":"function","function":{"name":"","arguments":""}})
+                        call["id"] += part.get("id") or ""
+                        for key in ("name","arguments"):
+                            call["function"][key] += (part.get("function") or {}).get(key) or ""
+                        if len(call["function"]["arguments"]) > 8192 or len(call["id"]) > 128 or len(call["function"]["name"]) > 64:
+                            raise ProviderError("protocol")
+                    delta = choice["delta"].get("content")
+                    if delta:
+                        if not isinstance(delta, str):
+                            raise ProviderError("protocol")
+                        yield delta
+                    finished |= choice.get("finish_reason") in ("stop", "length", "tool_calls")
+                if not finished:
+                    raise ProviderError("interrupted")
+                if fragments:
+                    turn = AssistantTurn(tool_calls=[fragments[i] for i in sorted(fragments)])
+                    if not tools or len({c.id for c in turn.tool_calls}) != len(turn.tool_calls):
+                        raise ProviderError("protocol")
+                    yield turn
+        except httpx.RequestError:
+            raise ProviderError("network") from None
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise ProviderError("protocol") from None

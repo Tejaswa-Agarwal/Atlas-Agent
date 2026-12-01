@@ -119,38 +119,42 @@ class Team:
             raise HTTPException(404, "Conversation not found")
         return {"id": cid, "name": found[0], "creator": found[1], "archived": bool(found[2])}
 
-    async def history(self, uid, pid, limit=15, cid=None, before=None):
+    async def history(self, uid, pid, limit=15, cid=None, before=None, include_ids=False):
         if cid is not None:
             await self.conversation(uid, pid, cid)
         await self.access(uid, pid)
         async with self.db.execute("""
-            SELECT id,author,prompt,reply FROM session_turns
+            SELECT id,author,prompt,reply,
+                (SELECT id FROM chat_runs WHERE result_turn=session_turns.id),
+                (SELECT file_id FROM chat_runs WHERE result_turn=session_turns.id) FROM session_turns
             WHERE conversation_id IS ? AND (? IS NULL OR id < ?) AND ((project_id IS NULL AND ? IS NULL AND author=?)
                OR (project_id=? AND EXISTS (SELECT 1 FROM project_members WHERE user_id=? AND project_id=?)))
             ORDER BY id DESC LIMIT ?
         """, (cid,before,before,pid,uid,pid,uid,pid,limit)) as cursor:
             turns = []
-            for turn_id, author, prompt, reply in reversed(await cursor.fetchall()):
+            for turn_id, author, prompt, reply, run_id, file_id in reversed(await cursor.fetchall()):
                 turn = {"author": author, "prompt": prompt, "reply": reply}
-                if cid:
+                if cid or include_ids:
                     turn["id"] = turn_id
+                if include_ids and run_id:
+                    turn.update(run_id=run_id,file_id=file_id)
                 turns.append(turn)
             return turns
 
-    async def converse(self, user, pid, prompt, use_tools, generate, cid=None):
+    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None):
         lock = self.locks[hash(cid or pid or user.id) % len(self.locks)]
         try:
             async with asyncio.timeout(TASK_TIMEOUT), lock:
-                return await self._turn(user.id, pid, prompt, use_tools, generate, cid)
+                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id)
         except TimeoutError:
             raise HTTPException(504, "Session request timed out") from None
 
-    async def _turn(self, uid, pid, prompt, use_tools, generate, cid):
+    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id):
         current = await self.access(uid, pid)
         current.require("owner", "admin", "member")
         if cid and (await self.conversation(uid, pid, cid))["archived"]:
             raise HTTPException(409, "Conversation is archived")
-        history = await self.history(uid, pid, cid=cid)
+        history = await self.history(uid, pid, cid=cid, before=before)
         capture = memory.extract(prompt)
         scope = "personal" if pid is None else "project"
         notes = await memory.retrieve(self.db, uid, pid, [scope, "team"], prompt, 4)
@@ -165,13 +169,16 @@ class Team:
                              Message(role="assistant", content=turn["reply"][:16000])])
         messages.append(Message(role="user", content=prompt))
         answer = await generate(tuple(messages), use_tools)
-        if capture:
+        if capture or run_id:
             # Commit the transcript and extracted memory together or roll both back.
             async with aiosqlite.connect(self.path) as db:
                 await db.execute("PRAGMA foreign_keys=ON")
                 await db.execute("BEGIN IMMEDIATE")
-                await self._save_turn(db, uid, pid, prompt, answer.reply, cid)
-                await memory.save(db, uid, scope, pid, *capture)
+                turn_id = await self._save_turn(db, uid, pid, prompt, answer.reply, cid)
+                if capture:
+                    await memory.save(db, uid, scope, pid, *capture)
+                if run_id:
+                    await db.execute("UPDATE chat_runs SET status='completed', result_turn=? WHERE id=?", (turn_id,run_id))
                 await db.commit()
         else:
             await self._save_turn(self.db, uid, pid, prompt, answer.reply, cid)
@@ -188,3 +195,4 @@ class Team:
         """, (pid,prompt,reply,cid,uid,pid,pid,cid,cid,pid,uid))
         if cursor.rowcount != 1:
             raise HTTPException(403, "Session access changed")
+        return cursor.lastrowid

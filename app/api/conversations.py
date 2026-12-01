@@ -2,6 +2,9 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from app.api.provider_setup import eligible
+from app.config import DEFAULTS
+from pydantic import Field
 from app.api.team import Actor, Approval, Input, Name
 
 routes = APIRouter(prefix="/v1/conversations", tags=["Conversations"])
@@ -25,11 +28,11 @@ async def conversations(request: Request, actor: Actor, project_id: str | None =
     await team.access(actor.id, project_id)
     async with team.db.execute("""
         SELECT id,name FROM conversations WHERE project_id IS ? AND archived=?
-        AND instr(lower(name), lower(?)) > 0
+        AND (instr(lower(name), lower(?)) > 0 OR EXISTS (SELECT 1 FROM session_turns t WHERE t.conversation_id=conversations.id AND (instr(lower(t.prompt),lower(?))>0 OR instr(lower(t.reply),lower(?))>0)))
         AND ((project_id IS NULL AND creator=?) OR EXISTS
              (SELECT 1 FROM project_members WHERE project_id=conversations.project_id AND user_id=?))
         ORDER BY name COLLATE NOCASE,id LIMIT 50 OFFSET ?
-    """, (project_id, archived, q, actor.id, actor.id, offset)) as cur:
+    """, (project_id, archived, q, q, q, actor.id, actor.id, offset)) as cur:
         return [{"id": cid, "name": name} for cid, name in await cur.fetchall()]
 
 
@@ -69,6 +72,13 @@ async def modify(team, actor, cid, settings):
         where = """ WHERE id=? AND creator=? AND (project_id IS NULL OR EXISTS
             (SELECT 1 FROM project_members WHERE project_id=conversations.project_id AND user_id=?))"""
         args = (cid, actor.id, actor.id)
+        if not settings or settings.archived:
+            async with db.execute("SELECT 1 FROM conversations" + where, args) as cur:
+                if not await cur.fetchone():
+                    raise HTTPException(404, "Manageable conversation not found")
+            async with db.execute("SELECT 1 FROM chat_runs WHERE conversation_id=? AND status='running'", (cid,)) as cur:
+                if await cur.fetchone():
+                    raise HTTPException(409, "Stop the active generation first")
         if settings:
             cur = await db.execute("UPDATE conversations SET name=?, archived=?" + where,
                                    (settings.name, settings.archived, *args))
@@ -77,3 +87,94 @@ async def modify(team, actor, cid, settings):
         if not cur.rowcount:
             raise HTTPException(404, "Manageable conversation not found")
     return {"updated": True}
+
+
+class RoutePreference(Input):
+    provider: str = ""
+    model: str = Field("", max_length=160)
+
+
+@routes.get("/{cid}/routes")
+async def choices(cid: str, request: Request, actor: Actor, project_id: str | None = None):
+    state = request.app.state
+    await state.team.conversation(actor.id, project_id, cid)
+    async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
+        preferred = await cur.fetchone()
+    return {"preferred": preferred, "choices": [[p.name,p.model] for p in state.router.providers]}
+
+
+@routes.put("/{cid}/routes")
+async def preference(cid: str, data: RoutePreference, request: Request, actor: Actor, project_id: str | None = None):
+    state = request.app.state
+    available = await choices(cid, request, actor, project_id)
+    enabled = {name for name,_ in available["choices"]}
+    custom = data.provider in enabled and data.provider in DEFAULTS and eligible(data.provider,data.model)
+    if (data.provider or data.model) and not custom and [data.provider,data.model] not in available["choices"]:
+        raise HTTPException(422, "Select an enabled route")
+    async with state.team.change(actor,"conversation_route",cid,("owner","admin","member")) as db:
+        cur = await db.execute("""UPDATE conversations SET preferred_provider=?,preferred_model=?
+            WHERE id=? AND creator=? AND archived=0 AND (project_id IS NULL OR EXISTS
+            (SELECT 1 FROM project_members WHERE project_id=conversations.project_id AND user_id=?))""",
+            (data.provider or None,data.model or None,cid,actor.id,actor.id))
+        if not cur.rowcount:
+            raise HTTPException(403, "Conversation is read-only")
+    return {"updated": True}
+
+
+@routes.post("/{cid}/files", status_code=201)
+async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min_length=1,max_length=100),
+                 project_id: str | None = None):
+    import re
+    team = request.app.state.team
+    await team.conversation(actor.id, project_id, cid)
+    actor.require("member","admin","owner")
+    if not re.fullmatch(r"[\w .-]+\.(txt|md|png|jpg|jpeg)", name, re.I):
+        raise HTTPException(422, "Choose a text, Markdown, PNG or JPEG file")
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > 1024 * 1024:
+            raise HTTPException(413, "Maximum attachment size is 1 MiB")
+        content.extend(chunk)
+    suffix = name.lower().rsplit(".",1)[1]
+    if suffix in ("txt","md"):
+        try:
+            content.decode("utf-8")
+        except UnicodeError:
+            raise HTTPException(422, "Expected UTF-8 text")
+    elif not content.startswith(b"\x89PNG\r\n\x1a\n" if suffix=="png" else b"\xff\xd8\xff"):
+        raise HTTPException(422, "Unexpected image format")
+    fid = uuid4().hex
+    async with team.change(actor,"attach_file",cid,("owner","admin","member")) as db:
+        cur = await db.execute("""INSERT INTO chat_files(id,conversation_id,author,name,content)
+            SELECT ?,id,?,?,? FROM conversations WHERE id=? AND archived=0 AND
+            ((project_id IS NULL AND creator=?) OR EXISTS
+            (SELECT 1 FROM project_members WHERE project_id=conversations.project_id AND user_id=?))
+            AND (SELECT count(*) FROM chat_files WHERE conversation_id=?)<16""",
+            (fid,actor.id,name,bytes(content),cid,actor.id,actor.id,cid))
+        if not cur.rowcount:
+            raise HTTPException(409, "Conversation unavailable or attachment limit reached")
+    return {"id":fid,"name":name}
+
+
+@routes.get("/{cid}/files")
+async def files(cid: str, request: Request, actor: Actor, project_id: str | None = None):
+    team = request.app.state.team
+    await team.conversation(actor.id, project_id, cid)
+    async with team.db.execute("SELECT id,name FROM chat_files WHERE conversation_id=? ORDER BY rowid",(cid,)) as cur:
+        return [dict(id=i,name=n) for i,n in await cur.fetchall()]
+
+
+@routes.get("/{cid}/files/{fid}")
+async def download(cid: str, fid: str, request: Request, actor: Actor, project_id: str | None = None):
+    from urllib.parse import quote
+    from fastapi.responses import Response
+    team = request.app.state.team
+    await team.conversation(actor.id, project_id, cid)
+    async with team.db.execute("SELECT name,content FROM chat_files WHERE conversation_id=? AND id=?",(cid,fid)) as cur:
+        row = await cur.fetchone()
+    if not row:
+        raise HTTPException(404, "Attachment not found")
+    await team.conversation(actor.id, project_id, cid)
+    return Response(row[1], media_type="application/octet-stream", headers={
+        "Content-Disposition":"attachment; filename*=UTF-8''"+quote(row[0]),
+        "X-Content-Type-Options":"nosniff","Cache-Control":"no-store"})

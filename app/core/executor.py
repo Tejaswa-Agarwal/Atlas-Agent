@@ -18,7 +18,7 @@ class ExecutionLimit(Exception):
 
 async def execute(router: Router, messages: tuple[Message, ...], request_id: str,
                   permissions: frozenset[str], tools: dict[str, Tool], *, max_turns=None, max_calls=None,
-                  timeout=None, progress=None, saved_history=None, checkpoint=None):
+                  timeout=None, progress=None, saved_history=None, checkpoint=None, tool_event=None):
     history = saved_history or [message.model_dump() for message in messages]
     dispatcher = Dispatcher(tools, permissions)
     definitions = [tool.definition() for tool in dispatcher.allowed.values()]
@@ -32,7 +32,11 @@ async def execute(router: Router, messages: tuple[Message, ...], request_id: str
         for turn_number in range(1, turn_limit + 2):
             # Checkpoint complete batches. The durable dispatcher reconciles any partial batch.
             for call in pending:
+                if tool_event:
+                    await tool_event(call.function.name, "started")
                 status, result = await dispatcher.dispatch(call)
+                if tool_event:
+                    await tool_event(call.function.name, status)
                 logger.info("request=%s tool=%s outcome=%s", request_id, call.function.name, status)
                 history.append({"role": "tool", "tool_call_id": call.id,
                                 "content": json.dumps({"outcome": status, "result": result})})

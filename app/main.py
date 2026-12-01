@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from app.workers.queue import Queue
 from app.api.jobs import routes as job_routes, internal as worker_routes
 from app.core.web_identity import initialize
-from app.api import admin, browser, conversations, provider_setup
+from app.api import admin, browser, conversations, provider_setup, runs
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api.writes import routes as write_routes
@@ -39,6 +39,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             await admin.load_preferences(app.state)
             app.state.team = Team(db, config.database)
             async with AsyncExitStack() as stack:
+                await stack.enter_async_context(runs.running(app.state))
                 if config.discord_token:
                     from app.interfaces.discord_bot import connected
                     await stack.enter_async_context(connected(app.state, config.discord_token))
@@ -46,7 +47,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 await stack.enter_async_context(app.state.jobs.running())
                 yield
 
-    app = FastAPI(title="Project Atlas", version="0.8.1", lifespan=lifespan)
+    app = FastAPI(title="Project Atlas", version="0.9.0", lifespan=lifespan)
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request, exc):
         # FastAPI validation errors may otherwise echo submitted tokens or passwords.
@@ -54,6 +55,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
 
     app.include_router(browser.routes)
     app.include_router(conversations.routes)
+    app.include_router(runs.routes)
     app.include_router(provider_setup.routes)
     app.include_router(admin.assets)
     app.include_router(admin.routes)

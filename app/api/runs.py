@@ -1,0 +1,250 @@
+import asyncio
+import base64
+from dataclasses import replace
+from types import SimpleNamespace
+from app.config import DEFAULTS
+from app.api.provider_setup import eligible
+from app.providers.compatible import CompatibleProvider
+from pydantic import Field
+from contextlib import asynccontextmanager
+from time import monotonic
+from uuid import uuid4
+
+from fastapi import APIRouter, HTTPException, Query, Request
+
+from app.api.chat import ChatResponse
+from app.api.team import Actor, Prompt
+from app.providers.base import AssistantTurn, ProviderError
+from app.core.executor import execute, ExecutionLimit
+from app.tools.scoped import bind
+
+routes = APIRouter(prefix="/v1/runs", tags=["Conversation runs"])
+
+
+@asynccontextmanager
+async def running(state):
+    state.run_tasks = {}
+    await state.db.execute("UPDATE chat_runs SET status='interrupted' WHERE status='running'")
+    try:
+        yield
+    finally:
+        tasks = list(state.run_tasks.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def access(state, actor, pid, cid):
+    await state.team.access(actor.id, pid)
+    if cid:
+        return await state.team.conversation(actor.id, pid, cid)
+
+
+async def record(state, actor, rid):
+    async with state.db.execute("SELECT author,project_id,conversation_id,status FROM chat_runs WHERE id=?", (rid,)) as cur:
+        row = await cur.fetchone()
+    if not row or (row[1] is None and row[0] != actor.id):
+        raise HTTPException(404, "Run not found")
+    await access(state, actor, row[1], row[2])
+    return row
+
+
+@routes.get("")
+async def recent(request: Request, actor: Actor, project_id: str | None = None, conversation_id: str | None = None):
+    state = request.app.state
+    await access(state, actor, project_id, conversation_id)
+    async with state.db.execute("""SELECT id,status,prompt FROM chat_runs WHERE project_id IS ? AND conversation_id IS ?
+        AND (project_id IS NOT NULL OR author=?) ORDER BY rowid DESC LIMIT 1""",
+        (project_id, conversation_id, actor.id)) as cur:
+        return [dict(id=i,status=s,prompt=p if s=="running" else None) for i,s,p in await cur.fetchall()]
+
+
+@routes.get("/{rid}")
+async def events(rid: str, request: Request, actor: Actor, after: int = Query(0, ge=0, le=2**63-1)):
+    state = request.app.state
+    author, _, _, status = await record(state, actor, rid)
+    async with state.db.execute("SELECT id,kind,value FROM chat_events WHERE run_id=? AND id>? ORDER BY id LIMIT 128",
+                                (rid, after)) as cur:
+        rows = await cur.fetchall()
+    await record(state, actor, rid)
+    return {"status": status, "can_stop": author == actor.id,
+            "events": [dict(id=i,kind=k,value=v) for i,k,v in rows]}
+
+
+@routes.delete("/{rid}")
+async def stop(rid: str, request: Request, actor: Actor):
+    state = request.app.state
+    author, _, _, _ = await record(state, actor, rid)
+    if actor.id != author:
+        raise HTTPException(403, "Only the sender can stop this run")
+    task = state.run_tasks.get(rid)
+    if task:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await state.db.execute("UPDATE chat_runs SET status='cancelled' WHERE id=? AND status='running'", (rid,))
+    return {"id": rid}
+
+
+class RunPrompt(Prompt):
+    source_turn: int | None = Field(None, ge=1)
+    file_id: str | None = Field(None, max_length=64)
+
+
+@routes.post("", status_code=202)
+async def start(data: RunPrompt, request: Request, actor: Actor):
+    state = request.app.state
+    actor.require("owner","admin","member")
+    detail = await access(state, actor, data.project_id, data.conversation_id)
+    if detail and detail["archived"]:
+        raise HTTPException(409, "Conversation is archived")
+    if data.source_turn:
+        async with state.db.execute("""SELECT 1 FROM session_turns WHERE id=? AND author=?
+                AND project_id IS ? AND conversation_id IS ?""",
+                (data.source_turn,actor.id,data.project_id,data.conversation_id)) as cur:
+            if not await cur.fetchone():
+                raise HTTPException(404, "Source turn not found")
+    if data.file_id:
+        async with state.db.execute("SELECT 1 FROM chat_files WHERE id=? AND conversation_id=?",
+                                    (data.file_id,data.conversation_id)) as cur:
+            if not await cur.fetchone():
+                raise HTTPException(404, "Attachment not found")
+    rid = uuid4().hex
+    inserted = await state.db.execute("""INSERT INTO chat_runs(id,author,project_id,conversation_id,prompt,source_turn,file_id)
+        SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM chat_runs WHERE status='running') < 16
+        AND NOT EXISTS (SELECT 1 FROM chat_runs WHERE status='running' AND project_id IS ?
+        AND conversation_id IS ? AND (project_id IS NOT NULL OR author=?))""",
+        (rid,actor.id,data.project_id,data.conversation_id,data.prompt,data.source_turn,data.file_id,data.project_id,data.conversation_id,actor.id))
+    if not inserted.rowcount:
+        raise HTTPException(409, "A generation is already active or the controller is busy")
+    task = asyncio.create_task(produce(state, rid, actor, data))
+    state.run_tasks[rid] = task
+    task.add_done_callback(lambda _: state.run_tasks.pop(rid, None))
+    return {"id": rid}
+
+
+async def produce(state, rid, actor, data):
+    async def event(kind, value):
+        await state.db.execute("INSERT INTO chat_events(run_id,kind,value) VALUES(?,?,?)", (rid,kind,value))
+
+    async def route(history, request_id, definitions):
+        providers = state.router.providers
+        if data.conversation_id:
+            async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?",
+                                        (data.conversation_id,)) as cur:
+                pref = await cur.fetchone()
+            if pref and pref[0]:
+                providers = [p for p in providers if p.name==pref[0]]
+                if providers and providers[0].model!=pref[1]:
+                    base = providers[0]
+                    providers = ([CompatibleProvider(replace(base.config,model=pref[1]),base.client)]
+                                 if base.name in DEFAULTS and eligible(base.name,pref[1]) else [])
+        if data.file_id:
+            async with state.db.execute("SELECT name,content FROM chat_files WHERE id=? AND conversation_id=?",
+                                        (data.file_id,data.conversation_id)) as cur:
+                attachment = await cur.fetchone()
+                if attachment is None:
+                    raise HTTPException(404, "Attachment not found")
+                name, content = attachment
+            history = [dict(item) for item in history]
+            last = next(item for item in reversed(history) if item["role"]=="user")
+            suffix = name.lower().rsplit(".",1)[1]
+            if suffix in ("md","txt"):
+                last["content"] += "\n\nAttached file " + name + ":\n" + content.decode()
+            else:
+                mime = "image/png" if suffix=="png" else "image/jpeg"
+                url = "data:"+mime+";base64,"+base64.b64encode(content).decode("ascii")
+                last["content"] = [{"type":"text","text":last["content"]},{"type":"image_url","image_url":{"url":url}}]
+        for provider in providers:
+            if state.router.cooldowns.get(provider.name,0) > monotonic():
+                continue
+            (await state.team.access(actor.id, data.project_id)).require("owner", "admin", "member")
+            await event("attempt", provider.name + " / " + provider.model)
+            parts = []
+            size = 0
+            try:
+                async for delta in provider.stream(history, definitions):
+                    if isinstance(delta, AssistantTurn):
+                        return provider, delta
+                    size += len(delta)
+                    if size > 64000:
+                        raise ProviderError("protocol")
+                    parts.append(delta)
+                    await event("text", delta)
+                reply = "".join(parts)
+                if not reply.strip():
+                    raise ProviderError("protocol")
+                return provider, AssistantTurn(content=reply)
+            except ProviderError as exc:
+                await event("attempt_failed", exc.kind)
+                if exc.kind == "rejected":
+                    raise
+                state.router.cooldowns[provider.name] = monotonic() + max(30, exc.retry_after)
+        raise ProviderError("unavailable")
+
+    async def generate(messages, _):
+        proposals = []
+        grants = state.settings.tool_permissions if data.use_tools else frozenset()
+        tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
+        async def tool_event(name, outcome):
+            await event("tool", name + " · " + outcome)
+        provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event)
+        return ChatResponse(request_id=rid,provider=provider.name,model=provider.model,reply=reply,write_proposals=proposals)
+
+    status = "failed"
+    started = monotonic()
+    answer = None
+    try:
+        answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid)
+        status = "completed"
+    except asyncio.CancelledError:
+        status = "cancelled"
+    except (ProviderError, HTTPException, ExecutionLimit):
+        pass
+    finally:
+        await state.db.execute("UPDATE chat_runs SET status=? WHERE id=? AND status='running'", (status,rid))
+        await state.db.execute("INSERT INTO chat_requests(id,outcome,provider,model,duration_ms) VALUES(?,?,?,?,?)",
+            (rid,"success" if answer else "unavailable",answer.provider if answer else None,
+             answer.model if answer else None,round((monotonic()-started)*1000)))
+
+
+@routes.get("/{rid}/stream")
+async def subscribe(rid: str, request: Request, actor: Actor, after: int = Query(0, ge=0, le=2**63-1)):
+    """A browser reconnects with Last-Event-ID. Each page revalidates the session and scope."""
+    import json
+    from fastapi.responses import StreamingResponse
+    from app.api.chat import authenticate, bearer
+
+    try:
+        cursor = max(after, int(request.headers.get("last-event-id","0")))
+        if cursor >= 2**63:
+            raise ValueError
+    except ValueError:
+        raise HTTPException(422,"Invalid event cursor")
+    await record(request.app.state,actor,rid)
+    credentials = await bearer(request)
+
+    async def frames():
+        nonlocal cursor
+        heartbeat = monotonic()
+        while True:
+            try:
+                current = await authenticate(request,credentials)
+                page = await events(rid,request,current,cursor)
+            except HTTPException:
+                yield 'event: revoked\ndata: {}\n\n'
+                return
+            for item in page["events"]:
+                cursor = item["id"]
+                yield f"id: {cursor}\nevent: update\ndata: {json.dumps(item)}\n\n"
+            if len(page["events"]) == 128:
+                continue
+            if page["status"] != "running":
+                yield "event: terminal\ndata: "+json.dumps(page["status"])+"\n\n"
+                return
+            if monotonic()-heartbeat >= 10:
+                yield ": keep-alive\n\n"
+                heartbeat = monotonic()
+            await asyncio.sleep(.15)
+
+    return StreamingResponse(frames(),media_type="text/event-stream",
+                             headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})

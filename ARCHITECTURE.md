@@ -6,14 +6,20 @@ An administrator installs Atlas, opens its web address, claims the installation,
 
 This is the target architecture. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for current capabilities and [ROADMAP.md](ROADMAP.md) for delivery order.
 
-## Implementation as of v0.8.1
+## Implementation as of v0.9.0
 
 - Python 3.12+, FastAPI, Uvicorn, Pydantic and a shared asynchronous HTTPX connection pool serve API and same-origin HTML/CSS/JavaScript. The existing console is served directly from `app/dashboard/`. React, TypeScript, Vite and Tailwind remain the preferred stack for the expanded static client.
 - `app/database/store.py` applies numbered SQL migrations transactionally using aiosqlite and SQLite WAL. Schema 8 adds `conversations` and a nullable foreign key on `session_turns`. Null links preserve default histories used by existing API and Discord clients. Named threads use the same scoped context service, with 15 recent turns per inference and a cursor for older history in the browser.
 - `app/core/web_identity.py` and `app/api/browser.py` protect the owner claim, issue revocable browser sessions and handle expiring invites. Provider settings use Fernet encryption, with a separate owner-readable installation key. HTTPS is required for non-loopback browser mutations.
 - `app/core/team.py` resolves membership and guards turn insertion after inference. Named project conversations are readable by project members and writable by members with write roles. The creator with write access controls the lifecycle. Transcript deletion cascades through chat turns and leaves independent memory and execution records in their own lifecycles.
 - `app/providers/compatible.py` and `app/providers/router.py` handle compatible requests, retries, cooldowns and free-route fallback. `app/core/executor.py` bounds tool execution and reuses prior outcomes in a run. SQLite FTS5 backs scoped memory. APScheduler triggers durable SQLite jobs, with an optional authenticated worker protocol.
-- The controller runs as one process under systemd or Uvicorn. Discord is optional. Telegram and the target streaming/event infrastructure are pending.
+- The controller runs as one process under systemd or Uvicorn. Discord is optional. Telegram remains pending.
+
+Schema 9 adds run and event records, optional per-thread routing preferences and bounded attachment blobs. SQLite stores each streamed delta with an ordered event ID. A transactional write links a completed run to its transcript turn and persists any extracted memory. Restart marks unfinished runs interrupted. Edit and regenerate reference a source turn and use the transcript before that turn as context. Each result is appended as a separate turn.
+
+The controller reads upstream SSE through HTTPX and uses the existing tool dispatcher for streamed tool calls. A provider attempt boundary clears partial browser output before fallback. The browser subscribes through the same-origin run SSE endpoint and reconnects with an event cursor. Subscription reads recheck session and conversation access. Job event activity uses an authenticated polling cursor, and approval decisions use the existing reviewed-write paths. One controller owns the active run tasks. Stop cancels the sender's task and closes its provider request.
+
+Attachments use same-origin authorized downloads with an attachment disposition. Text files are forwarded as text and images as provider image parts when explicitly selected for a send. Rendering uses text nodes and a small Markdown subset with keyword highlighting.
 
 ## Deployment and ownership of state
 
@@ -39,7 +45,7 @@ Persist operational settings securely. Validate changes against a versioned sche
 
 Give each conversation an ID, title, owner or project, archive state and provider/model preference. Support creation, rename, scoped search, archive and confirmed deletion. Migrate existing session history without mixing private users or projects. Store individual messages and generation attempts so editing and resending a message, or regenerating a response, has a defined history. Preserve prior approvals and tool execution records when retrying. Stop generation on the server and persist the resulting run state.
 
-Stream actual provider output, tool execution status, approval requests, job progress and terminal outcomes using SSE or WebSockets. A proposed SSE contract uses run IDs, ordered event IDs and an authenticated reconnect cursor. Deduplicate replayed events and surface interruption explicitly. Once text has been delivered, a fallback attempt must identify a new attempt so output from two models cannot silently merge. Bound event retention and honor cancellation and revoked membership.
+Stream actual provider output, tool execution status, approval requests and terminal outcomes via the run SSE contract. It uses run IDs, ordered event IDs and an authenticated reconnect cursor. Job activity uses a separate cursor endpoint. Deduplicate replayed events and surface interruption explicitly. Once text has been delivered, a fallback attempt must identify a new attempt so output from two models cannot silently merge. Bound event retention and honor cancellation and revoked membership.
 
 Support file and image attachments, capability-aware routing to compatible models, sanitized Markdown, syntax highlighting and copy buttons. Validate size and content type, restrict active content and enforce conversation access on every read. Keep scoped conversation history distinct from selectively retained memory.
 

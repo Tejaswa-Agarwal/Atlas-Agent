@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let csrf = "", actor = null, page = "Overview", generation = 0, offset = 0, teamTab = "Members", logTab = "Requests";
+let runStream = null;
 let chartObserver = null, fieldId = 0;
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -40,8 +41,9 @@ async function api(path, method = "GET", body) {
   return res.json();
 }
 function clearSession() {
+  runStream?.close();runStream=null;
   generation++; csrf="";actor=null;$("token").value="";$("password").value="";
-  $("content").replaceChildren();$("modal").close();$("dialog-body").replaceChildren();
+  $("content").replaceChildren();$("conversation-nav").replaceChildren();$("modal").close();$("dialog-body").replaceChildren();
   $("access-mode").value="login";$("proof").value="";$("shell").hidden=true;$("login").hidden=false;chartObserver?.disconnect();accessMode();
 }
 $("logout").onclick=async()=>{
@@ -269,10 +271,12 @@ async function logs(){
   return actor.role==="owner"?[group("actions",...["Requests","Audit"].map(t=>switchTab(t,v=>logTab=v))),p]:[p];
 }
 async function load(){
+  runStream?.close();runStream=null;
   const seq=++generation;
   $("section-name").textContent=page==="Chat"?"Workspace":"Administration";
   $("refresh").disabled=true;$("error").hidden=true;$("title").textContent=page==="Team"?"Team & projects":page;
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.page===page?"page":"false"));
+  $("conversation-nav").replaceChildren();
   chartObserver?.disconnect();
   try{
     const nodes=await ({Chat:chat,Overview:overview,Team:team,Providers:providers,Jobs:jobs,Logs:logs}[page])();
@@ -352,7 +356,7 @@ function editConversation(pid, current){
 function browseConversations(pid){
   const query=input("search"), status=select([["active","Active"],["archived","Archived"]],"active");
   const results=el("div",undefined,"stack"), search=el("form",undefined,"stack"), submit=el("button","Search");submit.type="submit";
-  search.append(field("Search names",query),field("Status",status),submit);
+  search.append(field("Search names and messages",query),field("Status",status),submit);
   let latest=0;
   async function show(start){
     const seq=++latest,params=new URLSearchParams({q:query.value,archived:String(status.value==="archived"),offset:start});
@@ -368,7 +372,79 @@ function browseConversations(pid){
   search.onsubmit=e=>{e.preventDefault();show(0);};status.onchange=()=>show(0);
   dialog("Conversations",button("Open default chat",()=>{$("modal").close();selectChat(pid);}),search,results);show(0);
 }
+function markdown(text) {
+  const body=el("div",undefined,"markdown");
+  function inline(node,value) {
+    for(const part of value.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g)){
+      if(part.startsWith("**")&&part.endsWith("**"))node.append(el("b",part.slice(2,-2)));
+      else if(part.startsWith("`")&&part.endsWith("`"))node.append(el("code",part.slice(1,-1)));
+      else node.append(document.createTextNode(part));
+    }
+  }
+  const blocks=text.split(/^\s*```[^\n]*$/gm);
+  blocks.forEach((block,index)=>{
+    if(index%2){
+      const pre=el("pre"), code=el("code");
+      for(const token of block.trimEnd().split(/(\b(?:def|class|return|const|function|let|if|else|for|await|async|import|from|true|false|null|None)\b)/g))
+        code.append(el("span",token));
+      pre.append(code);body.append(pre,button("Copy code",async e=>{
+        try{await navigator.clipboard.writeText(code.textContent);e.target.textContent="Copied";}
+        catch{e.target.textContent="Copy unavailable";}
+      }));return;
+    }
+    for(const line of block.trim().split("\n")){
+      const heading=line.match(/^(#{1,3})\s+(.*)$/);
+      const n=el(heading?"h"+(heading[1].length+2):"p");
+      inline(n,heading?heading[2]:line.replace(/^[-*] /,"• "));body.append(n);
+    }
+  });
+  return body;
+}
+
+function appearance(){
+  const dark=document.documentElement.dataset.theme==="dark";
+  $("theme").textContent=dark?"Light theme":"Dark theme";
+  $("menu").setAttribute("aria-expanded",String(!$("navigation").hidden));
+}
+document.documentElement.dataset.theme=localStorage.getItem("atlas.theme")||
+  (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+$("navigation").hidden=localStorage.getItem("atlas.nav")==="closed";
+$("theme").onclick=()=>{
+  document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
+  localStorage.setItem("atlas.theme",document.documentElement.dataset.theme);appearance();
+};
+$("menu").onclick=()=>{
+  $("navigation").hidden=!$("navigation").hidden;
+  localStorage.setItem("atlas.nav",$("navigation").hidden?"closed":"open");appearance();
+};
+appearance();
+
+function runActivity(id,label) {
+  const log=el("details"),summary=el("summary",label),entries=el("div");
+  log.append(summary,entries);
+  let cursor=0, timer, busy=false;
+  async function update(){
+    if(!log.open||!log.isConnected||busy)return;
+    busy=true;
+    try{
+      let page;
+      do {
+        page=await api("runs/"+id+"?after="+cursor);
+        for(const e of page.events){
+          cursor=e.id;
+          if(e.kind!=="text")entries.append(el("p",e.kind+" · "+e.value));
+        }
+      }while(page.events.length===128&&log.open);
+    }catch(err){entries.textContent=err.message;}
+    finally{busy=false;if(log.open&&log.isConnected)timer=setTimeout(update,2000);}
+  }
+  log.ontoggle=()=>{clearTimeout(timer);if(log.open)update();};
+  return log;
+}
+
+let attachmentPanelKey = "", attachmentPanelOpen = false;
 async function chat(){
+  const view=generation;
   const user=actor.id, projects=await api("projects");
   let [pid,cid]=JSON.parse(sessionStorage.getItem("atlas.chat."+user)||'["",""]');
   if(pid&&!projects.some(p=>p.id===pid)){pid="";cid="";}
@@ -380,6 +456,8 @@ async function chat(){
     catch(err){if(err.message!=="Conversation not found")throw err;cid="";}
   }
   if(cid)params.set("conversation_id",cid);
+  params.set("include_ids","true");
+  const recent=(await api("runs?"+params))[0];
   const history=await api("session?"+params);
   const scope=select([["","Private chat"],...projects.map(p=>[p.id,p.name])],pid);
   scope.onchange=()=>selectChat(scope.value);
@@ -391,10 +469,31 @@ async function chat(){
   }
   pane.append(actions);
   if(current?.archived)pane.append(el("p","Archived conversation"));
+  pane.classList.add("chat-panel");
   const feed=el("div",undefined,"feed");
-  function message(who,text,target=feed){const entry=el("article",undefined,"message");entry.append(el("strong",who),el("p",text));target.append(entry);}
+  function message(who,text,target=feed){const entry=el("article",undefined,"message");entry.append(el("strong",who),who==="Atlas"?markdown(text):el("p",text));target.append(entry);return entry;}
   if(!history.length)feed.append(el("p","Your conversation will appear here.","empty"));
-  for(const turn of history){message(turn.author===actor.id?"You":"Team member",turn.prompt);message("Atlas",turn.reply);}
+  let selectedFile=null, sourceTurn=null, picker=null;
+  function renderTurn(turn,target=feed){
+    const entry=message(turn.author===user?"You":"Team member",turn.prompt,target);
+    const answer=message("Atlas",turn.reply,target);
+    if(turn.run_id)answer.append(runActivity(turn.run_id,"Generation details"));
+    if(turn.file_id){
+      const link=el("a","Download attachment");link.href="/v1/conversations/"+cid+"/files/"+turn.file_id+"?"+params;
+      entry.append(link);
+    }
+    if(turn.author===user && actor.role!=="viewer" && !current?.archived){
+      function revise(submit){
+        if(send.disabled)return;
+        sourceTurn=turn.id;selectedFile=turn.file_id||null;
+        if(picker)picker.value=selectedFile||"";
+        text.value=turn.prompt;text.focus();
+        if(submit)text.form.requestSubmit();
+      }
+      entry.append(button("Edit and resend",()=>revise(false)),button("Regenerate",()=>revise(true)));
+    }
+  }
+  for(const turn of history)renderTurn(turn);
   if(cid && history.length===15){
     let before=history[0].id;
     const error=el("small");error.setAttribute("role","status");
@@ -405,7 +504,7 @@ async function chat(){
         const turns=await api("session?"+params);
         const fragment=document.createDocumentFragment();
         for(const turn of turns){
-          message(turn.author===user?"You":"Team member",turn.prompt,fragment);message("Atlas",turn.reply,fragment);
+          renderTurn(turn,fragment);
         }
         const height=feed.scrollHeight;feed.prepend(fragment);feed.scrollTop+=feed.scrollHeight-height;
         if(turns.length<15)earlier.remove();else before=turns[0].id;
@@ -414,21 +513,153 @@ async function chat(){
     pane.append(group("actions",earlier,error));
   }
   pane.append(feed);
+  const route="conversations/"+encodeURIComponent(cid), suffix="?"+params;
+  const status=el("small");status.setAttribute("role","status");
+  if(cid){
+    const links=group("actions"), filePath=route+"/files";
+    const attachments=await api(filePath+suffix);
+    for(const file of attachments){
+      const link=el("a",file.name);link.href="/v1/"+filePath+"/"+file.id+suffix;links.append(link);
+    }
+    if(actor.role!=="viewer"&&!current.archived){
+      const file=el("input");file.type="file";file.accept=".txt,.md,.png,.jpeg,.jpg";
+      file.onchange=async()=>{
+        if(!file.files.length)return;
+        const item=file.files[0],query=new URLSearchParams(params);query.set("name",item.name);
+        try{
+          const res=await fetch("/v1/"+filePath+"?"+query,{method:"POST",headers:{"X-Atlas-CSRF":csrf},body:item});
+          if(!res.ok)throw new Error((await res.json()).detail);
+          if(view===generation)load();
+        }catch(err){status.textContent=err.message;}
+      };
+      links.append(field("Attach to conversation",file));
+      if(attachments.length){
+        picker=select([["","None"],...attachments.map(f=>[f.id,f.name])],"");
+        picker.onchange=()=>{selectedFile=picker.value||null;};
+        links.append(field("Send attachment with message",picker));
+      }
+      if(current.creator===user){
+        const routes=await api(route+"/routes"+suffix);
+        const options=routes.choices.map(pair=>[JSON.stringify(pair),pair.join(" / ")]);
+        if(routes.preferred[0]&&!options.some(([v])=>v===JSON.stringify(routes.preferred)))
+          options.push([JSON.stringify(routes.preferred),routes.preferred.join(" / ")]);
+        const hasOpenRouter=routes.choices.some(([name])=>name==="openrouter");
+        if(hasOpenRouter)options.push(["custom","Choose another free OpenRouter model…"]);
+        const choice=select([["","Automatic fallback"],...options],routes.preferred[0]?JSON.stringify(routes.preferred):"");
+        choice.onchange=async()=>{
+          if(choice.value==="custom"){
+            const model=input("text","");model.required=true;model.maxLength=160;
+            form("OpenRouter model",[field("Free model ID",model)],"Save model",async()=>{
+              await api(route+"/routes"+suffix,"PUT",{provider:"openrouter",model:model.value});
+              $("modal").close();load();
+            });
+            choice.value=routes.preferred[0]?JSON.stringify(routes.preferred):"";return;
+          }
+          const [provider,model]=JSON.parse(choice.value||'["",""]');
+          try{await api(route+"/routes"+suffix,"PUT",{provider,model});}
+          catch(err){status.textContent=err.message;}
+        };
+        links.append(field("Inference route",choice));
+      }
+    }
+    const settings=el("details");
+    const panelKey=JSON.stringify([user,cid]);
+    settings.open=attachmentPanelKey===panelKey&&attachmentPanelOpen;
+    settings.ontoggle=()=>{if(view===generation){attachmentPanelKey=panelKey;attachmentPanelOpen=settings.open;}};
+    settings.append(el("summary","Attachments and model"),links);pane.append(settings);
+  }
+  const live=el("div",undefined,"live"), output=el("p"), activity=el("small");
+  const stop=button("Stop generation",async()=>{
+    try{await api("runs/"+run,"DELETE");}catch(err){status.textContent=err.message;}
+  });
+  const jobs=el("details"), jobSummary=el("summary","My job activity");
+  jobs.append(jobSummary);pane.append(jobs);
+  let jobCursor=0;
+  async function watchJobs(){
+    if(view!==generation || !jobs.open)return;
+    try{
+      for(const item of await api("job-events?after="+jobCursor)){
+        jobCursor=item.id;jobs.append(el("p",item.job.slice(0,8)+" · "+item.description));
+        if(jobs.children.length>51)jobs.children[1].remove();
+      }
+    }catch(err){status.textContent=err.message;}
+    if(jobs.open && view===generation)jobTimer=setTimeout(watchJobs,1500);
+  }
+  let jobTimer;
+  jobs.ontoggle=()=>{clearTimeout(jobTimer);if(jobs.open)watchJobs();};
+  let run="",cursor=0, sending=false;
+  const send=el("button","Send message","primary"),text=el("textarea");
+  if(recent?.status==="running"){run=recent.id;feed.querySelector(".empty")?.remove();message("Prompt",recent.prompt);}
+  stop.hidden=true;live.append(activity,output,stop);pane.append(live,status);
+  async function watch(){
+    if(view!==generation)return;
+    try{
+      if(!run){
+        const latest=(await api("runs?"+params))[0];
+        if(latest && latest.id!==recent?.id && !sending){load();return;}
+      }else{
+        const state=await api("runs/"+run+"?after="+cursor);
+        if(view!==generation)return;
+        send.disabled=true;stop.hidden=!state.can_stop||state.status!=="running";
+        function display(e){
+          if(e.id<=cursor)return;
+          cursor=e.id;
+          if(e.kind==="attempt"){output.replaceChildren();activity.append(document.createTextNode(e.value+" "));}
+          if(e.kind==="text")output.append(document.createTextNode(e.value));
+          if(e.kind==="attempt_failed")activity.append(document.createTextNode("("+e.value+") "));
+          if(["tool","approval"].includes(e.kind))activity.append(document.createTextNode(e.value+" "));
+        }
+        for(const item of state.events)display(item);
+        if(state.status!=="running"&&state.events.length<128){load();return;}
+        const stream=new EventSource("/v1/runs/"+run+"/stream?after="+cursor);
+        runStream=stream;
+        stream.addEventListener("update",e=>{if(view===generation)display(JSON.parse(e.data));});
+        for(const kind of ["terminal","revoked"])stream.addEventListener(kind,()=>{
+          stream.close();if(view===generation)load();
+        });
+        stream.onerror=()=>{
+          stream.close();
+          if(view===generation){status.textContent="Reconnecting…";setTimeout(watch,700);}
+        };
+        stream.onopen=()=>{status.textContent="";};
+        return;
+      }
+    }catch(err){
+      if(["Session not found","Conversation not found","Run not found"].includes(err.message)){load();return;}
+      status.textContent=err.message;
+    }
+    if(view===generation)setTimeout(watch,run?200:2000);
+  }
   if(actor.role!=="viewer"&&!current?.archived){
-    const f=el("form",undefined,"compose"), text=el("textarea");text.required=true;text.maxLength=16000;text.rows=3;
-    const send=el("button","Send message","primary");send.type="submit";
-    const status=el("small");status.setAttribute("role","status");f.append(field("Message",text),group("actions",send,status));
+    const f=el("form",undefined,"compose");text.required=true;text.maxLength=16000;text.rows=3;
+    send.type="submit";send.disabled=Boolean(run);
+    const tools=el("input");tools.type="checkbox";
+    f.append(field("Message",text),group("actions",field("Use tools",tools),send));
+    text.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();f.requestSubmit();}};
     f.onsubmit=async e=>{
       e.preventDefault();const prompt=text.value.trim();if(!prompt||send.disabled)return;
-      send.disabled=true;text.readOnly=true;status.textContent="Atlas is responding…";
+      send.disabled=true;sending=true;
       try{
-        const reply=await api("session","POST",{prompt,project_id:pid||null,conversation_id:cid||null});
-        feed.querySelector(".empty")?.remove();message("You",prompt);message("Atlas",reply.reply);text.value="";status.textContent="";
-        feed.scrollTop=feed.scrollHeight;
-      }catch(err){status.textContent=err.message;}finally{send.disabled=false;text.readOnly=false;text.focus();}
+        const reply=await api("runs","POST",{prompt,use_tools:tools.checked,file_id:selectedFile,source_turn:sourceTurn,project_id:pid||null,conversation_id:cid||null});
+        if(view!==generation)return;
+        run=reply.id;cursor=0;output.replaceChildren();activity.replaceChildren();text.value="";
+        feed.querySelector(".empty")?.remove();message("You",prompt);
+        load();
+      }catch(err){status.textContent=err.message;send.disabled=false;}finally{sending=false;}
     };
     pane.append(f);
   }
+  if(recent && recent.status!=="running"){
+    if(recent.status!=="completed")pane.append(runActivity(recent.id,"Last generation · "+recent.status));
+  }
+  const threads=await api("conversations?"+new URLSearchParams(pid?{project_id:pid}:{}));
+  if(view===generation && threads.length){
+    const list=$("conversation-nav");list.replaceChildren(el("h2","Conversations"));
+    for(const thread of threads){
+      const item=button(thread.name,()=>selectChat(pid,thread.id));item.setAttribute("aria-current",thread.id===cid?"page":"false");list.append(item);
+    }
+  }
+  setTimeout(watch,0);
   requestAnimationFrame(()=>{feed.scrollTop=feed.scrollHeight;});
   return [pane];
 }

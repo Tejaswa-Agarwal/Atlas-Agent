@@ -14,11 +14,11 @@
   </form></div>
 </section>
 <div id="shell" class="shell" hidden>
-  <aside><div class="brand"><i aria-hidden="true"></i>Atlas</div><p class="nav-label">Controller</p>
+  <aside id="navigation"><div class="brand"><i aria-hidden="true"></i>Atlas</div><p class="nav-label">Controller</p>
     <nav aria-label="Dashboard"><button data-page="Chat">Chat</button><button data-page="Overview">Overview</button><button data-page="Team">Team &amp; projects</button><button data-page="Providers">Providers</button><button data-page="Jobs">Jobs</button><button data-page="Logs">Logs</button></nav>
-    <div class="account"><strong id="identity"></strong><button id="logout">Sign out</button></div>
+    <div id="conversation-nav"></div><div class="account"><strong id="identity"></strong><button id="logout">Sign out</button></div>
   </aside>
-  <main><header><span id="section-name">Workspace</span><button id="refresh">Refresh</button></header>
+  <main><header><button id="menu" aria-controls="navigation">Menu</button><span id="section-name">Workspace</span><button id="theme">Dark theme</button><button id="refresh">Refresh</button></header>
     <div class="heading"><h1 id="title">Overview</h1><span id="updated"></span></div>
     <p id="error" class="error" role="alert" hidden></p><div id="content" aria-live="polite"></div>
   </main>

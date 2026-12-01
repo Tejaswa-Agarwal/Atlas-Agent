@@ -87,8 +87,8 @@ async def membership(pid: str, uid: str, data: Membership, request: Request, act
 
 @routes.get("/session")
 async def history(request: Request, actor: Actor, project_id: str | None = None, conversation_id: str | None = None,
-                  before: int | None = Query(None, ge=1)):
-    return await request.app.state.team.history(actor.id, project_id, cid=conversation_id, before=before)
+                  before: int | None = Query(None, ge=1), include_ids: bool = False):
+    return await request.app.state.team.history(actor.id, project_id, cid=conversation_id, before=before, include_ids=include_ids)
 
 
 @routes.post("/session", response_model=ChatResponse)

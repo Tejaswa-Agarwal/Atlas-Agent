@@ -166,3 +166,11 @@ async def complete(jid: str, data: Report, request: Request):
         if not same:
             raise HTTPException(409,"Lease is no longer active")
     return {"status":"succeeded"}
+
+
+@routes.get("/job-events")
+async def job_events(request: Request, actor: Actor, after: int = 0):
+    async with request.app.state.db.execute(f"""SELECT e.id,jobs.id,e.description FROM job_events e
+            JOIN jobs ON jobs.id=e.job_id WHERE {VISIBLE} AND e.id>? ORDER BY e.id LIMIT 50""",
+            (actor.id,after)) as cur:
+        return [dict(id=i,job=j,description=d) for i,j,d in await cur.fetchall()]
