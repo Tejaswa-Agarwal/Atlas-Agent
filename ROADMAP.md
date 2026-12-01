@@ -20,7 +20,7 @@ Remaining qualification includes hosted provider SSE and image support, richer M
 
 ## 3. Runtime settings, provider lifecycle, memory and workspace
 
-In progress. v0.9.1 delivers the chat-first control console and the initial provider, Memory, and Files workflows.
+In progress. v0.9.2 refines the chat-first console with keyboard navigation and an on-demand inspector. v0.9.1 delivered the initial console and the initial provider, Memory, and Files workflows.
 
 - The Providers dashboard now supports free-route order, per-route output limits, persisted attempt timeout, retry count and cooldown. It shows route availability and active cooldowns. Remaining work includes custom compatible endpoints, rate-limit telemetry and the Gemini, Groq and Ollama adapters.
 - The Memory view supports scoped search, editing, deletion and JSON import/export. The Files view supports personal and project workspaces with upload, download, create, edit and confirmed deletion. Remaining runtime settings work includes scoped agent overrides.

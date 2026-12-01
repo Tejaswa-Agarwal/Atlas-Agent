@@ -27,7 +27,7 @@ Programmatic clients send a messages array to `POST /v1/chat` with an Authorizat
 
 ## Control console
 
-Sign-in opens Chat. Use the sidebar for Overview, Providers, Team & projects, Jobs, and Logs when your role permits them. Conversation controls hold the scope, routing preference, attachments, and your job activity. On phones, open **Menu** to navigate and expand **Conversation controls** above the transcript.
+Sign-in opens Chat. Use the sidebar for Overview, Providers, Team & projects, Jobs, and Logs when your role permits them. Use **Go to page** or Ctrl/Cmd+K to search available pages. **Controls** in the session toolbar opens conversation settings. These controls hold the scope, routing preference, attachments, and your job activity. On phones, open **Menu** to navigate and open **Controls** above the transcript.
 
 Use **Memory** to manage personal, team, or project notes and exchange Atlas JSON archives of up to 1,000 memories. Imports use the selected scope and current write permissions. Use **Files** for scoped workspace text files with extensions `.txt`, `.md`, `.csv`, and `.json`, up to 16 KiB each.
 

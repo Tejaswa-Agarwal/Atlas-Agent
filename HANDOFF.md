@@ -1,6 +1,6 @@
 # Atlas handoff for Codex Cloud
 
-Start from `main` in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.1, SQLite schema 11. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
+Start from `main` in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.2, SQLite schema 11. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
 
 ## Decisions carried forward
 
@@ -38,7 +38,7 @@ The one-time claim file is adjacent to the database. Use it privately. Browser s
 
 ## Current state and next task
 
-The most recent task introduced a chat-first operator console modeled on OpenClaw's separation of conversation controls and administration. Atlas serves its own static HTML, JavaScript, and CSS. The console reads controller health from `/health` and uses a persistent desktop conversation inspector and a collapsible mobile layout.
+The latest UI revision uses a focused session canvas, keyboard page switcher and a dark-first console. The earlier fixed inspector consumed reading space even when the operator had no settings to change. Atlas serves its own static HTML, JavaScript, and CSS. The console reads controller health from `/health` and uses a toolbar inspector on desktop and mobile.
 
 - Milestone 3 now includes routing policy, Memory, and Files. Offline verification reported 72 passed and eight hosted inference checks skipped. Chromium exercised at 1280px and 390px with a mock provider.
 - Chat runs live in `app/api/runs.py`. Routing uses `app/providers/router.py`, `app/providers/compatible.py`, and `app/api/admin.py`. Memory and file operations use `app/api/memory.py`, `app/memory/store.py`, `app/api/workspace.py`, and `app/tools/workspace.py`.

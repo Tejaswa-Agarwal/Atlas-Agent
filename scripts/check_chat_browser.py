@@ -69,7 +69,9 @@ def exercise(browser, url, token, width):
         expect(page.get_by_role("button",name="Chat",exact=True)).to_be_focused()
         page.keyboard.press("Escape")
         expect(menu).to_be_focused()
-    navigate("Overview")
+    page.keyboard.press("Control+k")
+    page.get_by_label("Search pages").fill("Overview")
+    page.get_by_label("Search pages").press("Enter")
     expect(page.get_by_text("Enabled routes",exact=True)).to_be_visible()
     if width <= 720:
         expect(page.locator("#navigation")).to_be_hidden()
@@ -141,9 +143,10 @@ def exercise(browser, url, token, width):
     page.get_by_text("Save conversation",exact=True).click()
     expect(page.get_by_role("heading",name=name)).to_be_visible()
     inspector=page.locator(".chat-inspector")
-    if width<=720:
-        expect(inspector).not_to_have_attribute("open","")
-        page.get_by_text("Conversation controls",exact=True).click()
+    page.get_by_role("button",name="Plan a task").click()
+    expect(page.get_by_label("Message",exact=True)).to_have_value("Help me plan the following task: ")
+    expect(inspector).not_to_have_attribute("open","")
+    inspector.locator("summary").first.click()
     expect(page.get_by_label("Scope",exact=True)).to_be_visible()
     message = page.get_by_label("Message",exact=True)
     message.fill("first draft")
@@ -163,8 +166,8 @@ def exercise(browser, url, token, width):
     expect(page.locator(".live p")).to_contain_text("Received")
     page.get_by_role("button",name="Stop generation").click()
     expect(page.get_by_text("Generation cancelled",exact=True)).to_be_visible()
-    if width<=720 and inspector.get_attribute("open") is None:
-        page.get_by_text("Conversation controls",exact=True).click()
+    if inspector.get_attribute("open") is None:
+        inspector.locator("summary").first.click()
     expect(page.get_by_text("Last generation · cancelled")).to_be_visible()
     expect(page.locator(".markdown b")).to_have_count(3)
     page.get_by_text("Attachments and model",exact=True).click()
@@ -177,11 +180,15 @@ def exercise(browser, url, token, width):
     page.get_by_label("Search names and messages").fill("updated draft")
     page.get_by_role("button",name="Search",exact=True).click()
     page.get_by_role("dialog").get_by_role("button",name=name,exact=True).click()
+    if inspector.get_attribute("open") is None:
+        inspector.locator("summary").first.click()
     page.get_by_role("button",name="Conversation settings").click()
     page.get_by_label("Conversation name").fill(name+" archive")
     page.get_by_label("Status").select_option("archived")
     page.get_by_role("button",name="Save conversation").click()
     expect(page.locator(".thread-title").get_by_text("Archived",exact=True)).to_be_visible()
+    if inspector.get_attribute("open") is None:
+        inspector.locator("summary").first.click()
     page.get_by_role("button",name="Conversation settings").click()
     page.get_by_role("button",name="Delete conversation").click()
     page.get_by_role("button",name="Delete permanently").click()

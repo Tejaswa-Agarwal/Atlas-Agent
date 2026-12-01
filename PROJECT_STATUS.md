@@ -1,6 +1,6 @@
 # Atlas project status
 
-Atlas v0.9.1 uses SQLite schema 11 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.2 uses SQLite schema 11 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -46,8 +46,10 @@ Run the repeatable browser check with `python scripts/check_chat_browser.py` usi
 
 ## Milestone 3 development
 
-The operator console opens in Chat with conversation switching, a live controller health indicator, and a separate conversation controls panel. The mobile navigation drawer supports keyboard dismissal and focus restoration. On small screens, conversation controls collapse above the transcript. Routing controls persist provider order, output limits, timeout, retry count and cooldown in SQLite. The browser can search, edit, import, and export personal, team and project memories and manage personal or project text files.
+The operator console opens in Chat with conversation switching, a live controller health indicator, and an on-demand conversation controls panel. The mobile navigation drawer supports keyboard dismissal and focus restoration. On small screens, conversation controls collapse above the transcript. Routing controls persist provider order, output limits, timeout, retry count and cooldown in SQLite. The browser can search, edit, import, and export personal, team and project memories and manage personal or project text files.
 
 Memory archives contain up to 1,000 notes and import into the currently selected scope under existing write permissions. The workspace explorer supports existing flat UTF-8 text files up to 16 KiB. It reuses the descriptor-based workspace and checks the original content before applying edits or deletions. Migration 11 adds a trigger that keeps the memory search index current after edits.
 
 The offline suite reported **72 passed** and eight hosted inference checks skipped. Chromium at 1280px and 390px exercised routing save and reload, memory archive round trips, workspace file management and the earlier chat regression checks.
+
+The v0.9.2 interface gives chat the full session canvas. The page switcher searches navigation available to the signed-in role. Starter actions fill the composer for review before sending. Dark is the initial theme and an explicit theme choice persists.

@@ -6,7 +6,7 @@ An administrator installs Atlas, opens its web address, claims the installation,
 
 This is the target architecture. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for current capabilities and [ROADMAP.md](ROADMAP.md) for delivery order.
 
-## Implementation as of v0.9.1
+## Implementation as of v0.9.2
 
 - Python 3.12+, FastAPI, Uvicorn, Pydantic and a shared asynchronous HTTPX connection pool serve API and same-origin HTML/CSS/JavaScript. The existing console is served directly from `app/dashboard/`. React, TypeScript, Vite and Tailwind remain the preferred stack for the expanded static client.
 - `app/database/store.py` applies numbered SQL migrations transactionally using aiosqlite and SQLite WAL. Schema 8 adds `conversations` and a nullable foreign key on `session_turns`. Null links preserve default histories used by existing API and Discord clients. Named threads use the same scoped context service, with 15 recent turns per inference and a cursor for older history in the browser.
@@ -23,7 +23,7 @@ Attachments use same-origin authorized downloads with an attachment disposition.
 
 Schema 10 persists provider attempt timeout, retry count, and cooldown. Completed chat and streamed runs share routing policy. An interrupted stream that produced text can advance to fallback without retrying the same partial output. Schema 11 maintains the memory FTS index after text edits. Memory imports use a single SQLite transaction and reapply current scope permissions for each note.
 
-The browser serves a static chat-first shell under `/dashboard/`. Its health indicator reads `/health`. The conversation inspector holds scope, route and attachment controls, and job activity. The Files API reuses the descriptor-based personal and project workspaces. Writes compare the submitted original content and serialize with approval-backed writes.
+The browser serves a static chat-first shell under `/dashboard/`. Its health indicator reads `/health`. The toolbar opens an on-demand inspector on desktop and mobile. The inspector holds scope, route and attachment controls, and job activity. The Files API reuses the descriptor-based personal and project workspaces. Writes compare the submitted original content and serialize with approval-backed writes.
 
 ## Deployment and ownership of state
 

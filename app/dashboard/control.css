@@ -213,3 +213,104 @@
 :root[data-theme=dark] .shell .account button,
 :root[data-theme=dark] .shell #conversation-nav button { background: transparent; }
 .shell button:disabled { opacity: .58; }
+
+/* Session canvas and common console surfaces */
+:root {
+  --surface:#f6f5f2; --paper:#fffefa; --control:#eeede9; --ink:#242321;
+  --line:#dcd9d2; --muted:#66645e; --accent:#ad4028; --primary-text:white;
+  --chart-success:#ab4c36; --rail:#201f1e;
+}
+:root[data-theme=dark] {
+  --surface:#161615; --paper:#20201e; --control:#2a2927; --ink:#f2efeb;
+  --line:#383734; --muted:#aba79e; --accent:#fa8969; --primary-text:#231611;
+  --chart-success:#ec8c72; --chart-other:#52443e; --rail:#1d1d1b;
+}
+.shell .brand i,.login .brand i {background:#f48b6f}
+.shell > aside {border-color:#373633}
+.shell > aside nav button,.shell .account button {color:#e5e1d9}
+.shell > aside .nav-group h2,#conversation-nav h2 {color:#aaa59b}
+.shell .nav-icon {color:#aaa59b}
+.shell > aside nav button[aria-current=page],:root[data-theme=dark] .shell > aside nav button[aria-current=page] {
+  background:#3c2e29;color:#ffb39b;box-shadow:inset 2px 0 #fa8969
+}
+.shell > aside nav button[aria-current=page] .nav-icon {color:#ffac90}
+.shell #find-page {
+  display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin-top:1.4rem;
+  width:100%;padding:.55rem .65rem;border-color:#45423e;background:#262523;color:#dedad2;font-weight:500
+}
+#find-page kbd {font: .65rem ui-monospace,monospace;color:#b9b3a8}
+.switch-results {display:grid;gap:.25rem;margin-top:.65rem}
+.switch-results button {text-align:left}
+.shell header {background:var(--surface);border-bottom:1px solid var(--line)}
+.shell header button {background:transparent;color:var(--ink)}
+.shell .heading {margin:clamp(1.3rem,3vw,2.5rem) 0 1.1rem}
+.shell .metric {border:0;border-radius:0;box-shadow:none;background:transparent}
+.shell .metrics {gap:0;border:1px solid var(--line);border-radius:.65rem;background:var(--paper);overflow:hidden}
+.shell .metric+.metric {border-left:1px solid var(--line)}
+.shell .metric label,.shell .metric small,.toolbar-start {font-family:ui-monospace,monospace}
+.shell .metric b {font-variant-numeric:tabular-nums}
+.shell .chat-panel {display:flex;min-height:0}
+.chat-thread {flex:1;border:0;background:transparent;min-width:0}
+.thread-bar {position:relative;padding:.65rem 0 .85rem;flex-wrap:wrap}
+.thread-title h2 {font-size:1.02rem;letter-spacing:-.025em}
+.thread-actions {display:flex;gap:.35rem}
+.chat-panel .chat-inspector {position:static;overflow:visible;border:0;background:transparent;align-self:center}
+.chat-inspector > summary {
+  list-style:none;display:block;border:1px solid var(--line);border-radius:.55rem;
+  font:600 .86rem/1.1 Inter,sans-serif;padding:.55rem .65rem;background:var(--control)
+}
+.chat-inspector summary::-webkit-details-marker {display:none}
+.chat-inspector summary::after {content:" ⌄";color:var(--muted)}
+.inspector-body {
+  position:absolute;right:0;top:calc(100% + .3rem);z-index:3;width:min(19rem,100%);
+  max-height:55dvh;overflow:auto;padding:1rem;background:var(--paper);border:1px solid var(--line);
+  border-radius:.7rem;box-shadow:0 .7rem 2rem #0003
+}
+.shell .chat-panel .feed {width:100%;padding:1rem max(.4rem,calc((100% - 52rem)/2));border:0;background:transparent}
+.chat-empty {min-height:100%;gap:1rem;justify-items:center;}
+.chat-empty h3 {font-size:clamp(1.65rem,3.2vw,2.65rem);font-weight:570;letter-spacing:-.055em}
+.atlas-bearing {
+  width:4.25rem;height:4.25rem;display:grid;place-items:center;border-radius:1.1rem;
+  background:linear-gradient(140deg,#faac88,#e86d49);box-shadow:inset 0 0 0 1px #ffbe9a
+}
+.atlas-bearing::before {content:"";width:2.5rem;height:2.8rem;background:#33211b;clip-path:polygon(50% 0,96% 92%,50% 72%,4% 92%)}
+.prompt-options {display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}
+.shell .prompt-options button {background:transparent;border-radius:2rem;font-weight:480}
+.chat-panel .compose {
+  width:min(100%,52rem);margin:.7rem auto 0;padding:.75rem .85rem;background:var(--paper);
+  border-radius:1rem;box-shadow:0 3px 14px #0001
+}
+.chat-panel .compose:focus-within {border-color:var(--accent)}
+.chat-panel .compose .field:has(textarea)>label {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+}
+.shell .chat-panel .compose textarea {
+  background:transparent;color:var(--ink);outline:0;border:0;resize:vertical;min-height:3rem;padding:.25rem
+}
+.shell .chat-panel .compose input[type=checkbox] {accent-color:var(--accent)}
+.shell .chat-panel .message {max-width:100%}
+.shell .chat-panel .message:not(:has(.markdown)) {max-width:86%;width:fit-content;background:var(--control)}
+.shell .chat-panel .message>button {background:transparent;font-size:.7rem;color:var(--muted);padding:.25rem .35rem}
+.login .login-side {box-shadow:0 1.5rem 5rem #0001}
+.login-form .brand {color:var(--ink)}
+@media(max-width:720px){
+  .shell[data-page=Chat] > main {height:100dvh;min-height:0}
+  .chat-thread {display:flex;min-height:0}
+  .chat-thread .thread-bar {order:0;gap:.4rem}
+  .shell .chat-panel .feed {order:2;flex:1;min-height:0;max-height:none}
+  .shell .chat-panel .compose {margin:0 auto;padding:.6rem}
+  .thread-title {width:100%}
+  .thread-actions {width:100%}
+  .thread-actions .chat-inspector {margin-left:auto}
+  .shell .chat-panel .thread-actions button,.chat-inspector>summary {min-height:2.5rem;display:grid;align-items:center}
+  .chat-empty {gap:.75rem}
+  .atlas-bearing {width:3.3rem;height:3.3rem}
+  .atlas-bearing::before {width:1.9rem;height:2.2rem}
+  .shell .prompt-options {gap:.3rem}
+  .shell .prompt-options button {font-size:.76rem;padding:.4rem .55rem}
+  .shell .metric:nth-child(3) {border-left:0}
+  .shell .metric:nth-child(n+3) {border-top:1px solid var(--line)}
+}
+.chat-panel .thread-actions .chat-inspector > summary {
+  display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap
+}

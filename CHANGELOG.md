@@ -4,6 +4,10 @@
 
 - Documented permanent development, validation, handoff, and Git publication rules for Atlas.
 
+## v0.9.2
+
+- Reworked the session canvas, composer, empty state and console palette. Moved conversation controls to the toolbar and added keyboard page navigation.
+
 ## v0.9.1
 
 - Introduced a chat-first operator console with a conversation inspector, controller health, and mobile drawer navigation.

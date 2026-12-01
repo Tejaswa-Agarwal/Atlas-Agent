@@ -94,6 +94,30 @@ async function boot(){
     accessMode();
   }catch(err){$("login-error").textContent=err.message;}
 }
+function pageSwitcher(){
+  if(!actor||$("modal").open)return;
+  const search=input("search");
+  search.placeholder="Find a page…";
+  const results=group("switch-results");
+  function draw(){
+    const buttons=[...$("navigation").querySelectorAll("[data-page]")].filter(item=>
+      !item.closest("[hidden].nav-group") && item.textContent.toLowerCase().includes(search.value.trim().toLowerCase()));
+    results.replaceChildren(...buttons.map(item=>button(item.textContent.slice(1).trim(),()=>{
+      $("modal").close();navigate(item.dataset.page);
+    })));
+    if(!buttons.length)results.append(el("p","No matching pages.","empty"));
+  }
+  draw();
+  search.oninput=draw;
+  search.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();results.querySelector("button")?.click();}};
+  dialog("Go to page",field("Search pages",search),results);
+  search.focus();
+}
+$("find-page").onclick=pageSwitcher;
+document.addEventListener("keydown",e=>{
+  if(actor&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();pageSwitcher();}
+});
+
 function navigate(next) {
   page = next; offset = 0;
   if (compactNavigation.matches) {
@@ -592,13 +616,13 @@ function appearance(){
   $("nav-scrim").hidden=!compactNavigation.matches||$("navigation").hidden;
 }
 document.documentElement.dataset.theme=localStorage.getItem("atlas.theme")||
-  (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+  "dark";
 let chatControlsOpen = null;
 const compactNavigation = matchMedia("(max-width: 720px)");
 function syncNavigation(){
   chatControlsOpen=null;
   const controls=document.querySelector(".chat-inspector");
-  if(controls)controls.open=!compactNavigation.matches;
+  if(controls)controls.open=false;
   $("navigation").hidden = compactNavigation.matches || localStorage.getItem("atlas.nav")==="closed";
   appearance();
 }
@@ -681,22 +705,52 @@ async function chat(){
   const title=current?.name || (pid?"Project conversation":"Private conversation");
   const subject=group("thread-title",el("h2",title));
   if(current?.archived)subject.append(badge("Archived"));
-  const actions=group("actions thread-actions",button("Browse conversations",()=>browseConversations(pid)));
-  if(actor.role!=="viewer")actions.append(button("New conversation",()=>editConversation(pid,null),"primary"));
+  const browse=button("History",()=>browseConversations(pid));
+  browse.setAttribute("aria-label","Browse conversations");
+  const actions=group("actions thread-actions",browse);
+  if(actor.role!=="viewer"){
+    const create=button("+ New",()=>editConversation(pid,null));
+    create.setAttribute("aria-label","New conversation");
+    actions.append(create);
+  }
   const thread=group("chat-thread",group("thread-bar",subject,actions));
   const inspector=el("details",undefined,"chat-inspector");
-  inspector.open=chatControlsOpen??!compactNavigation.matches;
+  inspector.open=chatControlsOpen??false;
   inspector.ontoggle=()=>{if(view===generation)chatControlsOpen=inspector.open;};
   const controls=group("inspector-body",field("Scope",scope));
   if(actor.role!=="viewer"&&current?.creator===user)
     controls.append(button("Conversation settings",()=>editConversation(pid,current)));
-  inspector.append(el("summary","Conversation controls"),controls);
-  const pane=group("chat-panel",thread,inspector);
+  const summary=el("summary","Controls");
+  summary.setAttribute("aria-label","Conversation controls");
+  inspector.append(summary,controls);
+  actions.append(inspector);
+  const pane=group("chat-panel",thread);
+  inspector.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){
+      inspector.open=false;
+      inspector.querySelector("summary").focus();
+    }
+  });
+  inspector.addEventListener("focusout",event=>{
+    if(event.relatedTarget && !inspector.contains(event.relatedTarget))inspector.open=false;
+  });
   const feed=el("div",undefined,"feed");
   function message(who,text,target=feed){const entry=el("article",undefined,"message");entry.append(el("strong",who),who==="Atlas"?markdown(text):el("p",text));target.append(entry);return entry;}
   if(!history.length){
-    const empty=group("chat-empty",el("h3","Start a conversation"));
-    empty.append(el("p",actor.role==="viewer"||current?.archived?"No messages in this conversation.":"Send a message to begin."));
+    const writable=actor.role!=="viewer"&&!current?.archived;
+    const mark=el("span",undefined,"atlas-bearing");mark.setAttribute("aria-hidden","true");
+    const empty=group("chat-empty",mark,el("h3",writable?"What are we working on?":"No messages yet"));
+    if(writable){
+      const examples=group("prompt-options");
+      for(const [label,prompt] of [
+        ["Plan a task","Help me plan the following task: "],
+        ["Review a draft","Review this draft and suggest improvements:\n"],
+        ["Explore an idea","Help me explore this idea: "]
+      ]){
+        examples.append(button(label,()=>{text.value=prompt;text.focus();}));
+      }
+      empty.append(examples);
+    }
     feed.append(empty);
   }
   let selectedFile=null, sourceTurn=null, picker=null;
