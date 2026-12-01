@@ -21,3 +21,51 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) for the requirements, [PROJECT_STATUS.md
 - Keep real `.env` files, provider keys, bearer tokens, setup and invitation codes, installation keys, databases, local workspace data and chat transcripts out of Git. The tracked `.env.example` is a blank credential template. Inspect staged changes before committing.
 - Use only free inference with the supplied NVIDIA and OpenRouter keys. Run live checks only with explicit opt-in and valid free-route credentials. Keep the approved hosted endpoints pinned and bind future custom routes to their own credentials and policy.
 - Preserve the existing browser path `/dashboard/` and versioned client contracts. Review migrations against existing installs and verify that unauthorized users cannot enumerate or retrieve another scope's data.
+
+## Permanent development and context persistence
+
+These rules apply to every Atlas development task, coding session, bug fix, feature, and architectural change. The GitHub repository is the authoritative source of project state and development context.
+
+### Start every task
+
+1. Inspect the current Git branch and working tree. Synchronize with the latest remote changes when safe.
+2. Read AGENTS.md, PROJECT_STATUS.md, ARCHITECTURE.md, ROADMAP.md, and HANDOFF.md.
+3. Review recent commits and relevant source code. Identify unfinished work, known issues, and pending milestones.
+4. Continue from the existing implementation. Preserve other contributors' work and all existing uncommitted changes.
+
+### Preserve context before finishing
+
+Update the following files as appropriate and create missing documentation when needed.
+
+- **AGENTS.md** records permanent engineering instructions, conventions, and constraints.
+- **PROJECT_STATUS.md** records the current version, implemented features, incomplete work, verification, and known issues.
+- **ARCHITECTURE.md** records the current architecture, technical decisions, components, and design changes.
+- **ROADMAP.md** records milestone status, remaining priorities, and acceptance criteria.
+- **HANDOFF.md** records the development context and the exact next task.
+- **CHANGELOG.md** records meaningful changes, fixes, and improvements in chronological order.
+- **README.md** records installation, configuration, usage, and deployment.
+- **.env.example** documents new or modified environment variables with blank values or non-secret examples.
+
+Keep documentation synchronized with the implementation. Label planned and unverified behavior accurately. Preserve important decisions from conversations in the repository so a future session can resume independently.
+
+Keep HANDOFF.md concise and current. Include the project version and milestone, most recent completed task, implementation state, architectural decisions, relevant files, known bugs and limitations, failed approaches and their causes, latest test results, pending work, the exact recommended next task, and relevant development and deployment commands.
+
+### Validate, commit, push, and verify
+
+1. Inspect Git status and diffs. Run the relevant tests, linting, and validation, then fix regressions where practical.
+2. Update the affected documentation and context files. Review the intended changes for credentials, private data, and unintended files.
+3. Stage all intended task-related source, tests, migrations, and documentation. Review the staged diff and make a descriptive commit.
+4. Push to the appropriate remote branch. Verify the remote result and record the commit SHA.
+5. If the task is incomplete, document the remaining work and preserve safe, meaningful partial progress on an appropriate development branch. Push that branch when permitted. If direct pushing is unavailable, use a pull request or supported Cloud workflow when possible. Report any remaining blocker and the steps needed to recover.
+
+Never force-push, rewrite shared history, bypass branch protection, overwrite another contributor's changes, or discard uncommitted work.
+
+### Protect sensitive information
+
+Maintain an appropriate .gitignore. Never commit or push API keys, tokens, passwords, SSH private keys, real .env files, credential databases, encryption keys, private conversations or memories, sensitive logs, production backups, or unrelated personal files. Preserve engineering knowledge in context documents without copying private data or credentials.
+
+### Report completion
+
+Report the task and features delivered, created or modified files, tests passed, failed or skipped, known limitations, documentation updated, Git branch, commit SHA, push status, and recommended next task. Report deployments, tests, and pushes only when verified.
+
+A task is complete when implementation, relevant validation, documentation, and context persistence are finished and the intended changes are committed and verified on GitHub. Report any unmet requirement as partial or blocked.
