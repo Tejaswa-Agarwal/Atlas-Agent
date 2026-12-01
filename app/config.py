@@ -22,6 +22,7 @@ class ProviderConfig:
     model: str
     key: SecretStr
     max_tokens: int = 1024
+    timeout_seconds: int = 15
 
 
 @dataclass(frozen=True)

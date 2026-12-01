@@ -20,8 +20,10 @@ Remaining qualification includes hosted provider SSE and image support, richer M
 
 ## 3. Runtime settings, provider lifecycle, memory and workspace
 
-- Complete provider CRUD, custom compatible endpoints, defaults, fallback chains, retry/time/cooldown settings and health/rate-limit views. Carry forward the original Gemini, Groq and Ollama adapter goals alongside NVIDIA NIM and OpenRouter.
-- Expose the complete agent configuration and scoped overrides. Add memory CRUD and import/export for all scopes and an authorized workspace explorer with upload, download, create, edit and delete.
+In progress. v0.9.1 delivers the chat-first control console and the initial provider, Memory, and Files workflows.
+
+- The Providers dashboard now supports free-route order, per-route output limits, persisted attempt timeout, retry count and cooldown. It shows route availability and active cooldowns. Remaining work includes custom compatible endpoints, rate-limit telemetry and the Gemini, Groq and Ollama adapters.
+- The Memory view supports scoped search, editing, deletion and JSON import/export. The Files view supports personal and project workspaces with upload, download, create, edit and confirmed deletion. Remaining runtime settings work includes scoped agent overrides.
 - **Acceptance:** Change a setting, observe its effect on a real request, reload and restart to confirm persistence. Test a disabled provider and an unavailable primary. Verify member revocation during a file operation and reject imports that would cross scope or elevate permissions.
 
 ## 4. Integrations, tools and skills

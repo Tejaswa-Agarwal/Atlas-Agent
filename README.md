@@ -25,6 +25,12 @@ Open [the Atlas dashboard](http://127.0.0.1:8000/dashboard/). A fresh database w
 
 Programmatic clients send a messages array to `POST /v1/chat` with an Authorization bearer header. A successful response includes `request_id`, `provider`, `model`, and `reply`. Supply earlier turns in the same messages array for follow-up questions. The API accepts up to 32 messages of 16,000 characters each and requests up to the configured provider output limit (default 1,024 tokens). The local OpenAPI explorer is available at `/docs`.
 
+## Control console
+
+Sign-in opens Chat. Use the sidebar for Overview, Providers, Team & projects, Jobs, and Logs when your role permits them. Conversation controls hold the scope, routing preference, attachments, and your job activity. On phones, open **Menu** to navigate and expand **Conversation controls** above the transcript.
+
+Use **Memory** to manage personal, team, or project notes and exchange Atlas JSON archives of up to 1,000 memories. Imports use the selected scope and current write permissions. Use **Files** for scoped workspace text files with extensions `.txt`, `.md`, `.csv`, and `.json`, up to 16 KiB each.
+
 ## Named conversations
 
 In **Chat**, select a private or project scope and choose **New conversation**. Each conversation has its own transcript. **Browse conversations** searches names in the selected scope and opens active or archived chats. The browser remembers the selected conversation across reloads in the same tab. **Open default chat** returns to the history used by existing API and Discord clients. Named conversations use the same personal, team and project memory scopes as default chat.

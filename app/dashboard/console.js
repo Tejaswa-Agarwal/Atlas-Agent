@@ -42,7 +42,9 @@ async function api(path, method = "GET", body) {
 }
 function clearSession() {
   runStream?.close();runStream=null;
-  generation++; csrf="";actor=null;$("token").value="";$("password").value="";
+  generation++; csrf="";actor=null;
+  memoryScope="personal";memoryQuery="";memoryOffset=0;fileScope="personal";chatControlsOpen=null;$("token").value="";$("password").value="";
+  $("connection").hidden=true;
   $("content").replaceChildren();$("conversation-nav").replaceChildren();$("modal").close();$("dialog-body").replaceChildren();
   $("access-mode").value="login";$("proof").value="";$("shell").hidden=true;$("login").hidden=false;chartObserver?.disconnect();accessMode();
 }
@@ -65,8 +67,9 @@ async function enter(who, next){
   actor=who;$("identity").textContent=who.role;$("token").value="";$("password").value="";$("proof").value="";
   $("login").hidden=true;$("shell").hidden=false;teamTab="Members";logTab="Requests";
   const admin=["owner","admin"].includes(who.role);
-  document.querySelectorAll("nav button").forEach(b=>b.hidden=!admin&&b.dataset.page!=="Chat");
-  navigate(next || (admin?"Overview":"Chat"));
+  document.querySelector("[data-admin]").hidden=!admin;
+  navigate(next || "Chat");
+  checkConnection();
 }
 $("signin").onsubmit=async event=>{
   event.preventDefault();const mode=setup?"claim":$("access-mode").value, b=$("access-submit");
@@ -92,10 +95,32 @@ async function boot(){
   }catch(err){$("login-error").textContent=err.message;}
 }
 function navigate(next) {
-  page = next; offset = 0; load();
+  page = next; offset = 0;
+  if (compactNavigation.matches) {
+    $("navigation").hidden = true;
+    appearance();
+    $("menu").focus();
+  }
+  load();
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => navigate(b.dataset.page));
-$("refresh").onclick = () => load();
+$("refresh").onclick = () => { checkConnection(); load(); };
+async function checkConnection(){
+  if(!actor||document.hidden)return;
+  const indicator=$("connection");
+  let online=false;
+  try {
+    const response=await fetch("/health",{cache:"no-store",signal:AbortSignal.timeout(4000)});
+    online=response.ok&&(await response.json()).status==="ok";
+  } catch {}
+  if(!actor)return;
+  indicator.textContent=online?"Controller online":"Controller unavailable";
+  indicator.dataset.online=String(online);
+  indicator.hidden=false;
+}
+setInterval(checkConnection,30000);
+document.addEventListener("visibilitychange",checkConnection);
+
 $("close").onclick = () => $("modal").close();
 $("modal").addEventListener("close", () => { if (!$("modal").open) { $("dialog-body").replaceChildren(); $("modal-error").textContent = ""; } });
 function dialog(title, ...nodes) {
@@ -148,15 +173,15 @@ function activityChart(days) {
     ctx.font="11px sans-serif"; ctx.textAlign="right";
     for (const fraction of [0,.5,1]) {
       const mark=Math.round(max*fraction), y=bottom-(bottom-top)*mark/max;
-      ctx.fillStyle="#536969";ctx.fillText(String(mark),left-8,y+3);
-      ctx.strokeStyle="#dbe3df";ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w,y);ctx.stroke();
+      ctx.fillStyle=getComputedStyle(c).getPropertyValue("--muted");ctx.fillText(String(mark),left-8,y+3);
+      ctx.strokeStyle=getComputedStyle(c).getPropertyValue("--line");ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w,y);ctx.stroke();
     }
     days.forEach((d,i)=>{
       const x=left+(i+.5)*slot, bw=Math.min(37,slot*.57), height=(bottom-top)*d.requests/max;
-      ctx.fillStyle="#aa5132";ctx.fillRect(x-bw/2,bottom-height,bw,height);
+      ctx.fillStyle=getComputedStyle(c).getPropertyValue("--chart-other");ctx.fillRect(x-bw/2,bottom-height,bw,height);
       const good=(bottom-top)*d.successful/max;
-      ctx.fillStyle="#2a5b60";ctx.fillRect(x-bw/2,bottom-good,bw,good);
-      ctx.textAlign="center";ctx.fillStyle="#536969";ctx.fillText(d.day.slice(5),x,h-8);
+      ctx.fillStyle=getComputedStyle(c).getPropertyValue("--chart-success");ctx.fillRect(x-bw/2,bottom-good,bw,good);
+      ctx.textAlign="center";ctx.fillStyle=getComputedStyle(c).getPropertyValue("--muted");ctx.fillText(d.day.slice(5),x,h-8);
     });
   };
   chartObserver = new ResizeObserver(draw);chartObserver.observe(c);return c;
@@ -164,14 +189,18 @@ function activityChart(days) {
 async function overview() {
   const [v,recent] = await Promise.all([api("admin/overview"),api("admin/requests")]);
   const total=v.activity.reduce((a,d)=>a+d.requests,0), success=v.activity.reduce((a,d)=>a+d.successful,0);
-  const metrics=group("metrics",metric("Requests",total,"Last 7 UTC days"),metric("Success rate",total?Math.round(100*success/total)+"%":"—","Interactive requests"),metric("Active jobs",v.active_jobs,v.schedules+" enabled schedules"));
+  const metrics=group("metrics",metric("Requests",total,"Last 7 UTC days"),metric("Success rate",total?Math.round(100*success/total)+"%":"—","Interactive requests"),metric("Active jobs",v.active_jobs,v.schedules+" enabled schedules"),metric("Enabled routes",v.providers.length,v.providers.filter(p=>p.cooldown_seconds>0).length+" cooling down"));
   const activity=panel("Request activity",el("small","7 days · UTC"));
   activity.append(activityChart(v.activity),group("legend",el("small","Successful","good"),el("small","Rejected or unavailable","bad")));
   const health=panel("System health",badge("Online"));
   health.append(line("Controller","v"+v.version),line("Uptime",Math.floor(v.uptime_seconds/60)+" min"),
     line("SQLite",v.db_mode.toUpperCase()),line("Discord",v.discord),line("Worker access",v.worker_access));
   const logs=panel("Recent requests",button("View logs",()=>navigate("Logs"))); logs.append(logTable(recent.slice(0,5)));
-  return [metrics,group("split",activity,health),logs];
+  activity.classList.add("activity-panel");
+  health.classList.add("health-panel");
+  const quick=group("actions overview-actions",button("Open chat",()=>navigate("Chat"),"primary"),
+    button("Manage providers",()=>navigate("Providers")));
+  return [quick,metrics,group("split",activity,health),logs];
 }
 function input(type="text", value="") { const n=el("input");n.type=type;n.value=value;return n; }
 function select(values, current) {
@@ -237,27 +266,61 @@ async function team(){
 }
 async function providers(){
   const [v,configs]=await Promise.all([api("admin/overview"),api("provider-setup")]);
-  const setupPanel=panel("Provider connections");
-  for(const cfg of configs)setupPanel.append(line(providerName(cfg.name)+" · "+(cfg.enabled?"enabled":cfg.has_key?"disabled":"unconfigured"),button("Configure "+providerName(cfg.name),()=>configureProvider(cfg))));
-  if(!v.providers.length)return [setupPanel,el("p","Configure a free provider to start chatting.")];
-  const p=panel("Routing priority",badge("Free models"));
-  const editors=[];
-  v.providers.forEach((item,i)=>{
-    const n=input("number",item.max_tokens);n.min="1";n.max="2147483647";n.required=true;
-    editors.push({name:item.name,input:n});
-    const info=el("div"); info.append(el("h3",(i+1)+". "+providerName(item.name)),el("small",item.model),badge(item.cooldown_seconds?"Cooldown · "+item.cooldown_seconds+"s":"Eligible",!!item.cooldown_seconds));
-    p.append(group("provider-row",info,field("Output token limit",n)));
-  });
-  const first=select(v.providers.map(x=>[x.name,providerName(x.name)]),v.providers[0].name);
-  p.append(field("First provider",first));
-  p.append(group("actions",button("Review routing changes",()=>{
-    if(editors.some(e=>!e.input.reportValidity()))return;
-    const order=[...editors.filter(e=>e.name===first.value),...editors.filter(e=>e.name!==first.value)].map(e=>({name:e.name,max_tokens:Number(e.input.value)}));
-    form("Apply provider routing",order.map((e,i)=>line((i+1)+". "+providerName(e.name),e.max_tokens+" output tokens")),"Confirm routing",async()=>{
-      await api("admin/routing","PUT",{providers:order,confirm:true});$("modal").close();load();
+  const connections = group("provider-grid");
+  const runtime = new Map(v.providers.map(route => [route.name, route]));
+  for (const cfg of configs) {
+    const route = runtime.get(cfg.name);
+    const state = route ? (route.cooldown_seconds ? "Cooldown · "+route.cooldown_seconds+"s" : "Available") :
+      (cfg.has_key ? "Disabled" : "Set up required");
+    const card = panel(providerName(cfg.name),badge(state,!!route?.cooldown_seconds));
+    card.classList.add("provider-card");
+    card.append(el("p",cfg.model,"provider-model"),button("Configure "+providerName(cfg.name),()=>configureProvider(cfg)));
+    connections.append(card);
+  }
+  if (!v.providers.length) {
+    return [connections, el("p","Configure a free provider to start chatting.","muted")];
+  }
+  const routing = panel("Routing policy");
+  const editor = el("form",undefined,"stack");
+  const first = select(v.providers.map(route => [route.name,providerName(route.name)]),v.providers[0].name);
+  const policyFields = [
+    ["timeout_seconds","Attempt timeout (seconds)",1,120],
+    ["retries","Retries before fallback",0,2],
+    ["cooldown_seconds","Cooldown (seconds)",1,600]
+  ];
+  function numeric(value,min,max) {
+    const control = input("number",value);
+    control.min = min; control.max = max; control.required = true;
+    return control;
+  }
+  const settings = policyFields.map(([key,label,min,max]) => ({
+    key, label, input:numeric(v.routing_policy[key],min,max)
+  }));
+  const limits = v.providers.map(route => ({name:route.name,input:numeric(route.max_tokens,1,2147483647)}));
+  const review = el("button","Review routing changes","primary");
+  review.type = "submit";
+  editor.append(
+    group("routing-fields",field("First provider",first),...settings.map(item => field(item.label,item.input))),
+    group("routing-fields",...limits.map(item => field(providerName(item.name)+" output tokens",item.input))),
+    group("actions",review)
+  );
+  editor.onsubmit = event => {
+    event.preventDefault();
+    const order = [...limits.filter(item => item.name === first.value), ...limits.filter(item => item.name !== first.value)]
+      .map(item => ({name:item.name,max_tokens:Number(item.input.value)}));
+    const policy = Object.fromEntries(settings.map(item => [item.key,Number(item.input.value)]));
+    const summary = [
+      ...order.map((item,index) => line(index===0?"First provider":"Fallback",providerName(item.name))),
+      ...settings.map(item => line(item.label,policy[item.key]))
+    ];
+    form("Apply provider routing",summary,"Confirm routing",async () => {
+      await api("admin/routing","PUT",{providers:order,policy,confirm:true});
+      $("modal").close();
+      load();
     });
-  },"primary")));
-  return [setupPanel,p];
+  };
+  routing.append(editor);
+  return [connections,routing];
 }
 async function jobs(){
   const data=await api("admin/jobs?offset="+offset),p=panel("Background jobs");
@@ -270,40 +333,161 @@ async function logs(){
   if(!audit)p.append(paginate(data.length));
   return actor.role==="owner"?[group("actions",...["Requests","Audit"].map(t=>switchTab(t,v=>logTab=v))),p]:[p];
 }
+const noteKinds = ["fact","preference","decision","result","summary"];
+let memoryScope = "personal", memoryQuery = "", memoryOffset = 0, fileScope = "personal";
+
+async function memory(){
+  const projects = await api("projects");
+  const options = [["personal","Personal"],["team","Team"],...projects.map(p=>[p.id,p.name])];
+  if (!options.some(([key])=>key===memoryScope)) memoryScope="personal";
+  const scope = select(options,memoryScope);
+  scope.onchange=()=>{memoryScope=scope.value;memoryOffset=0;load();};
+  const project = projects.find(p=>p.id===memoryScope);
+  const params = new URLSearchParams({scope:project?"project":memoryScope});
+  if(project)params.set("project_id",project.id);
+  const query = new URLSearchParams(params);
+  query.set("offset",memoryOffset);
+  if(memoryQuery)query.set("q",memoryQuery);
+  const notes = await api("memories?"+query);
+  const canWrite = actor.role!=="viewer" && (memoryScope!=="team" || ["owner","admin"].includes(actor.role));
+
+  function edit(note){
+    const content=el("textarea");content.required=true;content.maxLength=2000;content.rows=7;
+    content.value=note?.content||"";
+    const kind=select(noteKinds.map(value=>[value,value]),note?.kind||"fact");
+    form(note?"Edit memory":"New memory",[field("Kind",kind),field("Memory text",content)],"Save memory",async()=>{
+      const body={kind:kind.value,content:content.value};
+      if(note)await api("memories/"+note.id,"PUT",body);
+      else await api("memories","POST",{...body,scope:params.get("scope"),project_id:project?.id||null});
+      $("modal").close();memoryQuery="";memoryOffset=0;load();
+    });
+  }
+  function remove(note){
+    form("Delete memory",[el("p","Permanently remove this memory?")],"Delete memory",async()=>{
+      await api("memories/"+note.id+"?confirm=true","DELETE");$("modal").close();memoryOffset=0;load();
+    });
+  }
+  function importNotes(){
+    const file=el("input");file.type="file";file.accept=".json,application/json";file.required=true;
+    form("Import memories",[field("Atlas memory archive",file)],"Import into "+options.find(([key])=>key===memoryScope)[1],async()=>{
+      const selected=file.files[0];
+      if(selected.size>12*1024*1024)throw new Error("Memory import exceeds 12 MiB");
+      let archive;
+      try{archive=JSON.parse(await selected.text());}catch{throw new Error("Choose a valid Atlas JSON archive");}
+      await api("memories/import?"+params,"POST",archive);
+      $("modal").close();memoryQuery="";memoryOffset=0;load();
+    });
+  }
+
+  const tools=el("form",undefined,"library-controls");
+  const lookup=input("search",memoryQuery);lookup.maxLength=512;lookup.placeholder="Search memory";
+  const find=el("button","Search","secondary");find.type="submit";
+  tools.append(field("Scope",scope),field("Search memory",lookup),find);
+  tools.onsubmit=event=>{event.preventDefault();memoryQuery=lookup.value.trim();memoryOffset=0;load();};
+
+  const actions=group("actions");
+  if(canWrite)actions.append(button("Import",importNotes),button("New memory",()=>edit(),"primary"));
+  const download=el("a","Export","button-link");download.href="/v1/memories/export?"+params;
+  actions.prepend(download);
+  const library=panel("Saved memories",actions);
+  library.append(tools);
+  const cards=group("library-list");
+  for(const note of notes){
+    const entry=el("article",undefined,"library-item");
+    const meta=group("library-meta",badge(note.kind),el("small",clock(note.created_at)));
+    if(canWrite&&note.owner_id===actor.id)meta.append(group("actions",button("Edit",()=>edit(note)),button("Delete",()=>remove(note))));
+    entry.append(meta,el("p",note.content));cards.append(entry);
+  }
+  if(!notes.length)cards.append(el("p",memoryQuery?"No matching memories.":"No memories in this scope.","empty"));
+  library.append(cards);
+  if(memoryOffset||notes.length===20){
+    const previous=button("Previous",()=>{memoryOffset-=20;load();});previous.disabled=!memoryOffset;
+    const next=button("Next",()=>{memoryOffset+=20;load();});next.disabled=notes.length<20;
+    library.append(group("pager",previous,next));
+  }
+  return [library];
+}
+
+async function files(){
+  const projects=await api("projects");
+  if(fileScope!=="personal"&&!projects.some(p=>p.id===fileScope))fileScope="personal";
+  const scope=select([["personal","Personal"],...projects.map(p=>[p.id,p.name])],fileScope);
+  scope.onchange=()=>{fileScope=scope.value;load();};
+  const params=new URLSearchParams(fileScope==="personal"?{}:{project_id:fileScope});
+  const entries=await api("workspace?"+params);
+  const writable=actor.role!=="viewer";
+
+  function path(name, download=false){
+    const query=new URLSearchParams(params);
+    if(download)query.set("download","true");
+    return "workspace/"+encodeURIComponent(name)+"?"+query;
+  }
+  async function open(name){
+    try{
+      const record=await api(path(name));
+      if(writable)editor(record);
+      else dialog(name,el("pre",record.content,"library-file"));
+    }catch(error){dialog("File unavailable",el("p",error.message));}
+  }
+  function editor(record){
+    const filename=input("text",record?.name||"");
+    filename.required=true;filename.readOnly=Boolean(record);
+    filename.pattern="[A-Za-z0-9][A-Za-z0-9_\\-]{0,70}\\.(txt|md|csv|json)";
+    const content=el("textarea");content.value=record?.content||"";content.rows=10;content.maxLength=16384;
+    form(record?"Edit file":"New file",[field("Filename",filename),field("File contents",content)],"Save file",async()=>{
+      await api(path(filename.value),"PUT",{content:content.value,original:record?.content??null,confirm:true});
+      $("modal").close();load();
+    });
+    if(record)$("dialog-body").append(button("Delete file",()=>{
+      form("Delete file",[el("p","Permanently delete "+record.name+"?")],"Delete permanently",async()=>{
+        await api(path(record.name),"DELETE",{original:record.content,confirm:true});
+        $("modal").close();load();
+      });
+    }));
+  }
+
+  function upload(){
+    const file=el("input");file.type="file";file.accept=".txt,.md,.csv,.json";file.required=true;
+    form("Upload workspace file",[field("Text file (up to 16 KiB)",file)],"Upload file",async()=>{
+      const selected=file.files[0];
+      if(selected.size>16384)throw new Error("Maximum workspace file size is 16 KiB");
+      const decoder=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true});
+      const content=decoder.decode(await selected.arrayBuffer());
+      await api(path(selected.name),"PUT",{content,confirm:true});
+      $("modal").close();load();
+    });
+  }
+  const controls=writable?[button("Upload",upload),button("New file",()=>editor(),"primary")]:[];
+  const shelf=panel("Workspace files",...controls);
+  shelf.append(group("library-controls",field("Scope",scope)));
+  const list=group("library-list");
+  for(const name of entries){
+    const download=el("a","Download","button-link");
+    download.href="/v1/"+path(name,true);download.setAttribute("aria-label","Download "+name);
+    list.append(group("library-item file-row",button(name,()=>open(name),"file-name"),download));
+  }
+  if(!entries.length)list.append(el("p","No files in this workspace.","empty"));
+  shelf.append(list);
+  return [shelf];
+}
+
 async function load(){
   runStream?.close();runStream=null;
   const seq=++generation;
-  $("section-name").textContent=page==="Chat"?"Workspace":"Administration";
+  $("shell").dataset.page=page;
+  $("breadcrumb-page").textContent=page==="Team"?"Team & projects":page;
+  $("section-name").textContent=["Chat","Memory","Files"].includes(page)?"Workspace":"Administration";
   $("refresh").disabled=true;$("error").hidden=true;$("title").textContent=page==="Team"?"Team & projects":page;
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.page===page?"page":"false"));
   $("conversation-nav").replaceChildren();
   chartObserver?.disconnect();
   try{
-    const nodes=await ({Chat:chat,Overview:overview,Team:team,Providers:providers,Jobs:jobs,Logs:logs}[page])();
+    const nodes=await ({Chat:chat,Memory:memory,Files:files,Overview:overview,Team:team,Providers:providers,Jobs:jobs,Logs:logs}[page])();
     if(seq!==generation)return;
     $("content").replaceChildren(...nodes);$("updated").textContent="Updated "+new Date().toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
   }catch(err){if(seq===generation){$("content").replaceChildren();$("error").textContent=err.message;$("error").hidden=false;}}
   finally{if(seq===generation)$("refresh").disabled=false;}
 }
-// Contour lines on the login panel are computed locally; no external asset or request.
-function terrain(){
-  const c=$("contours"); if(!c.clientWidth)return;
-  const {ctx,w,h}=canvasSize(c);
-  const z=(x,y)=>Math.sin(x*.011+y*.004)+.62*Math.cos(y*.01-x*.006)+.35*Math.sin(x*.018+y*.013);
-  ctx.strokeStyle="#43626a";ctx.lineWidth=.85;
-  for(let v=-1.92;v<1.95;v+=.115){
-    ctx.beginPath();
-    for(let y=0;y<h;y+=12)for(let x=0;x<w;x+=12){
-      const p=[[x,y],[x+12,y],[x+12,y+12],[x,y+12]],pts=[];
-      for(let i=0;i<4;i++){const a=p[i],b=p[(i+1)%4],za=z(...a),zb=z(...b);
-        if((za<v)!==(zb<v)){const t=(v-za)/(zb-za);pts.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}
-      for(let j=1;j<pts.length;j+=2){ctx.moveTo(...pts[j-1]);ctx.lineTo(...pts[j]);}
-    }
-    ctx.stroke();
-  }
-}
-new ResizeObserver(terrain).observe($("contours"));
-
 function inviteUser(){
   const name=input(),role=roleSelect();name.required=true;name.maxLength=100;
   form("Invite a teammate",[field("Display name",name),field("Role",role)],"Create invitation",async()=>{
@@ -405,18 +589,51 @@ function appearance(){
   const dark=document.documentElement.dataset.theme==="dark";
   $("theme").textContent=dark?"Light theme":"Dark theme";
   $("menu").setAttribute("aria-expanded",String(!$("navigation").hidden));
+  $("nav-scrim").hidden=!compactNavigation.matches||$("navigation").hidden;
 }
 document.documentElement.dataset.theme=localStorage.getItem("atlas.theme")||
   (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
-$("navigation").hidden=localStorage.getItem("atlas.nav")==="closed";
+let chatControlsOpen = null;
+const compactNavigation = matchMedia("(max-width: 720px)");
+function syncNavigation(){
+  chatControlsOpen=null;
+  const controls=document.querySelector(".chat-inspector");
+  if(controls)controls.open=!compactNavigation.matches;
+  $("navigation").hidden = compactNavigation.matches || localStorage.getItem("atlas.nav")==="closed";
+  appearance();
+}
+compactNavigation.addEventListener("change",syncNavigation);
+syncNavigation();
 $("theme").onclick=()=>{
   document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
   localStorage.setItem("atlas.theme",document.documentElement.dataset.theme);appearance();
+  if(actor&&page==="Overview")load();
 };
 $("menu").onclick=()=>{
   $("navigation").hidden=!$("navigation").hidden;
-  localStorage.setItem("atlas.nav",$("navigation").hidden?"closed":"open");appearance();
+  if (!compactNavigation.matches) localStorage.setItem("atlas.nav",$("navigation").hidden?"closed":"open");
+  appearance();
+  if(compactNavigation.matches&&!$("navigation").hidden){
+    const current=$("navigation").querySelector("nav button[aria-current=page]");
+    current?.focus();
+  }
 };
+$("nav-scrim").onclick=()=>{
+  $("navigation").hidden=true;appearance();$("menu").focus();
+};
+document.addEventListener("keydown",event=>{
+  if($("nav-scrim").hidden)return;
+  if(event.key==="Escape"){
+    event.preventDefault();
+    $("nav-scrim").click();
+  }
+  if(event.key==="Tab"){
+    const buttons=[...$("navigation").querySelectorAll("button")].filter(button=>button.getClientRects().length);
+    const first=buttons[0],last=buttons.at(-1);
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+    if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  }
+});
 appearance();
 
 function runActivity(id,label) {
@@ -461,18 +678,27 @@ async function chat(){
   const history=await api("session?"+params);
   const scope=select([["","Private chat"],...projects.map(p=>[p.id,p.name])],pid);
   scope.onchange=()=>selectChat(scope.value);
-  const pane=panel(current?.name || (pid?"Project conversation":"Private conversation"),field("Scope",scope));
-  const actions=group("actions",button("Browse conversations",()=>browseConversations(pid)));
-  if(actor.role!=="viewer"){
-    actions.append(button("New conversation",()=>editConversation(pid,null)));
-    if(current?.creator===user)actions.append(button("Conversation settings",()=>editConversation(pid,current)));
-  }
-  pane.append(actions);
-  if(current?.archived)pane.append(el("p","Archived conversation"));
-  pane.classList.add("chat-panel");
+  const title=current?.name || (pid?"Project conversation":"Private conversation");
+  const subject=group("thread-title",el("h2",title));
+  if(current?.archived)subject.append(badge("Archived"));
+  const actions=group("actions thread-actions",button("Browse conversations",()=>browseConversations(pid)));
+  if(actor.role!=="viewer")actions.append(button("New conversation",()=>editConversation(pid,null),"primary"));
+  const thread=group("chat-thread",group("thread-bar",subject,actions));
+  const inspector=el("details",undefined,"chat-inspector");
+  inspector.open=chatControlsOpen??!compactNavigation.matches;
+  inspector.ontoggle=()=>{if(view===generation)chatControlsOpen=inspector.open;};
+  const controls=group("inspector-body",field("Scope",scope));
+  if(actor.role!=="viewer"&&current?.creator===user)
+    controls.append(button("Conversation settings",()=>editConversation(pid,current)));
+  inspector.append(el("summary","Conversation controls"),controls);
+  const pane=group("chat-panel",thread,inspector);
   const feed=el("div",undefined,"feed");
   function message(who,text,target=feed){const entry=el("article",undefined,"message");entry.append(el("strong",who),who==="Atlas"?markdown(text):el("p",text));target.append(entry);return entry;}
-  if(!history.length)feed.append(el("p","Your conversation will appear here.","empty"));
+  if(!history.length){
+    const empty=group("chat-empty",el("h3","Start a conversation"));
+    empty.append(el("p",actor.role==="viewer"||current?.archived?"No messages in this conversation.":"Send a message to begin."));
+    feed.append(empty);
+  }
   let selectedFile=null, sourceTurn=null, picker=null;
   function renderTurn(turn,target=feed){
     const entry=message(turn.author===user?"You":"Team member",turn.prompt,target);
@@ -510,9 +736,9 @@ async function chat(){
         if(turns.length<15)earlier.remove();else before=turns[0].id;
       }catch(err){error.textContent=err.message;}finally{earlier.disabled=false;}
     });
-    pane.append(group("actions",earlier,error));
+    thread.append(group("actions thread-history",earlier,error));
   }
-  pane.append(feed);
+  thread.append(feed);
   const route="conversations/"+encodeURIComponent(cid), suffix="?"+params;
   const status=el("small");status.setAttribute("role","status");
   if(cid){
@@ -566,14 +792,15 @@ async function chat(){
     const panelKey=JSON.stringify([user,cid]);
     settings.open=attachmentPanelKey===panelKey&&attachmentPanelOpen;
     settings.ontoggle=()=>{if(view===generation){attachmentPanelKey=panelKey;attachmentPanelOpen=settings.open;}};
-    settings.append(el("summary","Attachments and model"),links);pane.append(settings);
+    settings.append(el("summary","Attachments and model"),links);controls.append(settings);
   }
   const live=el("div",undefined,"live"), output=el("p"), activity=el("small");
+  live.hidden=recent?.status!=="running";
   const stop=button("Stop generation",async()=>{
     try{await api("runs/"+run,"DELETE");}catch(err){status.textContent=err.message;}
   });
   const jobs=el("details"), jobSummary=el("summary","My job activity");
-  jobs.append(jobSummary);pane.append(jobs);
+  jobs.append(jobSummary);controls.append(jobs);
   let jobCursor=0;
   async function watchJobs(){
     if(view!==generation || !jobs.open)return;
@@ -589,8 +816,8 @@ async function chat(){
   jobs.ontoggle=()=>{clearTimeout(jobTimer);if(jobs.open)watchJobs();};
   let run="",cursor=0, sending=false;
   const send=el("button","Send message","primary"),text=el("textarea");
-  if(recent?.status==="running"){run=recent.id;feed.querySelector(".empty")?.remove();message("Prompt",recent.prompt);}
-  stop.hidden=true;live.append(activity,output,stop);pane.append(live,status);
+  if(recent?.status==="running"){run=recent.id;feed.querySelector(".chat-empty")?.remove();message("Prompt",recent.prompt);}
+  stop.hidden=true;live.append(activity,output,stop);feed.append(live);thread.append(status);
   async function watch(){
     if(view!==generation)return;
     try{
@@ -605,7 +832,11 @@ async function chat(){
           if(e.id<=cursor)return;
           cursor=e.id;
           if(e.kind==="attempt"){output.replaceChildren();activity.append(document.createTextNode(e.value+" "));}
-          if(e.kind==="text")output.append(document.createTextNode(e.value));
+          if(e.kind==="text"){
+            const follow=feed.scrollHeight-feed.scrollTop-feed.clientHeight<96;
+            output.append(document.createTextNode(e.value));
+            if(follow)feed.scrollTop=feed.scrollHeight;
+          }
           if(e.kind==="attempt_failed")activity.append(document.createTextNode("("+e.value+") "));
           if(["tool","approval"].includes(e.kind))activity.append(document.createTextNode(e.value+" "));
         }
@@ -631,7 +862,8 @@ async function chat(){
     if(view===generation)setTimeout(watch,run?200:2000);
   }
   if(actor.role!=="viewer"&&!current?.archived){
-    const f=el("form",undefined,"compose");text.required=true;text.maxLength=16000;text.rows=3;
+    const f=el("form",undefined,"compose");text.required=true;text.maxLength=16000;text.rows=2;
+    text.placeholder="Message Atlas…";
     send.type="submit";send.disabled=Boolean(run);
     const tools=el("input");tools.type="checkbox";
     f.append(field("Message",text),group("actions",field("Use tools",tools),send));
@@ -643,14 +875,15 @@ async function chat(){
         const reply=await api("runs","POST",{prompt,use_tools:tools.checked,file_id:selectedFile,source_turn:sourceTurn,project_id:pid||null,conversation_id:cid||null});
         if(view!==generation)return;
         run=reply.id;cursor=0;output.replaceChildren();activity.replaceChildren();text.value="";
-        feed.querySelector(".empty")?.remove();message("You",prompt);
+        feed.querySelector(".chat-empty")?.remove();message("You",prompt);
         load();
       }catch(err){status.textContent=err.message;send.disabled=false;}finally{sending=false;}
     };
-    pane.append(f);
+    thread.append(f);
   }
-  if(recent && recent.status!=="running"){
-    if(recent.status!=="completed")pane.append(runActivity(recent.id,"Last generation · "+recent.status));
+  if(recent && !["running","completed"].includes(recent.status)){
+    status.textContent="Generation "+recent.status;
+    controls.append(runActivity(recent.id,"Last generation · "+recent.status));
   }
   const threads=await api("conversations?"+new URLSearchParams(pid?{project_id:pid}:{}));
   if(view===generation && threads.length){

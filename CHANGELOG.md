@@ -4,6 +4,11 @@
 
 - Documented permanent development, validation, handoff, and Git publication rules for Atlas.
 
+## v0.9.1
+
+- Introduced a chat-first operator console with a conversation inspector, controller health, and mobile drawer navigation.
+- Added scoped memory editing and JSON archives, workspace file management, and persisted provider routing policy.
+
 ## v0.9.0
 
 - Added streamed conversation runs with authenticated replay, cancellation, edit and resend, and regeneration.

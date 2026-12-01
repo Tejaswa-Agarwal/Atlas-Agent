@@ -1,5 +1,6 @@
 """Scoped memory storage and SQLite full-text retrieval."""
 import re
+import sqlite3
 from typing import Literal
 
 from fastapi import HTTPException
@@ -52,8 +53,8 @@ async def save(db, uid, scope, pid, kind, content):
     return record[0]
 
 
-async def retrieve(db, uid, pid, scopes, query, limit):
-    params = {"uid": uid, "pid": pid, "limit": limit}
+async def retrieve(db, uid, pid, scopes, query, limit, offset=0):
+    params = {"uid": uid, "pid": pid, "limit": limit, "offset": offset}
     allowed = []
     for i, scope in enumerate(scopes):
         key = f"scope{i}"
@@ -71,19 +72,36 @@ async def retrieve(db, uid, pid, scopes, query, limit):
         ordering = "memory_search.rank,m.id DESC"
     sql = f"""SELECT {COLUMNS} FROM {source}
               WHERE m.scope IN ({','.join(allowed)}) AND {VISIBLE} {search_filter}
-              ORDER BY {ordering} LIMIT :limit"""
+              ORDER BY {ordering} LIMIT :limit OFFSET :offset"""
     async with db.execute(sql, params) as cursor:
         names = [col[0] for col in cursor.description]
         return [dict(zip(names, record)) for record in await cursor.fetchall()]
 
 
-async def forget(db, uid, item_id):
-    cursor = await db.execute("""
-        DELETE FROM memories WHERE id=:item AND owner_id=:uid
+EDITABLE = """
+        WHERE id=:item AND owner_id=:uid
         AND EXISTS (SELECT 1 FROM users WHERE id=:uid AND role!='viewer'
                     AND (memories.scope!='team' OR role IN ('owner','admin')))
         AND (scope!='project' OR EXISTS (SELECT 1 FROM project_members
              WHERE user_id=:uid AND project_id=memories.project_id))
-    """, {"item": item_id, "uid": uid})
+"""
+
+
+async def forget(db, uid, item_id):
+    cursor = await db.execute("DELETE FROM memories " + EDITABLE, {"item":item_id,"uid":uid})
     if cursor.rowcount != 1:
         raise HTTPException(404, "Removable memory not found")
+
+
+async def update(db, uid, item_id, kind, content):
+    if "\x00" in content:
+        raise HTTPException(422, "Memory contains a null byte")
+    try:
+        cursor = await db.execute("UPDATE memories SET kind=:kind,content=:content " + EDITABLE,
+                                  {"item":item_id,"uid":uid,"kind":kind,"content":content})
+    except sqlite3.IntegrityError as error:
+        if error.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+            raise
+        raise HTTPException(409, "An identical memory already exists") from None
+    if cursor.rowcount != 1:
+        raise HTTPException(404, "Editable memory not found")

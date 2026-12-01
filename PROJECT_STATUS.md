@@ -1,14 +1,14 @@
 # Atlas project status
 
-The v0.9.0 conversation update uses SQLite schema 9 and builds on the v0.8.1 named conversations and v0.8.0 setup flow. [Roadmap](ROADMAP.md)
+Atlas v0.9.1 uses SQLite schema 11 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
 | Web application | FastAPI serves the responsive static client. Fresh installations support a protected owner claim, expiring sessions and single-use invitations. Existing bearers also work for browser login. | Password recovery and broader accessibility qualification. |
 | Chat | Private and project chats use the existing scoped session service. Members can create named conversations, search by title or message text, page through history, rename, archive, restore and delete. Existing API and Discord conversations retain their default history. | Live provider qualification, richer Markdown and model capability discovery. |
-| Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Endpoints are pinned to the two supported providers. | Custom compatible endpoints, additional adapters, capability discovery and broader routing controls. |
+| Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Endpoints are pinned to the two supported providers. | Custom compatible endpoints, additional adapters, capability discovery and provider quota telemetry. |
 | Agent, tools and skills | Bounded async executor, tool registry, server grants, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Editable agent behavior, scoped settings, tool/skill policy and history screens, authorized custom capabilities. |
-| Memory and files | SQLite FTS5, scoped selective recall, memory save/search/forget APIs, private/project workspaces, reviewed file creation and edits. | Browser memory management, editing and portability, workspace file explorer and workspace file deletion. |
+| Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
 | Integrations | Optional Discord bot, public GitHub repository metadata and configurable SearXNG integration. | Browser connector management and operational status, Telegram, MCP servers and external API integrations. |
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Browser scheduling, cron/timezones, heartbeat, notification settings, result inspection, cancellation/retry and approval decisions. Worker liveness requires actual heartbeat telemetry. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
@@ -42,3 +42,12 @@ The offline suite passed 58 tests, including a schema 6 upgrade with a pre-exist
 - Markdown currently covers headings, emphasis, inline code and fenced code with simple keyword highlighting. Job activity refreshes from an authenticated cursor endpoint. Run deltas use SSE and survive a browser disconnect. Controller restart marks unfinished runs interrupted and leaves their recorded events available.
 
 Run the repeatable browser check with `python scripts/check_chat_browser.py` using Playwright, system Chromium and the project's installed `.venv`. The script starts its own temporary controller and mock provider.
+
+
+## Milestone 3 development
+
+The operator console opens in Chat with conversation switching, a live controller health indicator, and a separate conversation controls panel. The mobile navigation drawer supports keyboard dismissal and focus restoration. On small screens, conversation controls collapse above the transcript. Routing controls persist provider order, output limits, timeout, retry count and cooldown in SQLite. The browser can search, edit, import, and export personal, team and project memories and manage personal or project text files.
+
+Memory archives contain up to 1,000 notes and import into the currently selected scope under existing write permissions. The workspace explorer supports existing flat UTF-8 text files up to 16 KiB. It reuses the descriptor-based workspace and checks the original content before applying edits or deletions. Migration 11 adds a trigger that keeps the memory search index current after edits.
+
+The offline suite reported **72 passed** and eight hosted inference checks skipped. Chromium at 1280px and 390px exercised routing save and reload, memory archive round trips, workspace file management and the earlier chat regression checks.

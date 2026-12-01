@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from app.api.chat import ChatResponse
 from app.api.team import Actor, Prompt
 from app.providers.base import AssistantTurn, ProviderError
+from app.providers.router import Unavailable
 from app.core.executor import execute, ExecutionLimit
 from app.tools.scoped import bind
 
@@ -154,32 +155,33 @@ async def produce(state, rid, actor, data):
                 mime = "image/png" if suffix=="png" else "image/jpeg"
                 url = "data:"+mime+";base64,"+base64.b64encode(content).decode("ascii")
                 last["content"] = [{"type":"text","text":last["content"]},{"type":"image_url","image_url":{"url":url}}]
-        for provider in providers:
-            if state.router.cooldowns.get(provider.name,0) > monotonic():
-                continue
+        async def complete(provider):
             (await state.team.access(actor.id, data.project_id)).require("owner", "admin", "member")
             await event("attempt", provider.name + " / " + provider.model)
             parts = []
             size = 0
             try:
-                async for delta in provider.stream(history, definitions):
-                    if isinstance(delta, AssistantTurn):
-                        return provider, delta
-                    size += len(delta)
-                    if size > 64000:
-                        raise ProviderError("protocol")
-                    parts.append(delta)
-                    await event("text", delta)
+                async with asyncio.timeout(provider.config.timeout_seconds):
+                    async for delta in provider.stream(history, definitions):
+                        if isinstance(delta, AssistantTurn):
+                            return delta
+                        size += len(delta)
+                        if size > 64000:
+                            raise ProviderError("protocol")
+                        parts.append(delta)
+                        await event("text", delta)
                 reply = "".join(parts)
                 if not reply.strip():
                     raise ProviderError("protocol")
-                return provider, AssistantTurn(content=reply)
-            except ProviderError as exc:
+                return AssistantTurn(content=reply)
+            except (ProviderError, TimeoutError) as error:
+                exc = error if isinstance(error, ProviderError) else ProviderError("timeout")
                 await event("attempt_failed", exc.kind)
-                if exc.kind == "rejected":
-                    raise
-                state.router.cooldowns[provider.name] = monotonic() + max(30, exc.retry_after)
-        raise ProviderError("unavailable")
+                if parts and exc.kind in {"network", "server", "timeout"}:
+                    raise ProviderError("interrupted", exc.retry_after) from None
+                raise exc
+
+        return await state.router.chat(history, request_id, definitions, providers=providers, complete=complete)
 
     async def generate(messages, _):
         proposals = []
@@ -198,7 +200,7 @@ async def produce(state, rid, actor, data):
         status = "completed"
     except asyncio.CancelledError:
         status = "cancelled"
-    except (ProviderError, HTTPException, ExecutionLimit):
+    except (ProviderError, HTTPException, ExecutionLimit, Unavailable):
         pass
     finally:
         await state.db.execute("UPDATE chat_runs SET status=? WHERE id=? AND status='running'", (status,rid))

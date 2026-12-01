@@ -50,11 +50,11 @@ class CompatibleProvider:
         if tools:
             payload["tools"] = tools
         try:
-            async with asyncio.timeout(15):
+            async with asyncio.timeout(self.config.timeout_seconds):
                 response = await self.client.post(
                     self.config.base_url + "/chat/completions",
                     headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
-                    json=payload,
+                    json=payload, timeout=self.config.timeout_seconds,
                 )
         except (TimeoutError, httpx.TimeoutException):
             raise ProviderError("timeout") from None
@@ -90,7 +90,7 @@ class CompatibleProvider:
         try:
             async with self.client.stream("POST", self.config.base_url + "/chat/completions",
                     headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
-                    json=payload) as response:
+                    json=payload, timeout=self.config.timeout_seconds) as response:
                 if not response.is_success:
                     raise failure(response.status_code, retry_delay(response.headers.get("retry-after", "")))
                 finished = False
@@ -129,6 +129,8 @@ class CompatibleProvider:
                     if not tools or len({c.id for c in turn.tool_calls}) != len(turn.tool_calls):
                         raise ProviderError("protocol")
                     yield turn
+        except httpx.TimeoutException:
+            raise ProviderError("timeout") from None
         except httpx.RequestError:
             raise ProviderError("network") from None
         except (KeyError, IndexError, TypeError, ValueError):

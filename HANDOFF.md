@@ -1,6 +1,6 @@
 # Atlas handoff for Codex Cloud
 
-Start from `main` in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The published application baseline is v0.9.0, SQLite schema 9. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
+Start from `main` in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.1, SQLite schema 11. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
 
 ## Decisions carried forward
 
@@ -38,13 +38,14 @@ The one-time claim file is adjacent to the database. Use it privately. Browser s
 
 ## Current state and next task
 
-The most recent published application change is the v0.9.0 streamed conversation workflow. The most recent documentation task added permanent session, handoff, validation, and Git publication rules in AGENTS.md. Its instructions commit is `2cae755a1f4e8d9984dd1a6821978fdcde81a1b7`.
+The most recent task introduced a chat-first operator console modeled on OpenClaw's separation of conversation controls and administration. Atlas serves its own static HTML, JavaScript, and CSS. The console reads controller health from `/health` and uses a persistent desktop conversation inspector and a collapsible mobile layout.
 
-- For the published baseline, the offline suite reported 69 passed and eight hosted inference checks skipped. Chromium checks passed at 1280px and 390px with a mock provider. Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified.
-- The active Cloud working tree also contains Milestone 3 dashboard, routing, Memory, and Files changes with migrations 010 and 011. Those changes reported 72 offline passes and eight hosted skips, and passed the desktop and mobile Chromium checks. They are pending publication and may be absent in a fresh checkout.
-- Conversation runs live in `app/api/runs.py` and `migrations/009_chat_runs.sql`. Provider routing lives in `app/providers/router.py`, `app/providers/compatible.py`, and `app/api/admin.py`. The browser client is in `app/dashboard/`.
+- Milestone 3 now includes routing policy, Memory, and Files. Offline verification reported 72 passed and eight hosted inference checks skipped. Chromium exercised at 1280px and 390px with a mock provider.
+- Chat runs live in `app/api/runs.py`. Routing uses `app/providers/router.py`, `app/providers/compatible.py`, and `app/api/admin.py`. Memory and file operations use `app/api/memory.py`, `app/memory/store.py`, `app/api/workspace.py`, and `app/tools/workspace.py`.
+- Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
+- HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** Review the existing Milestone 3 working tree for scope and sensitive data. Rerun the offline suite and browser smoke test, record the verified state, and publish the validated change. Then continue with scoped agent settings.
+**Recommended next task:** Implement scoped agent settings with effective-value and provenance feedback, then test persistence, precedence, and denied writes in the API and browser.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 

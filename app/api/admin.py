@@ -32,7 +32,7 @@ async def dashboard():
 
 @assets.get("/dashboard/{asset}")
 async def asset(asset: str):
-    if asset not in {"console.css","console.js"}:
+    if asset not in {"console.css","console.js","control.css"}:
         raise HTTPException(404)
     return FileResponse(DIRECTORY / asset,headers=HEADERS)
 
@@ -53,6 +53,11 @@ async def rows(db, query, args=()):
 
 
 async def load_preferences(state):
+    policy = await rows(state.db,"SELECT timeout_seconds,retries,cooldown_seconds FROM routing_policy WHERE id=1")
+    if policy:
+        state.router.timeout_seconds = policy[0]["timeout_seconds"]
+        state.router.retries = policy[0]["retries"]
+        state.router.cooldown_seconds = policy[0]["cooldown_seconds"]
     preferences = await rows(state.db,"SELECT * FROM provider_preferences ORDER BY priority")
     available = {p.name:p for p in state.settings.providers}
     for saved in await rows(state.db,"SELECT * FROM managed_providers ORDER BY rowid"):
@@ -71,7 +76,7 @@ async def load_preferences(state):
         if config:
             ordered.append(replace(config, max_tokens=pref["max_tokens"]))
     ordered.extend(available.values())
-    state.router.providers = [CompatibleProvider(config,state.tool_client) for config in ordered]
+    state.router.providers = [CompatibleProvider(replace(config,timeout_seconds=state.router.timeout_seconds),state.tool_client) for config in ordered]
 
 
 class ProviderSetting(Input):
@@ -79,7 +84,14 @@ class ProviderSetting(Input):
     max_tokens: int = Field(gt=0,le=2147483647)
 
 
+class RoutingPolicy(Input):
+    timeout_seconds: int = Field(ge=1,le=120)
+    retries: int = Field(ge=0,le=2)
+    cooldown_seconds: int = Field(ge=1,le=600)
+
+
 class Routing(Approval):
+    policy: RoutingPolicy | None = None
     providers: list[ProviderSetting] = Field(min_length=1,max_length=5)
 
 
@@ -94,6 +106,9 @@ async def routing(data: Routing, request: Request, actor: Actor):
             await db.execute("DELETE FROM provider_preferences")
             await db.executemany("INSERT INTO provider_preferences VALUES(?,?,?)",
                                  [(p.name,i,p.max_tokens) for i,p in enumerate(data.providers)])
+            if data.policy:
+                await db.execute("INSERT OR REPLACE INTO routing_policy VALUES(1,?,?,?)",
+                                 (data.policy.timeout_seconds,data.policy.retries,data.policy.cooldown_seconds))
         await load_preferences(state)
     return {"updated":True}
 
@@ -117,6 +132,7 @@ async def overview(request: Request):
                   "cooldown_seconds":max(0,math.ceil(state.router.cooldowns.get(p.name,0)-now))}
                  for p in state.router.providers]
     return {"activity":days,**counts,"providers":providers,"db_mode":journal["journal_mode"],
+            "routing_policy":{key:getattr(state.router,key) for key in ("timeout_seconds","retries","cooldown_seconds")},
             "version":request.app.version,"uptime_seconds":int(now-state.started),
             "discord":("ready" if state.discord_bot.is_ready() else "disconnected") if state.settings.discord_token else "disabled",
             "worker_access":"configured" if state.settings.worker_token else "disabled"}

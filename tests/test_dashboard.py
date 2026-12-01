@@ -66,3 +66,34 @@ def test_routing_validation_and_restart(team):
     with TestClient(create_app(config)) as restarted:
         assert restarted.app.state.router.providers[0].config.max_tokens==777
         assert restarted.app.state.router.providers[0].model==config.providers[0].model
+
+
+def test_routing_policy_controls_requests_and_persists(team):
+    from dataclasses import replace
+    import httpx
+    from app.config import ProviderConfig
+
+    original, _ = team
+    config = original.app.state.settings
+    fallback = ProviderConfig("backup", "https://backup.test", "free", config.providers[0].key)
+    config = replace(config, providers=(*config.providers, fallback))
+    attempts = []
+
+    def transport(request):
+        attempts.append((request.url.host, request.extensions["timeout"]["read"]))
+        if request.url.host == "local.test":
+            return httpx.Response(503)
+        return httpx.Response(200, json={"choices":[{"message":{"content":"fallback reply"}}]})
+
+    headers = original.headers
+    policy = {"timeout_seconds":9,"retries":0,"cooldown_seconds":14}
+    routes = [{"name":"fake","max_tokens":500},{"name":"backup","max_tokens":300}]
+    with TestClient(create_app(config,httpx.MockTransport(transport)),headers=headers) as client:
+        client.put("/v1/admin/routing",json={"confirm":True,"providers":routes,"policy":policy}).raise_for_status()
+        result = client.post("/v1/chat",json={"messages":[{"role":"user","content":"reply"}]})
+        assert result.json()["provider"] == "backup"
+        assert attempts == [("local.test",9),("backup.test",9)]
+        overview = client.get("/v1/admin/overview").json()
+        assert overview["providers"][0]["cooldown_seconds"] == 14
+    with TestClient(create_app(config),headers=headers) as restarted:
+        assert restarted.get("/v1/admin/overview").json()["routing_policy"] == policy

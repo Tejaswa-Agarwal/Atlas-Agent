@@ -94,7 +94,7 @@ def test_memory_persists_after_restart(team):
         result = restarted.get("/v1/memories",params={"q":'cafe" ) OR *'},headers=alice)
         assert result.json()[0]["content"] == "Café budget"
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (9,)
+        assert db.execute("PRAGMA user_version").fetchone() == (11,)
 
 
 @pytest.mark.parametrize("prefix,kind",[("Remember","fact"),("Preference","preference"),("Result","result"),
@@ -134,4 +134,34 @@ def test_v2_upgrade_retains_transcript_without_backfill(tmp_path):
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT prompt FROM session_turns").fetchone() == ("Remember: old note",)
         assert db.execute("SELECT count(*) FROM memories").fetchone() == (0,)
-        assert db.execute("PRAGMA user_version").fetchone() == (9,)
+        assert db.execute("PRAGMA user_version").fetchone() == (11,)
+
+
+def test_memory_archive_update_and_scope_authorization(team):
+    c, _ = team
+    member = c.post("/v1/users",json={"name":"Member","confirm":True}).json()
+    auth = {"Authorization":"Bearer "+member["token"]}
+    initial = {"kind":"fact","content":"original keyword"}
+    ident = c.post("/v1/memories",json=initial).json()["id"]
+    edited = {"kind":"decision","content":"revised statement"}
+    assert c.put(f"/v1/memories/{ident}",json=edited,headers=auth).status_code == 404
+    c.put(f"/v1/memories/{ident}",json=edited).raise_for_status()
+    assert c.get("/v1/memories?q=original").json() == []
+    assert c.get("/v1/memories?q=revised").json()[0]["kind"] == "decision"
+    archive = c.get("/v1/memories/export").json()
+    assert archive == {"memories":[edited]}
+    assert c.get("/v1/memories/export",headers=auth).json() == {"memories":[]}
+    c.post("/v1/memories/import",json=archive,headers=auth).raise_for_status()
+    assert c.get("/v1/memories",headers=auth).json()[0]["owner_id"] == member["id"]
+    assert c.post("/v1/memories/import?scope=team",json=archive,headers=auth).status_code == 403
+    assert c.post("/v1/memories/import",json={"memories":[initial,{"content":"bad\x00"}]}).status_code == 422
+    assert c.get("/v1/memories?q=original").json() == []
+    pid = c.post("/v1/projects",json={"name":"Shared","confirm":True}).json()["id"]
+    membership = f"/v1/projects/{pid}/members/{member['id']}"
+    c.put(membership,json={"enabled":True,"confirm":True}).raise_for_status()
+    params = {"scope":"project","project_id":pid}
+    c.post("/v1/memories/import",params=params,json=archive,headers=auth).raise_for_status()
+    note = c.get("/v1/memories",params=params,headers=auth).json()[0]
+    c.put(membership,json={"enabled":False,"confirm":True}).raise_for_status()
+    assert c.get("/v1/memories/export",params=params,headers=auth).status_code == 404
+    assert c.put(f"/v1/memories/{note['id']}",json=initial,headers=auth).status_code == 404
