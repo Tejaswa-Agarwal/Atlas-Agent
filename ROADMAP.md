@@ -12,7 +12,11 @@ Shipped in v0.8.0. See the [verification record](PROJECT_STATUS.md).
 
 ## 2. Complete the conversation experience
 
-- Add named conversations, search, archive/delete, per-conversation provider/model selection, file and image attachments, Markdown, highlighted code and copy actions. Deliver real token streaming, stop, regenerate, edit/resend and live tool, job and approval events.
+In progress. v0.8.1 delivers named private and project conversations, title search, history pagination and the archive, restore and delete lifecycle.
+
+- Next, deliver a durable run and attempt model with actual provider token streaming, authenticated ordered reconnect and a browser Stop action that cancels the server task. Verify shared-project subscribers, revocation, restart and explicit fallback after partial output.
+- Add edit/resend and regenerate on top of run history. Preserve separate tool execution and approval records. Surface live tool, job and approval events.
+- Deliver per-conversation provider/model selection constrained to eligible free routes, file and image attachments with scoped downloads, sanitized Markdown, highlighted code and copy actions.
 - Complete light/dark themes, collapsible navigation, keyboard workflows and mobile layouts. Ship the static build with FastAPI.
 - **Acceptance:** Two members follow a shared project run. A disconnect/reconnect resumes in event order. Cancellation halts generation. Editing or regenerating preserves tool and approval history. Private attachments remain inaccessible by guessing a URL. Provider fallback after partial output is visible.
 

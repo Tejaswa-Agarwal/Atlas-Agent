@@ -1,7 +1,7 @@
 from functools import partial
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.chat import authenticate, generate, ChatResponse
@@ -44,6 +44,7 @@ class Membership(Approval):
 class Prompt(Input):
     prompt: str = Field(min_length=1, max_length=16000)
     project_id: str | None = Field(default=None, min_length=1, max_length=64)
+    conversation_id: str | None = Field(default=None, min_length=1, max_length=64)
     use_tools: bool = False
 
 
@@ -85,14 +86,15 @@ async def membership(pid: str, uid: str, data: Membership, request: Request, act
 
 
 @routes.get("/session")
-async def history(request: Request, actor: Actor, project_id: str | None = None):
-    return await request.app.state.team.history(actor.id, project_id)
+async def history(request: Request, actor: Actor, project_id: str | None = None, conversation_id: str | None = None,
+                  before: int | None = Query(None, ge=1)):
+    return await request.app.state.team.history(actor.id, project_id, cid=conversation_id, before=before)
 
 
 @routes.post("/session", response_model=ChatResponse)
 async def session(data: Prompt, request: Request, actor: Actor):
     state = request.app.state
-    return await state.team.converse(actor, data.project_id, data.prompt, data.use_tools, partial(generate, state, user=actor, pid=data.project_id))
+    return await state.team.converse(actor, data.project_id, data.prompt, data.use_tools, partial(generate, state, user=actor, pid=data.project_id), cid=data.conversation_id)
 
 
 @routes.get("/team/audit")

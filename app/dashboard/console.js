@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let csrf = "", projectId = "", actor = null, page = "Overview", generation = 0, offset = 0, teamTab = "Members", logTab = "Requests";
+let csrf = "", actor = null, page = "Overview", generation = 0, offset = 0, teamTab = "Members", logTab = "Requests";
 let chartObserver = null, fieldId = 0;
 function el(tag, text, cls) {
   const node = document.createElement(tag);
@@ -40,7 +40,7 @@ async function api(path, method = "GET", body) {
   return res.json();
 }
 function clearSession() {
-  generation++; csrf="";actor=null;projectId="";$("token").value="";$("password").value="";
+  generation++; csrf="";actor=null;$("token").value="";$("password").value="";
   $("content").replaceChildren();$("modal").close();$("dialog-body").replaceChildren();
   $("access-mode").value="login";$("proof").value="";$("shell").hidden=true;$("login").hidden=false;chartObserver?.disconnect();accessMode();
 }
@@ -60,7 +60,7 @@ function accessMode(){
 }
 $("access-mode").onchange=accessMode;
 async function enter(who, next){
-  actor=who;projectId="";$("identity").textContent=who.role;$("token").value="";$("password").value="";$("proof").value="";
+  actor=who;$("identity").textContent=who.role;$("token").value="";$("password").value="";$("proof").value="";
   $("login").hidden=true;$("shell").hidden=false;teamTab="Members";logTab="Requests";
   const admin=["owner","admin"].includes(who.role);
   document.querySelectorAll("nav button").forEach(b=>b.hidden=!admin&&b.dataset.page!=="Chat");
@@ -327,19 +327,94 @@ function configureProvider(cfg){
       await api("provider-setup/"+cfg.name,"PUT",body);key.value="";$("modal").close();load();
   });
 }
+function selectChat(pid, cid=""){
+  sessionStorage.setItem("atlas.chat."+actor.id, JSON.stringify([pid,cid]));
+  load();
+}
+function editConversation(pid, current){
+  const name=input("text",current?.name || "");name.required=true;name.maxLength=100;
+  const fields=[field("Conversation name",name)];
+  const mode=select([["active","Active"],["archived","Archived"]],current?.archived?"archived":"active");
+  if(current)fields.push(field("Status",mode));
+  form(current?"Conversation settings":"New conversation",fields,"Save conversation",async()=>{
+    const saved=current
+      ? await api("conversations/"+current.id,"PUT",{name:name.value,archived:mode.value==="archived",confirm:true})
+      : await api("conversations","POST",{name:name.value,project_id:pid||null});
+    $("modal").close();selectChat(pid,current?.id || saved.id);
+  });
+  if(current)$("dialog-body").append(button("Delete conversation",()=>{
+    form("Delete conversation",[el("p","Permanently delete "+current.name+" and its chat history?")],"Delete permanently",async()=>{
+      await api("conversations/"+current.id,"DELETE",{confirm:true});
+      $("modal").close();selectChat(pid);
+    });
+  }));
+}
+function browseConversations(pid){
+  const query=input("search"), status=select([["active","Active"],["archived","Archived"]],"active");
+  const results=el("div",undefined,"stack"), search=el("form",undefined,"stack"), submit=el("button","Search");submit.type="submit";
+  search.append(field("Search names",query),field("Status",status),submit);
+  let latest=0;
+  async function show(start){
+    const seq=++latest,params=new URLSearchParams({q:query.value,archived:String(status.value==="archived"),offset:start});
+    if(pid)params.set("project_id",pid);
+    try{
+      const items=await api("conversations?"+params);
+      if(seq!==latest)return;
+      results.replaceChildren(...items.map(item=>button(item.name,()=>{$("modal").close();selectChat(pid,item.id);})));
+      if(!items.length)results.append(el("p","No matching conversations."));
+      if(start||items.length===50)results.append(pager(items.length,start,show));
+    }catch(err){if(seq===latest)results.textContent=err.message;}
+  }
+  search.onsubmit=e=>{e.preventDefault();show(0);};status.onchange=()=>show(0);
+  dialog("Conversations",button("Open default chat",()=>{$("modal").close();selectChat(pid);}),search,results);show(0);
+}
 async function chat(){
-  const projects=await api("projects");
-  if(!projects.some(p=>p.id===projectId))projectId="";
-  const pid=projectId, history=await api("session"+(pid?"?project_id="+encodeURIComponent(pid):""));
+  const user=actor.id, projects=await api("projects");
+  let [pid,cid]=JSON.parse(sessionStorage.getItem("atlas.chat."+user)||'["",""]');
+  if(pid&&!projects.some(p=>p.id===pid)){pid="";cid="";}
+  const params=new URLSearchParams();
+  if(pid)params.set("project_id",pid);
+  let current=null;
+  if(cid){
+    try{current=await api("conversations/"+encodeURIComponent(cid)+"?"+params);}
+    catch(err){if(err.message!=="Conversation not found")throw err;cid="";}
+  }
+  if(cid)params.set("conversation_id",cid);
+  const history=await api("session?"+params);
   const scope=select([["","Private chat"],...projects.map(p=>[p.id,p.name])],pid);
-  scope.onchange=()=>{projectId=scope.value;load();};
-  const pane=panel(pid?"Project conversation":"Private conversation",field("Conversation",scope));
+  scope.onchange=()=>selectChat(scope.value);
+  const pane=panel(current?.name || (pid?"Project conversation":"Private conversation"),field("Scope",scope));
+  const actions=group("actions",button("Browse conversations",()=>browseConversations(pid)));
+  if(actor.role!=="viewer"){
+    actions.append(button("New conversation",()=>editConversation(pid,null)));
+    if(current?.creator===user)actions.append(button("Conversation settings",()=>editConversation(pid,current)));
+  }
+  pane.append(actions);
+  if(current?.archived)pane.append(el("p","Archived conversation"));
   const feed=el("div",undefined,"feed");
-  function message(who,text){const entry=el("article",undefined,"message");entry.append(el("strong",who),el("p",text));feed.append(entry);}
+  function message(who,text,target=feed){const entry=el("article",undefined,"message");entry.append(el("strong",who),el("p",text));target.append(entry);}
   if(!history.length)feed.append(el("p","Your conversation will appear here.","empty"));
   for(const turn of history){message(turn.author===actor.id?"You":"Team member",turn.prompt);message("Atlas",turn.reply);}
+  if(cid && history.length===15){
+    let before=history[0].id;
+    const error=el("small");error.setAttribute("role","status");
+    const earlier=button("Load earlier messages",async()=>{
+      earlier.disabled=true;error.textContent="";
+      try{
+        params.set("before",before);
+        const turns=await api("session?"+params);
+        const fragment=document.createDocumentFragment();
+        for(const turn of turns){
+          message(turn.author===user?"You":"Team member",turn.prompt,fragment);message("Atlas",turn.reply,fragment);
+        }
+        const height=feed.scrollHeight;feed.prepend(fragment);feed.scrollTop+=feed.scrollHeight-height;
+        if(turns.length<15)earlier.remove();else before=turns[0].id;
+      }catch(err){error.textContent=err.message;}finally{earlier.disabled=false;}
+    });
+    pane.append(group("actions",earlier,error));
+  }
   pane.append(feed);
-  if(actor.role!=="viewer"){
+  if(actor.role!=="viewer"&&!current?.archived){
     const f=el("form",undefined,"compose"), text=el("textarea");text.required=true;text.maxLength=16000;text.rows=3;
     const send=el("button","Send message","primary");send.type="submit";
     const status=el("small");status.setAttribute("role","status");f.append(field("Message",text),group("actions",send,status));
@@ -347,7 +422,7 @@ async function chat(){
       e.preventDefault();const prompt=text.value.trim();if(!prompt||send.disabled)return;
       send.disabled=true;text.readOnly=true;status.textContent="Atlas is responding…";
       try{
-        const reply=await api("session","POST",{prompt,project_id:pid||null});
+        const reply=await api("session","POST",{prompt,project_id:pid||null,conversation_id:cid||null});
         feed.querySelector(".empty")?.remove();message("You",prompt);message("Atlas",reply.reply);text.value="";status.textContent="";
         feed.scrollTop=feed.scrollHeight;
       }catch(err){status.textContent=err.message;}finally{send.disabled=false;text.readOnly=false;text.focus();}

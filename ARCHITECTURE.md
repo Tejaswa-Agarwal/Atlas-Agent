@@ -6,6 +6,15 @@ An administrator installs Atlas, opens its web address, claims the installation,
 
 This is the target architecture. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for current capabilities and [ROADMAP.md](ROADMAP.md) for delivery order.
 
+## Implementation as of v0.8.1
+
+- Python 3.12+, FastAPI, Uvicorn, Pydantic and a shared asynchronous HTTPX connection pool serve API and same-origin HTML/CSS/JavaScript. The existing console is served directly from `app/dashboard/`. React, TypeScript, Vite and Tailwind remain the preferred stack for the expanded static client.
+- `app/database/store.py` applies numbered SQL migrations transactionally using aiosqlite and SQLite WAL. Schema 8 adds `conversations` and a nullable foreign key on `session_turns`. Null links preserve default histories used by existing API and Discord clients. Named threads use the same scoped context service, with 15 recent turns per inference and a cursor for older history in the browser.
+- `app/core/web_identity.py` and `app/api/browser.py` protect the owner claim, issue revocable browser sessions and handle expiring invites. Provider settings use Fernet encryption, with a separate owner-readable installation key. HTTPS is required for non-loopback browser mutations.
+- `app/core/team.py` resolves membership and guards turn insertion after inference. Named project conversations are readable by project members and writable by members with write roles. The creator with write access controls the lifecycle. Transcript deletion cascades through chat turns and leaves independent memory and execution records in their own lifecycles.
+- `app/providers/compatible.py` and `app/providers/router.py` handle compatible requests, retries, cooldowns and free-route fallback. `app/core/executor.py` bounds tool execution and reuses prior outcomes in a run. SQLite FTS5 backs scoped memory. APScheduler triggers durable SQLite jobs, with an optional authenticated worker protocol.
+- The controller runs as one process under systemd or Uvicorn. Discord is optional. Telegram and the target streaming/event infrastructure are pending.
+
 ## Deployment and ownership of state
 
 | Component | Responsibility |

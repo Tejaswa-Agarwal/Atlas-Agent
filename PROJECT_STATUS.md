@@ -1,11 +1,11 @@
 # Atlas project status
 
-The 1 December 2026 release is v0.8.0 with SQLite schema 7. It delivers the first amended web milestone. The next milestone covers the conversation experience. [Roadmap](ROADMAP.md)
+The 1 December 2026 release is v0.8.1 with SQLite schema 8. The named-conversation slice of milestone 2 is available alongside the v0.8.0 setup flow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
 | Web application | FastAPI serves the responsive static client. Fresh installations support a protected owner claim, expiring sessions and single-use invitations. Existing bearers also work for browser login. | Themes, collapsible sidebar, real-time subscriptions and password recovery. |
-| Chat | Private and project chats use the existing scoped session service. Members can send messages and reload recent history from the browser. | Named conversations, streaming, edit/stop/regenerate, attachments, rich rendering and inline events. |
+| Chat | Private and project chats use the existing scoped session service. Members can create named conversations, search by name, page through history, rename, archive, restore and delete. Existing API and Discord conversations retain their default history. | Streaming, edit/stop/regenerate, attachments, rich rendering and inline events. |
 | Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Endpoints are pinned to the two supported providers. | Custom compatible endpoints, additional adapters, per-conversation selection and broader routing controls. |
 | Agent, tools and skills | Bounded async executor, tool registry, server grants, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Editable agent behavior, scoped settings, tool/skill policy and history screens, authorized custom capabilities. |
 | Memory and files | SQLite FTS5, scoped selective recall, memory save/search/forget APIs, private/project workspaces, reviewed file creation and edits. | Browser memory management, editing and portability, file explorer, uploads/downloads, attachment handling and confirmed deletion. |
@@ -24,3 +24,11 @@ A separate worker process was exercised over loopback. Live Discord delivery, li
 Chrome exercised desktop owner claim, saving and testing a free NVIDIA route, issuing an invitation, mobile member acceptance, keyboard submission, live chat, reload, sign-out, invalid-login feedback and sign-in. A controller started on the existing installation, returned healthy, accepted the original owner bearer and reported both enabled free routes.
 
 The offline suite passed 58 tests, including a schema 6 upgrade with a pre-existing member credential, private history and routing preference. Six opt-in tests were skipped in that run. An earlier full run passed all 63 then-existing tests with live inference enabled, including independent NVIDIA and OpenRouter checks. The final browser authentication and migration test module also passed separately.
+
+
+## v0.8.1 verification and known gaps
+
+- Offline suite reported **62 passed and 6 live checks skipped**. Coverage includes private isolation, project membership and revocation, creator-only changes, pagination, restart persistence, transcript deletion and archiving during inference.
+- Chrome exercised desktop and mobile named conversations, keyboard submission, a live free NVIDIA reply, reload and sign-in, title search, archive, older-message pagination and deletion on a temporary database. The local controller restarted on the existing installation, reported v0.8.1 and healthy status, required authentication and accepted the existing owner bearer.
+- Full live-provider suite evidence is from v0.8.0. Provider inventory, eligibility and rate limits can change. Starlette's TestClient HTTPX deprecation and Discord's Python `audioop` deprecation appeared in the test output.
+- Chat still returns a completed reply. Durable runs, reconnect, stop, edit and regenerate, Markdown/code controls, attachments, per-conversation model selection and live events remain open. The target low-memory VPS and remote worker still need release qualification.

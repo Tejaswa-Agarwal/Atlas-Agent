@@ -25,6 +25,14 @@ Open [the Atlas dashboard](http://127.0.0.1:8000/dashboard/). A fresh database w
 
 Programmatic clients send a messages array to `POST /v1/chat` with an Authorization bearer header. A successful response includes `request_id`, `provider`, `model`, and `reply`. Supply earlier turns in the same messages array for follow-up questions. The API accepts up to 32 messages of 16,000 characters each and requests up to the configured provider output limit (default 1,024 tokens). The local OpenAPI explorer is available at `/docs`.
 
+## Named conversations
+
+In **Chat**, select a private or project scope and choose **New conversation**. Each conversation has its own transcript. **Browse conversations** searches names in the selected scope and opens active or archived chats. The browser remembers the selected conversation across reloads in the same tab. **Open default chat** returns to the history used by existing API and Discord clients. Named conversations use the same personal, team and project memory scopes as default chat.
+
+Project members can read shared conversations. Members with a writable role can contribute. The creator can rename, archive, restore or permanently delete a conversation under **Conversation settings** while they have write access to its scope. Archiving keeps history readable and prevents additional replies. Deletion removes its transcript. Independently saved memories, files, approvals and jobs retain their existing lifecycles.
+
+API clients create and list named conversations at `/v1/conversations`. Pass `conversation_id` to the existing `GET` or `POST /v1/session` endpoints, together with `project_id` for shared conversations. History returns the latest 15 turns. For earlier turns, pass the oldest returned turn ID as `before`.
+
 ## Agent requests
 
 Send the following JSON to the same authenticated `POST /v1/chat` endpoint. Plain chat remains the default.

@@ -2,7 +2,7 @@
 
 Atlas is a self-hosted team agent. The web application is the primary interface for members and operators. A fresh installation must lead an owner through setup, provider configuration and invitations, then let an invited member chat from a browser. Discord and Telegram are optional clients. Routine operation must be possible without SSH or editing configuration files.
 
-Read [ARCHITECTURE.md](ARCHITECTURE.md) for the requirements, [PROJECT_STATUS.md](PROJECT_STATUS.md) for the implemented baseline and [ROADMAP.md](ROADMAP.md) for milestone acceptance. The [README](README.md) is the runbook for the current release.
+Read [ARCHITECTURE.md](ARCHITECTURE.md) for the requirements, [PROJECT_STATUS.md](PROJECT_STATUS.md) for the implemented baseline and [ROADMAP.md](ROADMAP.md) for milestone acceptance. The [README](README.md) is the runbook for the current release. Read [HANDOFF.md](HANDOFF.md) when starting a new session.
 
 ## Delivery rules
 
@@ -13,3 +13,11 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) for the requirements, [PROJECT_STATUS.md
 - Prefer React, TypeScript, Vite and Tailwind CSS for the expanded client. Build static assets before deployment and serve them through FastAPI. Preserve existing console routes during migration. Target one controller process, SQLite WAL and about 1 GB RAM. Put browser automation and expensive work on isolated workers.
 - Develop milestone by milestone. Test API permission denials, cancellation, retries and restart behavior where relevant. Exercise the normal browser flow on desktop and mobile, including keyboard navigation and errors. Use temporary databases for destructive, restore and membership tests.
 - Update the status document with what was verified, deployment prerequisites and remaining gaps. Keep setup instructions synchronized with the release that actually ships. Use opt-in live provider tests only with the configured free routes.
+
+
+## Development and Git hygiene
+
+- Work from the existing private GitHub repository. Use Python 3.12+, install `requirements-dev.txt`, and run the offline suite before enabling any live checks. Use a disposable database and fake provider transport for routine verification.
+- Keep real `.env` files, provider keys, bearer tokens, setup and invitation codes, installation keys, databases, local workspace data and chat transcripts out of Git. The tracked `.env.example` is a blank credential template. Inspect staged changes before committing.
+- Use only free inference with the supplied NVIDIA and OpenRouter keys. Run live checks only with explicit opt-in and valid free-route credentials. Keep the approved hosted endpoints pinned and bind future custom routes to their own credentials and policy.
+- Preserve the existing browser path `/dashboard/` and versioned client contracts. Review migrations against existing installs and verify that unauthorized users cannot enumerate or retrieve another scope's data.
