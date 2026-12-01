@@ -1,6 +1,6 @@
 # Atlas handoff for Codex Cloud
 
-Start from `main` in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The workspace baseline is v0.8.1, SQLite schema 8. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
+Start from `main` in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The published application baseline is v0.9.0, SQLite schema 9. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
 
 ## Decisions carried forward
 
@@ -36,11 +36,16 @@ ATLAS_DB_PATH="$atlas_smoke_dir/atlas.sqlite3" ATLAS_API_TOKEN= NVIDIA_API_KEY= 
 
 The one-time claim file is adjacent to the database. Use it privately. Browser setup can be exercised without inference credentials. Use the existing pytest fixtures and HTTPX mock transport for deterministic inference. With explicit opt-in and separately provisioned free credentials, run `ATLAS_LIVE_TESTS=1 .venv/bin/python -m pytest -q tests/test_live.py`. Keep all service and provider secrets in local files or Cloud secret storage and out of the prompt, shell transcript and Git.
 
-## Resume milestone 2
+## Current state and next task
 
-1. Reproduce the offline suite and inspect `app/api/team.py`, `app/core/team.py`, `app/api/conversations.py`, `app/providers/compatible.py`, `app/providers/router.py`, `app/core/executor.py` and migrations 002, 005 and 008. Preserve the default private and project transcript where `conversation_id` is null and the existing completed-response endpoints. Named threads already support create, search by title, paginated history, rename, archive/restore and confirmed deletion.
-2. Design the next vertical slice around a persisted run, attempts and ordered events. Add the next numbered migration and verify an upgrade from schema 8. Add an authenticated subscription and reconnect cursor, a real provider-stream adapter and a server-side stop path. Keep stream buffers and persisted event retention bounded. Persist terminal state across restarts and identify each fallback attempt when partial output has already reached a user.
-3. Wire streaming, reconnect and Stop into the real browser conversation UI once the corresponding endpoints work. Check project membership on subscription and before emitting private results, including after revocation. Keep tool handling and approved writes on their existing permission and replay paths.
-4. Verify with two project members, denied or revoked accounts, simulated disconnect/reconnect, cancellation, restart and fallback after partial output. Use mock transports and temporary databases first, then check desktop/mobile browser paths and optional free inference. Record measured results in `PROJECT_STATUS.md`. Continue with edit/resend and regenerate, then the remaining milestone 2 capabilities in `ROADMAP.md`.
+The most recent published application change is the v0.9.0 streamed conversation workflow. The most recent documentation task added permanent session, handoff, validation, and Git publication rules in AGENTS.md. Its instructions commit is `2cae755a1f4e8d9984dd1a6821978fdcde81a1b7`.
+
+- For the published baseline, the offline suite reported 69 passed and eight hosted inference checks skipped. Chromium checks passed at 1280px and 390px with a mock provider. Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified.
+- The active Cloud working tree also contains Milestone 3 dashboard, routing, Memory, and Files changes with migrations 010 and 011. Those changes reported 72 offline passes and eight hosted skips, and passed the desktop and mobile Chromium checks. They are pending publication and may be absent in a fresh checkout.
+- Conversation runs live in `app/api/runs.py` and `migrations/009_chat_runs.sql`. Provider routing lives in `app/providers/router.py`, `app/providers/compatible.py`, and `app/api/admin.py`. The browser client is in `app/dashboard/`.
+
+**Recommended next task:** Review the existing Milestone 3 working tree for scope and sensitive data. Rerun the offline suite and browser smoke test, record the verified state, and publish the validated change. Then continue with scoped agent settings.
+
+Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 
 The local app is usually served at `http://127.0.0.1:8000/dashboard/`. A v0.7-era installation uses its existing bearer via the **Bearer token** login option. For backups of installations with browser-managed credentials, retain the matching owner-readable encryption key next to the SQLite backup and protect it separately from Git.

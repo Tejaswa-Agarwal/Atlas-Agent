@@ -1,0 +1,19 @@
+# Atlas changelog
+
+## Unreleased
+
+- Documented permanent development, validation, handoff, and Git publication rules for Atlas.
+
+## v0.9.0
+
+- Added streamed conversation runs with authenticated replay, cancellation, edit and resend, and regeneration.
+- Added transcript search, per-conversation free-route selection, attachments, and tool, approval, and job activity.
+- Added light and dark themes, collapsible navigation, and basic Markdown and code rendering.
+
+## v0.8.1
+
+- Added named private and project conversations with search, pagination, rename, archive, restore, and deletion.
+
+## v0.8.0
+
+- Added browser-based owner setup, invitations, account login, and free-provider configuration.
