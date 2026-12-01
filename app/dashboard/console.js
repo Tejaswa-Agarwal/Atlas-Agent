@@ -45,7 +45,7 @@ function clearSession() {
   generation++; csrf="";actor=null;
   memoryScope="personal";memoryQuery="";memoryOffset=0;fileScope="personal";chatControlsOpen=null;$("token").value="";$("password").value="";
   $("connection").hidden=true;
-  $("content").replaceChildren();$("conversation-nav").replaceChildren();$("modal").close();$("dialog-body").replaceChildren();
+  $("session-toolbar").replaceChildren();$("content").replaceChildren();$("conversation-nav").replaceChildren();$("modal").close();$("dialog-body").replaceChildren();
   $("access-mode").value="login";$("proof").value="";$("shell").hidden=true;$("login").hidden=false;chartObserver?.disconnect();accessMode();
 }
 $("logout").onclick=async()=>{
@@ -508,8 +508,9 @@ async function load(){
   try{
     const nodes=await ({Chat:chat,Memory:memory,Files:files,Overview:overview,Team:team,Providers:providers,Jobs:jobs,Logs:logs}[page])();
     if(seq!==generation)return;
-    $("content").replaceChildren(...nodes);$("updated").textContent="Updated "+new Date().toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
-  }catch(err){if(seq===generation){$("content").replaceChildren();$("error").textContent=err.message;$("error").hidden=false;}}
+    $("session-toolbar").replaceChildren();
+    $("content").replaceChildren(...nodes);syncSessionToolbar();$("updated").textContent="Updated "+new Date().toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
+  }catch(err){if(seq===generation){$("session-toolbar").replaceChildren();$("content").replaceChildren();$("error").textContent=err.message;$("error").hidden=false;}}
   finally{if(seq===generation)$("refresh").disabled=false;}
 }
 function inviteUser(){
@@ -619,7 +620,18 @@ document.documentElement.dataset.theme=localStorage.getItem("atlas.theme")||
   "dark";
 let chatControlsOpen = null;
 const compactNavigation = matchMedia("(max-width: 720px)");
+function syncSessionToolbar(){
+  const thread=document.querySelector(".chat-thread");
+  if(!thread)return;
+  const bar=document.querySelector(".thread-bar");
+  if(!bar)return;
+  if(compactNavigation.matches)$("session-toolbar").append(bar);
+  else thread.prepend(bar);
+}
 function syncNavigation(){
+  const utilityHost=compactNavigation.matches?$("drawer-tools"):document.querySelector(".toolbar-actions");
+  utilityHost.append($("theme"),$("refresh"));
+  syncSessionToolbar();
   chatControlsOpen=null;
   const controls=document.querySelector(".chat-inspector");
   if(controls)controls.open=false;
@@ -642,6 +654,7 @@ $("menu").onclick=()=>{
     current?.focus();
   }
 };
+$("drawer-close").onclick=()=>$("nav-scrim").click();
 $("nav-scrim").onclick=()=>{
   $("navigation").hidden=true;appearance();$("menu").focus();
 };
@@ -706,10 +719,12 @@ async function chat(){
   const subject=group("thread-title",el("h2",title));
   if(current?.archived)subject.append(badge("Archived"));
   const browse=button("History",()=>browseConversations(pid));
+  browse.title="Browse conversations";browse.classList.add("history-action");
   browse.setAttribute("aria-label","Browse conversations");
   const actions=group("actions thread-actions",browse);
   if(actor.role!=="viewer"){
     const create=button("+ New",()=>editConversation(pid,null));
+    create.title="New conversation";create.classList.add("new-action");
     create.setAttribute("aria-label","New conversation");
     actions.append(create);
   }
@@ -721,6 +736,7 @@ async function chat(){
   if(actor.role!=="viewer"&&current?.creator===user)
     controls.append(button("Conversation settings",()=>editConversation(pid,current)));
   const summary=el("summary","Controls");
+  summary.title="Conversation controls";
   summary.setAttribute("aria-label","Conversation controls");
   inspector.append(summary,controls);
   actions.append(inspector);
@@ -918,7 +934,7 @@ async function chat(){
   if(actor.role!=="viewer"&&!current?.archived){
     const f=el("form",undefined,"compose");text.required=true;text.maxLength=16000;text.rows=2;
     text.placeholder="Message Atlas…";
-    send.type="submit";send.disabled=Boolean(run);
+    send.type="submit";send.disabled=Boolean(run);send.setAttribute("aria-label","Send message");send.title="Send message";send.textContent="↑";
     const tools=el("input");tools.type="checkbox";
     f.append(field("Message",text),group("actions",field("Use tools",tools),send));
     text.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();f.requestSubmit();}};

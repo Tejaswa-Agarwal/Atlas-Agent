@@ -6,7 +6,7 @@ An administrator installs Atlas, opens its web address, claims the installation,
 
 This is the target architecture. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for current capabilities and [ROADMAP.md](ROADMAP.md) for delivery order.
 
-## Implementation as of v0.9.2
+## Implementation as of v0.9.3
 
 - Python 3.12+, FastAPI, Uvicorn, Pydantic and a shared asynchronous HTTPX connection pool serve API and same-origin HTML/CSS/JavaScript. The existing console is served directly from `app/dashboard/`. React, TypeScript, Vite and Tailwind remain the preferred stack for the expanded static client.
 - `app/database/store.py` applies numbered SQL migrations transactionally using aiosqlite and SQLite WAL. Schema 8 adds `conversations` and a nullable foreign key on `session_turns`. Null links preserve default histories used by existing API and Discord clients. Named threads use the same scoped context service, with 15 recent turns per inference and a cursor for older history in the browser.

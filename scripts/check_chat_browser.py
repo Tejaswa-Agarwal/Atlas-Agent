@@ -67,6 +67,14 @@ def exercise(browser, url, token, width):
     if width <= 720:
         menu.click()
         expect(page.get_by_role("button",name="Chat",exact=True)).to_be_focused()
+        groups=page.locator("#navigation .nav-group")
+        workspace=groups.nth(0).bounding_box()
+        administration=groups.nth(1).bounding_box()
+        assert administration["y"] >= workspace["y"]+workspace["height"]
+        assert page.locator("#navigation nav").evaluate("n => n.scrollWidth <= n.clientWidth")
+        assert page.locator("#navigation").evaluate("n => n.scrollWidth <= n.clientWidth")
+        for action in page.locator("#session-toolbar .thread-actions > button").all():
+            assert action.bounding_box()["width"] >= 44
         page.keyboard.press("Escape")
         expect(menu).to_be_focused()
     page.keyboard.press("Control+k")
@@ -193,9 +201,11 @@ def exercise(browser, url, token, width):
     page.get_by_role("button",name="Delete conversation").click()
     page.get_by_role("button",name="Delete permanently").click()
     expect(page.get_by_role("heading",name="Private conversation")).to_be_visible()
+    if width<=720:
+        menu.click()
     page.locator("#theme").click()
     if page.locator("#navigation").is_visible():
-        menu.click()
+        (page.locator("#drawer-close") if width<=720 else menu).click()
     expect(page.locator("#navigation")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors

@@ -47,7 +47,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 await stack.enter_async_context(app.state.jobs.running())
                 yield
 
-    app = FastAPI(title="Project Atlas", version="0.9.2", lifespan=lifespan)
+    app = FastAPI(title="Project Atlas", version="0.9.3", lifespan=lifespan)
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request, exc):
         # FastAPI validation errors may otherwise echo submitted tokens or passwords.

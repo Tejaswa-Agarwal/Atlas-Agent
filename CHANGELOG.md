@@ -4,6 +4,10 @@
 
 - Documented permanent development, validation, handoff, and Git publication rules for Atlas.
 
+## v0.9.3
+
+- Fixed clipped mobile drawer labels, consolidated the mobile chat header, and streamlined the composer send action.
+
 ## v0.9.2
 
 - Reworked the session canvas, composer, empty state and console palette. Moved conversation controls to the toolbar and added keyboard page navigation.

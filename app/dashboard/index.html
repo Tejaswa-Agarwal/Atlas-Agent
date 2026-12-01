@@ -13,7 +13,7 @@
   </form></div>
 </section>
 <div id="shell" class="shell" hidden>
-  <aside id="navigation"><div class="brand"><i aria-hidden="true"></i>Atlas</div>
+  <aside id="navigation"><div class="drawer-heading"><div class="brand"><i aria-hidden="true"></i>Atlas</div><button id="drawer-close" type="button" aria-label="Close navigation">×</button></div>
     <button id="find-page" type="button">Go to page <kbd>⌘ / Ctrl K</kbd></button>
     <nav aria-label="Dashboard">
       <div class="nav-group">
@@ -31,12 +31,12 @@
         <button data-page="Logs"><span aria-hidden="true" class="nav-icon">≡</span>Logs</button>
       </div>
     </nav>
-    <div id="conversation-nav"></div><div class="account"><strong id="identity"></strong><button id="logout">Sign out</button></div>
+    <div id="conversation-nav"></div><div id="drawer-tools"></div><div class="account"><strong id="identity"></strong><button id="logout">Sign out</button></div>
   </aside>
   <button id="nav-scrim" aria-label="Close menu" tabindex="-1" hidden></button>
   <main><header>
-    <div class="toolbar-start"><button id="menu" aria-controls="navigation" aria-expanded="true">Menu</button><span id="section-name">Workspace</span><span id="breadcrumb-page"></span></div>
-    <div class="toolbar-actions"><span id="connection" role="status" hidden></span><button id="theme">Dark theme</button><button id="refresh" title="Refresh page">Refresh</button></div>
+    <div class="toolbar-start"><button id="menu" aria-controls="navigation" aria-expanded="true" aria-label="Menu" title="Menu">☰</button><span id="section-name">Workspace</span><span id="breadcrumb-page"></span></div>
+    <div id="session-toolbar"></div><div class="toolbar-actions"><span id="connection" role="status" hidden></span><button id="theme">Dark theme</button><button id="refresh" title="Refresh page">Refresh</button></div>
   </header>
     <div class="heading"><h1 id="title">Overview</h1><span id="updated"></span></div>
     <p id="error" class="error" role="alert" hidden></p><div id="content" aria-live="polite"></div>

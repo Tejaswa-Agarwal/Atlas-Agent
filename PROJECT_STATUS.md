@@ -1,6 +1,6 @@
 # Atlas project status
 
-Atlas v0.9.2 uses SQLite schema 11 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 11 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -53,3 +53,5 @@ Memory archives contain up to 1,000 notes and import into the currently selected
 The offline suite reported **72 passed** and eight hosted inference checks skipped. Chromium at 1280px and 390px exercised routing save and reload, memory archive round trips, workspace file management and the earlier chat regression checks.
 
 The v0.9.2 interface gives chat the full session canvas. The page switcher searches navigation available to the signed-in role. Starter actions fill the composer for review before sending. Dark is the initial theme and an explicit theme choice persists.
+
+v0.9.3 consolidates phone chat navigation and actions into one row. The mobile drawer includes theme, refresh, and sign-out controls.
