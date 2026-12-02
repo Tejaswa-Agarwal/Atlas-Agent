@@ -55,6 +55,10 @@ Support file and image attachments, capability-aware routing to compatible model
 
 ## Provider and agent settings
 
+Schema 14 adds the execution_limits table. The effective model-turn and tool-call ceilings are the lowest among the controller ceiling, installation policy, and the applicable personal or project policy. GET /v1/agent-settings reports the saved overrides and effective limits for chat and agent jobs. PUT /v1/agent-settings/limits uses the existing audited scope permissions.
+
+The executor checks current limits before model rounds, before accepting tool batches, and before dispatching reserved calls. Durable jobs include consumed turns and reserved calls from SQLite when resuming. Approving a pending job write also checks those counters within the file approval transaction. A limit change takes effect at the next check. Model turns count executor rounds, including a round that uses provider fallback.
+
 Schema 13 adds tool_restrictions, indexed separately for installation, user and project. Each row denies one grant. Private requests combine installation and personal denials. Shared requests combine installation and project denials. Server grants, role and integration availability still bound both. GET /v1/agent-settings reports blocking sources per permission. PUT /v1/agent-settings/tools/{permission} changes one restriction with the existing scope authorization, write transaction and audit.
 
 Interactive chat, session runs and background agent jobs use the same executor checks before advertising tools, before dispatch (including cached or journaled calls), and before forwarding tool results. File approval checks the current policy within the transaction that publishes the file. Changes govern subsequent checks; actions already completed cannot be recalled.

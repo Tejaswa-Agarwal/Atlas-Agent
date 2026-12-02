@@ -226,3 +226,24 @@ def test_restricted_proposal_after_restart(setup):
         assert c.post(decision, json={"confirm": True, "approve": True}).status_code == 403
         assert c.get("/v1/workspace/restricted.txt").status_code == 404
         c.post(decision, json={"confirm": True, "approve": False}).raise_for_status()
+
+
+def test_lowered_budget_blocks_waiting_job_after_restart(setup):
+    _, factory, _ = setup
+    def model(req):
+        assert json.loads(req.content)["messages"][-1]["role"] == "user"
+        return call_tool("file_write", {"name": "budget.txt", "content": "fixture"})
+
+    with factory(model) as c:
+        jid = submit(c, use_tools=True)
+        proposal, = wait(c, jid, "waiting_approval")["write_proposals"]
+        c.put("/v1/agent-settings/limits?scope=personal",
+              json={"turns": None, "calls": 0, "confirm": True}).raise_for_status()
+    with factory(model) as c:
+        decision = f"/v1/write-proposals/{proposal['id']}/decision"
+        assert c.post(decision, json={"confirm": True, "approve": True}).status_code == 409
+        c.post(decision, json={"confirm": True, "approve": False}).raise_for_status()
+        result = wait(c, jid, "failed")
+        assert result["error"] == "ExecutionLimit"
+        assert result["turns"] == 1 and result["calls"] == 1
+        assert c.get("/v1/workspace/budget.txt").status_code == 404

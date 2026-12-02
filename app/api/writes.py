@@ -4,6 +4,7 @@ import aiosqlite
 from fastapi import APIRouter, HTTPException, Request
 
 from app.api.team import Actor, Approval
+from app.core.execution_limits import current_limits
 from app.core.tool_policy import tool_policy
 from app.tools.workspace import directory, publish
 
@@ -57,11 +58,17 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
         if status != "pending" or expired:
             raise HTTPException(409, "Proposal expired or already decided")
         if decision.approve:
-            async with db.execute("""SELECT 1 FROM jobs j JOIN write_proposals p ON p.request_id=j.id
-                WHERE p.id=? AND (j.status NOT IN ('running','waiting_approval','queued') OR
-                j.deadline<=CAST(strftime('%s','now') AS INTEGER))""",(proposal_id,)) as cursor:
-                if await cursor.fetchone():
+            async with db.execute("""SELECT j.turns,j.calls,
+                j.status IN ('running','waiting_approval','queued') AND j.deadline>CAST(strftime('%s','now') AS INTEGER)
+                FROM jobs j JOIN write_proposals p ON p.request_id=j.id WHERE p.id=?""", (proposal_id,)) as cursor:
+                job_budget = await cursor.fetchone()
+            if job_budget:
+                turns, calls, active = job_budget
+                if not active:
                     raise HTTPException(409, "The background job is no longer active")
+                turn_limit, call_limit = await current_limits(db, actor.id, pid, (config.job_turns, config.job_calls))
+                if turns >= turn_limit or calls > call_limit:
+                    raise HTTPException(409, "The background job reached its execution limit")
             if (await tool_policy(db, config, role, actor.id, pid))["files.propose"]:
                 raise HTTPException(403, "File creation denied")
 

@@ -5,10 +5,18 @@ import {errorText, query, type Api, type Project} from './api';
 
 const tones = {technical: 'Precise & Technical', concise: 'Concise Collaborator', socratic: 'Socratic'};
 const toneDescriptions = {technical: 'Detailed, code-focused replies', concise: 'Brief, direct answers', socratic: 'Focused follow-up questions'};
-const sources = {builtin: 'Built-in', installation: 'Installation', project: 'Project', personal: 'Personal'};
+const sources = {builtin: 'Built-in', installation: 'Installation', project: 'Project', personal: 'Personal', controller: 'Controller'};
 type Tone = keyof typeof tones;
 type Value<T> = {value: T | null; source: keyof typeof sources};
+const limitLabels = {turns: 'Model turns', calls: 'Tool calls'} as const;
+type Limit = keyof typeof limitLabels;
+type Limits = {
+  overrides: Record<Limit, number | null>;
+  interactive: Record<Limit, Value<number>>;
+  jobs: Record<Limit, Value<number>>;
+};
 type Preferences = {
+  limits: Limits;
   overrides: {tone: Tone | null; instructions: string | null};
   effective: {tone: Value<Tone>; instructions: Value<string>};
   tools: Record<string, string[]>;
@@ -42,6 +50,33 @@ function ToolRestrictions({api, settingsQuery, scope, policy, editable, reload}:
         disabled={!editable || Boolean(pending)} onChange={event => void change(grant, event.target.checked)}/>
       <span>{toolNames[grant]}<small>{pending === grant ? 'Saving…' : blockers.length ? 'Blocked by ' + blockers.join(', ') : 'Available when tools are enabled'}</small></span>
     </label>)}
+  </section>;
+}
+
+function ExecutionLimits({api, settingsQuery, limits, editable, reload}: {
+  api: Api; settingsQuery: string; limits: Limits; editable: boolean; reload: () => void;
+}) {
+  const [saved, setSaved] = useState(false);
+  const fields = Object.entries(limitLabels) as [Limit, string][];
+  return <section className="policy-panel"><h2>Execution limits</h2>
+    <p className="muted mb-3">Limits apply per chat request or agent job. Leave a field blank to inherit. Zero tool calls disables tool execution.</p>
+    {editable && <ActionForm action="Save limits" onSubmit={async data => {
+      const read = (key: Limit) => data.get(key) === '' ? null : Number(data.get(key));
+      setSaved(false);
+      await api('agent-settings/limits' + settingsQuery, 'PUT', {turns: read('turns'), calls: read('calls'), confirm: true});
+      reload(); setSaved(true);
+    }}>
+      {fields.map(([key, label]) => <Field key={key} name={label}>
+        <input type="number" step="1" min={key === 'turns' ? 1 : 0} name={key} placeholder="Inherit"
+          defaultValue={limits.overrides[key] ?? ''} onChange={() => setSaved(false)}/>
+      </Field>)}
+    </ActionForm>}
+    {saved && <p role="status">Limits saved.</p>}
+    <dl className="agent-values mt-3">
+      {fields.map(([key, label]) => <div key={key}><dt>{label}</dt>
+        <dd>Chat {limits.interactive[key].value} ({sources[limits.interactive[key].source]})<br/>
+          Jobs {limits.jobs[key].value} ({sources[limits.jobs[key].source]})</dd></div>)}
+    </dl>
   </section>;
 }
 
@@ -81,6 +116,7 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
         </dl>
         <button className="button" onClick={approvals}>Review approvals</button>
       </aside>
+      <ExecutionLimits api={api} settingsQuery={settingsQuery} limits={value.limits} editable={value.can_edit} reload={settings.reload}/>
       <ToolRestrictions api={api} settingsQuery={settingsQuery} scope={scope} policy={value.tools} editable={value.can_edit} reload={settings.reload}/>
     </div>}
   </>;

@@ -5,6 +5,7 @@ from pydantic import Field
 
 from app.api.team import Actor, Approval
 from app.core.agent_settings import resolve
+from app.core.execution_limits import INTERACTIVE, resolve_limits
 from app.core.team import row
 from app.core.tool_policy import tool_policy
 from app.config import TOOL_GRANTS
@@ -56,16 +57,43 @@ async def restrict_tool(permission: str, data: Restriction, request: Request, ac
     return {"saved": True}
 
 
+class Limits(Approval):
+    turns: int | None = Field(ge=1, le=2**31 - 1)
+    calls: int | None = Field(ge=0, le=2**31 - 1)
+
+
+@routes.put("/limits")
+async def save_limits(data: Limits, request: Request, actor: Actor, scope: Scope, project_id: str | None = None):
+    uid = actor.id if scope == "personal" else None
+    state = request.app.state
+    async with state.team.change(actor, "execution_limits", project_id or uid or "installation", EDIT_ROLES[scope]) as db:
+        if not await permissions(db, actor, scope, project_id):
+            raise HTTPException(403, "Settings are read-only")
+        ceilings = (max(INTERACTIVE[0], state.settings.job_turns), max(INTERACTIVE[1], state.settings.job_calls))
+        if any(value is not None and value > cap for value, cap in zip((data.turns, data.calls), ceilings, strict=True)):
+            raise HTTPException(422, "Limit exceeds the controller ceiling")
+        await db.execute("DELETE FROM execution_limits WHERE user_id IS ? AND project_id IS ?", (uid, project_id))
+        if data.turns is not None or data.calls is not None:
+            await db.execute("INSERT INTO execution_limits(user_id,project_id,turns,calls) VALUES(?,?,?,?)",
+                             (uid, project_id, data.turns, data.calls))
+    return {"saved": True}
+
+
 @routes.get("")
 async def get_settings(request: Request, response: Response, actor: Actor, scope: Scope, project_id: str | None = None):
     db = request.app.state.db
     can_edit = await permissions(db, actor, scope, project_id)
     settings = await resolve(db, actor.id if scope == "personal" else None, project_id)
     tools = await tool_policy(db, request.app.state.settings, actor.role, actor.id if scope == "personal" else None, project_id)
+    uid = actor.id if scope == "personal" else None
+    cfg = request.app.state.settings
+    overrides, interactive = await resolve_limits(db, uid, project_id, INTERACTIVE)
+    _, jobs = await resolve_limits(db, uid, project_id, (cfg.job_turns, cfg.job_calls))
+    limits = {"overrides": overrides, "interactive": interactive, "jobs": jobs}
     if project_id is not None:
         await request.app.state.team.access(actor.id, project_id)
     response.headers["Cache-Control"] = "no-store"
-    return {**settings, "tools": tools, "can_edit": can_edit}
+    return {**settings, "tools": tools, "limits": limits, "can_edit": can_edit}
 
 
 @routes.put("")

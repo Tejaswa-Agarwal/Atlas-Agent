@@ -226,7 +226,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
             {writable && <div className="suggestions">{suggestions.map(([label, prompt]) =>
               <Button key={label} onClick={() => {setDraft(prompt);input.current?.focus();}}>{label}<ArrowUpRight size={14}/></Button>)}</div>}
           </div>}
-        {run && !active && run.status !== 'completed' && <p className="run-notice mono">Generation {run.status}</p>}
+        {run && !active && run.status !== 'completed' && <p className="run-notice mono">{run.error || 'Generation ' + run.status}</p>}
       </section>
       {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
         <a className="button" href={'#agents' + query({project})}>Agent preferences</a>

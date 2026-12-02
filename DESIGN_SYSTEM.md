@@ -77,3 +77,5 @@ Conversation history uses a collapsible side panel beside the transcript at 768p
 Infrastructure uses a four-metric activity summary with expandable daily counts from the administrative overview. Host telemetry remains unavailable.
 
 Agents includes a Tool restrictions panel under the scoped settings. Each checkbox indicates a restriction at the selected scope. The text below the tool identifies all effective blockers for the current operator, including role, configuration and inherited policy. Read-only viewers can inspect those states.
+
+Agents displays the scoped execution controls with effective chat and job ceilings and their sources. The limit editor uses the existing settings scope and read-only authorization states.

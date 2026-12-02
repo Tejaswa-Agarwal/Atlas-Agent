@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.tools.scoped import bind
 from app.core.web_identity import cookie_user
 from app.core.team import User, digest, principal
+from app.core.execution_limits import current_limits
 from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
 from app.providers.base import Message, ProviderError
@@ -59,7 +60,8 @@ async def generate(state, messages, use_tools, *, user, pid=None) -> ChatRespons
         permissions = state.settings.tool_permissions if use_tools else frozenset()
         tools = bind(state, user, pid, request_id, proposals) if permissions else {}
         provider, reply = await execute(state.router, messages, request_id, permissions, tools,
-                                        current_grants=lambda: current_grants(state, user, pid))
+                                        current_grants=lambda: current_grants(state, user, pid),
+                                        current_limits=lambda: current_limits(state.db, user.id, pid))
         outcome = "success"
     except Unavailable:
         outcome = "unavailable"

@@ -16,6 +16,7 @@ from app.api.chat import ChatResponse
 from app.api.team import Actor, Prompt
 from app.providers.base import AssistantTurn, ProviderError
 from app.providers.router import Unavailable
+from app.core.execution_limits import current_limits
 from app.core.tool_policy import current_grants
 from app.core.executor import execute, ExecutionLimit
 from app.tools.scoped import bind
@@ -55,10 +56,13 @@ async def record(state, actor, rid):
 async def recent(request: Request, actor: Actor, project_id: str | None = None, conversation_id: str | None = None):
     state = request.app.state
     await access(state, actor, project_id, conversation_id)
-    async with state.db.execute("""SELECT id,status,prompt FROM chat_runs WHERE project_id IS ? AND conversation_id IS ?
+    async with state.db.execute("""SELECT id,status,prompt,
+        (SELECT value FROM chat_events WHERE run_id=chat_runs.id AND kind='limit' ORDER BY id DESC LIMIT 1)
+        FROM chat_runs WHERE project_id IS ? AND conversation_id IS ?
         AND (project_id IS NOT NULL OR author=?) ORDER BY rowid DESC LIMIT 1""",
         (project_id, conversation_id, actor.id)) as cur:
-        return [dict(id=i,status=s,prompt=p if s=="running" else None) for i,s,p in await cur.fetchall()]
+        return [dict(id=i, status=s, prompt=p if s=="running" else None, **({"error": error} if error else {}))
+                for i, s, p, error in await cur.fetchall()]
 
 
 @routes.get("/{rid}")
@@ -191,7 +195,8 @@ async def produce(state, rid, actor, data):
         async def tool_event(name, outcome):
             await event("tool", name + " · " + outcome)
         provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event,
-                                        current_grants=lambda: current_grants(state, actor, data.project_id))
+                                        current_grants=lambda: current_grants(state, actor, data.project_id),
+                                        current_limits=lambda: current_limits(state.db, actor.id, data.project_id))
         return ChatResponse(request_id=rid,provider=provider.name,model=provider.model,reply=reply,write_proposals=proposals)
 
     status = "failed"
@@ -202,7 +207,9 @@ async def produce(state, rid, actor, data):
         status = "completed"
     except asyncio.CancelledError:
         status = "cancelled"
-    except (ProviderError, HTTPException, ExecutionLimit, Unavailable):
+    except ExecutionLimit:
+        await event("limit", "Execution limit reached.")
+    except (ProviderError, HTTPException, Unavailable):
         pass
     finally:
         await state.db.execute("UPDATE chat_runs SET status=? WHERE id=? AND status='running'", (status,rid))

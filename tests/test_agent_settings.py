@@ -39,7 +39,7 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
 
     # Reopen the installation with the exact schema that predates tool restrictions.
     with sqlite3.connect(config.database) as db:
-        db.executescript("DROP TABLE tool_restrictions; PRAGMA user_version=12;")
+        db.executescript("DROP TABLE execution_limits; DROP TABLE tool_restrictions; PRAGMA user_version=12;")
     with start() as client:
         assert client.get(personal).json()["tools"]["clock.read"] == []
         effective = client.get(project).json()["effective"]
@@ -124,7 +124,7 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (13,)
+        assert db.execute("PRAGMA user_version").fetchone() == (14,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
 
@@ -184,3 +184,50 @@ def test_revocation_between_provider_request_and_tool_dispatch(tmp_path):
         assert len(calls) == 2
         assert c.get("/v1/write-proposals").json() == []
         assert c.get("/v1/agent-settings?scope=personal").json()["tools"]["clock.read"] == ["server"]
+
+
+def test_execution_limit_precedence_and_live_revocation(tmp_path):
+    token = secrets.token_urlsafe(32)
+    config = Settings(SecretStr(token), tmp_path / "limits.db",
+                      (ProviderConfig("fake", "https://local.test", "test", SecretStr("fixture")),))
+    auth = {"Authorization": "Bearer " + token}
+    path = "/v1/agent-settings"
+    calls = []
+
+    async def model(request):
+        payload = json.loads(request.content)
+        calls.append(payload)
+        if len(calls) == 1:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://atlas") as admin:
+                changed = await admin.put(path + "/limits?scope=personal", headers=auth,
+                                          json={"turns": 1, "calls": 0, "confirm": True})
+                changed.raise_for_status()
+            message = {"tool_calls": [{"id": "clock", "type": "function",
+                                       "function": {"name": "utc_now", "arguments": "{}"}}]}
+        else:
+            assert not payload.get("tools")
+            message = {"content": "No tools needed."}
+        return httpx.Response(200, json={"choices": [{"message": message}]})
+
+    app = create_app(config, httpx.MockTransport(model))
+    with TestClient(app, headers=auth) as c:
+        save = path + "/limits?scope="
+        c.put(save + "installation", json={"turns": 3, "calls": 4, "confirm": True}).raise_for_status()
+        member = c.post("/v1/users", json={"name": "Member", "confirm": True}).json()
+        member_auth = {"Authorization": "Bearer " + member["token"]}
+        assert c.put(save + "installation", headers=member_auth,
+                     json={"turns": 1, "calls": 0, "confirm": True}).status_code == 403
+        c.put(save + "personal", json={"turns": 8, "calls": None, "confirm": True}).raise_for_status()
+        view = c.get(path + "?scope=personal").json()["limits"]
+        assert view["interactive"]["turns"] == {"value": 3, "source": "installation"}
+        assert c.put(save + "personal", json={"turns": 9, "calls": None, "confirm": True}).status_code == 422
+        assert c.post("/v1/session", json={"prompt": "Check the clock", "use_tools": True}).status_code == 422
+        assert len(calls) == 1
+        project_id = c.post("/v1/projects", json={"name": "Shared", "confirm": True}).json()["id"]
+        project = "project&project_id=" + project_id
+        view = c.get(path + "?scope=" + project).json()["limits"]
+        assert view["jobs"]["calls"] == {"value": 4, "source": "installation"}
+        c.put(save + project, json={"turns": 2, "calls": None, "confirm": True}).raise_for_status()
+        view = c.get(path + "?scope=" + project).json()["limits"]
+        assert view["interactive"]["turns"] == {"value": 2, "source": "project"}
+        assert c.post("/v1/session", json={"prompt": "Reply", "use_tools": True}).is_success

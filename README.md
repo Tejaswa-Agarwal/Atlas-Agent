@@ -283,3 +283,5 @@ Open **Agents** in the built dashboard, or choose **Agent preferences** in the c
 The installation owner can set defaults. Writable accounts can configure their private chats. Project members can review shared settings, and the owner or creating administrator can edit them while a member. Treat installation and project directives as visible to everyone in their scope.
 
 Under **Agents → Tool restrictions**, choose a settings scope and select a tool to block it. Each row lists what blocks access for your account. Personal restrictions cover private requests and private agent jobs. Project restrictions cover shared requests and agent jobs in that project. Installation restrictions cover both. Clearing a checkbox removes only that scope’s restriction. A pending file change can still be rejected after file proposals are blocked.
+
+In **Agents → Execution limits**, choose a scope and set model turns or tool calls per request or job. A blank field inherits its enclosing policy. Set tool calls to zero for text-only execution. The screen shows the effective chat and job ceilings. Lower limits apply at the next execution check, including when resuming a job.
