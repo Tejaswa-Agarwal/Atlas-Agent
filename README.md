@@ -312,3 +312,7 @@ Editing the approved endpoint or model requires re-entering a key in the dashboa
 Run Ollama on the controller host and install your intended model. Disable Ollama cloud features with OLLAMA_NO_CLOUD=1 in the Ollama service. Set ATLAS_OLLAMA_MODEL to the installed local model tag and restart Atlas. ATLAS_OLLAMA_BASE_URL defaults to http://127.0.0.1:11434 and accepts literal IPv4 or IPv6 loopback HTTP addresses.
 
 The approved route appears under **Settings → Model Providers**. Discover the installed model, test the connection, and set its order or disable it. You can also select the model in a named conversation. Atlas sends no API key to Ollama. Local model inference consumes its own CPU, RAM and optional GPU resources. Size Ollama for the model separately from the Atlas controller target. [Ollama FAQ](https://docs.ollama.com/faq)
+
+## Configure Gemini
+
+Set ATLAS_GEMINI_FREE_TIER=1 only when using a Gemini API project on the free tier, then restart Atlas. Open **Settings → Model Providers → Gemini** to save its dedicated key and enable gemini-2.5-flash-lite. Use **Discover models** to check the pinned model metadata and **Test connection** to send a real request. Atlas cannot determine the Google project billing tier. Use a free-tier project to avoid paid inference. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)

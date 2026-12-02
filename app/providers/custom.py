@@ -4,7 +4,7 @@ import json
 from cryptography.fernet import InvalidToken
 from pydantic import SecretStr
 
-from app.config import DEFAULTS
+from app.config import DEFAULTS, GEMINI_ROUTE
 
 
 def seal_custom_key(vault, name, route, key):
@@ -34,9 +34,9 @@ async def reserved_custom_keys(db, vault, config):
 
 async def other_custom_keys(db, vault, config, exclude=None):
     keys = []
-    async with db.execute("SELECT name,encrypted_key FROM managed_providers WHERE name LIKE 'custom-%'") as cursor:
+    async with db.execute("SELECT name,encrypted_key FROM managed_providers WHERE name LIKE 'custom-%' OR name='gemini'") as cursor:
         for name, encrypted in await cursor.fetchall():
-            route = config.custom_free_routes.get(name)
+            route = GEMINI_ROUTE if name == "gemini" else config.custom_free_routes.get(name)
             if route and name != exclude:
                 key = unseal_custom_key(vault, name, route, encrypted)
                 if key:

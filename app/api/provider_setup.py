@@ -14,6 +14,7 @@ from app.core.team import row
 from app.providers.base import ProviderError
 from app.providers.compatible import CompatibleProvider
 from app.providers.ollama import OllamaProvider
+from app.providers.gemini import GeminiProvider
 from app.providers.custom import reserved_custom_keys, other_custom_keys, seal_custom_key, unseal_custom_key
 
 routes=APIRouter(prefix="/v1/provider-setup",tags=["Provider setup"])
@@ -35,7 +36,7 @@ async def current(state,name):
         saved = await row(state.db, "SELECT base_url,model,enabled FROM managed_providers WHERE name='ollama'")
         enabled = bool(saved[2]) if saved and saved[:2] == ollama else True
         return *ollama, None, enabled
-    route = state.settings.custom_free_routes.get(name)
+    route = state.settings.credential_routes.get(name)
     if route:
         saved = await row(state.db, "SELECT base_url,model,encrypted_key,enabled FROM managed_providers WHERE name=?", (name,))
         key = unseal_custom_key(state.vault, name, route, saved[2]) if saved and saved[:2] == route else None
@@ -59,7 +60,7 @@ async def catalog(request:Request,actor:Actor):
     actor.require("owner","admin")
     result=[]
     settings = request.app.state.settings
-    names = (*DEFAULTS, *settings.custom_free_routes)
+    names = (*DEFAULTS, *settings.credential_routes)
     if settings.ollama_route:
         names += ("ollama",)
     for name in names:
@@ -83,7 +84,7 @@ async def edit(name:str,data:Edit,request:Request,actor:Actor):
             await load_preferences(state)
             state.router.reset_provider(name)
         return {"saved": True}
-    custom = state.settings.custom_free_routes.get(name)
+    custom = state.settings.credential_routes.get(name)
     if custom:
         if (data.base_url.rstrip("/"), data.model) != custom:
             raise HTTPException(422, "Use the deployment-approved custom endpoint and model")
@@ -134,7 +135,7 @@ async def save_custom(state, actor, name, route, data):
 async def remove_custom(name: str, data: Approval, request: Request, actor: Actor):
     state = request.app.state
     actor.require("owner", "admin")
-    if name not in state.settings.custom_free_routes:
+    if name not in state.settings.credential_routes:
         raise HTTPException(404, "Unknown custom provider")
     async with state.routing_lock:
         async with state.team.change(actor, "remove_provider", name, ("owner", "admin")) as db:
@@ -163,8 +164,9 @@ async def test_connection(name:str,request:Request,actor:Actor):
     env = next((p for p in state.settings.providers if p.name == name), None)
     max_tokens = preference[0] if preference else (env.max_tokens if env else 1024)
     client = state.custom_provider_client if name in state.settings.custom_free_routes else state.tool_client
+    adapter = GeminiProvider if name == "gemini" else CompatibleProvider
     provider = (local_provider(state, model, base, max_tokens) if name == "ollama" else
-                CompatibleProvider(ProviderConfig(name, base, model, key, max_tokens), client))
+                adapter(ProviderConfig(name, base, model, key, max_tokens), client))
     try:
         await provider.complete([{"role":"user","content":"Reply with OK."}],[])
     except ProviderError as exc:
@@ -237,6 +239,21 @@ async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=
         result = {"models": [model] if model in local_models else []}
         if include_capabilities:
             result["capabilities"] = {}
+        return result
+    if name == "gemini":
+        if not key:
+            raise HTTPException(422, "Save a Gemini API key first")
+        try:
+            provider = GeminiProvider(ProviderConfig(name, base, model, key), state.tool_client)
+            methods = await provider.generation_methods()
+        except ProviderError as exc:
+            raise HTTPException(502, "Gemini model discovery failed: " + exc.kind) from None
+        supported = bool(methods & {"generateContent", "streamGenerateContent"})
+        result = {"models": [model] if supported else []}
+        if include_capabilities:
+            result["capabilities"] = {model: {
+                "images": None, "tools": None, "streaming": True if "streamGenerateContent" in methods else None,
+            }} if supported else {}
         return result
     client = state.custom_provider_client if name in state.settings.custom_free_routes else state.tool_client
     try:

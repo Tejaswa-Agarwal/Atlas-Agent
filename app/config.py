@@ -17,6 +17,8 @@ DEFAULTS = {
     "openrouter": ("https://openrouter.ai/api/v1", "openrouter/free"),
 }
 
+GEMINI_ROUTE = ("https://generativelanguage.googleapis.com/v1beta", "gemini-2.5-flash-lite")
+
 
 def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
     """Deployment-managed exact endpoint/model pairs approved for free inference."""
@@ -25,7 +27,7 @@ def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
         if not isinstance(routes, dict) or len(routes) > 3:
             raise ValueError
         approved = {}
-        reserved_hosts = {urlsplit(base).hostname for base, _ in DEFAULTS.values()}
+        reserved_hosts = {urlsplit(base).hostname for base, _ in (*DEFAULTS.values(), GEMINI_ROUTE)}
         for name, entry in routes.items():
             if not re.fullmatch(r"custom-[a-z0-9][a-z0-9-]{0,30}", name) or type(entry) is not dict or set(entry) != {"base_url", "model"}:
                 raise ValueError
@@ -100,6 +102,11 @@ class Settings:
     job_calls: int = 10
     custom_free_routes: dict[str, tuple[str, str]] = field(default_factory=dict)
     ollama_route: tuple[str, str] | None = None
+    gemini_free_tier: bool = False
+
+    @property
+    def credential_routes(self) -> dict[str, tuple[str, str]]:
+        return {**self.custom_free_routes, **({"gemini": GEMINI_ROUTE} if self.gemini_free_tier else {})}
 
     @classmethod
     def load(cls):
@@ -152,8 +159,11 @@ class Settings:
         ollama_model = (env.get("ATLAS_OLLAMA_MODEL") or "").strip()
         ollama = local_ollama_route(env.get("ATLAS_OLLAMA_BASE_URL") or "http://127.0.0.1:11434",
                                     ollama_model) if ollama_model else None
+        gemini_tier = env.get("ATLAS_GEMINI_FREE_TIER") or "0"
+        if gemini_tier not in {"0", "1"}:
+            raise ValueError("ATLAS_GEMINI_FREE_TIER must be 0 or 1")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
                    bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64),
-                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama)
+                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama, gemini_tier == "1")

@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added opt-in native Gemini Flash-Lite discovery, credentials and SSE chat through the pinned Gemini API.
+
 Added native loopback Ollama discovery, connection tests and NDJSON chat, with dashboard enablement and routing.
 
 Added deployment-approved custom OpenAI-compatible routes with dedicated encrypted keys, browser lifecycle controls and the existing streaming router.

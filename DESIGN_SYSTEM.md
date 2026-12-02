@@ -89,3 +89,5 @@ Model Providers shows a separate OpenRouter quota card with daily limit, used an
 Approved custom routes appear in Model Providers with the fixed endpoint and model. The shared Configure dialog adds a credential-removal confirmation for a saved custom route.
 
 An approved local Ollama route appears in Model Providers. Its shared Configure dialog shows the fixed model and endpoint, discovery and connection-test actions, and no credential field.
+
+The Gemini route appears in Model Providers after deployment opt-in. Its Configure dialog shows the pinned model, free-tier key requirement, discovery, connection test and credential removal.

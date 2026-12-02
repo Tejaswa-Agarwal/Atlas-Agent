@@ -35,6 +35,16 @@ def serve(fd):
             yield b"data: [DONE]\n\n"
 
     def transport(request):
+        if request.url.host == "generativelanguage.googleapis.com":
+            assert request.headers["x-goog-api-key"] == "gemini-fixture-key"
+            assert "authorization" not in request.headers
+            if request.method == "GET":
+                return httpx.Response(200, json={
+                    "name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"],
+                })
+            assert request.url.path.endswith("/gemini-2.5-flash-lite:streamGenerateContent")
+            frame = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "Gemini fixture reply"}]}}]}
+            return httpx.Response(200, text="data: " + json.dumps(frame) + "\n\n")
         if request.url.host == "127.0.0.1":
             assert "authorization" not in request.headers
             if request.url.path == "/api/tags":
@@ -72,7 +82,8 @@ def serve(fd):
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
                             (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),),
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
-                            ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"))
+                            ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
+                            gemini_free_tier=True)
         uvicorn.run(create_app(settings,httpx.MockTransport(transport)),fd=fd,log_level="warning")
 
 

@@ -10,6 +10,12 @@ Start from `stitch-redesign` for the redesign in the existing [private Atlas Age
 
 ## Latest milestone 3 checkpoint
 
+Native Gemini Flash-Lite is opt-in through ATLAS_GEMINI_FREE_TIER. See app/providers/gemini.py, app/config.py, app/api/provider_setup.py, app/api/admin.py and frontend/src/management.tsx. Google does not report project billing tier in the model catalog. Use a dedicated key from a free-tier project. Native SSE uses the existing routing, cancellation and tool checks. Existing schema 14 is sufficient.
+
+Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-gemini-browser. The build and 104 offline tests passed, nine hosted checks were skipped, and all seven browser widths plus the approval and legacy checks passed. The browser sweep logged a transient SQLite scheduler lock and completed. Mock gateway checks cover setup, streaming, fallback, discovery and credential removal. Live checks still require explicit opt-in. Next implement native Groq support with a pinned free model.
+
+## Previous Ollama checkpoint
+
 Native Ollama is available with ATLAS_OLLAMA_MODEL and optional ATLAS_OLLAMA_BASE_URL. See app/providers/ollama.py, app/api/provider_setup.py, app/api/admin.py, app/config.py and the Model Providers UI. Approval is literal loopback only and sends no credentials. Ollama must run with cloud disabled and the model installed. The controller rejects remote aliases reported by its catalog. Existing schema 14 is sufficient.
 
 Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-ollama-browser. The build passed, 101 offline tests passed, and nine hosted tests were skipped. All seven browser widths plus approval and legacy checks passed. The legacy fixture logged a transient SQLite scheduler lock and completed. Tests use mock native HTTP and provider fallback. No real Ollama daemon or hosted provider was used. Continue with Gemini support under the free-only deployment boundary.
@@ -99,7 +105,7 @@ The latest UI revision places session actions in a single phone header and moves
 - Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
 - HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue with the native Gemini adapter and preserve pinned free-route and credential constraints.
+**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue with native Groq support and preserve the free-route and credential constraints.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 
