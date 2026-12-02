@@ -259,3 +259,15 @@ systemd provides the dynamic service user and writable state directory. Inspect 
 | requirements.txt, requirements-dev.txt | Runtime dependencies and pytest |
 
 FastAPI and Pydantic implement the HTTP contract and input validation. Uvicorn serves ASGI. HTTPX handles async upstream connections, aiosqlite keeps disk access off the event loop, and python-dotenv reads local settings. APScheduler provides the asyncio scheduling timer. Pytest is a development dependency. Telegram and additional model providers remain future integrations.
+
+## Verify the staged Stitch console
+
+Use Node.js 20.19+ or 22.12+ to build the browser assets, then start FastAPI as usual.
+
+```sh
+npm ci --prefix frontend
+npm run build --prefix frontend
+python scripts/check_stitch_browser.py --screenshots /tmp/atlas-stitch
+```
+
+Open `/dashboard/next/` for the staged console. Production serves these files from FastAPI. The browser check uses Playwright, system Chromium, and the Python virtual environment.

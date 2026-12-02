@@ -55,3 +55,7 @@ The offline suite reported **72 passed** and eight hosted inference checks skipp
 The v0.9.2 interface gives chat the full session canvas. The page switcher searches navigation available to the signed-in role. Starter actions fill the composer for review before sending. Dark is the initial theme and an explicit theme choice persists.
 
 v0.9.3 consolidates phone chat navigation and actions into one row. The mobile drawer includes theme, refresh, and sign-out controls.
+
+## Stitch console checkpoint
+
+The Stitch redesign is staged at `/dashboard/next/`. React, TypeScript, Vite, compiled Tailwind, Lucide, Geist, and JetBrains Mono build locally. The initial browser smoke passed at 360, 390, 430, 768, 1024, 1440, and 1920 pixels with mock inference. It covered token login, named chat, streaming, execution inspector, conversation search, appearance, and logout. Existing Python coverage reported 72 passing and eight skipped hosted checks. Management screens and complete visual parity remain in progress.

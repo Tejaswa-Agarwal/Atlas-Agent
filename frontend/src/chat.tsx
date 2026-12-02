@@ -1,0 +1,232 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowUp, ArrowUpRight, Bot, History, Paperclip, Plus, Square, Workflow } from 'lucide-react';
+import Markdown from 'react-markdown';
+import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
+import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
+
+type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]};
+type Detail = Thread & {creator: string; archived: boolean};
+const suggestions = [
+  ['Review a pull request', 'Review the following changes for correctness and test coverage:\n'],
+  ['Analyze SQLite performance', 'Help me interpret this SQLite query plan:\n'],
+  ['Draft a background task', 'Help me draft a reliable background task for: '],
+  ['Explore project knowledge', 'Help me find project context about: '],
+] as const;
+
+export function Chat({api, user, status}: {api: Api; user: User; status: string}) {
+  const [project, setProject] = useState('');
+  const [thread, setThread] = useState('');
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [detail, setDetail] = useState<Detail>();
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [run, setRun] = useState<Run>();
+  const [output, setOutput] = useState('');
+  const [events, setEvents] = useState<RunEvent[]>([]);
+  const [canStop, setCanStop] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [source, setSource] = useState<number>();
+  const [tools, setTools] = useState(false);
+  const [file, setFile] = useState<File>();
+  const [routes, setRoutes] = useState<RouteOptions>();
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [dialog, setDialog] = useState<'history' | 'new'>();
+  const [inspector, setInspector] = useState(false);
+  const [search, setSearch] = useState('');
+  const [matches, setMatches] = useState<Thread[]>([]);
+  const [archived, setArchived] = useState(false);
+  const feed = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const follow = useRef(true);
+  const scope = {project_id: project, conversation_id: thread};
+  const suffix = query(scope);
+  const managementQuery = query({project_id: project});
+  const writable = user.role !== 'viewer' && !detail?.archived;
+  const active = run?.status === 'running';
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Project[]>('projects','GET',undefined,controller.signal)
+      .then(setProjects).catch(failure => {if (!controller.signal.aborted) setError(errorText(failure));});
+    return () => controller.abort();
+  }, [api]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError(''); setOutput(''); setEvents([]); setCanStop(false); setRun(undefined);
+    const signal = controller.signal;
+    Promise.all([
+      api<Turn[]>('session' + query({project_id: project, conversation_id: thread, include_ids: 'true'}),'GET',undefined,signal),
+      api<Run[]>('runs' + suffix,'GET',undefined,signal),
+      thread ? api<Detail>('conversations/' + thread + managementQuery,'GET',undefined,signal) : undefined,
+      thread ? api<RouteOptions>('conversations/' + thread + '/routes' + managementQuery,'GET',undefined,signal) : undefined,
+    ]).then(([history, runs, meta, options]) => {
+      if (signal.aborted) return;
+      setTurns(history); setRun(runs[0]); setDetail(meta); setRoutes(options);
+    }).catch(failure => { if (!signal.aborted) setError(errorText(failure)); })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [api, managementQuery, project, revision, suffix, thread]);
+  useEffect(() => {
+    if (!active || !run) return;
+    const controller = new AbortController();
+    api<{can_stop: boolean}>('runs/' + run.id,'GET',undefined,controller.signal)
+      .then(response => {if (!controller.signal.aborted) setCanStop(response.can_stop);})
+      .catch(failure => {if (!controller.signal.aborted) setError(errorText(failure));});
+    const stream = new EventSource('/v1/runs/' + run.id + '/stream');
+    stream.addEventListener('update', ({data}: MessageEvent<string>) => {
+      const event: RunEvent = JSON.parse(data);
+      if (event.kind === 'attempt') setOutput('');
+      if (event.kind === 'text') setOutput(value => value + event.value);
+      else setEvents(value => [...value, event]);
+    });
+    stream.addEventListener('terminal', () => {stream.close(); setRevision(value => value + 1);});
+    stream.addEventListener('revoked', () => {stream.close(); setRevision(value => value + 1);});
+    stream.onerror = () => { if (stream.readyState === EventSource.CLOSED) setError('Disconnected from generation. Reload to reconnect.'); };
+    return () => {controller.abort(); stream.close();};
+  }, [active, api, run]);
+  useEffect(() => {
+    if (feed.current && follow.current) feed.current.scrollTop = feed.current.scrollHeight;
+  }, [turns, output, run]);
+  useEffect(() => {
+    if (dialog !== 'history') return;
+    const controller = new AbortController();
+    api<Thread[]>('conversations' + query({project_id: project, q: search, archived: String(archived)}),'GET',undefined,controller.signal)
+      .then(value => {if (!controller.signal.aborted) setMatches(value);})
+      .catch(failure => {if (!controller.signal.aborted) setError(errorText(failure));});
+    return () => controller.abort();
+  }, [api, archived, dialog, project, search]);
+
+  function select(id: string, pid = project) {
+    follow.current = true;
+    setProject(pid); setThread(id); setTurns([]); setDetail(undefined); setRoutes(undefined);
+    setDraft(''); setFile(undefined); setSource(undefined); setDialog(undefined); setError('');
+  }
+  async function newThread(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = new FormData(event.currentTarget).get('name');
+    try { const created = await api<Thread>('conversations','POST',{name, project_id: project || null}); select(created.id); }
+    catch (failure) { setError(errorText(failure)); }
+  }
+  async function send(prompt = draft, sourceTurn = source) {
+    if (!prompt.trim() || sending || active || loading) return;
+    setSending(true); setError('');
+    try {
+      const attached = file && thread ? await api<{id: string}>(
+        'conversations/' + thread + '/files' + query({project_id: project, name: file.name}), 'POST', file) : undefined;
+      const started = await api<{id: string}>('runs','POST',{
+        prompt: prompt.trim(), project_id: project || null, conversation_id: thread || null,
+        use_tools: tools, file_id: attached?.id ?? null, source_turn: sourceTurn ?? null,
+      });
+      follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
+      setRun({id: started.id, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);
+    } catch (failure) { setError(errorText(failure)); }
+    finally { setSending(false); }
+  }
+  async function routeChange(value: string) {
+    const [provider, model] = JSON.parse(value) as [string, string];
+    try {
+      await api('conversations/' + thread + '/routes' + managementQuery,'PUT',{provider,model});
+      setRoutes(current => current && {...current,preferred: [provider,model]});
+    } catch (failure) { setError(errorText(failure)); }
+  }
+  const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name : 'Private conversation');
+  const composer = writable && <form className="composer" onSubmit={event => {event.preventDefault(); void send();}}>
+    <textarea aria-label="Message" placeholder={turns.length ? 'Reply to Atlas…' : 'Ask a technical question or describe a task…'} ref={input} value={draft}
+      onChange={event => setDraft(event.target.value)} maxLength={16000}
+      onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/>
+    <div className="composer-actions">
+      {routes ? <select aria-label="Inference route" disabled={!writable || detail?.creator !== user.id}
+        value={JSON.stringify(routes.preferred[0] ? routes.preferred : ['',''])} onChange={event => void routeChange(event.target.value)}>
+        <option value={'["",""]'}>Automatic route</option>
+        {routes.choices.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair[1]}</option>)}</select>
+        : <span className="mono muted">Automatic route</span>}
+      <label className={thread ? 'attachment' : 'attachment unavailable'} title={thread ? 'Attach file' : 'Create a named conversation to attach files'}><Paperclip size={15}/>
+        <input aria-label="Attach file" type="file" disabled={!thread} accept=".txt,.md,.png,.jpeg,.jpg" onChange={event => setFile(event.target.files?.[0])}/></label>
+      <label className="tool-toggle" title="Use tools"><input type="checkbox" checked={tools} onChange={event => setTools(event.target.checked)}/><Workflow size={14}/><span>Tools</span></label>
+      {active ? <IconButton label="Stop generation" className="primary ml-auto" disabled={!canStop}
+        onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
+        : <IconButton label="Send message" type="submit" className="primary ml-auto" disabled={sending || loading || !draft.trim()}><ArrowUp size={17}/></IconButton>}
+    </div>
+    {file && <div className="mono attachment-name">{file.name} <Button onClick={() => setFile(undefined)}>Remove</Button></div>}
+  </form>;
+
+  return <div className="chat">
+    <div className="session-bar">
+      {thread && detail && !loading ? <span className="session-name">{detail.name}</span> :
+        <span className="runtime"><i/>{status || 'Checking controller'}</span>}
+      <div><Button disabled={sending} onClick={() => setDialog('history')}><History size={15}/>History</Button>
+      {writable && <IconButton label="New conversation" disabled={sending} onClick={() => setDialog('new')}><Plus size={16}/></IconButton>}
+      <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton></div>
+    </div>
+    <div className={inspector ? 'chat-body with-inspector' : 'chat-body'}>
+      <section className="chat-center">
+        <ErrorNotice message={error}/>
+        {loading ? <div className="loading-feed" role="status">Loading conversation…</div> :
+          turns.length || active ? <>
+            <div className="thread-title"><h1>{title}</h1>{detail?.archived && <span>Archived</span>}</div>
+            <div className="feed" ref={feed} onScroll={event => {const element=event.currentTarget;follow.current=element.scrollHeight-element.clientHeight-element.scrollTop<100;}}>
+              {turns.flatMap(turn => [
+                <div className="user-message" key={turn.id + 'user'}>{turn.prompt}
+                  {turn.file_id && <a href={'/v1/conversations/' + thread + '/files/' + turn.file_id + managementQuery}>Download attachment</a>}
+                  {writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
+                    <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id)}>Regenerate</Button></div>}
+                </div>,
+                <div className="assistant-message" key={turn.id + 'assistant'}><span className="speaker"><Bot size={15}/>Atlas</span><div className="markdown"><Markdown>{turn.reply}</Markdown></div>
+                  {turn.run_id && <RunDetails api={api} id={turn.run_id}/>}</div>,
+              ])}
+              {active && <><div className="user-message">{run.prompt}</div><div className="assistant-message"><span className="speaker"><Bot size={15}/>Atlas</span>
+                <div className="markdown"><Markdown>{output || 'Running…'}</Markdown></div></div></>}
+            </div>
+            <div className="pinned-composer">{composer}</div>
+          </> : <div className="empty-chat"><h1>How can Atlas help today?</h1>
+            <p>Technical questions, code analysis, and workspace tasks.</p>
+            {composer}
+            {writable && <div className="suggestions">{suggestions.map(([label, prompt]) =>
+              <Button key={label} onClick={() => {setDraft(prompt);input.current?.focus();}}>{label}<ArrowUpRight size={14}/></Button>)}</div>}
+          </div>}
+        {run && !active && run.status !== 'completed' && <p className="run-notice mono">Generation {run.status}</p>}
+      </section>
+      {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
+        {run ? <><p className="mono muted">{run.status}</p>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}{!active && <RunDetails api={api} id={run.id}/>}</>
+          : <p className="muted">Run activity will appear here.</p>}</aside>}
+    </div>
+    {dialog === 'history' && <Modal title="Conversations" close={() => setDialog(undefined)}>
+      <div className="stack">
+        <Field name="Scope"><select value={project} onChange={event => {setProject(event.target.value);setThread('');}}><option value="">Private chat</option>
+          {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+        <Field name="Search names and messages"><input type="search" maxLength={100} value={search} onChange={event => setSearch(event.target.value)}/></Field>
+        <label><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)}/> Archived</label>
+        <Button onClick={() => select('')}>Open default chat</Button>
+        {matches.map(item => <Button key={item.id} onClick={() => select(item.id)}>{item.name}</Button>)}
+        {!matches.length && <p className="muted">No matching conversations.</p>}
+        <ErrorNotice message={error}/>
+      </div>
+    </Modal>}
+    {dialog === 'new' && <Modal title="New conversation" close={() => setDialog(undefined)}>
+      <form className="stack" onSubmit={newThread}><Field name="Conversation name"><input name="name" maxLength={100} required autoFocus/></Field>
+        <ErrorNotice message={error}/><Button className="primary" type="submit">Create conversation</Button></form>
+    </Modal>}
+  </div>;
+}
+
+function RunDetails({api,id}: {api: Api; id: string}) {
+  const [events,setEvents] = useState<RunEvent[]>([]);
+  const [error,setError] = useState('');
+  async function load() {
+    try {
+      let after = 0;
+      const collected: RunEvent[] = [];
+      for (;;) {
+        const result = await api<{events: RunEvent[]}>('runs/'+id+query({after:String(after)}));
+        collected.push(...result.events.filter(event => event.kind !== 'text'));
+        if (result.events.length < 128) break;
+        after = result.events[result.events.length-1].id;
+      }
+      setEvents(collected);
+    } catch (failure) {setError(errorText(failure));}
+  }
+  return <details onToggle={event => {if (event.currentTarget.open) void load();}}><summary>Execution details</summary>
+    <ErrorNotice message={error}/>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}</details>;
+}

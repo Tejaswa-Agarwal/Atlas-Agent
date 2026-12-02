@@ -10,6 +10,7 @@ from app.workers.queue import Queue
 from app.api.jobs import routes as job_routes, internal as worker_routes
 from app.core.web_identity import initialize
 from app.api import admin, browser, conversations, provider_setup, runs, workspace
+from app.api import redesign
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api.writes import routes as write_routes
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     app.include_router(runs.routes)
     app.include_router(workspace.routes)
     app.include_router(provider_setup.routes)
+    app.include_router(redesign.routes)
     app.include_router(admin.assets)
     app.include_router(admin.routes)
     app.include_router(routes)
