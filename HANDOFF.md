@@ -50,3 +50,8 @@ The latest UI revision places session actions in a single phone header and moves
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 
 The local app is usually served at `http://127.0.0.1:8000/dashboard/`. A v0.7-era installation uses its existing bearer via the **Bearer token** login option. For backups of installations with browser-managed credentials, retain the matching owner-readable encryption key next to the SQLite backup and protect it separately from Git.
+
+
+## Stitch redesign checkpoint
+
+The approved Stitch archive is still needed. The existing API audit, reference selection rules, and visual verification matrix are in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Resume by extracting the archive into `designs/`, mapping each reference folder to a screen, and then implementing the React migration. This checkpoint contains documentation only. Preserve any pre-existing console changes in the working tree separately.
