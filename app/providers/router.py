@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import math
+from dataclasses import dataclass
 import time
 
 from app.providers.base import Provider, ProviderError
@@ -11,6 +13,13 @@ class Unavailable(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class RateLimit:
+    model: str
+    observed_at: int
+    retry_after_until: float | None
+
+
 class Router:
     def __init__(self, providers: list[Provider]):
         self.providers = providers
@@ -18,11 +27,36 @@ class Router:
         self.retries = 2
         self.cooldown_seconds = 30
         self.cooldowns: dict[str, float] = {}
+        self.rate_limits: dict[str, RateLimit] = {}
+        self._provider_revisions: dict[str, int] = {}
+
+    def reset_provider(self, name: str):
+        self._provider_revisions[name] = self._provider_revisions.get(name, 0) + 1
+        self.cooldowns.pop(name, None)
+        self.rate_limits.pop(name, None)
+
+    def rate_limit_status(self):
+        now = time.monotonic()
+        results = []
+        for provider in self.providers:
+            observed = self.rate_limits.get(provider.name)
+            retry_at = observed.retry_after_until if observed else None
+            results.append({
+                "name": provider.name,
+                "limited_model": observed.model if observed else None,
+                "observed_at": observed.observed_at if observed else None,
+                "retry_after_seconds": max(0, math.ceil(retry_at - now)) if retry_at is not None else None,
+                "cooldown_seconds": max(0, math.ceil(self.cooldowns.get(provider.name, 0) - now)),
+            })
+        return results
 
     async def chat(self, messages: list[dict], request_id: str, tools: list[dict], *, providers=None, complete=None):
+        revisions = self._provider_revisions.copy()
         for provider in self.providers if providers is None else providers:
+            revision = revisions.get(provider.name, 0)
             for attempt in range(self.retries + 1):
-                if self.cooldowns.get(provider.name, 0) > time.monotonic():
+                if (revision != self._provider_revisions.get(provider.name, 0)
+                        or self.cooldowns.get(provider.name, 0) > time.monotonic()):
                     break
                 try:
                     reply = await (provider.complete(messages, tools) if complete is None else complete(provider))
@@ -32,6 +66,13 @@ class Router:
                                    request_id, provider.name, attempt + 1, exc.kind)
                     if exc.kind == "rejected":
                         raise
+                    if revision != self._provider_revisions.get(provider.name, 0):
+                        break
+                    if exc.kind == "rate_limit":
+                        now = time.monotonic()
+                        self.rate_limits[provider.name] = RateLimit(
+                            provider.model, int(time.time()), now + exc.retry_after if exc.retry_after else None
+                        )
                     transient = exc.kind in {"network", "server", "timeout"}
                     if transient and not exc.retry_after and attempt < self.retries:
                         await asyncio.sleep(0.25 * 2 ** attempt)

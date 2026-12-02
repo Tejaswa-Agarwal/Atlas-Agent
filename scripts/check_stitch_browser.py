@@ -127,6 +127,7 @@ def exercise(browser, url, token, _):
         expect(capabilities.get_by_text("Unknown", exact=True)).to_have_count(1)
         capture("provider-capabilities")
         page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
+        expect(page.get_by_text("No rate limit observed")).to_be_visible()
         capture("providers")
         page.evaluate("location.hash = 'projects'")
         page.get_by_role("button", name="New project").click()
@@ -261,6 +262,20 @@ def exercise(browser, url, token, _):
             identity = page.request.get(url + "/v1/me", headers={"Authorization": "Bearer " + bearer})
             assert identity.ok and identity.json()["role"] == "member"
             page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
+        if width == max(WIDTHS):
+            page.evaluate("location.hash = 'chat'")
+            page.get_by_label("Message", exact=True).fill("Trigger fixture rate limit")
+            page.get_by_role("button", name="Send message").click()
+            expect(page.get_by_text("Generation failed", exact=True)).to_be_visible()
+            page.evaluate("location.hash = 'providers'")
+            rate_limits = page.get_by_role("region", name="Provider rate limits")
+            expect(rate_limits.get_by_text("Rate limited on openrouter/free", exact=False)).to_be_visible()
+            page.set_viewport_size({"width": 390, "height": 900})
+            rate_limits.get_by_role("button", name="Refresh rate limits").click()
+            expect(rate_limits.get_by_text("Provider retry wait", exact=False)).to_be_visible()
+            expect(rate_limits.get_by_text("Atlas cooldown", exact=False)).to_be_visible()
+            if screenshots:
+                page.screenshot(path=screenshots / "provider-rate-limits-390.png")
         page.get_by_role("button", name="Account settings").click()
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_role("heading", name="Sign in to Atlas")).to_be_visible()

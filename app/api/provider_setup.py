@@ -66,7 +66,7 @@ async def edit(name:str,data:Edit,request:Request,actor:Actor):
                 enabled=excluded.enabled,encrypted_key=coalesce(excluded.encrypted_key,managed_providers.encrypted_key)""",
                 (name,DEFAULTS[name][0],data.model,encrypted,data.enabled))
         await load_preferences(state)
-        state.router.cooldowns.pop(name,None)
+        state.router.reset_provider(name)
     return {"saved":True}
 
 

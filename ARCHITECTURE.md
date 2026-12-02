@@ -91,3 +91,5 @@ The React application lives in `frontend/`. Vite emits same-origin static assets
 Chat selection now lives in the hash route. Project, thread and approval parameters survive browser reload. The history panel keeps its search scope separate from the displayed transcript and pages the authorized conversations endpoint in groups of 50.
 
 Provider discovery can return a capability projection for approved free model IDs. It reads the provider catalog on demand and exposes only normalized image input, tool calling and streaming fields. Missing metadata stays unknown. The projection is advisory and does not change routing, tool grants or attachment validation.
+
+The router keeps the latest rate-limit observation per enabled provider in memory. The admin-only /v1/admin/provider-limits endpoint projects the model, observation time, remaining positive Retry-After delay and current provider-wide Atlas cooldown. Provider reconfiguration resets the observation and prevents earlier attempts from repopulating it. The endpoint makes no upstream calls and stores no response bodies or arbitrary headers.

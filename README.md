@@ -290,3 +290,5 @@ In **Agents → Execution limits**, choose a scope and set model turns or tool c
 In **Settings → Model Providers → Configure**, select **Discover models** to view catalog-reported image input, tool calling and streaming for the selected free model. Providers can omit these fields. The OpenRouter free router can select a different underlying model for each request.
 
 For the optional vision check, set ATLAS_LIVE_IMAGE_MODEL to the specific free OpenRouter vision model you want to qualify, then run .venv/bin/python -m pytest -q tests/test_live.py -k streamed with ATLAS_LIVE_TESTS=1 in the shell. The image check uses a generated color swatch and a disposable database.
+
+**Settings → Model Providers → Provider rate limits** displays the latest observed limit for each enabled route. **Refresh rate limits** refreshes the saved observation and countdown from Atlas. A provider can omit Retry-After. Observations clear on controller restart or when the provider is updated.

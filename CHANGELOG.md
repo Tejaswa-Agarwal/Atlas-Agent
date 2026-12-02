@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added a provider rate-limit panel with observed model, Retry-After wait and Atlas cooldown.
+
 Added provider-catalog capability visibility and opt-in hosted SSE and image checks.
 
 Added scoped model-turn and tool-call ceilings for chats and agent jobs, including persisted counters on resume and a schema-14 migration.

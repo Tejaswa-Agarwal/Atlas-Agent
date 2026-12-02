@@ -119,6 +119,11 @@ async def routing(data: Routing, request: Request, actor: Actor):
     return {"updated":True}
 
 
+@routes.get("/provider-limits")
+async def provider_limits(request: Request):
+    return request.app.state.router.rate_limit_status()
+
+
 @routes.get("/overview")
 async def overview(request: Request):
     state = request.app.state

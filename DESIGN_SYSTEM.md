@@ -81,3 +81,5 @@ Agents includes a Tool restrictions panel under the scoped settings. Each checkb
 Agents displays the scoped execution controls with effective chat and job ceilings and their sources. The limit editor uses the existing settings scope and read-only authorization states.
 
 The provider configuration dialog shows catalog-reported image input, tool calling and streaming beside the selected model. Missing metadata appears as Unknown. Chat attachment controls state the image-route requirement.
+
+Model Providers includes a rate-limit panel with a refresh control, reported model, and separate provider and controller wait values.

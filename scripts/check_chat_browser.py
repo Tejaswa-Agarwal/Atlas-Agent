@@ -44,6 +44,8 @@ def serve(fd):
             ]})
         body = json.loads(request.content)
         assert body["stream"]
+        if body["messages"][-1]["content"] == "Trigger fixture rate limit":
+            return httpx.Response(429, headers={"Retry-After": "45"})
         return httpx.Response(200, stream=Tokens(body["messages"][-1]["content"]))
 
     with tempfile.TemporaryDirectory() as directory:

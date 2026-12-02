@@ -213,10 +213,37 @@ type Policy = {timeout_seconds:number; retries:number; cooldown_seconds:number};
 export type Overview = {activity: {day:string; requests:number; successful:number}[]; version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
 const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter'}[name] ?? name);
 
+type RateLimit = {
+  name: string; limited_model: string | null; observed_at: number | null;
+  retry_after_seconds: number | null; cooldown_seconds: number;
+};
+
+function ProviderRateLimits({api}: {api: Api}) {
+  const observations = useResource<RateLimit[]>(api, 'admin/provider-limits');
+  return <section className="policy-panel" aria-label="Provider rate limits">
+    <div className="command-row"><h2>Provider rate limits</h2>
+      <Button onClick={observations.reload}>Refresh rate limits</Button></div>
+    <ResourceStatus resource={observations}/>
+    {observations.value?.length === 0 && <p className="muted">Enable a provider to view observations.</p>}
+    {observations.value?.map(observation => <div className="note-row" key={observation.name}>
+      <div><strong>{providerName(observation.name)}</strong>
+        {observation.observed_at === null ? <p className="muted">No rate limit observed</p> :
+          <p className="muted">Rate limited on {observation.limited_model} · {new Date(observation.observed_at * 1000).toLocaleString()}</p>}
+      </div>
+      <div className="mono">
+        {observation.observed_at !== null && <p>{observation.retry_after_seconds === null ? 'Retry-After unavailable' :
+          'Provider retry wait · ' + observation.retry_after_seconds + 's'}</p>}
+        <p>{observation.cooldown_seconds ? 'Atlas cooldown · ' + observation.cooldown_seconds + 's' : 'No active cooldown'}</p>
+      </div>
+    </div>)}
+  </section>;
+}
+
 export function Providers({api}: Props) {
   const providers = useResource<Provider[]>(api,'provider-setup');
   const overview = useResource<Overview>(api,'admin/overview');
   const [editing,setEditing] = useState<Provider>();
+  const [limitRevision, setLimitRevision] = useState(0);
   const [notice,setNotice] = useState('');
   const [error,setError] = useState('');
   const [order,setOrder] = useState<Routing[]>([]);
@@ -258,6 +285,7 @@ export function Providers({api}: Props) {
         <span className="mono">{provider.model}</span><span className="mono muted">{provider.enabled ? 'Enabled' : 'Disabled'}</span>
         <Button onClick={() => {setEditing(provider);setModel(provider.model);setDiscovery(undefined);setError('');setNotice('');}}>Configure</Button></div>)}
     </div>
+    <ProviderRateLimits api={api} key={limitRevision}/>
     <h2>Execution Cascade Sequence</h2>
     {overview.value && order.length>0 ? <ActionForm action="Save routing" onSubmit={async data => {
       await api('admin/routing','PUT',{confirm:true,
@@ -280,7 +308,7 @@ export function Providers({api}: Props) {
     {editing && <Modal title={'Configure '+providerName(editing.name)} close={closeEditor}>
       <ActionForm action="Save provider" onSubmit={async data => {
         await api('provider-setup/'+editing.name,'PUT',{base_url:editing.base_url,model:data.get('model'),key:data.get('key') || null,enabled:data.has('enabled'),confirm:true});
-        providers.reload();overview.reload();closeEditor();setNotice('Provider updated.');
+        providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();setNotice('Provider updated.');
       }}>
         <p className="mono muted">{editing.base_url}</p>
         <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list="provider-models" maxLength={160}/></Field>
