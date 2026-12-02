@@ -77,6 +77,7 @@ def exercise(browser, url, token, width):
         expect(page.get_by_role("button", name="Stop generation")).to_have_count(0)
         page.get_by_text("Execution details", exact=True).last.click()
         page.get_by_role("link", name="Review workspace approvals").last.click()
+        page.reload()
         name = "sample.txt" if approve else "declined.txt"
         page.get_by_role("button", name=name, exact=False).click()
         expect(page.get_by_text("Original workspace text." if approve else "New file", exact=True)).to_be_visible()

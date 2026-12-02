@@ -96,3 +96,9 @@ Next, run the remaining cutover review before promoting `/dashboard/next/` to th
 The Cloud preview portal may remain registered after a runtime reboot. A 503 with no local listener on port 8765 requires restarting the FastAPI controller on that port. The latest incident confirmed a fresh runtime boot with no listener, followed by successful local health, dashboard, JavaScript, and stylesheet checks after relaunch. The anonymous HTTPS preview response was the expected gateway sign-in challenge.
 
 Use the existing trusted HTTPS ingress configuration and a detached process for previews. Detaching keeps the process independent of the interactive shell. A full Cloud runtime reboot still requires restarting the controller. Leave the existing installation database and credentials in place.
+
+## Conversation navigation checkpoint
+
+v0.9.4 redesign work remains staged at /dashboard/next/. Conversation history now pages through older threads, keeps scope browsing separate from the open chat, and uses a desktop sidebar or phone dialog. Cold links retain the thread, project or approval context. Chat uses its existing code renderer for streamed and saved replies. The legacy drawer previously intercepted Escape while a dialog was open.
+
+Build with npm run build --prefix frontend. Run python scripts/check_stitch_browser.py, python scripts/check_stitch_approvals.py, python scripts/check_chat_browser.py and .venv/bin/python -m pytest -q. All seven Stitch widths and both approval and legacy widths passed. Python reported 72 passed and eight optional live checks skipped. Next restore the seven-day request activity from admin/overview on Infrastructure, then verify the default-route deployment on a clean checkout. In the hosted preview incident a uniquely tagged health request reached Atlas and returned 200 while the signed-in portal displayed 503.

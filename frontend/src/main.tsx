@@ -22,7 +22,7 @@ function App() {
   const [session, setSession] = useState<Session>();
   const [error, setError] = useState('');
   const [theme, setTheme] = useState(() => localStorage.getItem('atlas.appearance') || 'system');
-  const [page, setPage] = useState(() => location.hash.slice(1).split('?')[0] || 'chat');
+  const [page, setPage] = useState(() => location.hash.slice(1) || 'chat');
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState(false);
   const [command, setCommand] = useState('');
@@ -31,7 +31,7 @@ function App() {
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
   useEffect(() => {
     client()<Session>('browser/state').then(setSession).catch(failure => setError(errorText(failure)));
-    if (invite) history.replaceState(null, '', location.pathname);
+    if (invite) { history.replaceState(null, '', location.pathname); setPage('chat'); }
   }, [invite]);
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: light)');
@@ -65,7 +65,7 @@ function App() {
     return () => window.removeEventListener('keydown', command);
   }, [session?.user]);
   if (!session) return <div className="boot"><Brand/><ErrorNotice message={error}/>{!error && <span role="status">Loading workspace…</span>}</div>;
-  if (!session.user) return <Access setup={session.setup} invite={invite} signedIn={state => {location.hash = 'chat'; setSession(state);}}/>;
+  if (!session.user) return <Access setup={session.setup} invite={invite} signedIn={setSession}/>;
   const user = session.user;
   function navigate(target: string) {location.hash = target; setPage(target); setDrawer(false); setSearch(false);}
   const admin=['admin','owner'].includes(user.role);

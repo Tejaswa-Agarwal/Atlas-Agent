@@ -44,3 +44,5 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 ## Completion for every milestone
 
 A feature is ready when its UI drives real authorized APIs, persists supported changes and displays observed progress, results or errors. Test the intended role, a denied role and cross-user/project boundaries. Include a migration and upgrade test when state changes, a desktop/mobile browser check for changed flows, and deployment notes for the operator. Record evidence and remaining gaps in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+Stitch cutover review restored paged conversation history, reloadable scoped links and highlighted code in the staged console. Remaining parity work includes the legacy overview’s seven-day request activity and success counts before default-route qualification.

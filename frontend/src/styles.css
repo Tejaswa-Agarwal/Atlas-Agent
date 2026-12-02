@@ -242,3 +242,7 @@ summary {color:var(--muted);margin-top:6px}
   .account-layout,.review-layout,.review-comparison {grid-template-columns:minmax(0,1fr)}
   .account-options,.review-layout>section+section {border-left:0}
 }
+
+.conversation-history {flex:0 0 clamp(215px,21vw,280px);min-width:0;overflow:auto;background:var(--rail);border-right:1px solid var(--line);padding:14px}
+.conversation-history header {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.conversation-history .stack>.button {justify-content:flex-start;text-align:left;overflow-wrap:anywhere}

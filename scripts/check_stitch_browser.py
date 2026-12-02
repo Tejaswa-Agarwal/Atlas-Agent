@@ -35,10 +35,19 @@ def exercise(browser, url, token, _):
         page.get_by_label("Conversation name").fill(f"Verification {width}")
         page.get_by_role("button", name="Create conversation").click()
         expect(page.locator(".session-name")).to_have_text(f"Verification {width}")
-        page.get_by_label("Message", exact=True).fill("Confirm the preview works.")
+        page.get_by_label("Message", exact=True).fill("Confirm the preview works.\n\n```python\ndef check():\n    return True\n```")
         page.get_by_role("button", name="Send message").click()
         expect(page.locator(".markdown strong")).to_have_text("Received")
         expect(page.get_by_role("button", name="Stop generation")).to_have_count(0)
+        page.reload()
+        expect(page.locator(".session-name")).to_have_text(f"Verification {width}")
+        expect(page.locator(".markdown .hljs-keyword").first).to_have_text("def")
+        expect(page.get_by_role("button", name="Copy", exact=True)).to_be_visible()
+        if width == 390:
+            page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=url)
+            page.get_by_role("button", name="Copy", exact=True).click()
+            expect(page.get_by_role("button", name="Copied", exact=True)).to_be_visible()
+            assert page.evaluate("navigator.clipboard.readText()") == "def check():\n    return True"
         capture("chat-active")
         if width == 390:
             page.get_by_label("Inference route").select_option(label="openrouter/free")
@@ -83,7 +92,20 @@ def exercise(browser, url, token, _):
         page.get_by_role("button", name="History", exact=True).click()
         page.get_by_label("Search names and messages").fill(f"Verification {width}")
         expect(page.get_by_role("button", name=f"Verification {width} updated")).to_be_visible()
-        page.get_by_role("dialog", name="Conversations").get_by_role("button", name="Close", exact=True).click()
+        history = page.get_by_role("dialog" if width < 768 else "complementary", name="Conversations")
+        capture("conversation-history")
+        if width == 1440:
+            for number in range(51):
+                created = page.request.post(url + "/v1/conversations", headers={"Authorization": "Bearer " + token},
+                                            data={"name": f"Paging fixture {number:02}"})
+                assert created.ok
+            search = history.get_by_label("Search names and messages")
+            search.fill("Paging fixture")
+            history.get_by_role("button", name="Next", exact=True).click()
+            expect(history.get_by_role("button", name="Paging fixture 50")).to_be_visible()
+            search.fill("Paging fixture 00")
+            expect(history.get_by_role("button", name="Paging fixture 00")).to_be_visible()
+        history.get_by_role("button", name="Close", exact=True).click()
         page.get_by_role("button", name="Account settings").click()
         page.get_by_role("button", name="light", exact=True).click()
         expect(page.locator("html")).to_have_attribute("data-theme", "light")

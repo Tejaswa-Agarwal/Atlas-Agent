@@ -271,3 +271,5 @@ python scripts/check_stitch_browser.py --screenshots /tmp/atlas-stitch
 ```
 
 Open `/dashboard/next/` for the staged console. Production serves these files from FastAPI. The browser check uses Playwright, system Chromium, and the Python virtual environment.
+
+In the staged console, open History to search private or project conversations. Use Next for older result pages. You can bookmark a named thread or approval review and reopen it with an authorized account.

@@ -75,3 +75,5 @@ For restoration, verify schema compatibility, encryption-key availability and at
 ## Staged Stitch client
 
 The React application lives in `frontend/`. Vite emits same-origin static assets into `app/dashboard/next/`, which FastAPI serves under `/dashboard/next/`. Navigation uses hash routes, so deep links require only the static entry point. The client uses the existing browser session, cookie origin checks, CSRF header, and SSE run protocol. The legacy dashboard remains the production entry point while visual and workflow parity are reviewed.
+
+Chat selection now lives in the hash route. Project, thread and approval parameters survive browser reload. The history panel keeps its search scope separate from the displayed transcript and pages the authorized conversations endpoint in groups of 50.

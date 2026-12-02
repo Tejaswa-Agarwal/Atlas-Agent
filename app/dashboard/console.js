@@ -659,7 +659,7 @@ $("nav-scrim").onclick=()=>{
   $("navigation").hidden=true;appearance();$("menu").focus();
 };
 document.addEventListener("keydown",event=>{
-  if($("nav-scrim").hidden)return;
+  if($("nav-scrim").hidden || document.querySelector("dialog[open]"))return;
   if(event.key==="Escape"){
     event.preventDefault();
     $("nav-scrim").click();

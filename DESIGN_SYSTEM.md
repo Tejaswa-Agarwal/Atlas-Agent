@@ -71,3 +71,5 @@ Account now follows the remake's identity row and two-pane grouping. Personal ac
 
 
 The composer attachment picker lets operators upload, download, and reuse files for the current named conversation. Free OpenRouter model selection uses the existing route preference API. The inspector lists user-scoped job events while its activity section is expanded.
+
+Conversation history uses a collapsible side panel beside the transcript at 768px and wider. Phones use a focus-contained dialog to leave room for scope selection and search. Named threads support direct hash links. Code fences share the same renderer during generation and after reload.

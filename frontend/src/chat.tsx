@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, ArrowUpRight, Bot, History, Paperclip, Plus, Settings2, Square, Workflow } from 'lucide-react';
-import Markdown from 'react-markdown';
+import { ArrowUp, ArrowUpRight, Bot, History, Paperclip, Plus, Settings2, Square, Workflow, X } from 'lucide-react';
+import { MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
-import { ActionForm } from './management';
+import { ActionForm, useResource } from './management';
 
 type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]};
 type Attachment = {id:string; name:string};
@@ -17,8 +17,8 @@ const suggestions = [
 ] as const;
 
 export function Chat({api, user, status, initialProject, initialThread}: {api: Api; user: User; status: string; initialProject: string; initialThread: string}) {
-  const [project, setProject] = useState(initialProject);
-  const [thread, setThread] = useState(initialThread);
+  const project = initialProject;
+  const thread = initialThread;
   const [projects, setProjects] = useState<Project[]>([]);
   const [detail, setDetail] = useState<Detail>();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -39,9 +39,6 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   const [sending, setSending] = useState(false);
   const [dialog, setDialog] = useState<'history' | 'new' | 'settings' | 'delete' | 'attachments' | 'model'>();
   const [inspector, setInspector] = useState(false);
-  const [search, setSearch] = useState('');
-  const [matches, setMatches] = useState<Thread[]>([]);
-  const [archived, setArchived] = useState(false);
   const [older, setOlder] = useState(true);
   const [fetchingHistory, setFetchingHistory] = useState(false);
   const feed = useRef<HTMLDivElement>(null);
@@ -115,20 +112,9 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   useEffect(() => {
     if (feed.current && follow.current) feed.current.scrollTop = feed.current.scrollHeight;
   }, [turns, output, run]);
-  useEffect(() => {
-    if (dialog !== 'history') return;
-    const controller = new AbortController();
-    api<Thread[]>('conversations' + query({project_id: project, q: search, archived: String(archived)}),'GET',undefined,controller.signal)
-      .then(value => {if (!controller.signal.aborted) setMatches(value);})
-      .catch(failure => {if (!controller.signal.aborted) setError(errorText(failure));});
-    return () => controller.abort();
-  }, [api, archived, dialog, project, search]);
-
   function select(id: string, pid = project) {
     if (id === thread && pid === project) {setDialog(undefined); return;}
-    follow.current = true;
-    setProject(pid); setThread(id); setTurns([]); setDetail(undefined); setRoutes(undefined);
-    setDraft(''); setFile(undefined);setStored(''); setSource(undefined); setDialog(undefined); setError('');
+    location.hash = 'chat' + query({project: pid, thread: id});
   }
   async function newThread(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -207,12 +193,13 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     <div className="session-bar">
       {thread && detail && !loading ? <span className="session-name">{detail.name}</span> :
         <span className="runtime"><i/>{status || 'Checking controller'}</span>}
-      <div><Button disabled={sending || fetchingHistory} onClick={() => setDialog('history')}><History size={15}/>History</Button>
+      <div><Button disabled={sending || fetchingHistory} aria-expanded={dialog === 'history'} onClick={() => setDialog(dialog === 'history' ? undefined : 'history')}><History size={15}/>History</Button>
       {writable && <IconButton label="New conversation" disabled={sending || fetchingHistory} onClick={() => setDialog('new')}><Plus size={16}/></IconButton>}
       {detail?.creator===user.id && user.role!=='viewer' && <IconButton label="Conversation settings" onClick={() => setDialog('settings')}><Settings2 size={16}/></IconButton>}
       <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton></div>
     </div>
     <div className={inspector ? 'chat-body with-inspector' : 'chat-body'}>
+      {dialog === 'history' && <ConversationHistory api={api} projects={projects} project={project} select={select} close={() => setDialog(undefined)}/>}
       <section className="chat-center">
         <ErrorNotice message={error}/>
         {loading ? <div className="loading-feed" role="status">Loading conversation…</div> :
@@ -226,11 +213,11 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
                   {writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
                     <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}>Regenerate</Button></div>}
                 </div>,
-                <div className="assistant-message" key={turn.id + 'assistant'}><span className="speaker"><Bot size={15}/>Atlas</span><div className="markdown"><Markdown>{turn.reply}</Markdown></div>
+                <div className="assistant-message" key={turn.id + 'assistant'}><span className="speaker"><Bot size={15}/>Atlas</span><MessageMarkdown>{turn.reply}</MessageMarkdown>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div>,
               ])}
               {active && <><div className="user-message">{run.prompt}</div><div className="assistant-message"><span className="speaker"><Bot size={15}/>Atlas</span>
-                <div className="markdown"><Markdown>{output || 'Running…'}</Markdown></div></div></>}
+                <MessageMarkdown>{output || 'Running…'}</MessageMarkdown></div></>}
             </div>
             <div className="pinned-composer">{composer}</div>
           </> : <div className="empty-chat"><h1>How can Atlas help today?</h1>
@@ -267,20 +254,6 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         <Field name="Free model ID"><input name="model" placeholder="provider/model:free" maxLength={160} required/></Field>
       </ActionForm>
     </Modal>}
-    {dialog === 'history' && <Modal title="Conversations" close={() => setDialog(undefined)}>
-      <div className="stack">
-        <Field name="Scope"><select value={project} onChange={event => {
-          setProject(event.target.value);setThread('');setDraft('');setFile(undefined);setStored('');setSource(undefined);
-        }}><option value="">Private chat</option>
-          {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-        <Field name="Search names and messages"><input type="search" maxLength={100} value={search} onChange={event => setSearch(event.target.value)}/></Field>
-        <label><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)}/> Archived</label>
-        <Button onClick={() => select('')}>Open default chat</Button>
-        {matches.map(item => <Button key={item.id} onClick={() => select(item.id)}>{item.name}</Button>)}
-        {!matches.length && <p className="muted">No matching conversations.</p>}
-        <ErrorNotice message={error}/>
-      </div>
-    </Modal>}
     {dialog === 'settings' && detail && <Modal title="Conversation settings" close={() => setDialog(undefined)}>
       <ActionForm action="Save conversation" onSubmit={async data => {
         await api('conversations/'+thread,'PUT',{name:data.get('name'),archived:data.has('archive'),confirm:true});
@@ -299,6 +272,47 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         <ErrorNotice message={error}/><Button className="primary" type="submit">Create conversation</Button></form>
     </Modal>}
   </div>;
+}
+
+function ConversationHistory({api, projects, project, select, close}: {
+  api: Api; projects: Project[]; project: string; select: (id: string, scope: string) => void; close: () => void;
+}) {
+  const [scope, setScope] = useState(project);
+  const [search, setSearch] = useState('');
+  const [archived, setArchived] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [compact, setCompact] = useState(() => matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const viewport = matchMedia('(max-width: 767px)');
+    const resize = () => setCompact(viewport.matches);
+    viewport.addEventListener('change', resize);
+    return () => viewport.removeEventListener('change', resize);
+  }, []);
+  const results = useResource<Thread[]>(api, 'conversations' + query({
+    project_id: scope, q: search, archived: String(archived), offset: String(offset),
+  }));
+  const fields = <div className="stack">
+    <Field name="Scope"><select value={scope} onChange={event => {setScope(event.target.value); setOffset(0);}}>
+      <option value="">Private chat</option>
+      {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </select></Field>
+    <Field name="Search names and messages"><input type="search" maxLength={100} value={search}
+      onChange={event => {setSearch(event.target.value); setOffset(0);}}/></Field>
+    <label><input type="checkbox" checked={archived} onChange={event => {setArchived(event.target.checked); setOffset(0);}}/> Archived</label>
+    <Button onClick={() => select('', scope)}>Open default chat</Button>
+    <ErrorNotice message={results.error}/>
+    {!results.error && !results.value && <p role="status">Loading conversations…</p>}
+    {results.value?.length === 0 && <p className="muted">No matching conversations.</p>}
+    {results.value?.map(item => <Button key={item.id} onClick={() => select(item.id, scope)}>{item.name}</Button>)}
+    {(offset > 0 || results.value?.length === 50) && <nav aria-label="History pages">
+      <Button disabled={!offset} onClick={() => setOffset(offset - 50)}>Previous</Button>
+      <Button disabled={results.value?.length !== 50} onClick={() => setOffset(offset + 50)}>Next</Button>
+    </nav>}
+  </div>;
+  return compact ? <Modal title="Conversations" close={close}>{fields}</Modal> :
+    <aside className="conversation-history" aria-label="Conversations">
+      <header><h2>Conversations</h2><IconButton label="Close" onClick={close}><X size={16}/></IconButton></header>{fields}
+    </aside>;
 }
 
 function RunDetails({api,id,scope}: {api: Api; id: string; scope: {project:string;thread:string}}) {

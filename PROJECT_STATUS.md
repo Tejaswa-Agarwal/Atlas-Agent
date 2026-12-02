@@ -71,3 +71,5 @@ The Approvals screen now reviews live file proposals with a before-and-after pan
 
 
 The staged chat console includes saved attachment reuse, custom free OpenRouter model entry, and job activity in the execution inspector. Attachments keep their existing conversation scope. The existing server validates custom free model eligibility and filters job activity to the signed-in account and accessible projects.
+
+The staged chat passed Chromium checks at all seven target widths for conversation reload, history navigation and highlighted code. Separate checks exercised clipboard contents, paging beyond 50 conversations, approval reload and the legacy drawer. The offline Python suite passed 72 tests with eight optional live checks skipped.

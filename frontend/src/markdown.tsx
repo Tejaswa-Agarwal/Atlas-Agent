@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import Markdown from 'react-markdown';
 import highlight from 'highlight.js/lib/core';
 import bash from 'highlight.js/lib/languages/bash';
@@ -13,24 +13,28 @@ for (const [name, language] of Object.entries({bash,javascript,json,python,sql,t
   highlight.registerLanguage(name, language);
 }
 
-function CodeBlock({language, children}: {language: string; children: ReactNode}) {
+function CodeBlock({language, text}: {language: string; text: string}) {
   const [status, setStatus] = useState('');
-  const text = String(children ?? '').replace(/\n$/, '');
   const html = highlight.getLanguage(language) ? highlight.highlight(text, {language, ignoreIllegals:true}).value : undefined;
-  return <span className="code-block">
+  return <pre className="code-block">
     <span className="code-bar"><span>{language || 'Code'}</span><Button onClick={async () => {
       try {await navigator.clipboard.writeText(text);setStatus('Copied');}
       catch {setStatus('Copy unavailable');}
     }}>{status || 'Copy'}</Button></span>
     {html === undefined ? <code>{text}</code> : <code dangerouslySetInnerHTML={{__html: html}}/>}
-  </span>;
+  </pre>;
 }
 
 export function MessageMarkdown({children}: {children: string}) {
   return <div className="markdown"><Markdown components={{
     img: ({alt}) => <span>{alt}</span>,
-    code: ({className, children}) => className?.startsWith('language-')
-      ? <CodeBlock language={className.slice(9)}>{children}</CodeBlock>
-      : <code>{children}</code>,
+    pre: ({node, children}) => {
+      const code = node?.children[0];
+      if (code?.type !== 'element' || code.tagName !== 'code') return <pre>{children}</pre>;
+      const classes = code.properties.className;
+      const language = Array.isArray(classes) && classes.find(name => String(name).startsWith('language-'));
+      const text = code.children.map(child => child.type === 'text' ? child.value : '').join('').replace(/\n$/, '');
+      return <CodeBlock language={language ? String(language).slice(9) : ''} text={text}/>;
+    },
   }}>{children}</Markdown></div>;
 }
