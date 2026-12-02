@@ -2,7 +2,7 @@
 
 ## Unreleased — Stitch console
 
-The staged Stitch console now supports paginated history, reloadable conversation and approval links, and highlighted, copyable code blocks. Mobile legacy dialogs regain keyboard priority over the navigation drawer.
+FastAPI serves the built Stitch console at /dashboard/, with direct legacy access and a source-only fallback. Infrastructure displays seven days of recorded request activity. The chat supports paginated history, reloadable conversation and approval links, and highlighted, copyable code blocks. Mobile legacy dialogs regain keyboard priority over the navigation drawer.
 
 ## Unreleased
 

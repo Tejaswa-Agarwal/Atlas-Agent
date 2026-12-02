@@ -19,7 +19,7 @@ def exercise(browser, url, token, _):
         page.set_default_timeout(8000)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(url + "/dashboard/next/")
+        page.goto(url + "/dashboard/")
         expect(page.get_by_role("heading", name="Sign in to Atlas")).to_be_visible()
         def capture(screen):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (screen, width)
@@ -269,7 +269,7 @@ uvicorn.run(create_app(settings), fd=int(sys.argv[2]), log_level="warning")
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
                 page = browser.new_page(viewport={"width": 390, "height": 900}, color_scheme="dark")
-                page.goto(url + "/dashboard/next/")
+                page.goto(url + "/dashboard/")
                 expect(page.get_by_role("heading", name="Sovereign Workspace")).to_be_visible()
                 if screenshots:
                     page.screenshot(path=screenshots / "owner-setup-390.png")

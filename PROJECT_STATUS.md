@@ -1,5 +1,7 @@
 # Atlas project status
 
+**Dashboard delivery on the redesign branch.** The built React client is the default web entry point. Source-only deployments fall back to the original console. A clean checkout passed the build, all seven responsive browser widths, approval/legacy browser checks and 73 offline Python tests. Eight hosted tests were skipped.
+
 Atlas v0.9.3 uses SQLite schema 11 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |

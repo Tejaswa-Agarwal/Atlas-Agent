@@ -15,6 +15,18 @@ def auth(user):
     return {"Authorization":"Bearer "+user["token"]}
 
 
+def test_dashboard_shell_selection(team, tmp_path, monkeypatch):
+    from app.api import admin
+    client, _ = team
+    monkeypatch.setattr(admin, "DIRECTORY", tmp_path)
+    (tmp_path / "index.html").write_text("legacy")
+    assert client.get("/dashboard/").text == "legacy"
+    (tmp_path / "next").mkdir()
+    (tmp_path / "next" / "index.html").write_text("stitch")
+    assert client.get("/dashboard/").text == "stitch"
+    assert client.get("/dashboard/legacy/").text == "legacy"
+
+
 def test_dashboard_access_and_assets(team):
     c,_ = team
     assert c.get("/").url.path=="/dashboard/"

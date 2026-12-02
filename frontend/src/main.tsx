@@ -127,11 +127,11 @@ function App() {
               </div>
               <div className="policy-panel"><h2>Browser Session</h2><ErrorNotice message={error}/>
                 <Button onClick={() => api('browser/logout','POST').then(() => setSession({setup: false,user: null})).catch(failure => setError(errorText(failure)))}>Sign out</Button>
-                <a className="button" href="/dashboard/">Open current console</a>
+                <a className="button" href="/dashboard/legacy/">Open legacy console</a>
               </div>
             </section>
           </div>
-        </Screen> : <section className="settings-page"><h1>{label}</h1><p className="muted">This screen is pending migration.</p><a href="/dashboard/">Open current console</a></section>}
+        </Screen> : <section className="settings-page"><h1>{label}</h1><p className="muted">This screen is pending migration.</p><a href="/dashboard/legacy/">Open legacy console</a></section>}
       </div>
     </main>
     <nav className="bottom-nav" aria-label="Mobile workspace">{pages.filter(([id]) => ['chat','projects','agents','account'].includes(id)).map(([id, name, Icon]) =>
@@ -141,7 +141,7 @@ function App() {
         onChange={event => setCommand(event.target.value)}/></label>
       {visiblePages.filter(([,name])=>name.toLowerCase().includes(command.trim().toLowerCase())).map(([id,name,Icon]) =>
       <Button key={id} onClick={() => {navigate(id);setCommand('');}}><Icon size={16}/>{name}</Button>)}
-      <a className="button" href="/dashboard/"><List size={16}/>Current console</a>
+      <a className="button" href="/dashboard/legacy/"><List size={16}/>Legacy console</a>
     </Modal>}
   </div>;
 }

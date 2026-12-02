@@ -45,4 +45,4 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 
 A feature is ready when its UI drives real authorized APIs, persists supported changes and displays observed progress, results or errors. Test the intended role, a denied role and cross-user/project boundaries. Include a migration and upgrade test when state changes, a desktop/mobile browser check for changed flows, and deployment notes for the operator. Record evidence and remaining gaps in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-Stitch cutover review restored paged conversation history, reloadable scoped links and highlighted code in the staged console. Infrastructure now includes the seven-day activity and success counts. Default-route deployment qualification is next.
+Stitch cutover review restored paged conversation history, reloadable scoped links and highlighted code in the staged console. Infrastructure now includes the seven-day activity and success counts. The built dashboard is now the default entry point, with a source-only fallback and direct legacy access. Scoped runtime settings are the next implementation milestone.

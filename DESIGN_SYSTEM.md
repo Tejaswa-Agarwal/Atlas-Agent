@@ -4,7 +4,7 @@
 
 The approved ZIP is extracted under `designs/stitch_atlas_ai_agent_platform/`. It contains 35 screenshot and HTML pairs and the Atlas Precision AI and Obsidian Precision design documents. Atlas Precision AI determines the typography and layout, with the chosen remake screenshot resolving screen-specific color or spacing differences.
 
-| Surface | Target under `/dashboard/next/` | Reference folders |
+| Surface | Target under `/dashboard/` | Reference folders |
 | --- | --- | --- |
 | Sign-in, owner setup, invitation | `#access` | `login_initial_owner_setup_remake` |
 | New, active, and execution chat | `#chat` | `chat_new_thread_remake`, `chat_active_conversation_remake`, `chat_execution_workspace`, `mobile_chat_remake`, `chat_pristine_light_theme` |
@@ -59,7 +59,7 @@ The mapped routes are implemented in the React preview. The supplied desktop and
 
 The prototypes contain example identities, providers, tokens, and telemetry. The UI shows actual signed-in identity, configured routes, and reported status. Prototype actions that need missing APIs stay unavailable. Project details omit prototype metrics that Atlas cannot report. Files use a scoped text list and preview in place of the example directory tree. Owner setup uses a one-time code and operator login, matching the existing API. Light colors follow the light references while keeping the shared component geometry.
 
-The preview still needs visual parity review and a legacy workflow cutover review. The first migration preserves the existing browser console at `/dashboard/`. The new UI has no independent gateway, Node.js runtime, or database.
+The built client now opens at `/dashboard/`; the original preview paths remain aliases. The previous console remains accessible at `/dashboard/legacy/`. Visual differences described here remain under review. The new UI has no independent gateway, Node.js runtime, or database.
 
 The staged browser suite captured 15 states at each of the seven requested widths. It exercised named conversation creation and rename, streaming and cancellation, provider route selection, history search, project creation, file writes, memory creation, schedule creation, invitations, appearance and logout. The mock transport is used for inference and no hosted-provider check was performed. The browser suite also verified the fresh owner claim with a disposable controller and invitation redemption in a separate browser session. Owner setup has separate 390px and 1440px captures.
 

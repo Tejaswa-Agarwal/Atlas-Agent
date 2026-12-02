@@ -51,7 +51,7 @@ def exercise(browser, url, token, width):
     page.set_default_timeout(10000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(url+"/dashboard/")
+    page.goto(url+"/dashboard/legacy/")
     page.locator("#access-mode").select_option("token")
     page.locator("#token").fill(token)
     page.locator("#access-submit").click()

@@ -200,7 +200,7 @@ export function Team({api,user}: Props) {
         <ActionForm action={mode==='invite' ? 'Create invitation' : mode==='token' ? 'Create bearer member' : 'Save role'} onSubmit={async data => {
           if (mode==='invite') {
             const {code}=await api<{code:string}>('browser/invitations','POST',{name:data.get('name'),role:data.get('role'),confirm:true});
-            const url=new URL('/dashboard/next/',location.origin);url.hash=new URLSearchParams({invite:code}).toString();setInvitation(url.href);
+            const url=new URL('/dashboard/',location.origin);url.hash=new URLSearchParams({invite:code}).toString();setInvitation(url.href);
           } else if (mode==='token') {
             const result = await api<{token:string}>('users','POST',{
               name:data.get('name'),role:data.get('role'),discord_id:data.get('discord') || null,confirm:true,

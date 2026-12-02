@@ -1,6 +1,12 @@
 # Atlas handoff for Codex Cloud
 
-Start from `main` in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.3, SQLite schema 11. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
+## Current dashboard entry point
+
+On the redesign branch, FastAPI serves the compiled Stitch UI at /dashboard/. Existing preview links use /dashboard/next/. Source-only installs use the legacy dashboard until the frontend is built. Its direct link is /dashboard/legacy/. The production controller needs Python and the built files. SQLite schema 11 and the Atlas v0.9.4 API stay compatible.
+
+A clean checkout passed the TypeScript/Vite build, 73 offline tests, seven Chromium widths, the approval checks at 390/1280 and the legacy console checks at 390/1280. Eight optional live tests were skipped. The browser fixtures used mock inference. See README for build commands and the checkpoint history below for browser commands. Next implement scoped agent settings from roadmap milestone 3, including effective-value display, authorization and runtime verification.
+
+Start from `stitch-redesign` for the redesign in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.3, SQLite schema 11. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
 
 ## Decisions carried forward
 

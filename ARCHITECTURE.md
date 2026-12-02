@@ -72,8 +72,8 @@ Expose agent name, personality, system prompt, autonomy level, tool grants, exec
 For restoration, verify schema compatibility, encryption-key availability and attachment/workspace dependencies. Preview the change, require owner authorization and explicit confirmation, take a recovery copy, quiesce writers and verify integrity before switching back to service. Delegate service operations to a bounded supervisor interface. Do not expose a general shell through the panel.
 
 
-## Staged Stitch client
+## Stitch client
 
-The React application lives in `frontend/`. Vite emits same-origin static assets into `app/dashboard/next/`, which FastAPI serves under `/dashboard/next/`. Navigation uses hash routes, so deep links require only the static entry point. The client uses the existing browser session, cookie origin checks, CSRF header, and SSE run protocol. The legacy dashboard remains the production entry point while visual and workflow parity are reviewed.
+The React application lives in `frontend/`. Vite emits same-origin static assets into `app/dashboard/next/`, which FastAPI serves under `/dashboard/next/`. Navigation uses hash routes, so deep links require only the static entry point. The client uses the existing browser session, cookie origin checks, CSRF header, and SSE run protocol. FastAPI serves the compiled entry point at /dashboard/ and /dashboard/next/. Without the built entry point, /dashboard/ serves the bundled legacy client. /dashboard/legacy/ always serves that client. Both use the same cookie and API.
 
 Chat selection now lives in the hash route. Project, thread and approval parameters survive browser reload. The history panel keeps its search scope separate from the displayed transcript and pages the authorized conversations endpoint in groups of 50.

@@ -27,7 +27,13 @@ async def home():
 
 @assets.get("/dashboard/")
 async def dashboard():
-    return FileResponse(DIRECTORY / "index.html",headers=HEADERS)
+    built = DIRECTORY / "next" / "index.html"
+    return FileResponse(built if built.is_file() else DIRECTORY / "index.html", headers=HEADERS)
+
+
+@assets.get("/dashboard/legacy/")
+async def legacy_dashboard():
+    return FileResponse(DIRECTORY / "index.html", headers=HEADERS)
 
 
 @assets.get("/dashboard/{asset}")

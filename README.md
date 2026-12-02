@@ -14,11 +14,13 @@ python3.12 -m venv .venv
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 32
 ```
 
+For the redesigned UI, run `npm ci --prefix frontend` and `npm run build --prefix frontend` on the build machine. Deploy the resulting `app/dashboard/next/` directory with FastAPI. A source-only installation opens the legacy console until those assets are installed.
+
 Open [the Atlas dashboard](http://127.0.0.1:8000/dashboard/). A fresh database with no configured owner token opens the owner claim form.
 
 1. The installer reads the one-time code from `data/atlas.sqlite3.claim` and gives it privately to the owner. With a custom database path, append `.claim` to the filename. Enter the code, a username and a password of at least 12 characters.
 2. In **Providers**, configure NVIDIA NIM or OpenRouter, enter the matching API key, select a free model and save. Use **Test saved connection** to send a real inference request. Configure both to enable fallback.
-3. Under **Team & projects**, choose **Invite member** and share the private invitation link with its recipient. It expires after 24 hours and can be used once. Remote members need an HTTPS dashboard address reachable from their browsers.
+3. In the redesigned dashboard, open **Settings → Team** and choose **Invite teammate** and share the private invitation link with its recipient. It expires after 24 hours and can be used once. Remote members need an HTTPS dashboard address reachable from their browsers.
 4. The member follows the link, chooses a login and opens **Chat**. Private history belongs to the member. Selecting a project shares that conversation with its authorized participants. Reloading restores saved turns.
 
 **Upgrading from v0.7.** Keep the existing database and environment, including the controller token. SQLite migrates on startup. Choose **Bearer token** at the sign-in screen to use an existing credential. Browser sessions last up to 12 hours. Existing API clients can continue using their bearer headers.
@@ -260,7 +262,7 @@ systemd provides the dynamic service user and writable state directory. Inspect 
 
 FastAPI and Pydantic implement the HTTP contract and input validation. Uvicorn serves ASGI. HTTPX handles async upstream connections, aiosqlite keeps disk access off the event loop, and python-dotenv reads local settings. APScheduler provides the asyncio scheduling timer. Pytest is a development dependency. Telegram and additional model providers remain future integrations.
 
-## Verify the staged Stitch console
+## Verify the Stitch console
 
 Use Node.js 20.19+ or 22.12+ to build the browser assets, then start FastAPI as usual.
 
@@ -270,6 +272,6 @@ npm run build --prefix frontend
 python scripts/check_stitch_browser.py --screenshots /tmp/atlas-stitch
 ```
 
-Open `/dashboard/next/` for the staged console. Production serves these files from FastAPI. The browser check uses Playwright, system Chromium, and the Python virtual environment.
+Open `/dashboard/` for the built console. Existing `/dashboard/next/` links also work. The legacy console is available at `/dashboard/legacy/`. Production serves these files from FastAPI. The browser check uses Playwright, system Chromium, and the Python virtual environment.
 
-In the staged console, open History to search private or project conversations. Use Next for older result pages. You can bookmark a named thread or approval review and reopen it with an authorized account.
+In the redesigned console, open History to search private or project conversations. Use Next for older result pages. You can bookmark a named thread or approval review and reopen it with an authorized account.
