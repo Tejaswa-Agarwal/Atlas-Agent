@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&amp;family=JetBrains+Mono:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"surface":"#12131a","on-error-container":"#ffdad6","on-primary":"#1000a9","tertiary-container":"#009bd1","on-background":"#e3e1ec","error":"#ffb4ab","tertiary-fixed":"#c4e7ff","on-surface-variant":"#c7c4d7","surface-tint":"#c0c1ff","on-secondary-fixed-variant":"#334282","surface-bright":"#383941","primary-fixed":"#e1e0ff","outline":"#908fa0","primary":"#c0c1ff","on-secondary-container":"#a2b1f9","inverse-on-surface":"#2f3038","on-tertiary":"#00354a","primary-container":"#8083ff","secondary-container":"#334282","on-primary-fixed":"#07006c","on-tertiary-fixed-variant":"#004c69","secondary":"#b8c4ff","surface-container-high":"#292931","secondary-fixed":"#dde1ff","on-secondary-fixed":"#001354","primary-fixed-dim":"#c0c1ff","on-primary-container":"#0d0096","inverse-primary":"#494bd6","surface-container":"#1e1f26","on-tertiary-fixed":"#001e2c","background":"#12131a","inverse-surface":"#e3e1ec","tertiary-fixed-dim":"#7bd0ff","secondary-fixed-dim":"#b8c4ff","on-tertiary-container":"#002d40","surface-dim":"#12131a","surface-container-low":"#1a1b22","tertiary":"#7bd0ff","on-surface":"#e3e1ec","surface-container-lowest":"#0d0e15","error-container":"#93000a","on-primary-fixed-variant":"#2f2ebe","on-error":"#690005","surface-container-highest":"#33343c","outline-variant":"#464554","on-secondary":"#1a2b6a","surface-variant":"#33343c"},borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},spacing:{"space-xl":"2rem","margin":"1rem","space-lg":"1.25rem","gutter":"1rem","margin-desktop":"2rem","space-xs":"0.25rem","gutter-desktop":"1.5rem","space-md":"0.75rem","space-sm":"0.5rem"},fontFamily:{"body-sm":["Geist"],"headline-md":["Geist"],"headline-sm":["Geist"],"label-md":["JetBrains Mono"],"body-md":["Geist"],"headline-lg":["Geist"],"code-block":["JetBrains Mono"],"body-lg":["Geist"],"headline-xl":["Geist"],"headline-xl-mobile":["Geist"],"label-sm":["JetBrains Mono"]},fontSize:{"body-sm":["12px",{"lineHeight":"18px","letterSpacing":"0.005em","fontWeight":"400"}],"headline-md":["18px",{"lineHeight":"26px","letterSpacing":"-0.015em","fontWeight":"500"}],"headline-sm":["15px",{"lineHeight":"22px","letterSpacing":"-0.01em","fontWeight":"500"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"500"}],"body-md":["13px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.02em","fontWeight":"600"}],"code-block":["12px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"body-lg":["15px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"headline-xl":["36px",{"lineHeight":"44px","letterSpacing":"-0.03em","fontWeight":"600"}],"headline-xl-mobile":["28px",{"lineHeight":"36px","letterSpacing":"-0.025em","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.03em","fontWeight":"400"}]}}}};</script></head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-60 bg-surface-container-lowest border-r border-outline-variant/30 z-50 flex flex-col justify-between select-none"><div class="flex flex-col"><div class="h-14 px-space-md border-b border-outline-variant/30 flex items-center justify-between"><div class="flex items-center gap-space-sm"><div class="w-5 h-5 rounded bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[14px]">terminal</span></div><span class="font-headline-sm text-headline-sm text-on-surface tracking-tight font-medium">Atlas</span></div><span class="material-symbols-outlined text-[16px] text-outline hover:text-on-surface cursor-pointer">unfold_more</span></div><div class="p-space-xs"><div class="px-space-sm py-space-xs font-label-sm text-label-sm text-outline uppercase tracking-wider">Workspace</div><nav class="flex flex-col gap-0.5 mt-1" data-active-classes="bg-surface-container-high text-on-surface font-medium"><a class="flex items-center gap-space-sm px-space-sm py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="chat" href="#"><span class="material-symbols-outlined text-[16px]">chat_bubble</span><span class="font-body-md text-body-md">Chat</span></a><a class="flex items-center gap-space-sm px-space-sm py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="projects" href="#"><span class="material-symbols-outlined text-[16px]">dataset</span><span class="font-body-md text-body-md">Projects</span></a><a class="flex items-center gap-space-sm px-space-sm py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="files" href="#"><span class="material-symbols-outlined text-[16px]">folder_open</span><span class="font-body-md text-body-md">Files</span></a><a class="flex items-center gap-space-sm px-space-sm py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="agents" href="#"><span class="material-symbols-outlined text-[16px]">smart_toy</span><span class="font-body-md text-body-md">Agents</span></a><a class="flex items-center gap-space-sm px-space-sm py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="automations" href="#"><span class="material-symbols-outlined text-[16px]">schema</span><span class="font-body-md text-body-md">Automations</span></a></nav></div></div><div class="p-space-xs border-t border-outline-variant/30"><nav class="flex flex-col gap-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium"><a class="flex items-center gap-space-sm px-space-sm py-1.5 rounded-lg transition-colors text-on-surface-variant" data-path="settings" href="#"><span class="material-symbols-outlined text-[16px]">settings</span><span class="font-body-md text-body-md">Settings</span></a></nav></div></aside><div class="pl-60"><header class="fixed top-0 left-60 right-0 h-14 bg-surface-container-lowest/80 backdrop-blur-md border-b border-outline-variant/30 z-40 flex items-center justify-between px-space-lg select-none"><div class="flex items-center gap-space-sm font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface font-medium">Atlas</span><span class="text-outline">/</span><span class="text-outline hover:text-on-surface cursor-pointer">Production Core</span><span class="text-outline">/</span><span class="text-on-surface">Pipeline</span></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-2.5 py-1 bg-surface-container-low border border-outline-variant/40 rounded text-on-surface-variant hover:border-outline cursor-pointer transition-colors"><span class="material-symbols-outlined text-[14px] text-outline">search</span><span class="font-body-sm text-body-sm text-outline pr-space-xs">Search or command...</span><kbd class="font-label-sm text-label-sm px-1 py-0.5 rounded bg-surface-container-highest border border-outline-variant/30 text-on-surface-variant leading-none">⌘K</kbd></div><div class="h-4 w-[1px] bg-outline-variant/30"></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center cursor-pointer"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="relative pt-14 bg-surface w-full min-h-screen"><div class="flex flex-col w-full">
+<!-- Top Context Header Area -->
+<div class="flex flex-col w-full bg-surface-container-lowest px-space-lg py-space-md">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center gap-space-xs font-label-sm text-label-sm text-outline">
+<span class="text-on-surface-variant font-medium">Atlas</span>
+<span>/</span>
+<span>Production Core</span>
+<span>/</span>
+<span class="text-primary font-medium">Files</span>
+</div>
+<div class="flex items-baseline gap-space-sm mt-0.5">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Workspace Files &amp; Artifacts</h1>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant">v2.4-indexed</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Scoped scratchpads, migrations, and agent-generated outputs for autonomous execution runs.
+        </p>
+</div>
+<!-- Action Controls -->
+<div class="flex items-center gap-space-sm">
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-body-md text-body-md transition-colors" id="sync-index-btn">
+<span class="material-symbols-outlined text-[15px] text-tertiary" id="sync-icon">sync</span>
+<span>Sync Index</span>
+</button>
+<button class="flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-primary-container hover:bg-inverse-primary text-on-primary font-body-md text-body-md font-medium transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[15px]">upload_file</span>
+<span>Upload File</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Workbench 3-Pane Explorer Canvas -->
+<div class="grid grid-cols-12 w-full min-h-[calc(100vh-8.5rem)] bg-surface-container-lowest">
+<!-- LEFT PANE: Directory Tree & Scoped Filters (Col 1-3) -->
+<aside class="col-span-12 lg:col-span-3 bg-surface-container-lowest flex flex-col justify-between p-space-sm">
+<div class="flex flex-col gap-space-md">
+<!-- Scoped Filter Pills -->
+<div class="flex flex-col gap-1.5">
+<div class="font-label-sm text-label-sm uppercase tracking-wider text-outline px-space-xs pt-1">Scope Filters</div>
+<div class="grid grid-cols-2 gap-1">
+<button class="filter-tab active flex items-center justify-between px-2.5 py-1.5 rounded bg-surface-container-high text-on-surface font-body-sm text-body-sm transition-colors text-left" data-scope="all">
+<span class="truncate">All</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant ml-1">18</span>
+</button>
+<button class="filter-tab flex items-center justify-between px-2.5 py-1.5 rounded bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors text-left" data-scope="shared">
+<span class="truncate">Shared</span>
+<span class="font-label-sm text-label-sm text-outline ml-1">7</span>
+</button>
+<button class="filter-tab flex items-center justify-between px-2.5 py-1.5 rounded bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors text-left" data-scope="scratchpads">
+<span class="truncate">Scratchpads</span>
+<span class="font-label-sm text-label-sm text-outline ml-1">5</span>
+</button>
+<button class="filter-tab flex items-center justify-between px-2.5 py-1.5 rounded bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-colors text-left" data-scope="agent">
+<span class="truncate">Outputs</span>
+<span class="font-label-sm text-label-sm text-outline ml-1">6</span>
+</button>
+</div>
+</div>
+<!-- Directory Tree -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between px-space-xs py-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Workspace Tree</span>
+<span class="material-symbols-outlined text-[15px] text-outline hover:text-on-surface cursor-pointer">folder_data</span>
+</div>
+<nav class="flex flex-col gap-0.5 text-on-surface-variant">
+<!-- /workspace root -->
+<div class="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-surface-container cursor-pointer text-on-surface">
+<span class="material-symbols-outlined text-[15px] text-secondary">expand_more</span>
+<span class="material-symbols-outlined text-[16px] text-tertiary">folder_open</span>
+<span class="font-label-sm text-label-sm font-medium">/workspace</span>
+</div>
+<!-- nested tree nodes -->
+<div class="flex flex-col ml-4 pl-1.5 gap-0.5">
+<div class="flex items-center justify-between px-2 py-1 rounded hover:bg-surface-container cursor-pointer text-on-surface-variant hover:text-on-surface">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-outline">chevron_right</span>
+<span class="material-symbols-outlined text-[15px] text-outline">folder</span>
+<span class="font-label-sm text-label-sm">/src/auth</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">3</span>
+</div>
+<div class="flex items-center justify-between px-2 py-1 rounded bg-surface-container text-on-surface cursor-pointer">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-primary">expand_more</span>
+<span class="material-symbols-outlined text-[15px] text-primary">folder_open</span>
+<span class="font-label-sm text-label-sm font-medium">/migrations</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary">4</span>
+</div>
+<div class="flex items-center justify-between px-2 py-1 rounded hover:bg-surface-container cursor-pointer text-on-surface-variant hover:text-on-surface">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-outline">chevron_right</span>
+<span class="material-symbols-outlined text-[15px] text-outline">folder</span>
+<span class="font-label-sm text-label-sm">/docs</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">2</span>
+</div>
+<div class="flex items-center justify-between px-2 py-1 rounded hover:bg-surface-container cursor-pointer text-on-surface-variant hover:text-on-surface">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-outline">chevron_right</span>
+<span class="material-symbols-outlined text-[15px] text-outline">folder</span>
+<span class="font-label-sm text-label-sm">/sandbox_outputs</span>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary">6</span>
+</div>
+</div>
+</nav>
+</div>
+<!-- Agent Ingest Quick Note -->
+<div class="p-space-sm rounded bg-surface-container-low flex flex-col gap-1.5">
+<div class="flex items-center gap-1.5 text-on-surface font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span>Realtime Ingest Pipe</span>
+</div>
+<p class="font-body-sm text-body-sm text-outline">
+            Agent sandbox writes stream automatically to virtual disk mount `/sandbox_outputs`.
+          </p>
+</div>
+</div>
+<!-- Telemetry Bottom Anchor -->
+<div class="mt-space-md pt-space-sm bg-surface-container-low p-space-sm rounded flex flex-col gap-2">
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+            SQLite FTS5
+          </span>
+<span class="text-tertiary font-medium">18/18 Synced</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1 rounded overflow-hidden">
+<div class="bg-primary h-full w-full"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-outline">
+<span>Allocated Cache</span>
+<span>24.8 MB / 512 MB</span>
+</div>
+</div>
+</aside>
+<!-- CENTER PANE: Tabular File Index (Col 4-7) -->
+<section class="col-span-12 lg:col-span-4 bg-surface-container-low flex flex-col">
+<!-- Search & Meta Strip -->
+<div class="p-space-sm flex items-center justify-between gap-space-sm bg-surface-container-lowest">
+<div class="flex items-center gap-1.5 flex-1 px-2 py-1 rounded bg-surface-container text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-outline">search</span>
+<input class="bg-transparent border-0 outline-none text-body-sm font-body-sm text-on-surface placeholder:text-outline w-full" id="file-search-input" placeholder="Filter files (/regex/ or name)..." type="text"/>
+</div>
+<div class="flex items-center gap-1 font-label-sm text-label-sm text-outline">
+<span class="material-symbols-outlined text-[14px]">swap_vert</span>
+<span>Name</span>
+</div>
+</div>
+<!-- File Rows List -->
+<div class="flex flex-col overflow-y-auto divide-y divide-surface-container max-h-[calc(100vh-12rem)]" id="file-rows-container">
+<!-- Row 1: Active File fts_sanitizer.py -->
+<div class="file-row active flex flex-col p-space-sm bg-surface-container hover:bg-surface-container-high transition-colors cursor-pointer" data-file="fts_sanitizer.py">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0"></span>
+<span class="material-symbols-outlined text-[16px] text-tertiary flex-shrink-0">code</span>
+<span class="font-label-md text-label-md text-on-surface font-medium truncate">fts_sanitizer.py</span>
+</div>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 rounded bg-surface-container-highest text-secondary">Python</span>
+</div>
+<div class="flex items-center justify-between mt-1 text-outline font-label-sm text-label-sm pl-4">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-secondary">bolt</span>
+              FTS5 Indexed
+            </span>
+<div class="flex items-center gap-space-sm">
+<span>1.4 KB</span>
+<span>2m ago</span>
+</div>
+</div>
+</div>
+<!-- Row 2: 004_fts5_triggers.sql -->
+<div class="file-row flex flex-col p-space-sm hover:bg-surface-container transition-colors cursor-pointer" data-file="004_fts5_triggers.sql">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-1.5 h-1.5 rounded-full bg-transparent flex-shrink-0"></span>
+<span class="material-symbols-outlined text-[16px] text-primary flex-shrink-0">database</span>
+<span class="font-label-md text-label-md text-on-surface font-medium truncate">004_fts5_triggers.sql</span>
+</div>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant">SQL</span>
+</div>
+<div class="flex items-center justify-between mt-1 text-outline font-label-sm text-label-sm pl-4">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-secondary">bolt</span>
+              FTS5 Indexed
+            </span>
+<div class="flex items-center gap-space-sm">
+<span>4.2 KB</span>
+<span>18m ago</span>
+</div>
+</div>
+</div>
+<!-- Row 3: runtime-loop.md -->
+<div class="file-row flex flex-col p-space-sm hover:bg-surface-container transition-colors cursor-pointer" data-file="architecture/runtime-loop.md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-1.5 h-1.5 rounded-full bg-transparent flex-shrink-0"></span>
+<span class="material-symbols-outlined text-[16px] text-secondary-fixed-dim flex-shrink-0">description</span>
+<span class="font-label-md text-label-md text-on-surface font-medium truncate">architecture/runtime-loop.md</span>
+</div>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant">Markdown</span>
+</div>
+<div class="flex items-center justify-between mt-1 text-outline font-label-sm text-label-sm pl-4">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-secondary">bolt</span>
+              FTS5 Indexed
+            </span>
+<div class="flex items-center gap-space-sm">
+<span>9.8 KB</span>
+<span>1h ago</span>
+</div>
+</div>
+</div>
+<!-- Row 4: jwt_revocation.ts -->
+<div class="file-row flex flex-col p-space-sm hover:bg-surface-container transition-colors cursor-pointer" data-file="jwt_revocation.ts">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-1.5 h-1.5 rounded-full bg-transparent flex-shrink-0"></span>
+<span class="material-symbols-outlined text-[16px] text-tertiary-fixed-dim flex-shrink-0">code</span>
+<span class="font-label-md text-label-md text-on-surface font-medium truncate">jwt_revocation.ts</span>
+</div>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 rounded bg-surface-container-highest text-on-secondary-container">TypeScript</span>
+</div>
+<div class="flex items-center justify-between mt-1 text-outline font-label-sm text-label-sm pl-4">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-secondary">bolt</span>
+              FTS5 Indexed
+            </span>
+<div class="flex items-center gap-space-sm">
+<span>3.1 KB</span>
+<span>3h ago</span>
+</div>
+</div>
+</div>
+<!-- Row 5: telemetry_worker.ts -->
+<div class="file-row flex flex-col p-space-sm hover:bg-surface-container transition-colors cursor-pointer" data-file="telemetry_worker.ts">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-1.5 h-1.5 rounded-full bg-transparent flex-shrink-0"></span>
+<span class="material-symbols-outlined text-[16px] text-tertiary-fixed-dim flex-shrink-0">code</span>
+<span class="font-label-md text-label-md text-on-surface font-medium truncate">telemetry_worker.ts</span>
+</div>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 rounded bg-surface-container-highest text-on-secondary-container">TypeScript</span>
+</div>
+<div class="flex items-center justify-between mt-1 text-outline font-label-sm text-label-sm pl-4">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-secondary">bolt</span>
+              FTS5 Indexed
+            </span>
+<div class="flex items-center gap-space-sm">
+<span>6.4 KB</span>
+<span>5h ago</span>
+</div>
+</div>
+</div>
+<!-- Row 6: run_sandbox_eval.sh -->
+<div class="file-row flex flex-col p-space-sm hover:bg-surface-container transition-colors cursor-pointer" data-file="run_sandbox_eval.sh">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-1.5 h-1.5 rounded-full bg-transparent flex-shrink-0"></span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant flex-shrink-0">terminal</span>
+<span class="font-label-md text-label-md text-on-surface font-medium truncate">run_sandbox_eval.sh</span>
+</div>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant">Shell</span>
+</div>
+<div class="flex items-center justify-between mt-1 text-outline font-label-sm text-label-sm pl-4">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px] text-secondary">bolt</span>
+              FTS5 Indexed
+            </span>
+<div class="flex items-center gap-space-sm">
+<span>840 B</span>
+<span>Yesterday</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Quick status indicator bar -->
+<div class="mt-auto p-space-xs px-space-sm bg-surface-container-lowest flex items-center justify-between text-outline font-label-sm text-label-sm">
+<span>6 files listed</span>
+<span class="flex items-center gap-1 text-primary">
+<span class="material-symbols-outlined text-[12px]">verified</span> Read/Write Verified
+        </span>
+</div>
+</section>
+<!-- RIGHT PANE: Focused File Preview & Code Inspector (Col 8-12) -->
+<main class="col-span-12 lg:col-span-5 bg-surface-container flex flex-col min-h-[500px]">
+<!-- Preview Header Toolbar -->
+<div class="p-space-sm bg-surface-container-high flex items-center justify-between gap-space-sm flex-wrap">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-6 h-6 rounded bg-surface-container flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-[14px] text-tertiary">code</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md font-semibold text-on-surface truncate" id="preview-filename">fts_sanitizer.py</span>
+<span class="font-label-sm text-label-sm px-1 rounded bg-surface-container-low text-tertiary">Python 3.12</span>
+</div>
+<div class="flex items-center gap-space-xs font-label-sm text-label-sm text-outline">
+<span>1.4 KB</span>
+<span>•</span>
+<span class="text-secondary font-medium">FTS5 Full Match Indexed</span>
+</div>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-1.5">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container hover:bg-surface-bright text-on-surface font-body-sm text-body-sm transition-colors" id="copy-code-btn" title="Copy Raw Code">
+<span class="material-symbols-outlined text-[14px] text-outline" id="copy-icon">content_copy</span>
+<span id="copy-text">Copy</span>
+</button>
+<button class="flex items-center gap-1 px-3 py-1 rounded bg-primary text-on-primary font-body-sm text-body-sm font-medium hover:bg-primary-fixed transition-colors shadow-sm" id="attach-chat-btn">
+<span class="material-symbols-outlined text-[14px]">chat_bubble</span>
+<span>Attach to Chat</span>
+</button>
+</div>
+</div>
+<!-- Code Inspector Viewer with Line Numbers -->
+<div class="flex-1 bg-surface-container-lowest p-space-sm overflow-x-auto font-code-block text-code-block select-text flex flex-col justify-between">
+<div class="flex min-w-full">
+<!-- Line Numbers -->
+<div class="select-none text-right pr-3 text-outline/50 font-label-sm text-label-sm flex flex-col gap-0.5">
+<span>01</span>
+<span>02</span>
+<span>03</span>
+<span>04</span>
+<span>05</span>
+<span>06</span>
+<span>07</span>
+<span>08</span>
+<span>09</span>
+<span>10</span>
+<span>11</span>
+<span>12</span>
+<span>13</span>
+<span>14</span>
+<span>15</span>
+<span>16</span>
+<span>17</span>
+<span>18</span>
+<span>19</span>
+</div>
+<!-- Python Code Body -->
+<pre class="flex-1 text-on-surface overflow-x-auto pl-2 leading-5 text-[12px]"><code id="code-content"><span class="text-outline"># Atlas AI Runtime - FTS5 Tokenizer Sanitizer</span>
+<span class="text-tertiary">import</span> re
+<span class="text-tertiary">from</span> typing <span class="text-tertiary">import</span> List, Optional
+
+<span class="text-secondary">PUNCT_REGEX</span> = re.compile(<span class="text-secondary-fixed">r'[^\w\s\-"]'</span>)
+
+<span class="text-primary-container">def</span> <span class="text-tertiary-fixed">sanitize_fts_query</span>(query_string: str) -&gt; str:
+    <span class="text-outline">"""Cleans raw user input before submitting to SQLite FTS5 MATCH."""</span>
+    <span class="text-primary-container">if</span> <span class="text-primary-container">not</span> query_string:
+        <span class="text-primary-container">return</span> <span class="text-secondary-fixed">""</span>
+
+    tokens: List[str] = PUNCT_REGEX.sub(<span class="text-secondary-fixed">" "</span>, query_string).split()
+    safe_terms = [
+        <span class="text-secondary-fixed">f'"{term}"*'</span> <span class="text-primary-container">if</span> <span class="text-primary-container">not</span> term.startswith(<span class="text-secondary-fixed">'"'</span>) <span class="text-primary-container">else</span> term
+        <span class="text-primary-container">for</span> term <span class="text-primary-container">in</span> tokens <span class="text-primary-container">if</span> len(term) &gt; <span class="text-tertiary">1</span>
+    ]
+    <span class="text-primary-container">return</span> <span class="text-secondary-fixed">" AND "</span>.join(safe_terms)</code></pre>
+</div>
+<!-- Inline Sandbox Output Metric & Audit Hook -->
+<div class="mt-space-lg p-space-sm rounded bg-surface-container flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wide text-on-surface-variant font-medium">AST Evaluation &amp; Context Link</span>
+<span class="font-label-sm text-label-sm text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">check_circle</span> Passed Static Checks
+            </span>
+</div>
+<div class="grid grid-cols-3 gap-2 font-label-sm text-label-sm">
+<div class="p-1.5 rounded bg-surface-container-low flex flex-col">
+<span class="text-outline">Functions</span>
+<span class="text-on-surface font-medium">1 exported</span>
+</div>
+<div class="p-1.5 rounded bg-surface-container-low flex flex-col">
+<span class="text-outline">Imports</span>
+<span class="text-on-surface font-medium">re, typing</span>
+</div>
+<div class="p-1.5 rounded bg-surface-container-low flex flex-col">
+<span class="text-outline">Agent Scope</span>
+<span class="text-secondary font-medium">Core Pipeline</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Preview Footer Meta -->
+<div class="p-space-xs px-space-sm bg-surface-container-highest flex items-center justify-between text-outline font-label-sm text-label-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px] text-tertiary">commit</span> SHA: <code class="text-on-surface">d91a0c8</code>
+</span>
+<span>UTF-8 • LF • 4 spaces</span>
+</div>
+</main>
+</div>
+</div>
+<script>
+  (function() {
+    // Quick interactive behaviors for file switching and sync simulation
+    const fileRows = document.querySelectorAll('.file-row');
+    const previewFilename = document.getElementById('preview-filename');
+    const codeContent = document.getElementById('code-content');
+    const copyBtn = document.getElementById('copy-code-btn');
+    const copyText = document.getElementById('copy-text');
+    const copyIcon = document.getElementById('copy-icon');
+    const syncBtn = document.getElementById('sync-index-btn');
+    const syncIcon = document.getElementById('sync-icon');
+    const searchInput = document.getElementById('file-search-input');
+    const attachBtn = document.getElementById('attach-chat-btn');
+
+    const mockFiles = {
+      'fts_sanitizer.py': {
+        name: 'fts_sanitizer.py',
+        lang: 'Python 3.12',
+        size: '1.4 KB',
+        code: `<span class="text-outline"># Atlas AI Runtime - FTS5 Tokenizer Sanitizer</span>
+<span class="text-tertiary">import</span> re
+<span class="text-tertiary">from</span> typing <span class="text-tertiary">import</span> List, Optional
+
+<span class="text-secondary">PUNCT_REGEX</span> = re.compile(<span class="text-secondary-fixed">r'[^\w\s\-"]'</span>)
+
+<span class="text-primary-container">def</span> <span class="text-tertiary-fixed">sanitize_fts_query</span>(query_string: str) -&gt; str:
+    <span class="text-outline">"""Cleans raw user input before submitting to SQLite FTS5 MATCH."""</span>
+    <span class="text-primary-container">if</span> <span class="text-primary-container">not</span> query_string:
+        <span class="text-primary-container">return</span> <span class="text-secondary-fixed">""</span>
+
+    tokens: List[str] = PUNCT_REGEX.sub(<span class="text-secondary-fixed">" "</span>, query_string).split()
+    safe_terms = [
+        <span class="text-secondary-fixed">f'"{term}"*'</span> <span class="text-primary-container">if</span> <span class="text-primary-container">not</span> term.startswith(<span class="text-secondary-fixed">'"'</span>) <span class="text-primary-container">else</span> term
+        <span class="text-primary-container">for</span> term <span class="text-primary-container">in</span> tokens <span class="text-primary-container">if</span> len(term) &gt; <span class="text-tertiary">1</span>
+    ]
+    <span class="text-primary-container">return</span> <span class="text-secondary-fixed">" AND "</span>.join(safe_terms)`
+      },
+      '004_fts5_triggers.sql': {
+        name: '004_fts5_triggers.sql',
+        lang: 'SQL',
+        size: '4.2 KB',
+        code: `<span class="text-outline">-- Migration 004: FTS5 Content Triggers for Atlas Pipeline</span>
+<span class="text-primary-container">CREATE VIRTUAL TABLE</span> <span class="text-tertiary-fixed">IF NOT EXISTS</span> documents_idx 
+<span class="text-primary-container">USING</span> fts5(title, content, tokenize = <span class="text-secondary-fixed">'porter unicode61'</span>);
+
+<span class="text-primary-container">CREATE TRIGGER</span> documents_ai <span class="text-primary-container">AFTER INSERT ON</span> documents
+<span class="text-primary-container">BEGIN</span>
+    <span class="text-primary-container">INSERT INTO</span> documents_idx(rowid, title, content)
+    <span class="text-primary-container">VALUES</span> (new.id, new.title, new.body_markdown);
+<span class="text-primary-container">END</span>;`
+      },
+      'architecture/runtime-loop.md': {
+        name: 'architecture/runtime-loop.md',
+        lang: 'Markdown',
+        size: '9.8 KB',
+        code: `<span class="text-secondary-fixed"># Autonomous Runtime Execution Loop</span>
+
+The execution loop follows strict discrete state transitions:
+1. **Context Hydration**: Fetch local FTS5 matches and environment state.
+2. **Planner Execution**: Graph-driven dependency resolution.
+3. **Sandbox Sandbox Run**: Restricted container IO with stdout capture.`
+      },
+      'jwt_revocation.ts': {
+        name: 'jwt_revocation.ts',
+        lang: 'TypeScript',
+        size: '3.1 KB',
+        code: `<span class="text-tertiary">import</span> { redisClient } <span class="text-tertiary">from</span> <span class="text-secondary-fixed">"../core/redis"</span>;
+
+<span class="text-primary-container">export async function</span> <span class="text-tertiary-fixed">isTokenRevoked</span>(jti: string): <span class="text-tertiary">Promise</span>&lt;boolean&gt; {
+  <span class="text-primary-container">const</span> status = <span class="text-primary-container">await</span> redisClient.get(<span class="text-secondary-fixed">\`blacklist:\${jti}\`</span>);
+  <span class="text-primary-container">return</span> status !== <span class="text-tertiary">null</span>;
+}`
+      },
+      'telemetry_worker.ts': {
+        name: 'telemetry_worker.ts',
+        lang: 'TypeScript',
+        size: '6.4 KB',
+        code: `<span class="text-tertiary">import</span> { MetricBatch } <span class="text-tertiary">from</span> <span class="text-secondary-fixed">"@atlas/types"</span>;
+
+<span class="text-primary-container">export class</span> <span class="text-tertiary-fixed">TelemetryWorker</span> {
+  <span class="text-primary-container">private</span> queue: MetricBatch[] = [];
+
+  <span class="text-tertiary-fixed">flush</span>(): void {
+    <span class="text-outline">// Batch flush to SQLite Telemetry Store</span>
+  }
+}`
+      },
+      'run_sandbox_eval.sh': {
+        name: 'run_sandbox_eval.sh',
+        lang: 'Shell',
+        size: '840 B',
+        code: `<span class="text-outline">#!/usr/bin/env bash</span>
+<span class="text-primary-container">set</span> -euo pipefail
+
+echo <span class="text-secondary-fixed">"[Atlas] Bootstrapping sandbox evaluation container..."</span>
+pytest --disable-warnings -q tests/eval/`
+      }
+    };
+
+    // Handle File Selection
+    fileRows.forEach(row => {
+      row.addEventListener('click', () => {
+        fileRows.forEach(r => {
+          r.classList.remove('bg-surface-container', 'active');
+          const dot = r.querySelector('.w-1\\.5');
+          if (dot) dot.classList.replace('bg-primary', 'bg-transparent');
+        });
+
+        row.classList.add('bg-surface-container', 'active');
+        const dot = row.querySelector('.w-1\\.5');
+        if (dot) dot.classList.replace('bg-transparent', 'bg-primary');
+
+        const fileName = row.getAttribute('data-file');
+        if (mockFiles[fileName]) {
+          previewFilename.textContent = mockFiles[fileName].name;
+          codeContent.innerHTML = mockFiles[fileName].code;
+        }
+      });
+    });
+
+    // Copy Button Interaction
+    copyBtn.addEventListener('click', () => {
+      const tempTextArea = document.createElement('textarea');
+      tempTextArea.value = codeContent.innerText;
+      document.body.appendChild(tempTextArea);
+      tempTextArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempTextArea);
+
+      copyText.textContent = 'Copied';
+      copyIcon.textContent = 'check';
+      setTimeout(() => {
+        copyText.textContent = 'Copy';
+        copyIcon.textContent = 'content_copy';
+      }, 1800);
+    });
+
+    // Sync Index Button Action
+    syncBtn.addEventListener('click', () => {
+      syncIcon.classList.add('animate-spin');
+      setTimeout(() => {
+        syncIcon.classList.remove('animate-spin');
+      }, 1000);
+    });
+
+    // Attach to Chat Button
+    attachBtn.addEventListener('click', () => {
+      const originalText = attachBtn.innerHTML;
+      attachBtn.innerHTML = '<span class="material-symbols-outlined text-[14px]">check</span><span>Attached</span>';
+      setTimeout(() => {
+        attachBtn.innerHTML = originalText;
+      }, 1600);
+    });
+
+    // Filter pills selection
+    const filterTabs = document.querySelectorAll('.filter-tab');
+    filterTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        filterTabs.forEach(t => {
+          t.classList.remove('bg-surface-container-high', 'text-on-surface');
+          t.classList.add('bg-surface-container-low', 'text-on-surface-variant');
+        });
+        tab.classList.remove('bg-surface-container-low', 'text-on-surface-variant');
+        tab.classList.add('bg-surface-container-high', 'text-on-surface');
+      });
+    });
+
+    // Search filter input behavior
+    searchInput.addEventListener('input', (e) => {
+      const val = e.target.value.toLowerCase();
+      fileRows.forEach(row => {
+        const file = row.getAttribute('data-file').toLowerCase();
+        if (file.includes(val)) {
+          row.style.display = 'flex';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+    });
+  })();
+</script></main></div></body></html>

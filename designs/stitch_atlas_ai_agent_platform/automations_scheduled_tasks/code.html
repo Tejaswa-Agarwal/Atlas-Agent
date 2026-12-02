@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&amp;family=JetBrains+Mono:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "inverse-on-surface": "#313032", "tertiary-fixed": "#6ffbbe", "tertiary-container": "#00885d", "secondary": "#4cd7f6", "primary-fixed-dim": "#c0c1ff", "on-secondary-container": "#00424e", "primary-container": "#8083ff", "on-tertiary-fixed-variant": "#005236", "background": "#131315", "surface-bright": "#39393b", "on-surface": "#e5e1e4", "error-container": "#93000a", "on-secondary": "#003640", "surface-dim": "#131315", "inverse-surface": "#e5e1e4", "outline-variant": "#464554", "tertiary": "#4edea3", "on-surface-variant": "#c7c4d7", "on-primary-fixed": "#07006c", "secondary-container": "#03b5d3", "outline": "#908fa0", "surface-container-low": "#1c1b1d", "on-tertiary": "#003824", "surface-variant": "#353437", "on-secondary-fixed": "#001f26", "surface-tint": "#c0c1ff", "on-tertiary-fixed": "#002113", "secondary-fixed-dim": "#4cd7f6", "on-primary-container": "#0d0096", "inverse-primary": "#494bd6", "tertiary-fixed-dim": "#4edea3", "surface-container-lowest": "#0e0e10", "on-error": "#690005", "on-secondary-fixed-variant": "#004e5c", "on-primary-fixed-variant": "#2f2ebe", "on-error-container": "#ffdad6", "surface": "#131315", "error": "#ffb4ab", "primary-fixed": "#e1e0ff", "surface-container": "#201f22", "surface-container-high": "#2a2a2c", "surface-container-highest": "#353437", "on-primary": "#1000a9", "on-background": "#e5e1e4", "secondary-fixed": "#acedff", "on-tertiary-container": "#000703", "primary": "#c0c1ff" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-xl": "1.5rem", "gutter": "0.75rem", "margin": "0.75rem", "space-md": "0.75rem", "margin-desktop": "1.5rem", "space-lg": "1rem", "gutter-desktop": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem" }, "fontFamily": { "label-code-sm": ["JetBrains Mono"], "body-sm": ["Geist"], "label-caps": ["JetBrains Mono"], "headline-sm": ["Geist"], "headline-md": ["Geist"], "body-md": ["Geist"], "headline-lg": ["Geist"], "label-code-md": ["JetBrains Mono"], "body-lg": ["Geist"], "headline-xl": ["Geist"] }, "fontSize": { "label-code-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0em", "fontWeight": "400" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }], "label-caps": ["10px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" }], "headline-sm": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-md": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.015em", "fontWeight": "500" }], "body-md": ["13px", { "lineHeight": "19px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "label-code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "600" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest border-r border-outline-variant/30 z-50 flex flex-col justify-between select-none transition-all duration-200" id="atlas-sidebar"><div class="flex flex-col h-full overflow-hidden"><div class="h-14 px-space-md border-b border-outline-variant/20 flex items-center justify-between shrink-0"><div class="flex items-center gap-space-xs"><img alt="Atlas Logo" class="h-6 w-auto object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAjidM5SNCYGwUcOA3-7PzFbe-vBAqe-I1JiHTNCE6Fmv9k3w1YtOgBs2XXtdlJ_CL4TvlvS4Wu679uWMISnntJvbULCQca6jq6rrwmpib4xBZk1gYcyzgG9ETxkgErDZ0lN-z-sqGLSPPikqZVlAZVQMEJkTPZ5iiGcNa4nBbDUcF-5QDVgi-Q7bYUH1dM0_XES12vrZkisyHiD9YKP_zKpSL7hu9udf5YqEjhHSU"/><span class="font-headline-sm text-headline-sm font-semibold tracking-tight text-on-surface">Atlas</span><span class="font-label-code-sm text-label-code-sm px-1 py-0.5 rounded bg-surface-container text-tertiary ml-1">lite</span></div><button aria-label="Collapse sidebar" class="flex items-center p-1 rounded hover:bg-surface-container text-outline hover:text-on-surface cursor-pointer transition-colors"><span class="material-symbols-outlined text-[18px]">dock_to_left</span></button></div><div class="p-space-xs shrink-0"><button class="w-full flex items-center justify-center gap-space-xs px-space-sm py-2 rounded-lg bg-primary-container text-on-primary font-headline-sm text-body-sm font-medium hover:opacity-95 transition-all shadow-sm"><span class="material-symbols-outlined text-[16px]">add</span><span>New Thread</span><kbd class="font-label-code-sm text-label-code-sm px-1 py-0.2 rounded bg-black/20 text-on-primary ml-auto">⌘N</kbd></button></div><div class="px-space-xs py-0.5 shrink-0"><button class="w-full flex items-center justify-between px-space-sm py-1.5 rounded bg-surface-container-low hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px]">search</span><span class="font-body-sm text-body-sm">Search FTS5 &amp; history...</span></div><kbd class="font-label-code-sm text-label-code-sm px-1 rounded bg-surface-container-highest text-on-surface-variant border border-outline-variant/30">⌘K</kbd></button></div><div class="flex-1 overflow-y-auto px-space-xs py-space-xs space-y-space-md"><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Workspace</div><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="chat" href="#"><span class="font-body-sm text-body-sm">Chat</span></a><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="memory-and-knowledge" href="#"><span class="font-body-sm text-body-sm">Memory &amp; Knowledge</span></a><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="tools-and-approvals" href="#"><span class="font-body-sm text-body-sm">Tools &amp; Approvals</span></a></nav><div class="space-y-1"><div class="flex items-center justify-between px-space-sm py-1 text-outline"><span class="font-label-caps text-label-caps uppercase tracking-wider">Pinned Sessions</span><span class="material-symbols-outlined text-[14px] cursor-pointer hover:text-on-surface">push_pin</span></div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-auth-middleware" href="#"><span class="font-body-sm text-body-sm truncate">Refactor Auth Middleware</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-sqlite-rag" href="#"><span class="font-body-sm text-body-sm truncate">FTS5 Schema Optimizer</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-worker-eval" href="#"><span class="font-body-sm text-body-sm truncate">Remote Worker Benchmark</span></a></nav></div><div class="space-y-1"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Recent History</div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-prompt-cache" href="#"><span class="font-body-sm text-body-sm truncate">Prompt Cache Strategies</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-api-failover" href="#"><span class="font-body-sm text-body-sm truncate">Provider Failover Policy</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-snapshot-dump" href="#"><span class="font-body-sm text-body-sm truncate">Snapshot S3 Migration</span></a></nav></div><div class="space-y-1"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Settings</div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-provider-apis" href="#"><span class="font-body-sm text-body-sm truncate">Provider APIs</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-remote-workers" href="#"><span class="font-body-sm text-body-sm truncate">Remote Workers</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-storage-and-backups" href="#"><span class="font-body-sm text-body-sm truncate">Storage &amp; Backups</span></a></nav></div></div><div class="p-space-xs border-t border-outline-variant/20 bg-surface-container-lowest shrink-0"><div class="p-space-xs rounded bg-surface-container-low border border-outline-variant/30 space-y-1"><div class="flex items-center justify-between"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-code-sm text-label-code-sm text-on-surface font-medium">Local Engine</span></div><span class="font-label-code-sm text-label-code-sm text-tertiary">idle</span></div><div class="font-label-caps text-label-caps text-outline flex items-center justify-between"><span>SQLITE FTS5 • 12K ENTITIES</span><span class="text-tertiary">READY</span></div></div></div></div></aside><div class="pl-64 flex flex-col min-h-screen bg-surface"><header class="fixed top-0 left-64 right-0 h-14 bg-surface/85 backdrop-blur-xl border-b border-outline-variant/20 z-40 flex items-center justify-between px-space-lg"><div class="flex items-center gap-space-md"><button aria-label="Toggle sidebar" class="p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">menu</span></button><div class="flex items-center gap-space-xs font-body-sm text-body-sm text-outline"><span class="hover:text-on-surface cursor-pointer">Atlas</span><span class="text-[14px]">/</span><span class="text-on-surface font-medium">Workspace</span></div><div class="h-4 w-[1px] bg-outline-variant/40 hidden sm:block"></div><button class="flex items-center gap-space-xs px-2.5 py-1 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-on-surface transition-all"><span class="w-2 h-2 rounded-full bg-tertiary"></span><span class="font-label-code-sm text-label-code-sm font-medium">Claude 3.7 Sonnet</span><span class="font-label-caps text-label-caps px-1 py-0.2 rounded bg-surface-container-highest text-outline">128K</span><span class="material-symbols-outlined text-[14px] text-outline">expand_more</span></button></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-1"><button aria-label="Toggle theme" class="p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">light_mode</span></button><button aria-label="View notifications" class="relative p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">notifications</span><span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-secondary"></span></button></div><div class="h-4 w-[1px] bg-outline-variant/40"></div><div class="flex items-center gap-space-xs cursor-pointer group"><img alt="Alex R. Profile" class="w-7 h-7 rounded-full object-cover ring-1 ring-outline-variant/50 group-hover:ring-primary transition-all" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGE6Hu9pIJknOTRXDZ90i5Ng4gjumHuL4aNzo9VghqcmIHL8F-hc-FRcUvtFBig66YUutmok3EnnrBe4-eV4z-FAJW8MjPlhnOE5eBv0QvKP9KKo2zXpBMhsRz1N20_i1Isalh-4Xue5uU7_g1wQ1Mk3yvFctuTks7cZ1_gudXXNdDpR3sHtMRujHACmRElceYA8WJQfRmUjQg3EV9NfpxoEE45P52WxuPiLnXgpE"/><div class="hidden xl:flex flex-col text-left"><span class="font-body-sm text-body-sm text-on-surface font-medium leading-none group-hover:text-primary transition-colors">Alex R.</span><span class="font-label-caps text-label-caps text-outline leading-tight mt-0.5">Admin</span></div></div></div></header><main class="w-full pt-14 bg-surface flex-1"><div class="flex flex-col w-full">
+<!-- Top Command Bar & Operational Status Overview -->
+<div class="px-space-lg py-space-md bg-surface-container-lowest flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-md text-headline-md font-semibold tracking-tight text-on-surface">Automations &amp; Scheduled Tasks</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-medium">FastAPI Engine v2.4</span>
+</div>
+<div class="flex items-center gap-space-sm font-label-code-sm text-label-code-sm text-outline">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>
+<span class="text-on-surface font-medium">Engine: Running</span>
+</div>
+<span>·</span>
+<span class="text-on-surface-variant">6 Active Crons</span>
+<span>·</span>
+<span class="text-tertiary font-medium">0 Failed (24h)</span>
+<span>·</span>
+<span class="text-outline">SQLite FTS5 sync @ 0.04ms</span>
+</div>
+</div>
+<!-- Global Action Bar -->
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="flex items-center gap-1 px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm font-medium transition-colors shadow-sm">
+<span class="material-symbols-outlined text-[16px]">play_circle</span>
+<span>Run All Now</span>
+</button>
+<button class="flex items-center gap-1 px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface font-body-sm text-body-sm transition-colors">
+<span class="material-symbols-outlined text-[16px]">refresh</span>
+</button>
+<div class="h-4 w-px bg-surface-variant mx-1"></div>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary-container hover:opacity-95 text-on-primary font-body-sm text-body-sm font-medium transition-all shadow-sm">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>New Automation</span>
+<kbd class="font-label-code-sm text-label-code-sm px-1 rounded bg-black/20 text-on-primary ml-1">⌘N</kbd>
+</button>
+</div>
+</div>
+<!-- Telemetry Barometer / Inline Metric Strips -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-px bg-surface-container-high">
+<div class="p-space-md bg-surface-container-lowest flex flex-col justify-between">
+<div class="flex items-center justify-between text-outline font-label-caps text-label-caps uppercase">
+<span>Active Triggers</span>
+<span class="material-symbols-outlined text-[15px] text-tertiary">files</span>
+</div>
+<div class="mt-2 flex items-baseline gap-2">
+<span class="font-headline-lg text-headline-lg font-semibold text-on-surface">8</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary">+2 this week</span>
+</div>
+<div class="mt-2 font-label-code-sm text-label-code-sm text-outline">4 Crons · 2 Webhooks · 2 Chains</div>
+</div>
+<div class="p-space-md bg-surface-container-lowest flex flex-col justify-between">
+<div class="flex items-center justify-between text-outline font-label-caps text-label-caps uppercase">
+<span>Success Reliability</span>
+<span class="material-symbols-outlined text-[15px] text-secondary">verified</span>
+</div>
+<div class="mt-2 flex items-baseline gap-2">
+<span class="font-headline-lg text-headline-lg font-semibold text-on-surface">99.94%</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary">↑ 0.2%</span>
+</div>
+<div class="mt-2 font-label-code-sm text-label-code-sm text-outline">Last 1,420 background runs</div>
+</div>
+<div class="p-space-md bg-surface-container-lowest flex flex-col justify-between">
+<div class="flex items-center justify-between text-outline font-label-caps text-label-caps uppercase">
+<span>Token Ingestion / 24h</span>
+<span class="material-symbols-outlined text-[15px] text-primary">data_usage</span>
+</div>
+<div class="mt-2 flex items-baseline gap-2">
+<span class="font-headline-lg text-headline-lg font-semibold text-on-surface">248.6k</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">tokens</span>
+</div>
+<div class="mt-2 font-label-code-sm text-label-code-sm text-outline">Avg 3,100 per agent hook</div>
+</div>
+<div class="p-space-md bg-surface-container-lowest flex flex-col justify-between">
+<div class="flex items-center justify-between text-outline font-label-caps text-label-caps uppercase">
+<span>SQLite FTS5 Footprint</span>
+<span class="material-symbols-outlined text-[15px] text-tertiary">storage</span>
+</div>
+<div class="mt-2 flex items-baseline gap-2">
+<span class="font-headline-lg text-headline-lg font-semibold text-on-surface">14.2 MB</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary">Optimized</span>
+</div>
+<div class="mt-2 font-label-code-sm text-label-code-sm text-outline">12,481 chunks indexed</div>
+</div>
+</div>
+<!-- Filter Navigation Tabs & Realtime Scope Switcher -->
+<div class="px-space-lg py-2 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs">
+<div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+<button class="px-3 py-1.5 rounded font-body-sm text-body-sm font-medium bg-surface-container-high text-on-surface shadow-sm flex items-center gap-1.5 transition-colors">
+<span>All</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-normal">8</span>
+</button>
+<button class="px-3 py-1.5 rounded font-body-sm text-body-sm text-outline hover:text-on-surface hover:bg-surface-container transition-colors flex items-center gap-1.5">
+<span>Scheduled Crons</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-surface-container-lowest text-outline font-normal">4</span>
+</button>
+<button class="px-3 py-1.5 rounded font-body-sm text-body-sm text-outline hover:text-on-surface hover:bg-surface-container transition-colors flex items-center gap-1.5">
+<span>Event Listeners &amp; Webhooks</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-surface-container-lowest text-outline font-normal">2</span>
+</button>
+<button class="px-3 py-1.5 rounded font-body-sm text-body-sm text-outline hover:text-on-surface hover:bg-surface-container transition-colors flex items-center gap-1.5">
+<span>Agent Chains</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-surface-container-lowest text-outline font-normal">2</span>
+</button>
+</div>
+<div class="flex items-center gap-2 self-end sm:self-auto">
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-2 text-[14px] text-outline">filter_list</span>
+<input class="pl-7 pr-2 py-1 text-xs rounded bg-surface-container-lowest text-on-surface placeholder:text-outline/70 focus:outline-none focus:ring-1 focus:ring-primary w-40 sm:w-48 font-label-code-sm" placeholder="Filter triggers..." type="text"/>
+</div>
+<button class="p-1 rounded bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors" title="Execution Settings">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+</div>
+</div>
+<!-- Main Multi-Pane View: Automation Cards + Detail Inspector Drawer -->
+<div class="grid grid-cols-1 xl:grid-cols-12 flex-1">
+<!-- Automation Card Feed (8 Columns on XL) -->
+<div class="xl:col-span-7 flex flex-col p-space-md lg:p-space-lg space-y-space-md bg-surface">
+<!-- Section Label -->
+<div class="flex items-center justify-between text-outline font-label-caps text-label-caps uppercase px-1">
+<span>Configured Automation Registry</span>
+<span>Polling local scheduler · 1s tick</span>
+</div>
+<!-- Card 1: FTS5 Re-indexing (Active & Selected) -->
+<div class="group relative rounded-lg bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer p-space-md shadow-sm">
+<div class="flex items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded bg-surface-container-high flex items-center justify-center text-primary shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">database</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-space-xs flex-wrap">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface truncate">Nightly SQLite FTS5 Re-indexing &amp; Vector Cache Warm</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-tertiary/10 text-tertiary font-medium">cron</span>
+</div>
+<div class="mt-1 flex items-center gap-space-sm flex-wrap text-outline font-label-code-sm text-label-code-sm">
+<span class="text-on-surface-variant font-medium">0 3 * * *</span>
+<span>·</span>
+<span>Every day at 03:00 UTC</span>
+<span>·</span>
+<span class="text-tertiary flex items-center gap-0.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                  Success 12m ago
+                </span>
+</div>
+</div>
+</div>
+<!-- Switch & Quick Actions -->
+<div class="flex items-center gap-2 shrink-0">
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Force Run Now">
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+</button>
+<!-- Toggle Active -->
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-7 h-4 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary-container"></div>
+</label>
+</div>
+</div>
+<!-- Meta tags & Context footprint -->
+<div class="mt-3 pt-2 bg-surface-container-lowest/40 rounded px-2.5 py-1.5 flex items-center justify-between text-outline font-label-code-sm text-label-code-sm">
+<div class="flex items-center gap-space-sm">
+<span>Target: <span class="text-on-surface-variant font-medium">local SQLite FTS5</span></span>
+<span class="hidden sm:inline">·</span>
+<span class="hidden sm:inline">Table: <span class="text-on-surface-variant">fts_knowledge_blobs</span></span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px] text-tertiary">timer</span>
+<span>412ms avg</span>
+</div>
+</div>
+</div>
+<!-- Card 2: PR Review & CI Failure Auto-Triage -->
+<div class="group relative rounded-lg bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer p-space-md shadow-sm">
+<div class="flex items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded bg-surface-container-high flex items-center justify-center text-secondary shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">smart_toy</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-space-xs flex-wrap">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface truncate">PR Review &amp; CI Failure Auto-Triage</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-secondary/10 text-secondary font-medium">webhook</span>
+</div>
+<div class="mt-1 flex items-center gap-space-sm flex-wrap text-outline font-label-code-sm text-label-code-sm">
+<span class="text-on-surface-variant font-medium">GitHub: pull_request.opened</span>
+<span>·</span>
+<span>Agent: Atlas-Dev-04</span>
+<span>·</span>
+<span class="text-on-surface-variant">Last run: 45m ago</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Simulate Payload">
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+</button>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-7 h-4 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary-container"></div>
+</label>
+</div>
+</div>
+<div class="mt-3 pt-2 bg-surface-container-lowest/40 rounded px-2.5 py-1.5 flex items-center justify-between text-outline font-label-code-sm text-label-code-sm">
+<div class="flex items-center gap-space-sm">
+<span>Model: <span class="text-on-surface-variant font-medium">Claude 3.7 Sonnet (128k)</span></span>
+<span class="hidden sm:inline">·</span>
+<span class="hidden sm:inline">Permission: <span class="text-tertiary">Sandboxed Read/Write</span></span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px] text-primary">token</span>
+<span>4,812 tokens/run</span>
+</div>
+</div>
+</div>
+<!-- Card 3: Remote Worker Heartbeat & Tailscale Probe -->
+<div class="group relative rounded-lg bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer p-space-md shadow-sm">
+<div class="flex items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded bg-surface-container-high flex items-center justify-center text-tertiary shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">router</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-space-xs flex-wrap">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface truncate">Remote Worker Heartbeat &amp; Tailscale Probe</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-tertiary/10 text-tertiary font-medium">interval</span>
+</div>
+<div class="mt-1 flex items-center gap-space-sm flex-wrap text-outline font-label-code-sm text-label-code-sm">
+<span class="text-on-surface-variant font-medium">Every 5 minutes</span>
+<span>·</span>
+<span>Target: Ollama Remote Pool (3 nodes)</span>
+<span>·</span>
+<span class="text-tertiary font-medium flex items-center gap-0.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                  Healthy (28ms)
+                </span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Ping Endpoints">
+<span class="material-symbols-outlined text-[16px]">network_ping</span>
+</button>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-7 h-4 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary-container"></div>
+</label>
+</div>
+</div>
+<div class="mt-3 pt-2 bg-surface-container-lowest/40 rounded px-2.5 py-1.5 flex items-center justify-between text-outline font-label-code-sm text-label-code-sm">
+<div class="flex items-center gap-space-sm">
+<span>Mesh: <span class="text-on-surface-variant">tailscale0 [100.84.12.91]</span></span>
+<span class="hidden sm:inline">·</span>
+<span class="hidden sm:inline">Failover: <span class="text-tertiary">Local Mistral 7B</span></span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px] text-tertiary">bolt</span>
+<span>0 ms lost</span>
+</div>
+</div>
+</div>
+<!-- Card 4: Session Memory Extraction & Knowledge Entity Sync -->
+<div class="group relative rounded-lg bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer p-space-md shadow-sm">
+<div class="flex items-start justify-between gap-space-md">
+<div class="flex items-start gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded bg-surface-container-high flex items-center justify-center text-primary shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">account_tree</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-space-xs flex-wrap">
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface truncate">Session Memory Extraction &amp; Knowledge Entity Sync</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-primary/10 text-primary font-medium">chain</span>
+</div>
+<div class="mt-1 flex items-center gap-space-sm flex-wrap text-outline font-label-code-sm text-label-code-sm">
+<span class="text-on-surface-variant font-medium">Trigger: On Chat Thread Close</span>
+<span>·</span>
+<span>Target: Atlas Entity Graph</span>
+<span>·</span>
+<span class="text-on-surface-variant">Last executed: 2h ago</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Force Sync">
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+</button>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-7 h-4 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary-container"></div>
+</label>
+</div>
+</div>
+<div class="mt-3 pt-2 bg-surface-container-lowest/40 rounded px-2.5 py-1.5 flex items-center justify-between text-outline font-label-code-sm text-label-code-sm">
+<div class="flex items-center gap-space-sm">
+<span>Extractor: <span class="text-on-surface-variant font-medium">spaCy Core + MiniLM-L6</span></span>
+<span class="hidden sm:inline">·</span>
+<span class="hidden sm:inline">Retention: <span class="text-on-surface-variant">Permanent FTS5</span></span>
+</div>
+<div class="flex items-center gap-space-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[13px] text-tertiary">done_all</span>
+<span>+34 nodes synced</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Inspector Drawer / Detail Side Preview (5 Columns on XL) -->
+<div class="xl:col-span-5 flex flex-col bg-surface-container-lowest p-space-md lg:p-space-lg space-y-space-md">
+<!-- Drawer Header & Sub-actions -->
+<div class="flex items-center justify-between pb-2 bg-surface-container-low/30 p-space-sm rounded-lg">
+<div class="flex items-center gap-2 min-w-0">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface truncate">Selected: Nightly SQLite FTS5 Re-indexing</span>
+</div>
+<div class="flex items-center gap-1">
+<button class="px-2 py-1 rounded bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-medium font-body-sm transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">edit</span>
+<span>Edit</span>
+</button>
+</div>
+</div>
+<!-- Dry Run & Execution Controller Trigger -->
+<div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-primary">play_arrow</span>
+<span class="font-label-caps text-label-caps uppercase text-on-surface font-semibold">Dry-Run Test Executor</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-tertiary font-medium">Safe Mode Active</span>
+</div>
+<p class="font-body-sm text-body-sm text-outline">
+          Execute isolated sandbox tick simulating SQLite vacuum &amp; re-indexing pipeline without acquiring permanent write locks.
+        </p>
+<div class="flex items-center gap-2 mt-1">
+<button class="flex-1 py-1.5 px-3 rounded bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-code-md text-label-code-md transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+<span class="material-symbols-outlined text-[15px] text-primary">science</span>
+<span>Execute Dry Run (Mock)</span>
+</button>
+<button class="py-1.5 px-3 rounded bg-surface-container-high hover:bg-surface-variant text-error font-label-code-md text-label-code-md transition-colors flex items-center gap-1" title="Purge cached state">
+<span class="material-symbols-outlined text-[15px]">delete_sweep</span>
+</button>
+</div>
+</div>
+<!-- Trigger Payload & Config (Monospace JSON View) -->
+<div class="rounded-lg bg-surface-container-low p-space-sm flex flex-col gap-space-xs">
+<div class="flex items-center justify-between px-space-xs text-outline font-label-caps text-label-caps uppercase">
+<span>Cron Trigger Specification &amp; Payload</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">fastapi/scheduler.py</span>
+</div>
+<div class="p-2.5 rounded bg-surface-container-lowest font-label-code-sm text-label-code-sm text-on-surface-variant overflow-x-auto">
+<pre class="leading-relaxed"><code>{
+  <span class="text-outline">"task_id"</span>: <span class="text-tertiary">"fts5_reindex_nightly"</span>,
+  <span class="text-outline">"cron_expr"</span>: <span class="text-primary">"0 3 * * *"</span>,
+  <span class="text-outline">"params"</span>: {
+    <span class="text-outline">"target_db"</span>: <span class="text-on-surface">"var/atlas_storage.db"</span>,
+    <span class="text-outline">"fts5_tokenizer"</span>: <span class="text-on-surface">"porter unicode61"</span>,
+    <span class="text-outline">"optimize_vacuum"</span>: <span class="text-secondary">true</span>,
+    <span class="text-outline">"max_memory_mb"</span>: <span class="text-on-surface">512</span>
+  },
+  <span class="text-outline">"retry_policy"</span>: {
+    <span class="text-outline">"max_attempts"</span>: <span class="text-on-surface">3</span>,
+    <span class="text-outline">"backoff_sec"</span>: <span class="text-on-surface">30</span>
+  }
+}</code></pre>
+</div>
+</div>
+<!-- Execution History Log (Obsidian Telemetry Strip) -->
+<div class="flex-1 rounded-lg bg-surface-container-low p-space-sm flex flex-col gap-space-xs min-h-[220px]">
+<div class="flex items-center justify-between px-space-xs text-outline font-label-caps text-label-caps uppercase">
+<span>Execution Telemetry History</span>
+<span class="text-tertiary font-label-code-sm text-label-code-sm">Last 5 Runs</span>
+</div>
+<!-- History Log Table -->
+<div class="space-y-1 font-label-code-sm text-label-code-sm overflow-y-auto">
+<!-- Row 1 (Recent Success) -->
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="text-on-surface font-medium">Today 03:00:02</span>
+</div>
+<div class="flex items-center gap-space-sm text-outline">
+<span class="px-1 rounded bg-surface-container text-tertiary font-medium">exit 0</span>
+<span>384ms</span>
+<span class="text-on-surface-variant font-medium">0 tok</span>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="text-on-surface font-medium">Yesterday 03:00:01</span>
+</div>
+<div class="flex items-center gap-space-sm text-outline">
+<span class="px-1 rounded bg-surface-container text-tertiary font-medium">exit 0</span>
+<span>412ms</span>
+<span class="text-on-surface-variant font-medium">0 tok</span>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="text-on-surface font-medium">Oct 24 03:00:02</span>
+</div>
+<div class="flex items-center gap-space-sm text-outline">
+<span class="px-1 rounded bg-surface-container text-tertiary font-medium">exit 0</span>
+<span>401ms</span>
+<span class="text-on-surface-variant font-medium">0 tok</span>
+</div>
+</div>
+<!-- Row 4 -->
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="text-on-surface font-medium">Oct 23 03:00:04</span>
+</div>
+<div class="flex items-center gap-space-sm text-outline">
+<span class="px-1 rounded bg-surface-container text-tertiary font-medium">exit 0</span>
+<span>440ms</span>
+<span class="text-on-surface-variant font-medium">0 tok</span>
+</div>
+</div>
+<!-- Row 5 (Manual Triggered) -->
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-lowest text-on-surface hover:bg-surface-container-high transition-colors">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="text-on-surface font-medium">Oct 22 14:15:30 (manual)</span>
+</div>
+<div class="flex items-center gap-space-sm text-outline">
+<span class="px-1 rounded bg-surface-container text-tertiary font-medium">exit 0</span>
+<span>320ms</span>
+<span class="text-on-surface-variant font-medium">0 tok</span>
+</div>
+</div>
+</div>
+<!-- Terminal Output Mini-Log Viewer -->
+<div class="mt-2 p-2 bg-black/40 rounded font-label-code-sm text-label-code-sm text-outline flex items-center justify-between">
+<div class="flex items-center gap-1.5 truncate">
+<span class="text-tertiary">$</span>
+<span class="truncate">INSERT INTO fts_knowledge_blobs(fts_knowledge_blobs) VALUES('rebuild')...</span>
+</div>
+<span class="text-tertiary shrink-0 ml-2">OK</span>
+</div>
+</div>
+</div>
+</div>
+</div></main></div></body></html>

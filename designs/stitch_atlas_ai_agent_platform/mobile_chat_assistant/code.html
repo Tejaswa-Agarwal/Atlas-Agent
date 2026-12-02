@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=JetBrains+Mono:wght@100..900&display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#131315;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "surface-bright": "#39393b", "tertiary": "#4edea3", "outline-variant": "#464554", "secondary-fixed": "#acedff", "outline": "#908fa0", "on-secondary-fixed": "#001f26", "inverse-primary": "#494bd6", "error": "#ffb4ab", "surface-variant": "#353437", "on-surface-variant": "#c7c4d7", "surface": "#131315", "primary-fixed": "#e1e0ff", "on-primary": "#1000a9", "on-primary-fixed": "#07006c", "background": "#131315", "secondary-fixed-dim": "#4cd7f6", "surface-container": "#201f22", "secondary": "#4cd7f6", "tertiary-fixed": "#6ffbbe", "inverse-surface": "#e5e1e4", "surface-container-highest": "#353437", "primary-fixed-dim": "#c0c1ff", "primary": "#c0c1ff", "surface-container-low": "#1c1b1d", "on-secondary-fixed-variant": "#004e5c", "on-secondary": "#003640", "surface-container-lowest": "#0e0e10", "on-background": "#e5e1e4", "on-tertiary-fixed": "#002113", "on-error": "#690005", "inverse-on-surface": "#313032", "on-tertiary-container": "#000703", "on-error-container": "#ffdad6", "on-surface": "#e5e1e4", "error-container": "#93000a", "primary-container": "#8083ff", "on-tertiary": "#003824", "surface-tint": "#c0c1ff", "secondary-container": "#03b5d3", "on-secondary-container": "#00424e", "surface-container-high": "#2a2a2c", "tertiary-container": "#00885d", "surface-dim": "#131315", "on-primary-fixed-variant": "#2f2ebe", "on-primary-container": "#0d0096", "tertiary-fixed-dim": "#4edea3", "on-tertiary-fixed-variant": "#005236" }, borderRadius: { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, spacing: { "margin": "0.75rem", "space-sm": "0.5rem", "space-xl": "1.5rem", "space-md": "0.75rem", "space-xs": "0.25rem", "margin-desktop": "1.5rem", "space-lg": "1rem", "gutter": "0.75rem", "gutter-desktop": "1rem" }, fontFamily: { "body-sm": ["Geist"], "headline-lg": ["Geist"], "body-lg": ["Geist"], "label-code-md": ["JetBrains Mono"], "headline-md": ["Geist"], "label-caps": ["JetBrains Mono"], "body-md": ["Geist"], "label-code-sm": ["JetBrains Mono"], "headline-xl": ["Geist"], "headline-sm": ["Geist"] }, fontSize: { "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "label-code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-md": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.015em", "fontWeight": "500" }], "label-caps": ["10px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" }], "body-md": ["13px", { "lineHeight": "19px", "letterSpacing": "0em", "fontWeight": "400" }], "label-code-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "600" }], "headline-sm": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-body-md text-on-surface antialiased flex flex-col min-h-screen selection:bg-primary-container selection:text-on-primary-container"><header class="fixed top-0 inset-x-0 z-50 bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.4)] pt-safe"><div class="h-14 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-xs"><button aria-label="Open Drawer" class="w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded-lg transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">dock_to_left</span></button><div class="flex items-center gap-space-xs pl-space-xs"><span class="material-symbols-outlined text-primary text-[18px]">deployed_code</span><span class="font-headline-sm text-headline-sm font-semibold tracking-tight text-on-surface">Atlas</span></div></div><div class="flex items-center"><button class="h-7 px-space-sm bg-surface-container hover:bg-surface-container-high rounded-full flex items-center gap-space-xs text-on-surface transition-colors" type="button"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span><span class="font-body-sm text-body-sm text-on-surface font-medium truncate max-w-[124px]">Claude 3.7 Sonnet</span><span class="font-label-caps text-label-caps text-on-surface-variant uppercase tracking-wider">Hybrid</span><span class="material-symbols-outlined text-[14px] text-on-surface-variant">expand_more</span></button></div><div class="flex items-center gap-space-xs"><button aria-label="New Chat" class="w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">edit_square</span></button><button aria-label="Toggle Theme" class="w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">dark_mode</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex flex-col relative w-full pt-14 pb-20 bg-surface flex-1"><div class="flex flex-col w-full relative">
+<!-- Interactive Ambient Header Sub-Bar & Active Session Context -->
+<section class="px-margin pt-space-xs pb-space-sm flex items-center justify-between gap-space-sm bg-surface-container-lowest/60 backdrop-blur-md">
+<div class="flex items-center gap-space-xs min-w-0">
+<span class="w-2 h-2 rounded-full bg-tertiary animate-pulse shrink-0"></span>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant truncate">session://node-orchestrator-prod</span>
+</div>
+<div class="flex items-center gap-space-xs shrink-0">
+<span class="px-space-xs py-0.5 rounded-DEFAULT bg-surface-container-high text-primary font-label-caps text-label-caps uppercase tracking-wider">Context 48.2k</span>
+<button aria-label="Toggle telemetry drawer" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors" id="inspect-drawer-trigger" type="button">
+<span class="material-symbols-outlined text-[20px]">troubleshoot</span>
+</button>
+</div>
+</section>
+<!-- Main Chat Stream -->
+<div class="flex flex-col px-margin py-space-md gap-space-lg w-full max-w-xl mx-auto">
+<!-- Day Timestamp Divider -->
+<div class="flex items-center justify-center gap-space-sm my-space-xs">
+<div class="h-px bg-surface-container-high flex-1"></div>
+<span class="font-label-caps text-label-caps uppercase tracking-widest text-outline px-space-xs">Today • 14:02:18 UTC</span>
+<div class="h-px bg-surface-container-high flex-1"></div>
+</div>
+<!-- User Turn -->
+<div class="flex flex-col items-end gap-space-xs w-full pl-space-xl">
+<div class="flex items-center gap-space-xs pr-space-xs">
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">operator</span>
+<span class="font-label-caps text-label-caps text-outline">14:02</span>
+</div>
+<div class="bg-primary-container text-on-primary-container px-space-md py-space-sm rounded-xl rounded-tr-DEFAULT shadow-md max-w-full">
+<p class="font-body-md text-body-md font-medium leading-relaxed select-text">
+          Summarize today's remote worker logs and sync memory.
+        </p>
+</div>
+</div>
+<!-- Atlas Assistant Turn -->
+<div class="flex flex-col items-start gap-space-sm w-full pr-space-xs">
+<!-- Agent Metadata header -->
+<div class="flex items-center gap-space-xs pl-space-xs">
+<div class="w-5 h-5 rounded-DEFAULT bg-surface-container-high flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[14px]">smart_toy</span>
+</div>
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface">Atlas</span>
+<span class="font-label-caps text-label-caps px-1 py-0.5 rounded-DEFAULT bg-surface-container text-tertiary">EXEC</span>
+<span class="font-label-caps text-label-caps text-outline">14:02:19</span>
+</div>
+<!-- Collapsible Reasoning Component -->
+<div class="w-full bg-surface-container-low rounded-lg p-space-sm transition-all duration-200">
+<button class="w-full flex items-center justify-between text-left group min-h-[32px]" id="thought-toggle-btn" type="button">
+<div class="flex items-center gap-space-xs min-w-0">
+<span class="material-symbols-outlined text-primary text-[16px] animate-spin">cyclone</span>
+<span class="font-label-code-sm text-label-code-sm text-primary font-medium">Thinking process</span>
+<span class="font-label-caps text-label-caps text-outline bg-surface-container-highest px-1.5 py-0.5 rounded-DEFAULT">1.2s</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-outline transition-transform duration-200" id="thought-chevron">expand_more</span>
+</button>
+<div class="hidden pt-space-xs pl-space-sm flex-col gap-space-xs" id="thought-body">
+<p class="font-label-code-sm text-label-code-sm text-on-surface-variant leading-relaxed">
+            > Querying worker daemons [Atlas-01, Atlas-02] via gRPC probe.<br/>
+            > Parsing standard error streams (0 anomalies discovered).<br/>
+            > Fetching pending write queue in SQLite FTS5 vector pool.
+          </p>
+</div>
+</div>
+<!-- Conversational Summary Card -->
+<div class="bg-surface-container text-on-surface px-space-md py-space-md rounded-xl rounded-tl-DEFAULT shadow-md w-full">
+<p class="font-body-md text-body-md leading-relaxed select-text">
+          Workers <span class="font-label-code-sm text-label-code-sm text-tertiary bg-surface-container-high px-1 py-0.5 rounded-DEFAULT">Atlas-01</span> and <span class="font-label-code-sm text-label-code-sm text-tertiary bg-surface-container-high px-1 py-0.5 rounded-DEFAULT">Atlas-02</span> are healthy with nominal compute telemetry. <span class="font-medium text-on-surface">32 new memory entries</span> have been indexed into the SQLite FTS5 virtual table.
+        </p>
+</div>
+<!-- Compact Expandable Tool Action Card -->
+<div class="w-full bg-surface-container-low rounded-lg overflow-hidden shadow-sm">
+<button class="w-full min-h-[44px] px-space-md py-space-xs bg-surface-container-high/80 hover:bg-surface-container-high flex items-center justify-between text-left transition-colors" id="tool-accordion-btn" type="button">
+<div class="flex items-center gap-space-xs min-w-0">
+<span class="material-symbols-outlined text-secondary text-[18px]">build</span>
+<span class="font-label-code-md text-label-code-md text-on-surface truncate">check_worker_status</span>
+<span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded-DEFAULT bg-tertiary/15 text-tertiary font-semibold">SUCCESS</span>
+</div>
+<div class="flex items-center gap-space-xs shrink-0">
+<span class="font-label-code-sm text-label-code-sm text-outline">18ms</span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant transition-transform duration-200" id="tool-chevron">chevron_right</span>
+</div>
+</button>
+<div class="hidden p-space-md bg-surface-container-lowest flex-col gap-space-xs" id="tool-payload">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps uppercase text-outline">Telemetry Payload</span>
+<span class="font-label-code-sm text-label-code-sm text-secondary">JSON • UTF-8</span>
+</div>
+<pre class="font-label-code-sm text-label-code-sm text-on-surface-variant overflow-x-auto p-space-xs bg-surface-container rounded-DEFAULT leading-tight"><code>{
+  "pool": "fleet-us-east",
+  "nodes": [
+    {"id": "Atlas-01", "load": 0.14, "status": "nominal"},
+    {"id": "Atlas-02", "load": 0.22, "status": "nominal"}
+  ],
+  "fts5_sync_batch": 32,
+  "wal_checkpoint": "passive_ok"
+}</code></pre>
+</div>
+</div>
+<!-- Human-in-the-Loop Approval Action Card -->
+<div class="w-full bg-surface-container-low rounded-lg p-space-md shadow-md flex flex-col gap-space-sm relative overflow-hidden" id="approval-card">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex items-start gap-space-sm min-w-0">
+<div class="w-8 h-8 rounded-DEFAULT bg-secondary-container/20 text-secondary-container flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">sync_problem</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-sm text-headline-sm font-medium text-on-surface">Sync 4 pending memories</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Commit unverified memory embeddings into permanent recall bank.</span>
+</div>
+</div>
+</div>
+<!-- Approval Actions (Touch Targets min 44px) -->
+<div class="grid grid-cols-2 gap-space-sm pt-space-xs">
+<button class="min-h-[44px] px-space-md bg-primary hover:bg-primary-container text-on-primary font-headline-sm text-headline-sm font-semibold rounded-DEFAULT flex items-center justify-center gap-space-xs shadow transition-colors active:scale-[0.98]" id="approve-action-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+<span>Approve</span>
+</button>
+<button class="min-h-[44px] px-space-md bg-surface-container-high hover:bg-surface-bright text-on-surface-variant hover:text-on-surface font-headline-sm text-headline-sm font-medium rounded-DEFAULT flex items-center justify-center gap-space-xs transition-colors active:scale-[0.98]" id="skip-action-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+<span>Skip</span>
+</button>
+</div>
+</div>
+<!-- Live Agent Status Badge (Delight micro-indicator) -->
+<div class="flex items-center gap-space-xs pl-space-xs text-outline font-label-code-sm text-label-code-sm pt-space-xs">
+<span class="material-symbols-outlined text-[14px] text-tertiary">check_circle</span>
+<span>All background routines idle. Ready for instruction.</span>
+</div>
+</div>
+</div>
+<!-- Persistent Sticky Composer Input Section (Fixed Above Shell Navigation) -->
+<div class="sticky bottom-0 inset-x-0 bg-surface/95 backdrop-blur-xl px-margin pt-space-xs pb-space-sm shadow-[0_-8px_20px_rgba(0,0,0,0.45)] z-40">
+<div class="max-w-xl mx-auto flex flex-col gap-space-xs">
+<!-- Quick Prompt Suggestion Badges -->
+<div class="flex items-center gap-space-xs overflow-x-auto pb-1 no-scrollbar text-nowrap">
+<button class="min-h-[30px] px-space-sm py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm flex items-center gap-1 transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[14px] text-secondary">database</span>
+<span>Prune vector cache</span>
+</button>
+<button class="min-h-[30px] px-space-sm py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm flex items-center gap-1 transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[14px] text-tertiary">terminal</span>
+<span>View cluster load</span>
+</button>
+<button class="min-h-[30px] px-space-sm py-1 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm flex items-center gap-1 transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[14px] text-primary">history</span>
+<span>Recall past commit</span>
+</button>
+</div>
+<!-- Primary Input Pill Bar -->
+<form class="flex items-center gap-space-xs bg-surface-container-high p-1.5 rounded-full shadow-inner" id="chat-input-form" onsubmit="event.preventDefault();">
+<!-- Attach Media / Tool Action Button -->
+<button aria-label="Attach File or Context" class="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-bright transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[22px]">add</span>
+</button>
+<!-- Dynamic Auto-expanding Input Area -->
+<input autocomplete="off" class="flex-1 bg-transparent border-0 outline-none text-on-surface placeholder:text-outline font-body-md text-body-md px-space-xs min-w-0" id="chat-message-input" placeholder="Ask Atlas or dispatch agent..." type="text"/>
+<!-- Voice Dictation Button -->
+<button aria-label="Voice input" class="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant hover:text-secondary hover:bg-surface-bright transition-colors shrink-0" id="mic-trigger-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">mic</span>
+</button>
+<!-- Submit Button -->
+<button aria-label="Send command" class="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-primary hover:bg-primary-container text-on-primary flex items-center justify-center shadow transition-all active:scale-95 shrink-0" id="send-message-btn" type="submit">
+<span class="material-symbols-outlined text-[20px] font-semibold">arrow_upward</span>
+</button>
+</form>
+</div>
+</div>
+<!-- Telemetry / Session Overlay Drawer (Slide-in mobile inspector panel) -->
+<div class="fixed inset-0 bg-surface-container-lowest/80 backdrop-blur-sm z-50 hidden transition-opacity opacity-0" id="inspector-backdrop"></div>
+<aside class="fixed inset-y-0 right-0 w-[85%] max-w-[340px] bg-surface-container-low shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-out flex flex-col justify-between p-space-md" id="inspector-panel">
+<div class="flex flex-col gap-space-md">
+<div class="flex items-center justify-between pb-space-sm">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface">Agent Inspector</span>
+</div>
+<button aria-label="Close Inspector" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-on-surface-variant hover:text-on-surface" id="close-inspector-btn" type="button">
+<span class="material-symbols-outlined text-[22px]">close</span>
+</button>
+</div>
+<!-- Telemetry Visuals -->
+<div class="flex flex-col gap-space-xs bg-surface-container p-space-md rounded-lg">
+<span class="font-label-caps text-label-caps uppercase text-outline">Session Health</span>
+<div class="flex items-center justify-between">
+<span class="font-body-md text-body-md text-on-surface font-medium">Memory Allocation</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary">382 / 512 MB</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden mt-1">
+<div class="bg-tertiary h-full rounded-full w-[74%]"></div>
+</div>
+</div>
+<!-- Active Modules -->
+<div class="flex flex-col gap-space-xs">
+<span class="font-label-caps text-label-caps uppercase text-outline">Active Skills</span>
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between p-space-xs bg-surface-container rounded-DEFAULT">
+<span class="font-label-code-sm text-label-code-sm text-on-surface">sqlite_fts5_vector</span>
+<span class="font-label-caps text-label-caps text-tertiary uppercase">READY</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container rounded-DEFAULT">
+<span class="font-label-code-sm text-label-code-sm text-on-surface">cluster_grpc_telemetry</span>
+<span class="font-label-caps text-label-caps text-tertiary uppercase">READY</span>
+</div>
+<div class="flex items-center justify-between p-space-xs bg-surface-container rounded-DEFAULT">
+<span class="font-label-code-sm text-label-code-sm text-on-surface">codebase_git_diff</span>
+<span class="font-label-caps text-label-caps text-outline uppercase">STANDBY</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Drawer Bottom Reset Action -->
+<div class="pt-space-md">
+<button class="w-full min-h-[44px] bg-surface-container-high hover:bg-surface-bright text-error font-body-md text-body-md font-medium rounded-DEFAULT flex items-center justify-center gap-space-xs transition-colors" id="soft-reset-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">restart_alt</span>
+<span>Clear Session Cache</span>
+</button>
+</div>
+</aside>
+<!-- Delight Micro-Interactions Script -->
+<script>
+    (function initAtlasChat() {
+      // Accordion: Reasoning Thought Process
+      const thoughtBtn = document.getElementById('thought-toggle-btn');
+      const thoughtBody = document.getElementById('thought-body');
+      const thoughtChevron = document.getElementById('thought-chevron');
+
+      if (thoughtBtn && thoughtBody && thoughtChevron) {
+        thoughtBtn.addEventListener('click', () => {
+          const isHidden = thoughtBody.classList.contains('hidden');
+          if (isHidden) {
+            thoughtBody.classList.remove('hidden');
+            thoughtBody.classList.add('flex');
+            thoughtChevron.classList.add('rotate-180');
+          } else {
+            thoughtBody.classList.add('hidden');
+            thoughtBody.classList.remove('flex');
+            thoughtChevron.classList.remove('rotate-180');
+          }
+        });
+      }
+
+      // Accordion: Tool Invocation Payload
+      const toolBtn = document.getElementById('tool-accordion-btn');
+      const toolPayload = document.getElementById('tool-payload');
+      const toolChevron = document.getElementById('tool-chevron');
+
+      if (toolBtn && toolPayload && toolChevron) {
+        toolBtn.addEventListener('click', () => {
+          const isHidden = toolPayload.classList.contains('hidden');
+          if (isHidden) {
+            toolPayload.classList.remove('hidden');
+            toolPayload.classList.add('flex');
+            toolChevron.classList.add('rotate-90');
+          } else {
+            toolPayload.classList.add('hidden');
+            toolPayload.classList.remove('flex');
+            toolChevron.classList.remove('rotate-90');
+          }
+        });
+      }
+
+      // Memory Sync Approval Flow
+      const approveBtn = document.getElementById('approve-action-btn');
+      const skipBtn = document.getElementById('skip-action-btn');
+      const approvalCard = document.getElementById('approval-card');
+
+      if (approveBtn && approvalCard) {
+        approveBtn.addEventListener('click', () => {
+          approvalCard.innerHTML = `
+            <div class="flex items-center gap-space-sm text-tertiary py-space-xs animate-fadeIn">
+              <span class="material-symbols-outlined text-[22px]">check_circle</span>
+              <div class="flex flex-col">
+                <span class="font-headline-sm text-headline-sm font-semibold text-on-surface">4 memories committed</span>
+                <span class="font-label-code-sm text-label-code-sm text-on-surface-variant">FTS5 table verified at commit #a9f02b</span>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      if (skipBtn && approvalCard) {
+        skipBtn.addEventListener('click', () => {
+          approvalCard.innerHTML = `
+            <div class="flex items-center gap-space-sm text-outline py-space-xs">
+              <span class="material-symbols-outlined text-[20px]">do_not_disturb_on</span>
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Sync skipped. Memories held in temporary buffer.</span>
+            </div>
+          `;
+        });
+      }
+
+      // Mobile Telemetry Inspector Drawer
+      const inspectTrigger = document.getElementById('inspect-drawer-trigger');
+      const closeInspector = document.getElementById('close-inspector-btn');
+      const inspectorPanel = document.getElementById('inspector-panel');
+      const inspectorBackdrop = document.getElementById('inspector-backdrop');
+
+      function openDrawer() {
+        inspectorBackdrop.classList.remove('hidden');
+        setTimeout(() => {
+          inspectorBackdrop.classList.remove('opacity-0');
+          inspectorPanel.classList.remove('translate-x-full');
+        }, 10);
+      }
+
+      function closeDrawer() {
+        inspectorPanel.classList.add('translate-x-full');
+        inspectorBackdrop.classList.add('opacity-0');
+        setTimeout(() => {
+          inspectorBackdrop.classList.add('hidden');
+        }, 300);
+      }
+
+      if (inspectTrigger) inspectTrigger.addEventListener('click', openDrawer);
+      if (closeInspector) closeInspector.addEventListener('click', closeDrawer);
+      if (inspectorBackdrop) inspectorBackdrop.addEventListener('click', closeDrawer);
+
+      // Mic Pulse Delight
+      const micBtn = document.getElementById('mic-trigger-btn');
+      let listening = false;
+      if (micBtn) {
+        micBtn.addEventListener('click', () => {
+          listening = !listening;
+          if (listening) {
+            micBtn.classList.add('text-error', 'animate-pulse');
+            document.getElementById('chat-message-input').placeholder = "Listening to audio stream...";
+          } else {
+            micBtn.classList.remove('text-error', 'animate-pulse');
+            document.getElementById('chat-message-input').placeholder = "Ask Atlas or dispatch agent...";
+          }
+        });
+      }
+    })();
+  </script>
+</div></main><nav class="fixed bottom-0 inset-x-0 z-50 pb-safe bg-surface/90 backdrop-blur-xl shadow-[0_-1px_12px_rgba(0,0,0,0.5)]" data-active-classes="text-primary font-medium"><div class="h-16 px-space-md flex items-center justify-around"><a aria-current="page" class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-space-xs transition-colors text-primary font-medium" data-path="chat" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span><span class="font-label-code-sm text-label-code-sm">Chat</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-space-xs text-on-surface-variant hover:text-on-surface transition-colors" data-path="memory" href="#"><span class="material-symbols-outlined text-[22px]">memory</span><span class="font-label-code-sm text-label-code-sm">Memory</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-space-xs text-on-surface-variant hover:text-on-surface transition-colors" data-path="tools" href="#"><span class="material-symbols-outlined text-[22px]">extension</span><span class="font-label-code-sm text-label-code-sm">Tools</span></a><a class="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-space-xs text-on-surface-variant hover:text-on-surface transition-colors" data-path="settings" href="#"><span class="material-symbols-outlined text-[22px]">tune</span><span class="font-label-code-sm text-label-code-sm">Settings</span></a></div></nav></body></html>

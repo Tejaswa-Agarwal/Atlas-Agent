@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&amp;family=JetBrains+Mono:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "inverse-on-surface": "#313032", "tertiary-fixed": "#6ffbbe", "tertiary-container": "#00885d", "secondary": "#4cd7f6", "primary-fixed-dim": "#c0c1ff", "on-secondary-container": "#00424e", "primary-container": "#8083ff", "on-tertiary-fixed-variant": "#005236", "background": "#131315", "surface-bright": "#39393b", "on-surface": "#e5e1e4", "error-container": "#93000a", "on-secondary": "#003640", "surface-dim": "#131315", "inverse-surface": "#e5e1e4", "outline-variant": "#464554", "tertiary": "#4edea3", "on-surface-variant": "#c7c4d7", "on-primary-fixed": "#07006c", "secondary-container": "#03b5d3", "outline": "#908fa0", "surface-container-low": "#1c1b1d", "on-tertiary": "#003824", "surface-variant": "#353437", "on-secondary-fixed": "#001f26", "surface-tint": "#c0c1ff", "on-tertiary-fixed": "#002113", "secondary-fixed-dim": "#4cd7f6", "on-primary-container": "#0d0096", "inverse-primary": "#494bd6", "tertiary-fixed-dim": "#4edea3", "surface-container-lowest": "#0e0e10", "on-error": "#690005", "on-secondary-fixed-variant": "#004e5c", "on-primary-fixed-variant": "#2f2ebe", "on-error-container": "#ffdad6", "surface": "#131315", "error": "#ffb4ab", "primary-fixed": "#e1e0ff", "surface-container": "#201f22", "surface-container-high": "#2a2a2c", "surface-container-highest": "#353437", "on-primary": "#1000a9", "on-background": "#e5e1e4", "secondary-fixed": "#acedff", "on-tertiary-container": "#000703", "primary": "#c0c1ff" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-xl": "1.5rem", "gutter": "0.75rem", "margin": "0.75rem", "space-md": "0.75rem", "margin-desktop": "1.5rem", "space-lg": "1rem", "gutter-desktop": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem" }, "fontFamily": { "label-code-sm": ["JetBrains Mono"], "body-sm": ["Geist"], "label-caps": ["JetBrains Mono"], "headline-sm": ["Geist"], "headline-md": ["Geist"], "body-md": ["Geist"], "headline-lg": ["Geist"], "label-code-md": ["JetBrains Mono"], "body-lg": ["Geist"], "headline-xl": ["Geist"] }, "fontSize": { "label-code-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0em", "fontWeight": "400" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }], "label-caps": ["10px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" }], "headline-sm": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-md": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.015em", "fontWeight": "500" }], "body-md": ["13px", { "lineHeight": "19px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "label-code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "600" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest border-r border-outline-variant/30 z-50 flex flex-col justify-between select-none transition-all duration-200" id="atlas-sidebar"><div class="flex flex-col h-full overflow-hidden"><div class="h-14 px-space-md border-b border-outline-variant/20 flex items-center justify-between shrink-0"><div class="flex items-center gap-space-xs"><img alt="Atlas Logo" class="h-6 w-auto object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAjidM5SNCYGwUcOA3-7PzFbe-vBAqe-I1JiHTNCE6Fmv9k3w1YtOgBs2XXtdlJ_CL4TvlvS4Wu679uWMISnntJvbULCQca6jq6rrwmpib4xBZk1gYcyzgG9ETxkgErDZ0lN-z-sqGLSPPikqZVlAZVQMEJkTPZ5iiGcNa4nBbDUcF-5QDVgi-Q7bYUH1dM0_XES12vrZkisyHiD9YKP_zKpSL7hu9udf5YqEjhHSU"/><span class="font-headline-sm text-headline-sm font-semibold tracking-tight text-on-surface">Atlas</span><span class="font-label-code-sm text-label-code-sm px-1 py-0.5 rounded bg-surface-container text-tertiary ml-1">lite</span></div><button aria-label="Collapse sidebar" class="flex items-center p-1 rounded hover:bg-surface-container text-outline hover:text-on-surface cursor-pointer transition-colors"><span class="material-symbols-outlined text-[18px]">dock_to_left</span></button></div><div class="p-space-xs shrink-0"><button class="w-full flex items-center justify-center gap-space-xs px-space-sm py-2 rounded-lg bg-primary-container text-on-primary font-headline-sm text-body-sm font-medium hover:opacity-95 transition-all shadow-sm"><span class="material-symbols-outlined text-[16px]">add</span><span>New Thread</span><kbd class="font-label-code-sm text-label-code-sm px-1 py-0.2 rounded bg-black/20 text-on-primary ml-auto">⌘N</kbd></button></div><div class="px-space-xs py-0.5 shrink-0"><button class="w-full flex items-center justify-between px-space-sm py-1.5 rounded bg-surface-container-low hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px]">search</span><span class="font-body-sm text-body-sm">Search FTS5 &amp; history...</span></div><kbd class="font-label-code-sm text-label-code-sm px-1 rounded bg-surface-container-highest text-on-surface-variant border border-outline-variant/30">⌘K</kbd></button></div><div class="flex-1 overflow-y-auto px-space-xs py-space-xs space-y-space-md"><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Workspace</div><a aria-current="page" class="flex items-center justify-between px-space-sm py-1.5 rounded transition-all bg-surface-container-high text-on-surface font-medium border-l-2 border-primary" data-path="chat" href="#"><span class="font-body-sm text-body-sm">Chat</span></a><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="memory-and-knowledge" href="#"><span class="font-body-sm text-body-sm">Memory &amp; Knowledge</span></a><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="tools-and-approvals" href="#"><span class="font-body-sm text-body-sm">Tools &amp; Approvals</span></a></nav><div class="space-y-1"><div class="flex items-center justify-between px-space-sm py-1 text-outline"><span class="font-label-caps text-label-caps uppercase tracking-wider">Pinned Sessions</span><span class="material-symbols-outlined text-[14px] cursor-pointer hover:text-on-surface">push_pin</span></div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-auth-middleware" href="#"><span class="font-body-sm text-body-sm truncate">Refactor Auth Middleware</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-sqlite-rag" href="#"><span class="font-body-sm text-body-sm truncate">FTS5 Schema Optimizer</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-worker-eval" href="#"><span class="font-body-sm text-body-sm truncate">Remote Worker Benchmark</span></a></nav></div><div class="space-y-1"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Recent History</div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-prompt-cache" href="#"><span class="font-body-sm text-body-sm truncate">Prompt Cache Strategies</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-api-failover" href="#"><span class="font-body-sm text-body-sm truncate">Provider Failover Policy</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-snapshot-dump" href="#"><span class="font-body-sm text-body-sm truncate">Snapshot S3 Migration</span></a></nav></div><div class="space-y-1"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Settings</div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-provider-apis" href="#"><span class="font-body-sm text-body-sm truncate">Provider APIs</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-remote-workers" href="#"><span class="font-body-sm text-body-sm truncate">Remote Workers</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-storage-and-backups" href="#"><span class="font-body-sm text-body-sm truncate">Storage &amp; Backups</span></a></nav></div></div><div class="p-space-xs border-t border-outline-variant/20 bg-surface-container-lowest shrink-0"><div class="p-space-xs rounded bg-surface-container-low border border-outline-variant/30 space-y-1"><div class="flex items-center justify-between"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-code-sm text-label-code-sm text-on-surface font-medium">Local Engine</span></div><span class="font-label-code-sm text-label-code-sm text-tertiary">idle</span></div><div class="font-label-caps text-label-caps text-outline flex items-center justify-between"><span>SQLITE FTS5 • 12K ENTITIES</span><span class="text-tertiary">READY</span></div></div></div></div></aside><div class="pl-64 flex flex-col min-h-screen bg-surface"><header class="fixed top-0 left-64 right-0 h-14 bg-surface/85 backdrop-blur-xl border-b border-outline-variant/20 z-40 flex items-center justify-between px-space-lg"><div class="flex items-center gap-space-md"><button aria-label="Toggle sidebar" class="p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">menu</span></button><div class="flex items-center gap-space-xs font-body-sm text-body-sm text-outline"><span class="hover:text-on-surface cursor-pointer">Atlas</span><span class="text-[14px]">/</span><span class="text-on-surface font-medium">Workspace</span></div><div class="h-4 w-[1px] bg-outline-variant/40 hidden sm:block"></div><button class="flex items-center gap-space-xs px-2.5 py-1 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-on-surface transition-all"><span class="w-2 h-2 rounded-full bg-tertiary"></span><span class="font-label-code-sm text-label-code-sm font-medium">Claude 3.7 Sonnet</span><span class="font-label-caps text-label-caps px-1 py-0.2 rounded bg-surface-container-highest text-outline">128K</span><span class="material-symbols-outlined text-[14px] text-outline">expand_more</span></button></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-1"><button aria-label="Toggle theme" class="p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">light_mode</span></button><button aria-label="View notifications" class="relative p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">notifications</span><span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-secondary"></span></button></div><div class="h-4 w-[1px] bg-outline-variant/40"></div><div class="flex items-center gap-space-xs cursor-pointer group"><img alt="Alex R. Profile" class="w-7 h-7 rounded-full object-cover ring-1 ring-outline-variant/50 group-hover:ring-primary transition-all" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGE6Hu9pIJknOTRXDZ90i5Ng4gjumHuL4aNzo9VghqcmIHL8F-hc-FRcUvtFBig66YUutmok3EnnrBe4-eV4z-FAJW8MjPlhnOE5eBv0QvKP9KKo2zXpBMhsRz1N20_i1Isalh-4Xue5uU7_g1wQ1Mk3yvFctuTks7cZ1_gudXXNdDpR3sHtMRujHACmRElceYA8WJQfRmUjQg3EV9NfpxoEE45P52WxuPiLnXgpE"/><div class="hidden xl:flex flex-col text-left"><span class="font-body-sm text-body-sm text-on-surface font-medium leading-none group-hover:text-primary transition-colors">Alex R.</span><span class="font-label-caps text-label-caps text-outline leading-tight mt-0.5">Admin</span></div></div></div></header><main class="w-full pt-14 bg-surface flex-1"><div class="flex flex-col w-full">
+<!-- Top Operational Banner / Stream Meta -->
+<div class="w-full bg-surface-container-lowest px-space-lg py-2 flex items-center justify-between text-outline">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-label-code-sm text-label-code-sm uppercase tracking-wider text-tertiary">Live Thread</span>
+<span class="text-outline/40">/</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Session #8492 — SQLite FTS5 Tokenizer &amp; Sanitization Matrix</span>
+</div>
+<div class="flex items-center gap-space-md shrink-0">
+<div class="hidden md:flex items-center gap-2 font-label-code-sm text-label-code-sm text-outline">
+<span class="text-outline/60">BRANCH</span>
+<span class="bg-surface-container px-1.5 py-0.5 rounded text-on-surface-variant font-medium">feat/fts5-sanitizer</span>
+</div>
+<button class="flex items-center gap-1 font-body-sm text-body-sm text-outline hover:text-on-surface transition-colors cursor-pointer" id="toggle-inspector-top">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+<span class="hidden sm:inline">Telemetry</span>
+</button>
+</div>
+</div>
+<!-- Primary Multi-Pane Stage -->
+<div class="w-full flex items-start relative min-h-[calc(100vh-7rem)]">
+<!-- Center Conversational Stream -->
+<div class="flex-1 flex flex-col items-center px-4 sm:px-6 md:px-8 pt-6 pb-36 min-w-0">
+<div class="w-full max-w-3xl flex flex-col gap-8">
+<!-- User Message Group -->
+<article class="w-full flex flex-col items-end group">
+<div class="flex items-center gap-2 mb-1.5 pr-1">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Alex R.</span>
+<span class="font-label-code-sm text-label-code-sm text-outline/60">10:42:18 AM</span>
+</div>
+<div class="max-w-[92%] sm:max-w-[85%] bg-surface-container-high rounded-xl p-4 shadow-sm text-on-surface">
+<p class="font-body-lg text-body-lg text-on-surface leading-relaxed">
+              Review our SQLite FTS5 memory retrieval schema and add a query sanitization helper for full-text search syntax errors.
+            </p>
+</div>
+</article>
+<!-- Assistant Message Group -->
+<article class="w-full flex flex-col items-start">
+<div class="flex items-center gap-2.5 mb-2 pl-1">
+<div class="w-5 h-5 rounded-sm bg-primary flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-[14px]">neurology</span>
+</div>
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Atlas Assistant</span>
+<span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-surface-container-highest text-primary">v3.7 Sonnet</span>
+<span class="font-label-code-sm text-label-code-sm text-outline/60">10:42:20 AM</span>
+</div>
+<div class="w-full space-y-4">
+<!-- Thought Process Disclosure (Expandable) -->
+<div class="w-full bg-surface-container-low rounded-lg p-2.5 transition-all">
+<button class="w-full flex items-center justify-between text-left cursor-pointer group" id="toggle-thought-btn">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[16px] text-primary transition-transform duration-200" id="thought-chevron">chevron_right</span>
+<span class="font-label-code-sm text-label-code-sm text-primary font-medium">Thought Process</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">(4 steps, 1.2s)</span>
+<span class="text-outline/40 hidden sm:inline">•</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate hidden sm:inline">Verified FTS5 syntax rules, checked schema migrations</span>
+</div>
+<span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-surface-container text-tertiary shrink-0">OPTIMAL</span>
+</button>
+<div class="hidden mt-3 pt-3 pl-6 space-y-2 text-on-surface-variant bg-surface-container-lowest/60 rounded p-3" id="thought-content">
+<div class="flex items-start gap-2">
+<span class="font-label-code-sm text-label-code-sm text-tertiary">01</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Inspected virtual table schema <code class="bg-surface-container px-1 py-0.5 rounded font-label-code-sm text-label-code-sm text-primary">memory_entries_fts</code> with unicode61 tokenizer flags.</p>
+</div>
+<div class="flex items-start gap-2">
+<span class="font-label-code-sm text-label-code-sm text-tertiary">02</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Identified fatal unescaped token risks: unclosed double-quotes, bare boolean literals (<code class="font-label-code-sm text-label-code-sm text-outline">AND</code>, <code class="font-label-code-sm text-label-code-sm text-outline">NOT</code>, <code class="font-label-code-sm text-label-code-sm text-outline">OR</code>) and rogue prefix wildcards (<code class="font-label-code-sm text-label-code-sm text-outline">*</code>).</p>
+</div>
+<div class="flex items-start gap-2">
+<span class="font-label-code-sm text-label-code-sm text-tertiary">03</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Drafted defensive quote-tokenization algorithm preserving phrase groupings while stripping dangling operators.</p>
+</div>
+<div class="flex items-start gap-2">
+<span class="font-label-code-sm text-label-code-sm text-tertiary">04</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Prepared trigger migration <code class="bg-surface-container px-1 py-0.5 rounded font-label-code-sm text-label-code-sm text-secondary">004_fts5_triggers.sql</code> for transactional index sync.</p>
+</div>
+</div>
+</div>
+<!-- Natural Response Content -->
+<div class="w-full bg-surface-container rounded-xl p-5 shadow-sm space-y-4">
+<p class="font-body-lg text-body-lg text-on-surface leading-relaxed">
+                Directly feeding raw user queries into SQLite’s <code class="bg-surface-container-highest px-1.5 py-0.5 rounded font-label-code-sm text-label-code-sm text-secondary font-medium">MATCH</code> operator triggers hard syntax exceptions whenever queries contain unclosed quotes, bare reserved operators (<code class="font-label-code-sm text-label-code-sm text-outline">NEAR</code>, <code class="font-label-code-sm text-label-code-sm text-outline">AND</code>, <code class="font-label-code-sm text-label-code-sm text-outline">NOT</code>), or stray colons targeting nonexistent column filters.
+              </p>
+<p class="font-body-lg text-body-lg text-on-surface leading-relaxed">
+                I’ve created a zero-dependency sanitizer <code class="bg-surface-container-highest px-1.5 py-0.5 rounded font-label-code-sm text-label-code-sm text-primary font-medium">fts_sanitizer.py</code>. It performs safe balanced-quote parsing, strips illegal punctuation while preserving trailing prefix asterisks, and transforms the raw input into resilient match clauses.
+              </p>
+<!-- Expandable Inline Tool Execution Block -->
+<div class="w-full bg-surface-container-lowest rounded-lg overflow-hidden mt-3">
+<div class="w-full bg-surface-container-high px-3.5 py-2 flex items-center justify-between">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[16px] text-secondary">terminal</span>
+<span class="font-label-code-sm text-label-code-sm font-medium text-secondary">tool: write_file</span>
+<span class="font-label-code-sm text-label-code-sm text-outline truncate">/core/memory/fts_sanitizer.py</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<span class="flex items-center gap-1 font-label-caps text-label-caps px-2 py-0.5 rounded bg-tertiary/15 text-tertiary">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+                      Completed
+                    </span>
+<button class="p-1 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors cursor-pointer" id="toggle-code-btn" title="Toggle Code Payload">
+<span class="material-symbols-outlined text-[16px]" id="code-chevron">expand_less</span>
+</button>
+</div>
+</div>
+<!-- Code Preview Payload -->
+<div class="p-4 overflow-x-auto bg-surface-container-lowest" id="code-preview">
+<pre class="font-label-code-sm text-label-code-sm leading-relaxed text-on-surface-variant font-mono"><code><span class="text-outline"># /core/memory/fts_sanitizer.py</span>
+<span class="text-primary font-medium">import</span> re
+<span class="text-primary font-medium">from</span> typing <span class="text-primary font-medium">import</span> List
+
+<span class="text-tertiary font-medium">FTS_OPERATORS</span> = {<span class="text-secondary">"AND"</span>, <span class="text-secondary">"OR"</span>, <span class="text-secondary">"NOT"</span>, <span class="text-secondary">"NEAR"</span>}
+
+<span class="text-primary font-medium">def</span> <span class="text-secondary font-medium">sanitize_fts5_query</span>(raw_query: <span class="text-primary">str</span>) -&gt; <span class="text-primary">str</span>:
+    <span class="text-outline">"""Sanitizes user input to prevent SQLite FTS5 parse failures."""</span>
+    cleaned = raw_query.strip()
+    <span class="text-primary font-medium">if not</span> cleaned:
+        <span class="text-primary font-medium">return</span> <span class="text-secondary">""</span>
+
+    <span class="text-outline"># Extract balanced phrase quotes or individual word tokens</span>
+    tokens: List[<span class="text-primary">str</span>] = []
+    pattern = re.compile(<span class="text-secondary">r'"([^"]*)"|(\S+)'</span>)
+    
+    <span class="text-primary font-medium">for</span> phrase, word <span class="text-primary font-medium">in</span> pattern.findall(cleaned):
+        <span class="text-primary font-medium">if</span> phrase:
+            escaped = phrase.replace(<span class="text-secondary">'"'</span>, <span class="text-secondary">'""'</span>)
+            tokens.append(<span class="text-secondary">f'"{escaped}"'</span>)
+        <span class="text-primary font-medium">elif</span> word:
+            <span class="text-outline"># Strip rogue punctuation except trailing wildcard *</span>
+            subword = re.sub(<span class="text-secondary">r'[^\w\*\-]'</span>, <span class="text-secondary">''</span>, word)
+            <span class="text-primary font-medium">if</span> subword <span class="text-primary font-medium">and</span> subword.upper() <span class="text-primary font-medium">not in</span> FTS_OPERATORS:
+                tokens.append(<span class="text-secondary">f'"{subword}"'</span> <span class="text-primary font-medium">if not</span> subword.endswith(<span class="text-secondary">'*'</span>) <span class="text-primary font-medium">else</span> subword)
+                
+    <span class="text-primary font-medium">return</span> <span class="text-secondary">" "</span>.join(tokens)</code></pre>
+</div>
+</div>
+<!-- Human-in-the-Loop Approval Block -->
+<div class="w-full bg-surface-container-high rounded-xl p-4 relative overflow-hidden transition-all shadow-md" id="hitl-banner">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-secondary"></div>
+<div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+<div class="space-y-1.5 pl-1.5">
+<div class="flex items-center gap-2">
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-secondary/15 text-secondary uppercase font-semibold">Permission Request</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">Sandbox Target: local.db</span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-semibold">Apply migration 004_fts5_triggers.sql</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant max-w-xl">
+                      Attaches transactional <code class="font-label-code-sm text-label-code-sm text-on-surface">AFTER INSERT</code> and <code class="font-label-code-sm text-label-code-sm text-on-surface">AFTER UPDATE</code> triggers on <code class="font-label-code-sm text-label-code-sm text-on-surface">memory_entries</code> table for synchronous FTS5 vector and content alignment.
+                    </p>
+</div>
+<div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+<button class="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface font-headline-sm text-body-sm font-medium transition-all flex items-center gap-1.5 cursor-pointer" id="btn-deny">
+<span>Dismiss</span>
+<kbd class="font-label-code-sm text-label-code-sm px-1 py-0.2 rounded bg-surface-container-lowest text-outline">N</kbd>
+</button>
+<button class="px-3.5 py-1.5 rounded-lg bg-primary-container text-on-primary hover:opacity-90 font-headline-sm text-body-sm font-medium transition-all flex items-center gap-1.5 cursor-pointer shadow-sm" id="btn-approve">
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+<span>Approve &amp; Execute</span>
+<kbd class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-on-primary/20 text-on-primary">Y</kbd>
+</button>
+</div>
+</div>
+<div class="hidden mt-3 pt-3 pl-1.5 text-tertiary font-label-code-sm text-label-code-sm flex items-center gap-2" id="hitl-feedback">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<span>Migration applied successfully in 12ms. Schema version bumped to v4.</span>
+</div>
+</div>
+<!-- Quick Next Steps / Summary -->
+<p class="font-body-md text-body-md text-on-surface-variant pt-1">
+                Once the triggers are executed, your recall pipeline will automatically reject malformed booleans and safely fallback to token prefix scanning. Would you like me to add property tests covering arbitrary unicode queries?
+              </p>
+</div>
+</div>
+</article>
+</div>
+</div>
+<!-- Inspector & Diagnostics Side Drawer -->
+<aside class="w-80 lg:w-96 bg-surface-container-lowest shrink-0 transition-all duration-300 sticky top-14 self-start h-[calc(100vh-3.5rem)] flex flex-col z-30" id="inspector-drawer">
+<!-- Inspector Header -->
+<div class="h-12 px-4 bg-surface-container-low flex items-center justify-between shrink-0">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-outline">dashboard_customize</span>
+<span class="font-headline-sm text-body-md font-medium text-on-surface">Inspector &amp; Diagnostics</span>
+</div>
+<button class="p-1 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors cursor-pointer" id="close-inspector-btn" title="Collapse Inspector">
+<span class="material-symbols-outlined text-[18px]">right_panel_close</span>
+</button>
+</div>
+<!-- Tabs Navigation -->
+<div class="px-3 pt-2 bg-surface-container-lowest shrink-0">
+<div class="flex items-center gap-1 p-0.5 bg-surface-container-low rounded-lg">
+<button class="flex-1 py-1.5 rounded-md font-body-sm text-body-sm font-medium text-on-surface bg-surface-container-high transition-all text-center cursor-pointer" id="tab-btn-context">
+            Context &amp; Memory
+          </button>
+<button class="flex-1 py-1.5 rounded-md font-body-sm text-body-sm font-medium text-outline hover:text-on-surface transition-all text-center cursor-pointer flex items-center justify-center gap-1" id="tab-btn-artifacts">
+<span>Artifacts</span>
+<span class="font-label-caps text-label-caps px-1 rounded bg-surface-container-highest text-secondary">2</span>
+</button>
+<button class="flex-1 py-1.5 rounded-md font-body-sm text-body-sm font-medium text-outline hover:text-on-surface transition-all text-center cursor-pointer" id="tab-btn-diag">
+            Telemetry
+          </button>
+</div>
+</div>
+<!-- Tab Content Area -->
+<div class="flex-1 overflow-y-auto p-4 space-y-5">
+<!-- Tab 1: Context & Memory (Active by default) -->
+<div class="space-y-5" id="tab-content-context">
+<!-- Active Memory Recall Card -->
+<div class="space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Active Memory Retrieved</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary">94% relevance</span>
+</div>
+<div class="bg-surface-container-low rounded-lg p-3 space-y-2">
+<div class="flex items-start gap-2">
+<span class="material-symbols-outlined text-[16px] text-tertiary shrink-0 mt-0.5">database</span>
+<div class="min-w-0">
+<h3 class="font-body-sm text-body-sm font-medium text-on-surface truncate">SQLite FTS5 recall pattern</h3>
+<p class="font-body-sm text-body-sm text-outline mt-0.5">SQLite MATCH operator syntax guidelines and punctuation escaping rules.</p>
+</div>
+</div>
+<div class="flex items-center gap-2 pt-1 font-label-code-sm text-label-code-sm text-on-surface-variant">
+<span class="bg-surface-container px-1.5 py-0.5 rounded">table: memory_entries</span>
+<span class="bg-surface-container px-1.5 py-0.5 rounded">score: 0.94</span>
+</div>
+</div>
+</div>
+<!-- Generated Artifacts Section -->
+<div class="space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Generated Artifacts</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">2 items</span>
+</div>
+<div class="space-y-1.5">
+<div class="bg-surface-container-low rounded-lg p-2.5 flex items-center justify-between hover:bg-surface-container transition-colors group">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-primary">description</span>
+<div class="min-w-0">
+<p class="font-label-code-sm text-label-code-sm text-on-surface font-medium truncate">fts_sanitizer.py</p>
+<p class="font-label-code-sm text-label-code-sm text-outline">1.4 KB • Python Module</p>
+</div>
+</div>
+<div class="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+<button class="p-1 rounded hover:bg-surface-container-highest text-outline hover:text-on-surface transition-colors cursor-pointer" title="Copy code">
+<span class="material-symbols-outlined text-[15px]">content_copy</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-container-highest text-outline hover:text-on-surface transition-colors cursor-pointer" title="Download file">
+<span class="material-symbols-outlined text-[15px]">download</span>
+</button>
+</div>
+</div>
+<div class="bg-surface-container-low rounded-lg p-2.5 flex items-center justify-between hover:bg-surface-container transition-colors group">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-secondary">database</span>
+<div class="min-w-0">
+<p class="font-label-code-sm text-label-code-sm text-on-surface font-medium truncate">004_fts5_triggers.sql</p>
+<p class="font-label-code-sm text-label-code-sm text-outline">892 B • SQL Migration</p>
+</div>
+</div>
+<div class="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+<button class="p-1 rounded hover:bg-surface-container-highest text-outline hover:text-on-surface transition-colors cursor-pointer" title="Copy code">
+<span class="material-symbols-outlined text-[15px]">content_copy</span>
+</button>
+<button class="p-1 rounded hover:bg-surface-container-highest text-outline hover:text-on-surface transition-colors cursor-pointer" title="Download file">
+<span class="material-symbols-outlined text-[15px]">download</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Telemetry Snapshot Card -->
+<div class="space-y-2">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Live Diagnostics</span>
+<div class="bg-surface-container-low rounded-lg p-3 space-y-2.5">
+<div class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-outline">Execution Node</span>
+<span class="text-on-surface font-label-code-sm text-label-code-sm">FastAPI local node</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-outline">Inference Latency</span>
+<span class="text-tertiary font-label-code-sm text-label-code-sm font-medium">38ms</span>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm">
+<span class="text-outline">Token Usage</span>
+<div class="flex items-center gap-1.5">
+<span class="text-on-surface font-label-code-sm text-label-code-sm">1,240</span>
+<span class="font-label-caps text-label-caps text-outline">(890 prompt / 350 gen)</span>
+</div>
+</div>
+<div class="flex items-center justify-between font-body-sm text-body-sm pt-1">
+<span class="text-outline">Cache State</span>
+<span class="font-label-code-sm text-label-code-sm text-secondary">HOT (Prompt cached)</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Tab 2: Artifacts View (Hidden toggle state) -->
+<div class="hidden space-y-3" id="tab-content-artifacts">
+<p class="font-body-sm text-body-sm text-outline">Direct workspace file tree mapped for this thread:</p>
+<div class="bg-surface-container-low rounded-lg p-3 font-label-code-sm text-label-code-sm space-y-2">
+<div class="text-secondary font-medium">/core/memory/</div>
+<div class="pl-3 space-y-1 text-on-surface-variant">
+<div>├── <span class="text-on-surface">__init__.py</span></div>
+<div>├── <span class="text-primary font-semibold">fts_sanitizer.py</span> <span class="text-tertiary">★ new</span></div>
+<div>├── schema.sql</div>
+<div>└── migrations/</div>
+<div class="pl-3">└── <span class="text-secondary font-semibold">004_fts5_triggers.sql</span></div>
+</div>
+</div>
+</div>
+<!-- Tab 3: Full Telemetry (Hidden toggle state) -->
+<div class="hidden space-y-3" id="tab-content-diag">
+<div class="bg-surface-container-low rounded-lg p-3 space-y-2 font-label-code-sm text-label-code-sm">
+<div class="text-outline">RAM RESIDENT: 184.2 MB</div>
+<div class="text-outline">SQLITE JOURNAL: WAL mode</div>
+<div class="text-outline">VECTOR DIMENSIONS: 1536 (nomic-embed)</div>
+<div class="text-outline">SYSTEM TEMPERATURE: 0.15</div>
+<div class="text-tertiary font-medium">HEALTH: 100% OPERATIONAL</div>
+</div>
+</div>
+</div>
+<!-- Inspector Footer Pin -->
+<div class="p-3 bg-surface-container-lowest shrink-0 flex items-center justify-between text-outline font-label-code-sm text-label-code-sm">
+<span>PID: 40918</span>
+<button class="hover:text-on-surface cursor-pointer flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">refresh</span>
+<span>Flush Cache</span>
+</button>
+</div>
+</aside>
+</div>
+<!-- Floating Floating Bottom Chat Input Bar -->
+<div class="fixed bottom-0 left-64 right-0 z-40 p-4 md:p-6 pointer-events-none flex justify-center">
+<div class="w-full max-w-3xl pointer-events-auto bg-surface-container-high/95 backdrop-blur-2xl rounded-2xl p-2.5 shadow-2xl transition-all">
+<!-- Input Mode Pills / Controls Bar -->
+<div class="flex items-center justify-between px-2 pb-1.5">
+<div class="flex items-center gap-1.5">
+<button class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-code-sm text-label-code-sm hover:bg-surface-container-highest transition-colors cursor-pointer">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span>Agentic (Full Tools)</span>
+</button>
+<button class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-outline hover:text-on-surface font-label-code-sm text-label-code-sm hover:bg-surface-container-highest transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-[13px]">attach_file</span>
+<span>Add File</span>
+</button>
+</div>
+<div class="flex items-center gap-2 font-label-code-sm text-label-code-sm text-outline">
+<span class="hidden sm:inline">Context: 14.8k / 128k</span>
+</div>
+</div>
+<!-- Textarea and Actions -->
+<div class="relative flex items-end gap-2 bg-surface-container-lowest rounded-xl p-2">
+<textarea class="w-full bg-transparent border-0 resize-none font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none px-2 py-1 leading-relaxed max-h-36" placeholder="Send instructions, execute code, or ask Atlas about current schema..." rows="2"></textarea>
+<div class="flex items-center gap-1.5 pb-0.5 shrink-0">
+<button class="p-1.5 rounded-lg hover:bg-surface-container text-outline hover:text-on-surface transition-colors cursor-pointer" title="Voice Input">
+<span class="material-symbols-outlined text-[18px]">mic</span>
+</button>
+<button class="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center hover:opacity-90 transition-all cursor-pointer shadow-sm" title="Send message (Enter)">
+<span class="material-symbols-outlined text-[18px]">arrow_upward</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Micro-interactions and drawer state management
+  const toggleThoughtBtn = document.getElementById('toggle-thought-btn');
+  const thoughtContent = document.getElementById('thought-content');
+  const thoughtChevron = document.getElementById('thought-chevron');
+
+  if (toggleThoughtBtn && thoughtContent && thoughtChevron) {
+    toggleThoughtBtn.addEventListener('click', () => {
+      const isHidden = thoughtContent.classList.contains('hidden');
+      if (isHidden) {
+        thoughtContent.classList.remove('hidden');
+        thoughtChevron.classList.add('rotate-90');
+      } else {
+        thoughtContent.classList.add('hidden');
+        thoughtChevron.classList.remove('rotate-90');
+      }
+    });
+  }
+
+  const toggleCodeBtn = document.getElementById('toggle-code-btn');
+  const codePreview = document.getElementById('code-preview');
+  const codeChevron = document.getElementById('code-chevron');
+
+  if (toggleCodeBtn && codePreview && codeChevron) {
+    toggleCodeBtn.addEventListener('click', () => {
+      const isHidden = codePreview.classList.contains('hidden');
+      if (isHidden) {
+        codePreview.classList.remove('hidden');
+        codeChevron.textContent = 'expand_less';
+      } else {
+        codePreview.classList.add('hidden');
+        codeChevron.textContent = 'expand_more';
+      }
+    });
+  }
+
+  // HITL Approval state mock
+  const btnApprove = document.getElementById('btn-approve');
+  const btnDeny = document.getElementById('btn-deny');
+  const hitlFeedback = document.getElementById('hitl-feedback');
+  const hitlBanner = document.getElementById('hitl-banner');
+
+  if (btnApprove && hitlFeedback) {
+    btnApprove.addEventListener('click', () => {
+      btnApprove.disabled = true;
+      btnDeny.disabled = true;
+      btnApprove.classList.add('opacity-50');
+      btnDeny.classList.add('opacity-50');
+      hitlFeedback.classList.remove('hidden');
+    });
+  }
+
+  if (btnDeny && hitlBanner) {
+    btnDeny.addEventListener('click', () => {
+      hitlBanner.classList.add('opacity-40');
+      btnDeny.textContent = 'Dismissed';
+      btnApprove.disabled = true;
+      btnDeny.disabled = true;
+    });
+  }
+
+  // Inspector Drawer Collapse / Expand
+  const inspectorDrawer = document.getElementById('inspector-drawer');
+  const closeInspectorBtn = document.getElementById('close-inspector-btn');
+  const toggleInspectorTop = document.getElementById('toggle-inspector-top');
+
+  function toggleInspector() {
+    if (!inspectorDrawer) return;
+    inspectorDrawer.classList.toggle('hidden');
+  }
+
+  if (closeInspectorBtn) closeInspectorBtn.addEventListener('click', toggleInspector);
+  if (toggleInspectorTop) toggleInspectorTop.addEventListener('click', toggleInspector);
+
+  // Inspector Tabs Switching
+  const tabBtnContext = document.getElementById('tab-btn-context');
+  const tabBtnArtifacts = document.getElementById('tab-btn-artifacts');
+  const tabBtnDiag = document.getElementById('tab-btn-diag');
+
+  const tabContentContext = document.getElementById('tab-content-context');
+  const tabContentArtifacts = document.getElementById('tab-content-artifacts');
+  const tabContentDiag = document.getElementById('tab-content-diag');
+
+  const tabs = [
+    { btn: tabBtnContext, content: tabContentContext },
+    { btn: tabBtnArtifacts, content: tabContentArtifacts },
+    { btn: tabBtnDiag, content: tabContentDiag }
+  ];
+
+  tabs.forEach(({ btn, content }) => {
+    if (!btn || !content) return;
+    btn.addEventListener('click', () => {
+      tabs.forEach(t => {
+        t.btn.classList.remove('bg-surface-container-high', 'text-on-surface');
+        t.btn.classList.add('text-outline');
+        t.content.classList.add('hidden');
+      });
+      btn.classList.add('bg-surface-container-high', 'text-on-surface');
+      btn.classList.remove('text-outline');
+      content.classList.remove('hidden');
+    });
+  });
+
+  // Keyboard shortcut listener for approval
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'y' || e.key === 'Y') {
+      if (btnApprove && !btnApprove.disabled) btnApprove.click();
+    } else if (e.key === 'n' || e.key === 'N') {
+      if (btnDeny && !btnDeny.disabled) btnDeny.click();
+    }
+  });
+</script></main></div></body></html>

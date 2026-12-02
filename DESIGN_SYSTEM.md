@@ -2,9 +2,26 @@
 
 ## Reference status
 
-The Stitch ZIP is pending. Approved reference folders, screenshots, prototype HTML, and design system documents are required to verify colors, type scales, dimensions, spacing, responsive layouts, and interactions.
+The approved ZIP is extracted under `designs/stitch_atlas_ai_agent_platform/`. It contains 35 screenshot and HTML pairs and the Atlas Precision AI and Obsidian Precision design documents. Atlas Precision AI determines the typography and layout, with the chosen remake screenshot resolving screen-specific color or spacing differences.
 
-Extract the archive into `designs/` and inventory all files before mapping reference folders to routes. Use Atlas Precision AI as the primary reference and Obsidian Precision as the secondary reference. Give each `_remake` reference priority over its corresponding original. Use the original when there is no remake. Map each original and remake to a single product screen.
+| Surface | Target under `/dashboard/next/` | Reference folders |
+| --- | --- | --- |
+| Sign-in, owner setup, invitation | `#access` | `login_initial_owner_setup_remake` |
+| New, active, and execution chat | `#chat` | `chat_new_thread_remake`, `chat_active_conversation_remake`, `chat_execution_workspace`, `mobile_chat_remake`, `chat_pristine_light_theme` |
+| Shell | Shared | `mobile_navigation_drawer` and chat remake shells |
+| Projects | `#projects` | `projects_management_remake` |
+| Files | `#files` | `workspace_files_artifacts_remake` |
+| Agent settings | `#agents` | `agent_configuration_remake` |
+| Providers | `#providers` | `settings_providers_remake`, `mobile_settings_preferences_remake`, `settings_pristine_light_theme` |
+| Memory | `#memory` | `memory_entity_graph`, `mobile_memory_knowledge_remake` |
+| Tools and approvals | `#tools` | `tools_skills_approvals` |
+| Automations | `#automations` | `automations_scheduled_tasks`, `mobile_automations_connectors_remake` |
+| Integrations | `#integrations` | `integrations_hub`, `mobile_automations_connectors_remake` |
+| Team | `#team` | `team_management_rbac_remake` |
+| Infrastructure | `#infrastructure` | `infrastructure_settings` |
+| Account | `#account` | `personal_account_settings_remake` |
+
+Targets record planned navigation and do not indicate implementation. Use Geist at 13px for dense controls, 15px/24px for long-form text, and 36px/44px for desktop display titles. Use JetBrains Mono at 11–12px for technical labels and code. Use a 240px desktop rail and a 56px compact tablet rail, with a drawer and bottom navigation on mobile. Use hairline separators, 4px control radii, 8px panel radii, and indigo for primary actions.
 
 ## Shared frontend requirements
 
@@ -12,7 +29,7 @@ Build with React, TypeScript, Vite, locally compiled Tailwind CSS, Lucide, Geist
 
 ## Screen and API audit
 
-The screen names below come from the redesign brief. Reference folder names and client routes are pending inspection of the export. Endpoints are relative to `/v1` unless shown otherwise.
+The screen names below come from the redesign brief. The table above maps the approved references to target routes. Endpoints are relative to `/v1` unless shown otherwise.
 
 | Screen | Current API support and limits |
 | --- | --- |

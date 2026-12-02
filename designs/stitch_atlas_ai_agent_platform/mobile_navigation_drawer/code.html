@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#131315;color:#e5e1e4;}body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"tertiary-fixed-dim":"#4edea3","on-tertiary":"#003824","primary-fixed-dim":"#c0c1ff","on-tertiary-container":"#000703","secondary-container":"#03b5d3","on-tertiary-fixed":"#002113","surface-container":"#201f22","secondary-fixed":"#acedff","on-secondary-container":"#00424e","on-primary-fixed":"#07006c","on-secondary-fixed":"#001f26","on-primary-fixed-variant":"#2f2ebe","surface-container-high":"#2a2a2c","surface-container-lowest":"#0e0e10","primary-fixed":"#e1e0ff","on-primary":"#1000a9","surface-bright":"#39393b","surface-container-low":"#1c1b1d","surface-tint":"#c0c1ff","on-background":"#e5e1e4","tertiary-fixed":"#6ffbbe","secondary":"#4cd7f6","surface-container-highest":"#353437","on-primary-container":"#0d0096","on-surface-variant":"#c7c4d7","surface":"#131315","on-surface":"#e5e1e4","tertiary":"#4edea3","error-container":"#93000a","surface-variant":"#353437","tertiary-container":"#00885d","on-secondary":"#003640","on-error":"#690005","outline":"#908fa0","on-error-container":"#ffdad6","primary":"#c0c1ff","outline-variant":"#464554","primary-container":"#8083ff","on-tertiary-fixed-variant":"#005236","inverse-primary":"#494bd6","error":"#ffb4ab","on-secondary-fixed-variant":"#004e5c","secondary-fixed-dim":"#4cd7f6","inverse-surface":"#e5e1e4","background":"#131315","inverse-on-surface":"#313032","surface-dim":"#131315"},borderRadius:{DEFAULT:"0.125rem",lg:"0.25rem",xl:"0.5rem",full:"0.75rem"},spacing:{gutter:"0.75rem","space-xs":"0.25rem","gutter-desktop":"1rem",margin:"0.75rem","space-lg":"1rem","space-xl":"1.5rem","space-md":"0.75rem","space-sm":"0.5rem","margin-desktop":"1.5rem"},fontFamily:{"body-md":["Geist"],"body-sm":["Geist"],"label-code-sm":["JetBrains Mono"],"label-code-md":["JetBrains Mono"],"headline-xl":["Geist"],"headline-lg":["Geist"],"body-lg":["Geist"],"label-caps":["JetBrains Mono"],"headline-md":["Geist"],"headline-sm":["Geist"]},fontSize:{"body-md":["13px",{lineHeight:"19px",letterSpacing:"0em",fontWeight:"400"}],"body-sm":["12px",{lineHeight:"16px",letterSpacing:"0em",fontWeight:"400"}],"label-code-sm":["11px",{lineHeight:"14px",letterSpacing:"0em",fontWeight:"400"}],"label-code-md":["12px",{lineHeight:"16px",letterSpacing:"-0.01em",fontWeight:"500"}],"headline-xl":["32px",{lineHeight:"40px",letterSpacing:"-0.025em",fontWeight:"600"}],"headline-lg":["24px",{lineHeight:"32px",letterSpacing:"-0.02em",fontWeight:"600"}],"body-lg":["15px",{lineHeight:"22px",letterSpacing:"-0.005em",fontWeight:"400"}],"label-caps":["10px",{lineHeight:"12px",letterSpacing:"0.06em",fontWeight:"600"}],"headline-md":["18px",{lineHeight:"24px",letterSpacing:"-0.015em",fontWeight:"500"}],"headline-sm":["15px",{lineHeight:"20px",letterSpacing:"-0.01em",fontWeight:"500"}]}}}};</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.4)]"><div class="h-14 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-primary text-[20px]">deployed_code</span><span class="font-headline-sm text-headline-sm font-semibold tracking-tight text-on-surface">ATLAS</span></div><div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-high"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-code-sm text-label-code-sm text-on-surface-variant font-medium">Local FTS5 Active</span></div></div><div class="flex items-center gap-space-xs"><button class="w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[20px]">search</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col w-full bg-surface px-margin pt-14 pb-20"><div class="flex flex-col w-full relative -mx-margin px-0 select-none pb-4">
+<!-- Backdrop Layer with Scrim -->
+<div class="fixed inset-0 bg-surface-container-lowest/80 backdrop-blur-md z-40 transition-opacity"></div>
+<!-- Drawer Surface Canvas -->
+<aside class="relative z-50 flex flex-col w-full max-w-[340px] bg-surface-container-low min-h-[calc(100vh-5rem)] shadow-2xl overflow-hidden rounded-r-xl">
+<!-- User Profile & Quick Preferences Card -->
+<div class="p-space-md bg-surface-container flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="relative w-11 h-11 rounded-full bg-surface-container-highest flex-shrink-0 overflow-hidden shadow-inner flex items-center justify-center">
+<img class="w-full h-full object-cover" data-alt="Cyberpunk high-fidelity digital illustration of a male developer portrait with soft cyan and electric indigo studio rim lighting, wearing technical knitwear against a deep dark charcoal studio backdrop." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDj9Xnklq517hbDTWVucr8Bu8vSXSNRmB9_F9-VWRjxHVhMXob2_i-nfStTA7Lx2OeGGOtdopXuZHCrrSuHHuwKQB6RvcKCAshWMevz1wH6F5qia8IMqYaX3d6bh3goMkLZh4qhyIGFX-qCms01ucILoTa6bBJTVJUFgStk0YARHtXr-113aG6gNcCbI2AAvrJ5JHdwmFtZp0Nr3lxaEQOBiGMSOZ5Oeilkh9gyr60"/>
+<span class="absolute bottom-0 right-0 w-3 h-3 bg-tertiary rounded-full ring-2 ring-surface-container"></span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">Alex Rivera</span>
+<span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-primary-container/20 text-primary font-bold">OWNER</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant truncate">alex.r@atlas.dev</span>
+</div>
+</div>
+<button aria-label="Dismiss drawer" class="w-11 h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface bg-surface-container-high/60 transition-colors">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Quick Theme & Engine Status Strip -->
+<div class="flex items-center justify-between pt-space-xs">
+<div class="flex items-center gap-1 p-0.5 rounded-full bg-surface-container-lowest">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-primary font-label-code-sm text-label-code-sm shadow-sm">
+<span class="material-symbols-outlined text-[14px]">dark_mode</span>
+<span>Obsidian</span>
+</button>
+<button class="flex items-center gap-1 px-2 py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label-code-sm text-label-code-sm transition-colors">
+<span class="material-symbols-outlined text-[14px]">light_mode</span>
+</button>
+</div>
+<div class="flex items-center gap-1.5 px-2 py-1 rounded-full bg-surface-container-lowest">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary font-medium">Node Sync</span>
+</div>
+</div>
+</div>
+<!-- Workspace Switcher Selector -->
+<div class="px-space-md py-space-sm bg-surface-container-low">
+<div class="relative">
+<button class="w-full h-11 px-3 rounded-lg bg-surface-container-high flex items-center justify-between text-left active:bg-surface-bright transition-colors" id="workspace-toggle">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-secondary text-[20px]">hub</span>
+<div class="flex flex-col min-w-0">
+<span class="font-label-caps text-label-caps text-on-surface-variant leading-none">ACTIVE WORKSPACE</span>
+<span class="font-label-code-md text-label-code-md text-on-surface font-medium truncate">Personal Engine (Local)</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] transition-transform duration-200" id="workspace-chevron">expand_more</span>
+</button>
+<!-- Dropdown Menu -->
+<div class="hidden absolute top-12 left-0 right-0 z-30 rounded-lg bg-surface-container-highest shadow-xl p-1 flex flex-col gap-0.5" id="workspace-menu">
+<div class="px-2.5 py-1.5 rounded-md bg-surface-container-high flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Personal Engine (Local)</span>
+</div>
+<span class="material-symbols-outlined text-primary text-[16px]">check</span>
+</div>
+<button class="w-full px-2.5 py-2 rounded-md hover:bg-surface-container flex items-center justify-between text-left transition-colors">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Staging VPC (us-east-1)</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">2.1ms</span>
+</button>
+<button class="w-full px-2.5 py-2 rounded-md hover:bg-surface-container flex items-center justify-between text-left transition-colors">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Ollama Cluster (GPU Array)</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">RTX 4090</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Scrollable Drawer Body -->
+<div class="flex-1 overflow-y-auto px-space-md py-space-sm flex flex-col gap-space-lg">
+<!-- Primary Platform Navigation -->
+<div class="flex flex-col gap-0.5">
+<span class="font-label-caps text-label-caps text-on-surface-variant px-2.5 py-1">PLATFORM</span>
+<!-- Active Link -->
+<a class="h-11 px-2.5 rounded-lg bg-surface-container-high text-primary flex items-center justify-between transition-colors" href="#">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[20px] text-primary" style="font-variation-settings: 'FILL' 1;">terminal</span>
+<span class="font-body-md text-body-md font-semibold text-on-surface truncate">Agent Workspace</span>
+</div>
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+</a>
+<!-- Links -->
+<a class="h-11 px-2.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-between transition-colors" href="#">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[20px]">neurology</span>
+<span class="font-body-md text-body-md truncate">Memory &amp; Entity Graph</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant">12.4k</span>
+</a>
+<a class="h-11 px-2.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-between transition-colors" href="#">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[20px]">bolt</span>
+<span class="font-body-md text-body-md truncate">Automations &amp; Cron</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-tertiary-container/30 text-tertiary font-medium">8 active</span>
+</a>
+<a class="h-11 px-2.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-between transition-colors" href="#">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[20px]">cable</span>
+<span class="font-body-md text-body-md truncate">Integrations Hub</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant">11</span>
+</a>
+<a class="h-11 px-2.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-between transition-colors" href="#">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[20px]">folder_data</span>
+<span class="font-body-md text-body-md truncate">Workspace Files</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant">18</span>
+</a>
+<a class="h-11 px-2.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-between transition-colors" href="#">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[20px]">group</span>
+<span class="font-body-md text-body-md truncate">Team &amp; RBAC</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant">4</span>
+</a>
+<a class="h-11 px-2.5 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface flex items-center justify-between transition-colors" href="#">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-[20px]">shield</span>
+<span class="font-body-md text-body-md truncate">Account &amp; Security</span>
+</div>
+</a>
+</div>
+<!-- Pinned Sessions Section -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between px-2.5 py-1">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-primary" style="font-variation-settings: 'FILL' 1;">push_pin</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">PINNED SESSIONS</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">3</span>
+</div>
+<div class="flex flex-col gap-1">
+<button class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-surface-container flex flex-col justify-center text-left hover:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between w-full">
+<span class="font-body-sm text-body-sm font-medium text-on-surface truncate">Refactor Auth Middleware</span>
+<span class="font-label-code-sm text-label-code-sm text-primary px-1 rounded bg-primary-container/20">Sonnet 3.7</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant truncate">JWT revocation layer • 4 revisions</span>
+</button>
+<button class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-surface-container flex flex-col justify-center text-left hover:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between w-full">
+<span class="font-body-sm text-body-sm font-medium text-on-surface truncate">FTS5 Schema Optimizer</span>
+<span class="font-label-code-sm text-label-code-sm text-primary px-1 rounded bg-primary-container/20">Sonnet 3.7</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant truncate">Index benchmarks &amp; tokenizers</span>
+</button>
+<button class="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-surface-container flex flex-col justify-center text-left hover:bg-surface-container-high transition-colors">
+<div class="flex items-center justify-between w-full">
+<span class="font-body-sm text-body-sm font-medium text-on-surface truncate">Remote Worker Benchmark</span>
+<span class="font-label-code-sm text-label-code-sm text-secondary px-1 rounded bg-secondary-container/20">Local Llama</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant truncate">Batch size 64 throughput check</span>
+</button>
+</div>
+</div>
+<!-- Recent History Section -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between px-2.5 py-1">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">history</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">RECENT HISTORY</span>
+</div>
+<button class="font-label-code-sm text-label-code-sm text-primary hover:underline">Clear</button>
+</div>
+<div class="flex flex-col gap-0.5">
+<button class="w-full min-h-[44px] px-2.5 py-2 rounded-lg hover:bg-surface-container flex items-center justify-between text-left transition-colors">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">chat_bubble_outline</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Prompt Cache Strategies</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant flex-shrink-0">10m ago</span>
+</button>
+<button class="w-full min-h-[44px] px-2.5 py-2 rounded-lg hover:bg-surface-container flex items-center justify-between text-left transition-colors">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">chat_bubble_outline</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Provider Failover Policy</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant flex-shrink-0">2h ago</span>
+</button>
+<button class="w-full min-h-[44px] px-2.5 py-2 rounded-lg hover:bg-surface-container flex items-center justify-between text-left transition-colors">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">chat_bubble_outline</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Snapshot S3 Migration</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant flex-shrink-0">Yesterday</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Drawer Footer: Quick Launch & Diagnostics -->
+<div class="p-space-md bg-surface-container flex flex-col gap-space-sm shadow-[0_-4px_16px_rgba(0,0,0,0.3)]">
+<!-- Primary New Thread Action Button -->
+<button class="w-full h-11 px-4 rounded-xl bg-primary text-on-primary font-headline-sm text-headline-sm font-semibold flex items-center justify-between shadow-lg shadow-primary/20 active:opacity-90 transition-opacity">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">add</span>
+<span>New Thread</span>
+</div>
+<div class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-on-primary/10">
+<span class="font-label-code-sm text-label-code-sm">⌘N</span>
+</div>
+</button>
+<!-- Engine Telemetry Bar -->
+<div class="flex items-center justify-between pt-1 px-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">FastAPI v2.4.1</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant font-medium">SQLite FTS5 Ready</span>
+</div>
+</div>
+</aside>
+<!-- Interactive behavior for Workspace Selector dropdown -->
+<script>
+    (function() {
+      const toggle = document.getElementById('workspace-toggle');
+      const menu = document.getElementById('workspace-menu');
+      const chevron = document.getElementById('workspace-chevron');
+
+      if (toggle && menu && chevron) {
+        toggle.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isHidden = menu.classList.contains('hidden');
+          if (isHidden) {
+            menu.classList.remove('hidden');
+            chevron.classList.add('rotate-180');
+          } else {
+            menu.classList.add('hidden');
+            chevron.classList.remove('rotate-180');
+          }
+        });
+
+        document.addEventListener('click', () => {
+          if (!menu.classList.contains('hidden')) {
+            menu.classList.add('hidden');
+            chevron.classList.remove('rotate-180');
+          }
+        });
+      }
+    })();
+  </script>
+</div></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface-container-lowest/85 backdrop-blur-xl shadow-[0_-1px_12px_rgba(0,0,0,0.5)]" data-active-classes="text-primary"><div class="h-16 px-space-xs flex items-center justify-around"><a aria-current="page" class="flex-1 h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors text-primary" data-path="chat" href="#"><span class="material-symbols-outlined text-[22px]">chat_bubble</span><span class="font-label-code-sm text-label-code-sm tracking-tight">Chat</span></a><a class="flex-1 h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="memory" href="#"><span class="material-symbols-outlined text-[22px]">neurology</span><span class="font-label-code-sm text-label-code-sm tracking-tight">Memory</span></a><a class="flex-1 h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="automations" href="#"><span class="material-symbols-outlined text-[22px]">bolt</span><span class="font-label-code-sm text-label-code-sm tracking-tight">Automations</span></a><a class="flex-1 h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors" data-path="settings" href="#"><span class="material-symbols-outlined text-[22px]">tune</span><span class="font-label-code-sm text-label-code-sm tracking-tight">Settings</span></a></div></nav></body></html>

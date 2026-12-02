@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&amp;family=JetBrains+Mono:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "inverse-on-surface": "#313032", "tertiary-fixed": "#6ffbbe", "tertiary-container": "#00885d", "secondary": "#4cd7f6", "primary-fixed-dim": "#c0c1ff", "on-secondary-container": "#00424e", "primary-container": "#8083ff", "on-tertiary-fixed-variant": "#005236", "background": "#131315", "surface-bright": "#39393b", "on-surface": "#e5e1e4", "error-container": "#93000a", "on-secondary": "#003640", "surface-dim": "#131315", "inverse-surface": "#e5e1e4", "outline-variant": "#464554", "tertiary": "#4edea3", "on-surface-variant": "#c7c4d7", "on-primary-fixed": "#07006c", "secondary-container": "#03b5d3", "outline": "#908fa0", "surface-container-low": "#1c1b1d", "on-tertiary": "#003824", "surface-variant": "#353437", "on-secondary-fixed": "#001f26", "surface-tint": "#c0c1ff", "on-tertiary-fixed": "#002113", "secondary-fixed-dim": "#4cd7f6", "on-primary-container": "#0d0096", "inverse-primary": "#494bd6", "tertiary-fixed-dim": "#4edea3", "surface-container-lowest": "#0e0e10", "on-error": "#690005", "on-secondary-fixed-variant": "#004e5c", "on-primary-fixed-variant": "#2f2ebe", "on-error-container": "#ffdad6", "surface": "#131315", "error": "#ffb4ab", "primary-fixed": "#e1e0ff", "surface-container": "#201f22", "surface-container-high": "#2a2a2c", "surface-container-highest": "#353437", "on-primary": "#1000a9", "on-background": "#e5e1e4", "secondary-fixed": "#acedff", "on-tertiary-container": "#000703", "primary": "#c0c1ff" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-xl": "1.5rem", "gutter": "0.75rem", "margin": "0.75rem", "space-md": "0.75rem", "margin-desktop": "1.5rem", "space-lg": "1rem", "gutter-desktop": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem" }, "fontFamily": { "label-code-sm": ["JetBrains Mono"], "body-sm": ["Geist"], "label-caps": ["JetBrains Mono"], "headline-sm": ["Geist"], "headline-md": ["Geist"], "body-md": ["Geist"], "headline-lg": ["Geist"], "label-code-md": ["JetBrains Mono"], "body-lg": ["Geist"], "headline-xl": ["Geist"] }, "fontSize": { "label-code-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0em", "fontWeight": "400" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }], "label-caps": ["10px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" }], "headline-sm": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-md": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.015em", "fontWeight": "500" }], "body-md": ["13px", { "lineHeight": "19px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "label-code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "600" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest border-r border-outline-variant/30 z-50 flex flex-col justify-between select-none transition-all duration-200" id="atlas-sidebar"><div class="flex flex-col h-full overflow-hidden"><div class="h-14 px-space-md border-b border-outline-variant/20 flex items-center justify-between shrink-0"><div class="flex items-center gap-space-xs"><img alt="Atlas Logo" class="h-6 w-auto object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAjidM5SNCYGwUcOA3-7PzFbe-vBAqe-I1JiHTNCE6Fmv9k3w1YtOgBs2XXtdlJ_CL4TvlvS4Wu679uWMISnntJvbULCQca6jq6rrwmpib4xBZk1gYcyzgG9ETxkgErDZ0lN-z-sqGLSPPikqZVlAZVQMEJkTPZ5iiGcNa4nBbDUcF-5QDVgi-Q7bYUH1dM0_XES12vrZkisyHiD9YKP_zKpSL7hu9udf5YqEjhHSU"/><span class="font-headline-sm text-headline-sm font-semibold tracking-tight text-on-surface">Atlas</span><span class="font-label-code-sm text-label-code-sm px-1 py-0.5 rounded bg-surface-container text-tertiary ml-1">lite</span></div><button aria-label="Collapse sidebar" class="flex items-center p-1 rounded hover:bg-surface-container text-outline hover:text-on-surface cursor-pointer transition-colors"><span class="material-symbols-outlined text-[18px]">dock_to_left</span></button></div><div class="p-space-xs shrink-0"><button class="w-full flex items-center justify-center gap-space-xs px-space-sm py-2 rounded-lg bg-primary-container text-on-primary font-headline-sm text-body-sm font-medium hover:opacity-95 transition-all shadow-sm"><span class="material-symbols-outlined text-[16px]">add</span><span>New Thread</span><kbd class="font-label-code-sm text-label-code-sm px-1 py-0.2 rounded bg-black/20 text-on-primary ml-auto">⌘N</kbd></button></div><div class="px-space-xs py-0.5 shrink-0"><button class="w-full flex items-center justify-between px-space-sm py-1.5 rounded bg-surface-container-low hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px]">search</span><span class="font-body-sm text-body-sm">Search FTS5 &amp; history...</span></div><kbd class="font-label-code-sm text-label-code-sm px-1 rounded bg-surface-container-highest text-on-surface-variant border border-outline-variant/30">⌘K</kbd></button></div><div class="flex-1 overflow-y-auto px-space-xs py-space-xs space-y-space-md"><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Workspace</div><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="chat" href="#"><span class="font-body-sm text-body-sm">Chat</span></a><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="memory-and-knowledge" href="#"><span class="font-body-sm text-body-sm">Memory &amp; Knowledge</span></a><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="tools-and-approvals" href="#"><span class="font-body-sm text-body-sm">Tools &amp; Approvals</span></a></nav><div class="space-y-1"><div class="flex items-center justify-between px-space-sm py-1 text-outline"><span class="font-label-caps text-label-caps uppercase tracking-wider">Pinned Sessions</span><span class="material-symbols-outlined text-[14px] cursor-pointer hover:text-on-surface">push_pin</span></div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-auth-middleware" href="#"><span class="font-body-sm text-body-sm truncate">Refactor Auth Middleware</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-sqlite-rag" href="#"><span class="font-body-sm text-body-sm truncate">FTS5 Schema Optimizer</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="pinned-worker-eval" href="#"><span class="font-body-sm text-body-sm truncate">Remote Worker Benchmark</span></a></nav></div><div class="space-y-1"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Recent History</div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-prompt-cache" href="#"><span class="font-body-sm text-body-sm truncate">Prompt Cache Strategies</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-api-failover" href="#"><span class="font-body-sm text-body-sm truncate">Provider Failover Policy</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="history-snapshot-dump" href="#"><span class="font-body-sm text-body-sm truncate">Snapshot S3 Migration</span></a></nav></div><div class="space-y-1"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Settings</div><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-provider-apis" href="#"><span class="font-body-sm text-body-sm truncate">Provider APIs</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-remote-workers" href="#"><span class="font-body-sm text-body-sm truncate">Remote Workers</span></a><a class="flex items-center px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="settings-storage-and-backups" href="#"><span class="font-body-sm text-body-sm truncate">Storage &amp; Backups</span></a></nav></div></div><div class="p-space-xs border-t border-outline-variant/20 bg-surface-container-lowest shrink-0"><div class="p-space-xs rounded bg-surface-container-low border border-outline-variant/30 space-y-1"><div class="flex items-center justify-between"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span><span class="font-label-code-sm text-label-code-sm text-on-surface font-medium">Local Engine</span></div><span class="font-label-code-sm text-label-code-sm text-tertiary">idle</span></div><div class="font-label-caps text-label-caps text-outline flex items-center justify-between"><span>SQLITE FTS5 • 12K ENTITIES</span><span class="text-tertiary">READY</span></div></div></div></div></aside><div class="pl-64 flex flex-col min-h-screen bg-surface"><header class="fixed top-0 left-64 right-0 h-14 bg-surface/85 backdrop-blur-xl border-b border-outline-variant/20 z-40 flex items-center justify-between px-space-lg"><div class="flex items-center gap-space-md"><button aria-label="Toggle sidebar" class="p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">menu</span></button><div class="flex items-center gap-space-xs font-body-sm text-body-sm text-outline"><span class="hover:text-on-surface cursor-pointer">Atlas</span><span class="text-[14px]">/</span><span class="text-on-surface font-medium">Workspace</span></div><div class="h-4 w-[1px] bg-outline-variant/40 hidden sm:block"></div><button class="flex items-center gap-space-xs px-2.5 py-1 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-on-surface transition-all"><span class="w-2 h-2 rounded-full bg-tertiary"></span><span class="font-label-code-sm text-label-code-sm font-medium">Claude 3.7 Sonnet</span><span class="font-label-caps text-label-caps px-1 py-0.2 rounded bg-surface-container-highest text-outline">128K</span><span class="material-symbols-outlined text-[14px] text-outline">expand_more</span></button></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-1"><button aria-label="Toggle theme" class="p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">light_mode</span></button><button aria-label="View notifications" class="relative p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">notifications</span><span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-secondary"></span></button></div><div class="h-4 w-[1px] bg-outline-variant/40"></div><div class="flex items-center gap-space-xs cursor-pointer group"><img alt="Alex R. Profile" class="w-7 h-7 rounded-full object-cover ring-1 ring-outline-variant/50 group-hover:ring-primary transition-all" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGE6Hu9pIJknOTRXDZ90i5Ng4gjumHuL4aNzo9VghqcmIHL8F-hc-FRcUvtFBig66YUutmok3EnnrBe4-eV4z-FAJW8MjPlhnOE5eBv0QvKP9KKo2zXpBMhsRz1N20_i1Isalh-4Xue5uU7_g1wQ1Mk3yvFctuTks7cZ1_gudXXNdDpR3sHtMRujHACmRElceYA8WJQfRmUjQg3EV9NfpxoEE45P52WxuPiLnXgpE"/><div class="hidden xl:flex flex-col text-left"><span class="font-body-sm text-body-sm text-on-surface font-medium leading-none group-hover:text-primary transition-colors">Alex R.</span><span class="font-label-caps text-label-caps text-outline leading-tight mt-0.5">Admin</span></div></div></div></header><main class="w-full pt-14 bg-surface flex-1"><div class="flex flex-col w-full">
+<div class="px-space-xl py-space-xl flex flex-col gap-space-xl">
+<!-- Header Section -->
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-space-md">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-caps text-label-caps text-primary uppercase">01 / Access Control</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">•</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary">ZERO-TRUST ENFORCED</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Team &amp; Permissions</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Manage workspace members, role-based access control, and pending invitations.</p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="flex items-center gap-space-xs px-space-md py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-medium hover:opacity-90 transition-all shadow-sm cursor-pointer" id="invite-member-btn">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Invite Member</span>
+</button>
+</div>
+</div>
+<!-- Top KPI Row -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+<!-- KPI 1: Active Seats -->
+<div class="bg-surface-container-low rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-sm relative overflow-hidden">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase">Active Seats</span>
+<span class="material-symbols-outlined text-[18px] text-primary">group</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<div class="flex items-baseline gap-1.5">
+<span class="font-headline-xl text-headline-xl text-on-surface">4</span>
+<span class="font-label-code-md text-label-code-md text-outline">/ 10</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-tertiary bg-surface-container px-2 py-0.5 rounded">40% utilized</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-highest rounded-full overflow-hidden mt-1">
+<div class="h-full bg-primary-container rounded-full transition-all duration-500" style="width: 40%;"></div>
+</div>
+</div>
+<!-- KPI 2: Pending Invites -->
+<div class="bg-surface-container-low rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase">Pending Invites</span>
+<span class="material-symbols-outlined text-[18px] text-secondary">mail</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-xl text-headline-xl text-on-surface" id="pending-count">2</span>
+<span class="font-label-code-sm text-label-code-sm text-secondary bg-surface-container px-2 py-0.5 rounded">Expires in 48h</span>
+</div>
+<div class="flex items-center gap-1.5 mt-1">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Awaiting cryptographic handshake</span>
+</div>
+</div>
+<!-- KPI 3: RBAC Policy -->
+<div class="bg-surface-container-low rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase">RBAC Policy</span>
+<span class="material-symbols-outlined text-[18px] text-tertiary">verified_user</span>
+</div>
+<div class="flex items-baseline justify-between gap-space-sm">
+<span class="font-headline-md text-headline-md text-on-surface">Strict Zero-Trust</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary bg-surface-container px-2 py-0.5 rounded">ACTIVE</span>
+</div>
+<div class="flex items-center gap-1.5 mt-1">
+<span class="material-symbols-outlined text-[14px] text-tertiary">lock</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Hardware key &amp; sandbox isolation</span>
+</div>
+</div>
+</div>
+<!-- Main Table: Members List -->
+<div class="bg-surface-container-low rounded-xl shadow-sm overflow-hidden flex flex-col">
+<div class="px-space-lg py-space-md bg-surface-container flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface">Workspace Operators</span>
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant">4</span>
+</div>
+<div class="flex items-center gap-space-xs bg-surface-container-lowest px-space-sm py-1.5 rounded-lg">
+<span class="material-symbols-outlined text-[16px] text-outline">search</span>
+<input class="bg-transparent text-on-surface placeholder-outline font-body-sm text-body-sm focus:outline-none w-44" id="member-search" placeholder="Filter operators..." type="text"/>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-lowest/60">
+<th class="px-space-lg py-space-sm font-label-caps text-label-caps text-outline uppercase">Operator</th>
+<th class="px-space-lg py-space-sm font-label-caps text-label-caps text-outline uppercase">Role</th>
+<th class="px-space-lg py-space-sm font-label-caps text-label-caps text-outline uppercase">Autonomy Scope</th>
+<th class="px-space-lg py-space-sm font-label-caps text-label-caps text-outline uppercase">Last Active</th>
+<th class="px-space-lg py-space-sm font-label-caps text-label-caps text-outline uppercase text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="bg-surface-container-low" id="members-tbody">
+<!-- Row 1: Alex R. -->
+<tr class="member-row hover:bg-surface-container transition-colors">
+<td class="px-space-lg py-space-md">
+<div class="flex items-center gap-space-sm min-w-0">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Minimalist editorial portrait of a male systems architect in dark studio lighting, wearing subtle glasses, cool slate and deep charcoal background, sharp focus, high contrast utilitarian luxury aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXcRbAyYSBtfpkN6wDkI7HEP4x_14Hv7Fb-EvLytsENHjo6rnLAcP-Re6RVaay_pBU1op8-ken_3dk861sONEQbh6KJbogJF0KFM2sskkN0TrJRfw-uPIZ2rgZuTNhDU7BnHX-OnbM36wcqTHVOIGnhGpZJci7uA312w6t3fMSlSRKzs8zAUhHF5ie0c-KeCbwkRw-MERBrVM2ZMpyv9N91XMXsHcj5NSQbMMTJc4"/>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">Alex R.</span>
+<span class="font-label-code-sm text-label-code-sm text-outline truncate">alex.r@atlas.dev</span>
+</div>
+</div>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-code-sm text-label-code-sm font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-on-primary"></span>
+                  Owner
+                </span>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-label-code-sm text-label-code-sm">
+<span class="material-symbols-outlined text-[14px] text-tertiary">terminal</span>
+                  Full CLI + Host
+                </span>
+</td>
+<td class="px-space-lg py-space-md">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">Online now</span>
+</div>
+</td>
+<td class="px-space-lg py-space-md text-right">
+<button aria-label="Member actions" class="action-menu-btn p-1.5 rounded hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-[18px]">more_horiz</span>
+</button>
+</td>
+</tr>
+<!-- Row 2: Sarah K. -->
+<tr class="member-row hover:bg-surface-container transition-colors">
+<td class="px-space-lg py-space-md">
+<div class="flex items-center gap-space-sm min-w-0">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Minimalist editorial portrait of a female principal engineer in moody dark studio lighting, sharp geometric framing, cool charcoal and subtle indigo rim light, high contrast utilitarian aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCx0Sy7MCNNXO2gP2Eh9fLb72fOF4M_OlbGIR__y-XybeTZC03hbz8tYcFJSy3-mHwVU2S6IPJAViJwmoGgyJcNgAXUoDp9O_ObSZG69cpMJIhvA-9BA7ClX20F49ye2jdAp9pGBu8X-EmSM5E36SrxvOIXGAWvS_axYsHvxxWF7M-GSGym7VdWTk-81LRni5vTS_G-kMC7zhxoUoivFbNQo4y-3EyfWSFikmnQRAY"/>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">Sarah K.</span>
+<span class="font-label-code-sm text-label-code-sm text-outline truncate">sarah.k@atlas.dev</span>
+</div>
+</div>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-code-sm text-label-code-sm">
+                  Admin
+                </span>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-label-code-sm text-label-code-sm">
+<span class="material-symbols-outlined text-[14px] text-tertiary">terminal</span>
+                  Full CLI + Host
+                </span>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">14m ago</span>
+</td>
+<td class="px-space-lg py-space-md text-right">
+<button aria-label="Member actions" class="action-menu-btn p-1.5 rounded hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-[18px]">more_horiz</span>
+</button>
+</td>
+</tr>
+<!-- Row 3: Devon M. -->
+<tr class="member-row hover:bg-surface-container transition-colors">
+<td class="px-space-lg py-space-md">
+<div class="flex items-center gap-space-sm min-w-0">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Minimalist editorial portrait of a young male developer in dark studio lighting, wearing a dark crewneck, cool slate background with subtle cyan accent light, crisp utilitarian aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAFSWnv8nGuC-1mPZFMNW-k7h2MA5eW-QYyFqOgB0UwKs_rojZv2kza8j_LbKdpN8NXeW5WcCm8igANPK7-J2wYH29Fh--PntXqDuD9zpi8w0hVstEkiwDTFgl1H0IRtcYBZQtz8hiDmV4SCtl4FcpIPsnRKHSi8OYolyon0an212kP8HShTtHQAkrOs6y2TlxAMa5y84-nXi66kQrM5JTPaMczdz3nYFwW7BcMLK4"/>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">Devon M.</span>
+<span class="font-label-code-sm text-label-code-sm text-outline truncate">devon.m@atlas.dev</span>
+</div>
+</div>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-code-sm text-label-code-sm">
+                  Member
+                </span>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-high text-on-surface-variant font-label-code-sm text-label-code-sm">
+<span class="material-symbols-outlined text-[14px] text-secondary">deployed_code</span>
+                  Docker Sandbox
+                </span>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">2h ago</span>
+</td>
+<td class="px-space-lg py-space-md text-right">
+<button aria-label="Member actions" class="action-menu-btn p-1.5 rounded hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-[18px]">more_horiz</span>
+</button>
+</td>
+</tr>
+<!-- Row 4: Elena V. -->
+<tr class="member-row hover:bg-surface-container transition-colors">
+<td class="px-space-lg py-space-md">
+<div class="flex items-center gap-space-sm min-w-0">
+<img class="w-8 h-8 rounded-full object-cover shrink-0" data-alt="Minimalist editorial portrait of a female security auditor in dark studio lighting, clean monochrome charcoal palette, sharp focus, modern high-density tech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCdz6oMlwRzuAOEEvNDRmZnqvpXLNjZ_xN5vMo_zdDYPp9vAj1PhiFHMr3Y9QLjxEk-pLd2n6kiQaTIV9KH7KqyWDBVTOTS_ew4VOOLZMGbJjCIwj_L7Ch6E4JdX3PQTEdA-rMFybT2VyohGlQO1Ah7bsh_nt43pazyAxn0qOvg26jLioH_ZZC2HiGx_dMF0ES0oISXRy8IUX8_867BgukqTBsxjudTdyFQIhCTm4E"/>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">Elena V.</span>
+<span class="font-label-code-sm text-label-code-sm text-outline truncate">elena.v@atlas.dev</span>
+</div>
+</div>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container-highest text-outline font-label-code-sm text-label-code-sm">
+                  Viewer
+                </span>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-high text-outline font-label-code-sm text-label-code-sm">
+<span class="material-symbols-outlined text-[14px] text-outline">visibility</span>
+                  Chat + Read-Only
+                </span>
+</td>
+<td class="px-space-lg py-space-md">
+<span class="font-label-code-sm text-label-code-sm text-outline">1d ago</span>
+</td>
+<td class="px-space-lg py-space-md text-right">
+<button aria-label="Member actions" class="action-menu-btn p-1.5 rounded hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors cursor-pointer">
+<span class="material-symbols-outlined text-[18px]">more_horiz</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Bottom Grid: Pending Invitations & Role Permission Matrix -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- Pending Invitations Card (5 cols) -->
+<div class="xl:col-span-5 bg-surface-container-low rounded-xl shadow-sm overflow-hidden flex flex-col">
+<div class="px-space-lg py-space-md bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-sm text-headline-sm text-on-surface">Pending Invitations</span>
+</div>
+<span class="font-label-caps text-label-caps text-secondary uppercase">2 Active</span>
+</div>
+<div class="p-space-md flex flex-col gap-space-sm" id="invites-list">
+<!-- Invite 1 -->
+<div class="invite-item bg-surface-container rounded-lg p-space-md flex flex-col gap-space-sm">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">marcus.t@atlas.dev</span>
+<div class="flex items-center gap-space-xs mt-0.5">
+<span class="font-label-code-sm text-label-code-sm text-outline">Role: Member</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">•</span>
+<span class="font-label-code-sm text-label-code-sm text-secondary">Docker Sandbox</span>
+</div>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-outline shrink-0">Sent 3h ago</span>
+</div>
+<div class="flex items-center gap-space-xs pt-1">
+<button class="copy-invite-btn flex-1 flex items-center justify-center gap-1.5 px-space-sm py-1.5 rounded bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-body-sm text-body-sm transition-colors cursor-pointer" data-link="https://atlas.dev/invite/tk_992a8f">
+<span class="material-symbols-outlined text-[15px]">content_copy</span>
+<span>Copy Invite Link</span>
+</button>
+<button class="revoke-invite-btn px-space-sm py-1.5 rounded bg-surface-container-lowest hover:bg-error-container text-error hover:text-on-error-container font-body-sm text-body-sm transition-colors cursor-pointer">
+                Revoke
+              </button>
+</div>
+</div>
+<!-- Invite 2 -->
+<div class="invite-item bg-surface-container rounded-lg p-space-md flex flex-col gap-space-sm">
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">priya.n@atlas.dev</span>
+<div class="flex items-center gap-space-xs mt-0.5">
+<span class="font-label-code-sm text-label-code-sm text-outline">Role: Viewer</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">•</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">Chat + Read-Only</span>
+</div>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-outline shrink-0">Sent 1d ago</span>
+</div>
+<div class="flex items-center gap-space-xs pt-1">
+<button class="copy-invite-btn flex-1 flex items-center justify-center gap-1.5 px-space-sm py-1.5 rounded bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-body-sm text-body-sm transition-colors cursor-pointer" data-link="https://atlas.dev/invite/tk_418c2b">
+<span class="material-symbols-outlined text-[15px]">content_copy</span>
+<span>Copy Invite Link</span>
+</button>
+<button class="revoke-invite-btn px-space-sm py-1.5 rounded bg-surface-container-lowest hover:bg-error-container text-error hover:text-on-error-container font-body-sm text-body-sm transition-colors cursor-pointer">
+                Revoke
+              </button>
+</div>
+</div>
+</div>
+</div>
+<!-- Compact Role Permission Matrix (7 cols) -->
+<div class="xl:col-span-7 bg-surface-container-low rounded-xl shadow-sm overflow-hidden flex flex-col">
+<div class="px-space-lg py-space-md bg-surface-container flex items-center justify-between">
+<span class="font-headline-sm text-headline-sm text-on-surface">Role Permission Matrix</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">RBAC v2.4</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-lowest/60">
+<th class="px-space-lg py-space-sm font-label-caps text-label-caps text-outline uppercase">Capability</th>
+<th class="px-space-md py-space-sm font-label-caps text-label-caps text-primary uppercase text-center">Owner</th>
+<th class="px-space-md py-space-sm font-label-caps text-label-caps text-on-surface uppercase text-center">Admin</th>
+<th class="px-space-md py-space-sm font-label-caps text-label-caps text-on-surface-variant uppercase text-center">Member</th>
+<th class="px-space-md py-space-sm font-label-caps text-label-caps text-outline uppercase text-center">Viewer</th>
+</tr>
+</thead>
+<tbody class="bg-surface-container-low">
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-space-lg py-space-md">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface">Chat &amp; Threads</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">Prompting &amp; FTS5 search</span>
+</div>
+</td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-tertiary">check_circle</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-tertiary">check_circle</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-tertiary">check_circle</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-outline">visibility</span></td>
+</tr>
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-space-lg py-space-md">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface">Agent Execution</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">CLI, bash &amp; sandboxed tools</span>
+</div>
+</td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-tertiary">check_circle</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-tertiary">check_circle</span></td>
+<td class="px-space-md py-space-md text-center"><span class="font-label-code-sm text-label-code-sm text-secondary bg-surface-container-high px-1.5 py-0.5 rounded">Sandbox</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-outline/40">remove</span></td>
+</tr>
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-space-lg py-space-md">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface">Provider Keys</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">API secrets &amp; failover routing</span>
+</div>
+</td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-tertiary">check_circle</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-tertiary">check_circle</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-outline/40">remove</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-outline/40">remove</span></td>
+</tr>
+<tr class="hover:bg-surface-container transition-colors">
+<td class="px-space-lg py-space-md">
+<div class="flex flex-col">
+<span class="font-body-md text-body-md text-on-surface">Team Settings</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">Billing, RBAC &amp; member invites</span>
+</div>
+</td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-tertiary">check_circle</span></td>
+<td class="px-space-md py-space-md text-center"><span class="font-label-code-sm text-label-code-sm text-on-surface-variant bg-surface-container-high px-1.5 py-0.5 rounded">Limited</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-outline/40">remove</span></td>
+<td class="px-space-md py-space-md text-center"><span class="material-symbols-outlined text-[18px] text-outline/40">remove</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<!-- Invite Member Modal (Hidden by default) -->
+<div class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-space-md" id="invite-modal">
+<div class="bg-surface-container-low rounded-xl shadow-xl w-full max-w-md p-space-xl flex flex-col gap-space-lg">
+<div class="flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-headline-md text-headline-md text-on-surface">Invite Operator</span>
+<span class="font-body-sm text-body-sm text-outline">Send a zero-trust workspace invitation</span>
+</div>
+<button class="p-1 rounded hover:bg-surface-container text-outline hover:text-on-surface cursor-pointer" id="close-modal-btn">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<div class="flex flex-col gap-space-md">
+<div class="flex flex-col gap-1">
+<label class="font-label-caps text-label-caps text-outline uppercase">Email Address</label>
+<input class="bg-surface-container-lowest text-on-surface placeholder-outline px-space-md py-2 rounded-lg font-body-md text-body-md focus:outline-none" id="invite-email-input" placeholder="operator@atlas.dev" type="email"/>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-caps text-label-caps text-outline uppercase">Assigned Role</label>
+<select class="bg-surface-container-lowest text-on-surface px-space-md py-2 rounded-lg font-body-md text-body-md focus:outline-none" id="invite-role-select">
+<option value="Admin">Admin (Full CLI + Host)</option>
+<option selected="" value="Member">Member (Docker Sandbox)</option>
+<option value="Viewer">Viewer (Chat + Read-Only)</option>
+</select>
+</div>
+</div>
+<div class="flex items-center justify-end gap-space-sm pt-2">
+<button class="px-space-md py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-body-sm text-body-sm cursor-pointer" id="cancel-invite-btn">Cancel</button>
+<button class="px-space-md py-2 rounded-lg bg-primary-container text-on-primary font-body-sm text-body-sm font-medium hover:opacity-90 cursor-pointer" id="send-invite-btn">Send Invitation</button>
+</div>
+</div>
+</div>
+</div>
+<script>
+  (function() {
+    // Search filter for members
+    const searchInput = document.getElementById('member-search');
+    const memberRows = document.querySelectorAll('.member-row');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        const q = e.target.value.toLowerCase();
+        memberRows.forEach(row => {
+          const text = row.textContent.toLowerCase();
+          row.style.display = text.includes(q) ? '' : 'none';
+        });
+      });
+    }
+
+    // Copy Invite Link feedback
+    document.querySelectorAll('.copy-invite-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const link = btn.getAttribute('data-link');
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(link).catch(() => {});
+        }
+        const span = btn.querySelector('span:last-child');
+        const originalText = span.textContent;
+        span.textContent = 'Copied!';
+        btn.classList.add('text-tertiary');
+        setTimeout(() => {
+          span.textContent = originalText;
+          btn.classList.remove('text-tertiary');
+        }, 1800);
+      });
+    });
+
+    // Revoke Invite
+    const pendingCountEl = document.getElementById('pending-count');
+    document.querySelectorAll('.revoke-invite-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = btn.closest('.invite-item');
+        if (item) {
+          item.remove();
+          const remaining = document.querySelectorAll('.invite-item').length;
+          if (pendingCountEl) pendingCountEl.textContent = remaining;
+        }
+      });
+    });
+
+    // Invite Modal
+    const modal = document.getElementById('invite-modal');
+    const openBtn = document.getElementById('invite-member-btn');
+    const closeBtn = document.getElementById('close-modal-btn');
+    const cancelBtn = document.getElementById('cancel-invite-btn');
+    const sendBtn = document.getElementById('send-invite-btn');
+
+    const closeModal = () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    if (openBtn && modal) {
+      openBtn.addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+    }
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+    if (sendBtn) {
+      sendBtn.addEventListener('click', () => {
+        closeModal();
+      });
+    }
+  })();
+</script></main></div></body></html>
