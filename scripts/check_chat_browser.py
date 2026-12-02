@@ -35,6 +35,13 @@ def serve(fd):
             yield b"data: [DONE]\n\n"
 
     def transport(request):
+        if request.url.host == "custom.fixture.invalid":
+            assert request.headers["authorization"] == "Bearer dedicated-fixture"
+            body = json.loads(request.content)
+            assert body["model"] == "sandbox"
+            if body["stream"]:
+                return httpx.Response(200, stream=Tokens("Custom route verified"))
+            return httpx.Response(200, json={"choices": [{"message": {"content": "Ready"}}]})
         if request.url.path == "/api/v1/key":
             assert request.url.host == "openrouter.ai"
             assert request.headers["authorization"] == "Bearer fixture"
@@ -56,7 +63,8 @@ def serve(fd):
 
     with tempfile.TemporaryDirectory() as directory:
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
-                            (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),))
+                            (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),),
+                            custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")})
         uvicorn.run(create_app(settings,httpx.MockTransport(transport)),fd=fd,log_level="warning")
 
 

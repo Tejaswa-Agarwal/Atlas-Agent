@@ -294,3 +294,15 @@ For the optional vision check, set ATLAS_LIVE_IMAGE_MODEL to the specific free O
 **Settings → Model Providers → Provider rate limits** displays the latest observed limit for each enabled route. **Refresh rate limits** refreshes the saved observation and countdown from Atlas. A provider can omit Retry-After. Observations clear on controller restart or when the provider is updated.
 
 In **Settings → Model Providers**, choose **Check OpenRouter quota** to read the account’s daily free-model limit, used and remaining requests. OpenRouter’s day resets at midnight UTC. Exempt usage can follow different rules. This operation requires a saved key and reads OpenRouter metadata without sending an inference request. [OpenRouter rate limits](https://openrouter.ai/docs/api/reference/limits)
+
+## Configure a custom free provider
+
+Approve up to three trusted OpenAI-compatible routes in the controller environment. Each name starts with custom-. Use HTTPS for remote servers or HTTP on literal loopback. The specified model must be free under your gateway configuration.
+
+```dotenv
+ATLAS_CUSTOM_FREE_ROUTES='{"custom-lab":{"base_url":"https://gateway.example/v1","model":"local-free-model"}}'
+```
+
+Restart the controller, then open **Settings → Model Providers → Configure** for the approved route. Save its dedicated API key and enable the route. Use **Test connection** or select the route in a named conversation. Once enabled, the route is also available to automatic routing and can receive chat and tool context. Use the routing controls to set its order.
+
+Editing the approved endpoint or model requires re-entering a key in the dashboard. **Remove saved provider** disables the route and clears its credential. Remove the saved provider before deleting its approval if you also want to clear the encrypted credential record.

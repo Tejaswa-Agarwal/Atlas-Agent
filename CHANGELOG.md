@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added deployment-approved custom OpenAI-compatible routes with dedicated encrypted keys, browser lifecycle controls and the existing streaming router.
+
 Added on-demand OpenRouter account-wide daily free request counters in Model Providers.
 
 Added a provider rate-limit panel with observed model, Retry-After wait and Atlas cooldown.

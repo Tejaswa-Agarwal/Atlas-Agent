@@ -1,4 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from ipaddress import IPv6Address
+import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 import os
@@ -13,6 +16,44 @@ DEFAULTS = {
     "nvidia": ("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b"),
     "openrouter": ("https://openrouter.ai/api/v1", "openrouter/free"),
 }
+
+
+def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
+    """Deployment-managed exact endpoint/model pairs approved for free inference."""
+    try:
+        routes = json.loads(raw)
+        if not isinstance(routes, dict) or len(routes) > 3:
+            raise ValueError
+        approved = {}
+        reserved_hosts = {urlsplit(base).hostname for base, _ in DEFAULTS.values()}
+        for name, entry in routes.items():
+            if not re.fullmatch(r"custom-[a-z0-9][a-z0-9-]{0,30}", name) or type(entry) is not dict or set(entry) != {"base_url", "model"}:
+                raise ValueError
+            base, model = entry["base_url"], entry["model"]
+            if not isinstance(base, str) or len(base) > 256 or not re.fullmatch(r"[!-~]+", base):
+                raise ValueError
+            url = urlsplit(base)
+            host = url.hostname
+            if host and ":" in host:
+                IPv6Address(host)
+            elif not host or len(host) > 253 or not all(
+                re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                for label in host.rstrip(".").split(".")
+            ):
+                raise ValueError
+            # Restrict custom aliases away from bundled hosts and keep a simple, canonical API path.
+            if (host.rstrip(".") in reserved_hosts or url.username is not None
+                    or url.password is not None or any(char in base for char in "\\?#%")
+                    or not re.fullmatch(r"(?:/[A-Za-z0-9_-]+)*/?", url.path)
+                    or (url.port is not None and not 1 <= url.port <= 65535)
+                    or not (url.scheme == "https" or (url.scheme == "http" and url.hostname in {"127.0.0.1", "::1"}))):
+                raise ValueError
+            if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}", model):
+                raise ValueError
+            approved[name] = (base.rstrip("/"), model)
+        return approved
+    except (ValueError, TypeError):
+        raise ValueError("Invalid ATLAS_CUSTOM_FREE_ROUTES") from None
 
 
 @dataclass(frozen=True)
@@ -41,6 +82,7 @@ class Settings:
     job_timeout: int = 300
     job_turns: int = 8
     job_calls: int = 10
+    custom_free_routes: dict[str, tuple[str, str]] = field(default_factory=dict)
 
     @classmethod
     def load(cls):
@@ -93,4 +135,5 @@ class Settings:
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
-                   bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64))
+                   bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64),
+                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"))

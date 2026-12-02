@@ -54,7 +54,7 @@ class CompatibleProvider:
                 response = await self.client.post(
                     self.config.base_url + "/chat/completions",
                     headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
-                    json=payload, timeout=self.config.timeout_seconds,
+                    json=payload, timeout=self.config.timeout_seconds, follow_redirects=False,
                 )
         except (TimeoutError, httpx.TimeoutException):
             raise ProviderError("timeout") from None
@@ -90,7 +90,7 @@ class CompatibleProvider:
         try:
             async with self.client.stream("POST", self.config.base_url + "/chat/completions",
                     headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
-                    json=payload, timeout=self.config.timeout_seconds) as response:
+                    json=payload, timeout=self.config.timeout_seconds, follow_redirects=False) as response:
                 if not response.is_success:
                     raise failure(response.status_code, retry_delay(response.headers.get("retry-after", "")))
                 finished = False

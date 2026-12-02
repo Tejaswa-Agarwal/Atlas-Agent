@@ -85,3 +85,5 @@ The provider configuration dialog shows catalog-reported image input, tool calli
 Model Providers includes a rate-limit panel with a refresh control, reported model, and separate provider and controller wait values.
 
 Model Providers shows a separate OpenRouter quota card with daily limit, used and remaining counts. It uses an explicit check/refresh action and distinguishes missing quota metadata from a zero count.
+
+Approved custom routes appear in Model Providers with the fixed endpoint and model. The shared Configure dialog adds a credential-removal confirmation for a saved custom route.

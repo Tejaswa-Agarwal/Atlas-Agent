@@ -267,6 +267,7 @@ export function Providers({api}: Props) {
   const overview = useResource<Overview>(api,'admin/overview');
   const [editing,setEditing] = useState<Provider>();
   const [limitRevision, setLimitRevision] = useState(0);
+  const [removing, setRemoving] = useState(false);
   const [notice,setNotice] = useState('');
   const [error,setError] = useState('');
   const [order,setOrder] = useState<Routing[]>([]);
@@ -279,6 +280,7 @@ export function Providers({api}: Props) {
     inspection.current?.abort();
     setInspecting(undefined);
     setEditing(undefined);
+    setRemoving(false);
   }
   useEffect(() => {if (overview.value) setOrder(overview.value.providers);},[overview.value]);
   async function inspect(name: string, type: 'test'|'models') {
@@ -300,6 +302,7 @@ export function Providers({api}: Props) {
     } catch (failure) {if (!controller.signal.aborted) setError(errorText(failure));}
     finally {if (!controller.signal.aborted) setInspecting(undefined);}
   }
+  const custom = editing?.name.startsWith("custom-");
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
     <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
     <div className="data-panel">
@@ -330,19 +333,28 @@ export function Providers({api}: Props) {
         <Field name={label} key={key}><input type="number" name={key} min={min} max={max} required defaultValue={overview.value?.routing_policy[key]}/></Field>)}</div>
     </ActionForm> : overview.value && <p className="resource-empty">Enable a configured provider to edit the sequence.</p>}
     {!editing && notice && <p role="status">{notice}</p>}
-    {editing && <Modal title={'Configure '+providerName(editing.name)} close={closeEditor}>
+    {editing && removing && <Modal title="Remove saved provider" close={() => setRemoving(false)}>
+      <ActionForm action="Remove provider" onSubmit={async () => {
+        await api('provider-setup/' + editing.name, 'DELETE', {confirm: true});
+        providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();
+        setNotice('Provider credential removed.');
+      }}><p>This clears the saved key and disables the route.</p></ActionForm>
+    </Modal>}
+    {editing && !removing && <Modal title={'Configure '+providerName(editing.name)} close={closeEditor}>
       <ActionForm action="Save provider" onSubmit={async data => {
         await api('provider-setup/'+editing.name,'PUT',{base_url:editing.base_url,model:data.get('model'),key:data.get('key') || null,enabled:data.has('enabled'),confirm:true});
         providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();setNotice('Provider updated.');
       }}>
         <p className="mono muted">{editing.base_url}</p>
-        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list="provider-models" maxLength={160}/></Field>
+        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom ? undefined : "provider-models"} readOnly={custom} maxLength={160}/></Field>
         <datalist id="provider-models">{discovery?.models.map(model => <option key={model} value={model}/>)}</datalist>
         <ModelCapabilities model={model.trim()} discovery={discovery}/>
         <Field name="Replace API key"><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>
         <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
+        {custom && <p className="muted">The deployment approves this endpoint and model. Use a dedicated key.</p>}
         <div className="command-row"><Button disabled={Boolean(inspecting)} onClick={() => void inspect(editing.name,'models')}>{inspecting === 'models' ? 'Discovering…' : 'Discover models'}</Button>
-          <Button disabled={!editing.has_key || Boolean(inspecting)} onClick={() => void inspect(editing.name,'test')}>Test connection</Button></div>
+          <Button disabled={!editing.has_key || Boolean(inspecting)} onClick={() => void inspect(editing.name,'test')}>Test connection</Button>
+          {custom && editing.has_key && <Button onClick={() => setRemoving(true)}>Remove saved provider</Button>}</div>
         <ErrorNotice message={error}/>{notice && <p role="status">{notice}</p>}
       </ActionForm>
     </Modal>}

@@ -10,9 +10,15 @@ Start from `stitch-redesign` for the redesign in the existing [private Atlas Age
 
 ## Latest milestone 3 checkpoint
 
+Deployment-approved custom OpenAI-compatible routes use ATLAS_CUSTOM_FREE_ROUTES. See app/config.py, app/providers/custom.py, app/api/provider_setup.py, app/api/admin.py and frontend/src/management.tsx. The dashboard manages a dedicated key for each fixed endpoint and model. Atlas filters model discovery to that approval and uses existing streaming and routing. Existing schema 14 is sufficient. Cloud preview only enables routes approved in the deployment environment.
+
+Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-custom-browser. The build passed, 94 offline tests passed, and nine hosted tests were skipped. All seven browser widths plus approval and legacy checks passed. The browser fixture uses a mock gateway for setup, connection, streaming and credential removal. Next implement the local Ollama adapter within the same deployment trust boundary.
+
+## Previous OpenRouter quota checkpoint
+
 OpenRouter daily free quota is implemented on demand in Model Providers. See app/api/provider_setup.py and frontend/src/management.tsx. The API uses the current saved key at the pinned /key endpoint, rejects redirects and projects only validated request counters. The router and database schema 14 are unaffected.
 
-Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-free-quota-browser. The build passed, 87 offline tests passed, and all seven browser widths plus approval and legacy flows passed. Nine hosted tests were skipped. Live checks still require explicit opt-in. Next define the safe endpoint and credential constraints for custom compatible providers.
+Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-free-quota-browser. The build passed, 87 offline tests passed, and all seven browser widths plus approval and legacy flows passed. Nine hosted tests were skipped. Live checks still require explicit opt-in. The custom provider checkpoint above supersedes this next step.
 
 ## Previous rate-limit checkpoint
 
@@ -87,7 +93,7 @@ The latest UI revision places session actions in a single phone header and moves
 - Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
 - HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue with custom provider isolation and explicit endpoint and credential validation.
+**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue with the local Ollama adapter using the deployment-approved route boundary.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 

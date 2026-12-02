@@ -13,6 +13,7 @@ from app.api.team import Actor, Approval, Input
 from app.config import ProviderConfig
 from pydantic import SecretStr
 from app.providers.compatible import CompatibleProvider
+from app.providers.custom import reserved_custom_keys, unseal_custom_key
 
 assets = APIRouter(include_in_schema=False)
 DIRECTORY = Path(__file__).resolve().parents[1] / "dashboard"
@@ -65,9 +66,18 @@ async def load_preferences(state):
         state.router.retries = policy[0]["retries"]
         state.router.cooldown_seconds = policy[0]["cooldown_seconds"]
     preferences = await rows(state.db,"SELECT * FROM provider_preferences ORDER BY priority")
-    available = {p.name:p for p in state.settings.providers}
+    available = {p.name:p for p in state.settings.providers if not p.name.startswith("custom-")}
+    custom_routes = state.settings.custom_free_routes
+    reserved_keys = await reserved_custom_keys(state.db, state.vault, state.settings) if custom_routes else []
     for saved in await rows(state.db,"SELECT * FROM managed_providers ORDER BY rowid"):
         name=saved["name"]
+        if name.startswith("custom-"):
+            route = custom_routes.get(name)
+            if saved["enabled"] and route and route == (saved["base_url"], saved["model"]):
+                key = unseal_custom_key(state.vault, name, route, saved["encrypted_key"])
+                if key and key not in reserved_keys:
+                    available[name] = ProviderConfig(name, *route, key)
+            continue
         if not saved["enabled"]:
             available.pop(name,None)
             continue
@@ -82,7 +92,11 @@ async def load_preferences(state):
         if config:
             ordered.append(replace(config, max_tokens=pref["max_tokens"]))
     ordered.extend(available.values())
-    state.router.providers = [CompatibleProvider(replace(config,timeout_seconds=state.router.timeout_seconds),state.tool_client) for config in ordered]
+    state.router.providers = [
+        CompatibleProvider(replace(config, timeout_seconds=state.router.timeout_seconds),
+                           state.custom_provider_client if config.name in custom_routes else state.tool_client)
+        for config in ordered
+    ]
 
 
 class ProviderSetting(Input):

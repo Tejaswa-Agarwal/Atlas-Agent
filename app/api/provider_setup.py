@@ -1,4 +1,4 @@
-"""Browser-managed credentials for the existing free NVIDIA and OpenRouter adapters."""
+"""Browser-managed credentials for approved free routes."""
 import asyncio
 import json
 import re
@@ -13,6 +13,7 @@ from app.config import DEFAULTS, ProviderConfig
 from app.core.team import row
 from app.providers.base import ProviderError
 from app.providers.compatible import CompatibleProvider
+from app.providers.custom import reserved_custom_keys, other_custom_keys, seal_custom_key, unseal_custom_key
 
 routes=APIRouter(prefix="/v1/provider-setup",tags=["Provider setup"])
 
@@ -29,6 +30,13 @@ class Edit(Approval):
 
 
 async def current(state,name):
+    route = state.settings.custom_free_routes.get(name)
+    if route:
+        saved = await row(state.db, "SELECT base_url,model,encrypted_key,enabled FROM managed_providers WHERE name=?", (name,))
+        key = unseal_custom_key(state.vault, name, route, saved[2]) if saved and saved[:2] == route else None
+        if key and key in await reserved_custom_keys(state.db, state.vault, state.settings):
+            key = None
+        return *route, key, bool(key and saved[3])
     if name not in DEFAULTS:
         raise HTTPException(404,"Unknown provider")
     env=next((p for p in state.settings.providers if p.name==name),None)
@@ -45,7 +53,7 @@ async def current(state,name):
 async def catalog(request:Request,actor:Actor):
     actor.require("owner","admin")
     result=[]
-    for name in DEFAULTS:
+    for name in (*DEFAULTS, *request.app.state.settings.custom_free_routes):
         base,model,key,enabled=await current(request.app.state,name)
         result.append({"name":name,"base_url":base,"model":model,"has_key":bool(key),"enabled":enabled})
     return result
@@ -55,12 +63,20 @@ async def catalog(request:Request,actor:Actor):
 async def edit(name:str,data:Edit,request:Request,actor:Actor):
     actor.require("owner","admin")
     state=request.app.state
+    custom = state.settings.custom_free_routes.get(name)
+    if custom:
+        if (data.base_url.rstrip("/"), data.model) != custom:
+            raise HTTPException(422, "Use the deployment-approved custom endpoint and model")
+        await save_custom(state, actor, name, custom, data)
+        return {"saved": True}
     if name not in DEFAULTS or data.base_url.rstrip("/")!=DEFAULTS[name][0] or not eligible(name,data.model):
         raise HTTPException(422,"Choose an approved free model and its official endpoint")
     async with state.routing_lock:
         _,_,key,_=await current(state,name)
         if data.enabled and not (data.key or key):
             raise HTTPException(422,"Enter a provider key to enable this route")
+        if data.key and data.key in await other_custom_keys(state.db, state.vault, state.settings):
+            raise HTTPException(422, "Use a dedicated key for this route")
         encrypted=state.vault.encrypt(data.key.get_secret_value().encode()) if data.key else None
         async with state.team.change(actor,"configure_provider",name,("owner","admin")) as db:
             await db.execute("""INSERT INTO managed_providers VALUES(?,?,?,?,?)
@@ -70,6 +86,43 @@ async def edit(name:str,data:Edit,request:Request,actor:Actor):
         await load_preferences(state)
         state.router.reset_provider(name)
     return {"saved":True}
+
+
+async def save_custom(state, actor, name, route, data):
+    async with state.routing_lock:
+        _, _, saved_key, _ = await current(state, name)
+        key = data.key or saved_key
+        if data.enabled and not key:
+            raise HTTPException(422, "Save a dedicated key to enable this route")
+        if key:
+            if not re.fullmatch(r"[!-~]{1,1024}", key.get_secret_value()):
+                raise HTTPException(422, "Use a printable API key with no spaces")
+            other_keys = await reserved_custom_keys(state.db, state.vault, state.settings)
+            other_keys += await other_custom_keys(state.db, state.vault, state.settings, exclude=name)
+            if key in other_keys:
+                raise HTTPException(422, "Use a dedicated key for this route")
+        encrypted = seal_custom_key(state.vault, name, route, key) if key else None
+        async with state.team.change(actor, "configure_provider", name, ("owner", "admin")) as db:
+            await db.execute("""INSERT INTO managed_providers VALUES(?,?,?,?,?)
+                ON CONFLICT(name) DO UPDATE SET base_url=excluded.base_url,model=excluded.model,
+                enabled=excluded.enabled,encrypted_key=excluded.encrypted_key""", (name, *route, encrypted, data.enabled))
+        await load_preferences(state)
+        state.router.reset_provider(name)
+
+
+@routes.delete("/{name}")
+async def remove_custom(name: str, data: Approval, request: Request, actor: Actor):
+    state = request.app.state
+    actor.require("owner", "admin")
+    if name not in state.settings.custom_free_routes:
+        raise HTTPException(404, "Unknown custom provider")
+    async with state.routing_lock:
+        async with state.team.change(actor, "remove_provider", name, ("owner", "admin")) as db:
+            await db.execute("DELETE FROM managed_providers WHERE name=?", (name,))
+            await db.execute("DELETE FROM provider_preferences WHERE name=?", (name,))
+        await load_preferences(state)
+        state.router.reset_provider(name)
+    return {"removed": True}
 
 
 @routes.post("/{name}/test")
@@ -82,7 +135,8 @@ async def test_connection(name:str,request:Request,actor:Actor):
     preference = await row(state.db, "SELECT max_tokens FROM provider_preferences WHERE name=?", (name,))
     env = next((p for p in state.settings.providers if p.name == name), None)
     max_tokens = preference[0] if preference else (env.max_tokens if env else 1024)
-    provider = CompatibleProvider(ProviderConfig(name, base, model, key, max_tokens), state.tool_client)
+    client = state.custom_provider_client if name in state.settings.custom_free_routes else state.tool_client
+    provider = CompatibleProvider(ProviderConfig(name, base, model, key, max_tokens), client)
     try:
         await provider.complete([{"role":"user","content":"Reply with OK."}],[])
     except ProviderError as exc:
@@ -147,8 +201,10 @@ async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=
     actor.require("owner","admin")
     state=request.app.state
     base,_,key,_=await current(state,name)
+    client = state.custom_provider_client if name in state.settings.custom_free_routes else state.tool_client
     try:
-        async with state.tool_client.stream("GET",base+"/models",headers={"Authorization":"Bearer "+key.get_secret_value()} if key else {}) as res:
+        async with client.stream("GET", base+"/models",
+                headers={"Authorization": "Bearer "+key.get_secret_value()} if key else {}, follow_redirects=False) as res:
             res.raise_for_status()
             content=bytearray()
             async for part in res.aiter_bytes(16384):
@@ -161,7 +217,9 @@ async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=
         discovered = {}
         for entry in entries:
             model = entry.get("id") if isinstance(entry, dict) else None
-            if isinstance(model, str) and len(model) <= 160 and eligible(name, model):
+            if isinstance(model, str) and len(model) <= 160 and (
+                eligible(name, model) if name in DEFAULTS else model == state.settings.custom_free_routes[name][1]
+            ):
                 discovered[model] = model_capabilities(entry)
     except Exception:
         raise HTTPException(502,"Model discovery unavailable. Enter an approved model ID manually.") from None

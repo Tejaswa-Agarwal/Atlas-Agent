@@ -29,8 +29,13 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         config = settings or Settings.load()
         async with open_database(config.database) as db, httpx.AsyncClient(
             transport=transport, timeout=15, limits=httpx.Limits(max_connections=16, max_keepalive_connections=4)
-        ) as client:
+        ) as client, AsyncExitStack() as clients:
             app.state.tool_client = client
+            if config.custom_free_routes:
+                app.state.custom_provider_client = client if transport is not None else await clients.enter_async_context(
+                    httpx.AsyncClient(timeout=15, trust_env=False,
+                                      limits=httpx.Limits(max_connections=16, max_keepalive_connections=4))
+                )
             app.state.settings = config
             app.state.db = db
             app.state.router = Router([])
