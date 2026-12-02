@@ -306,3 +306,9 @@ ATLAS_CUSTOM_FREE_ROUTES='{"custom-lab":{"base_url":"https://gateway.example/v1"
 Restart the controller, then open **Settings → Model Providers → Configure** for the approved route. Save its dedicated API key and enable the route. Use **Test connection** or select the route in a named conversation. Once enabled, the route is also available to automatic routing and can receive chat and tool context. Use the routing controls to set its order.
 
 Editing the approved endpoint or model requires re-entering a key in the dashboard. **Remove saved provider** disables the route and clears its credential. Remove the saved provider before deleting its approval if you also want to clear the encrypted credential record.
+
+## Configure Ollama
+
+Run Ollama on the controller host and install your intended model. Disable Ollama cloud features with OLLAMA_NO_CLOUD=1 in the Ollama service. Set ATLAS_OLLAMA_MODEL to the installed local model tag and restart Atlas. ATLAS_OLLAMA_BASE_URL defaults to http://127.0.0.1:11434 and accepts literal IPv4 or IPv6 loopback HTTP addresses.
+
+The approved route appears under **Settings → Model Providers**. Discover the installed model, test the connection, and set its order or disable it. You can also select the model in a named conversation. Atlas sends no API key to Ollama. Local model inference consumes its own CPU, RAM and optional GPU resources. Size Ollama for the model separately from the Atlas controller target. [Ollama FAQ](https://docs.ollama.com/faq)

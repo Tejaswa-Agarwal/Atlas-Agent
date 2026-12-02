@@ -31,7 +31,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             transport=transport, timeout=15, limits=httpx.Limits(max_connections=16, max_keepalive_connections=4)
         ) as client, AsyncExitStack() as clients:
             app.state.tool_client = client
-            if config.custom_free_routes:
+            if config.custom_free_routes or config.ollama_route:
                 app.state.custom_provider_client = client if transport is not None else await clients.enter_async_context(
                     httpx.AsyncClient(timeout=15, trust_env=False,
                                       limits=httpx.Limits(max_connections=16, max_keepalive_connections=4))

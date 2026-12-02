@@ -6,7 +6,7 @@ from app.config import DEFAULTS
 from app.api.provider_setup import eligible
 from app.providers.compatible import CompatibleProvider
 from pydantic import Field
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from time import monotonic
 from uuid import uuid4
 
@@ -166,8 +166,8 @@ async def produce(state, rid, actor, data):
             parts = []
             size = 0
             try:
-                async with asyncio.timeout(provider.config.timeout_seconds):
-                    async for delta in provider.stream(history, definitions):
+                async with asyncio.timeout(provider.config.timeout_seconds), aclosing(provider.stream(history, definitions)) as stream:
+                    async for delta in stream:
                         if isinstance(delta, AssistantTurn):
                             return delta
                         size += len(delta)

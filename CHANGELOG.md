@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added native loopback Ollama discovery, connection tests and NDJSON chat, with dashboard enablement and routing.
+
 Added deployment-approved custom OpenAI-compatible routes with dedicated encrypted keys, browser lifecycle controls and the existing streaming router.
 
 Added on-demand OpenRouter account-wide daily free request counters in Model Providers.

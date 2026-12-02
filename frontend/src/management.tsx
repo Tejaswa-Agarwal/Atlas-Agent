@@ -211,7 +211,7 @@ function ModelCapabilities({model, discovery}: {model: string; discovery?: Model
 type Routing = {name:string; model:string; max_tokens:number; cooldown_seconds:number};
 type Policy = {timeout_seconds:number; retries:number; cooldown_seconds:number};
 export type Overview = {activity: {day:string; requests:number; successful:number}[]; version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
-const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter'}[name] ?? name);
+const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter',ollama:'Ollama'}[name] ?? name);
 
 type RateLimit = {
   name: string; limited_model: string | null; observed_at: number | null;
@@ -302,7 +302,8 @@ export function Providers({api}: Props) {
     } catch (failure) {if (!controller.signal.aborted) setError(errorText(failure));}
     finally {if (!controller.signal.aborted) setInspecting(undefined);}
   }
-  const custom = editing?.name.startsWith("custom-");
+  const local = editing?.name === 'ollama';
+  const custom = editing?.name.startsWith('custom-');
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
     <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
     <div className="data-panel">
@@ -346,14 +347,15 @@ export function Providers({api}: Props) {
         providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();setNotice('Provider updated.');
       }}>
         <p className="mono muted">{editing.base_url}</p>
-        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom ? undefined : "provider-models"} readOnly={custom} maxLength={160}/></Field>
+        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom || local ? undefined : "provider-models"} readOnly={custom || local} maxLength={160}/></Field>
         <datalist id="provider-models">{discovery?.models.map(model => <option key={model} value={model}/>)}</datalist>
         <ModelCapabilities model={model.trim()} discovery={discovery}/>
-        <Field name="Replace API key"><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>
+        {local ? <p className="muted">This local route uses an installed Ollama model and needs no API key.</p> :
+          <Field name="Replace API key"><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>}
         <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
         {custom && <p className="muted">The deployment approves this endpoint and model. Use a dedicated key.</p>}
         <div className="command-row"><Button disabled={Boolean(inspecting)} onClick={() => void inspect(editing.name,'models')}>{inspecting === 'models' ? 'Discovering…' : 'Discover models'}</Button>
-          <Button disabled={!editing.has_key || Boolean(inspecting)} onClick={() => void inspect(editing.name,'test')}>Test connection</Button>
+          <Button disabled={(!local && !editing.has_key) || Boolean(inspecting)} onClick={() => void inspect(editing.name,'test')}>Test connection</Button>
           {custom && editing.has_key && <Button onClick={() => setRemoving(true)}>Remove saved provider</Button>}</div>
         <ErrorNotice message={error}/>{notice && <p role="status">{notice}</p>}
       </ActionForm>

@@ -13,6 +13,7 @@ from app.api.team import Actor, Approval, Input
 from app.config import ProviderConfig
 from pydantic import SecretStr
 from app.providers.compatible import CompatibleProvider
+from app.providers.ollama import OllamaProvider
 from app.providers.custom import reserved_custom_keys, unseal_custom_key
 
 assets = APIRouter(include_in_schema=False)
@@ -66,11 +67,17 @@ async def load_preferences(state):
         state.router.retries = policy[0]["retries"]
         state.router.cooldown_seconds = policy[0]["cooldown_seconds"]
     preferences = await rows(state.db,"SELECT * FROM provider_preferences ORDER BY priority")
-    available = {p.name:p for p in state.settings.providers if not p.name.startswith("custom-")}
+    available = {p.name:p for p in state.settings.providers if p.name != "ollama" and not p.name.startswith("custom-")}
     custom_routes = state.settings.custom_free_routes
     reserved_keys = await reserved_custom_keys(state.db, state.vault, state.settings) if custom_routes else []
+    ollama = state.settings.ollama_route
+    ollama_enabled = ollama is not None
     for saved in await rows(state.db,"SELECT * FROM managed_providers ORDER BY rowid"):
         name=saved["name"]
+        if name == "ollama":
+            if ollama == (saved["base_url"], saved["model"]):
+                ollama_enabled = bool(saved["enabled"])
+            continue
         if name.startswith("custom-"):
             route = custom_routes.get(name)
             if saved["enabled"] and route and route == (saved["base_url"], saved["model"]):
@@ -86,6 +93,8 @@ async def load_preferences(state):
         key=SecretStr(state.vault.decrypt(encrypted).decode()) if encrypted else (previous.key if previous else None)
         if key:
             available[name]=ProviderConfig(name,saved["base_url"],saved["model"],key,previous.max_tokens if previous else 1024)
+    if ollama_enabled:
+        available["ollama"] = ProviderConfig("ollama", *ollama, SecretStr(""))
     ordered = []
     for pref in preferences:
         config = available.pop(pref["name"], None)
@@ -93,8 +102,10 @@ async def load_preferences(state):
             ordered.append(replace(config, max_tokens=pref["max_tokens"]))
     ordered.extend(available.values())
     state.router.providers = [
-        CompatibleProvider(replace(config, timeout_seconds=state.router.timeout_seconds),
-                           state.custom_provider_client if config.name in custom_routes else state.tool_client)
+        (OllamaProvider if config.name == "ollama" else CompatibleProvider)(
+            replace(config, timeout_seconds=state.router.timeout_seconds),
+            state.custom_provider_client if config.name in custom_routes or config.name == "ollama" else state.tool_client,
+        )
         for config in ordered
     ]
 
@@ -112,7 +123,7 @@ class RoutingPolicy(Input):
 
 class Routing(Approval):
     policy: RoutingPolicy | None = None
-    providers: list[ProviderSetting] = Field(min_length=1,max_length=5)
+    providers: list[ProviderSetting] = Field(min_length=1,max_length=6)
 
 
 @routes.put("/routing")

@@ -35,6 +35,13 @@ def serve(fd):
             yield b"data: [DONE]\n\n"
 
     def transport(request):
+        if request.url.host == "127.0.0.1":
+            assert "authorization" not in request.headers
+            if request.url.path == "/api/tags":
+                return httpx.Response(200, json={"models": [{"name": "local-fixture:latest"}]})
+            assert request.url.path == "/api/chat"
+            assert json.loads(request.content)["model"] == "local-fixture:latest"
+            return httpx.Response(200, content=b'{"message":{"content":"Ollama fixture reply"},"done":true}\n')
         if request.url.host == "custom.fixture.invalid":
             assert request.headers["authorization"] == "Bearer dedicated-fixture"
             body = json.loads(request.content)
@@ -64,7 +71,8 @@ def serve(fd):
     with tempfile.TemporaryDirectory() as directory:
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
                             (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),),
-                            custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")})
+                            custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
+                            ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"))
         uvicorn.run(create_app(settings,httpx.MockTransport(transport)),fd=fd,log_level="warning")
 
 

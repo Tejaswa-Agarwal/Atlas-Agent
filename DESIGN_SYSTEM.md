@@ -87,3 +87,5 @@ Model Providers includes a rate-limit panel with a refresh control, reported mod
 Model Providers shows a separate OpenRouter quota card with daily limit, used and remaining counts. It uses an explicit check/refresh action and distinguishes missing quota metadata from a zero count.
 
 Approved custom routes appear in Model Providers with the fixed endpoint and model. The shared Configure dialog adds a credential-removal confirmation for a saved custom route.
+
+An approved local Ollama route appears in Model Providers. Its shared Configure dialog shows the fixed model and endpoint, discovery and connection-test actions, and no credential field.

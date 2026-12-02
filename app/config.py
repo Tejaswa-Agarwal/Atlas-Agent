@@ -56,6 +56,22 @@ def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
         raise ValueError("Invalid ATLAS_CUSTOM_FREE_ROUTES") from None
 
 
+def local_ollama_route(base: str, model: str) -> tuple[str, str]:
+    try:
+        url = urlsplit(base)
+        if (url.scheme, url.hostname) not in {("http", "127.0.0.1"), ("http", "::1")}:
+            raise ValueError
+        if not re.fullmatch(r"http://(?:127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?/?", base):
+            raise ValueError
+        if url.port == 0 or len(model) > 160 or not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*(?::[A-Za-z0-9_.-]+)?", model):
+            raise ValueError
+        if model.endswith((":cloud", "-cloud")):
+            raise ValueError
+        return base.rstrip("/"), model if ":" in model else model + ":latest"
+    except ValueError:
+        raise ValueError("Configure Ollama with a literal loopback HTTP URL and a local model tag") from None
+
+
 @dataclass(frozen=True)
 class ProviderConfig:
     name: str
@@ -83,6 +99,7 @@ class Settings:
     job_turns: int = 8
     job_calls: int = 10
     custom_free_routes: dict[str, tuple[str, str]] = field(default_factory=dict)
+    ollama_route: tuple[str, str] | None = None
 
     @classmethod
     def load(cls):
@@ -132,8 +149,11 @@ class Settings:
             if not raw or not raw.isascii() or not raw.isdecimal() or not 1 <= int(raw) <= maximum:
                 raise ValueError(f"{key} must be between 1 and {maximum}")
             return int(raw)
+        ollama_model = (env.get("ATLAS_OLLAMA_MODEL") or "").strip()
+        ollama = local_ollama_route(env.get("ATLAS_OLLAMA_BASE_URL") or "http://127.0.0.1:11434",
+                                    ollama_model) if ollama_model else None
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
                    bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64),
-                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"))
+                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama)
