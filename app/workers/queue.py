@@ -10,6 +10,7 @@ from uuid import uuid4
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
+from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
 from app.providers.base import Message, ProviderError
 from app.providers.router import Unavailable
@@ -134,6 +135,7 @@ class Queue:
             provider, result = await execute(self.state.router, tuple(messages),
                 jid, permissions, tools, max_turns=cfg.job_turns-job["turns"], max_calls=cfg.job_calls-job["calls"],
                 timeout=remaining, progress=progress, checkpoint=checkpoint,
+                current_grants=lambda: current_grants(self.state, user, job["project_id"]),
                 saved_history=json.loads(job["checkpoint"]) if job["checkpoint"] else None)
             await self.finish(job, json.dumps({"provider":provider.name,"model":provider.model,"reply":result}))
         except ApprovalPending as wait:

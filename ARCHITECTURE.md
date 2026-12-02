@@ -55,6 +55,10 @@ Support file and image attachments, capability-aware routing to compatible model
 
 ## Provider and agent settings
 
+Schema 13 adds tool_restrictions, indexed separately for installation, user and project. Each row denies one grant. Private requests combine installation and personal denials. Shared requests combine installation and project denials. Server grants, role and integration availability still bound both. GET /v1/agent-settings reports blocking sources per permission. PUT /v1/agent-settings/tools/{permission} changes one restriction with the existing scope authorization, write transaction and audit.
+
+Interactive chat, session runs and background agent jobs use the same executor checks before advertising tools, before dispatch (including cached or journaled calls), and before forwarding tool results. File approval checks the current policy within the transaction that publishes the file. Changes govern subsequent checks; actions already completed cannot be recalled.
+
 Schema 12 adds an optional preference row per installation, user or project. The server resolves tone and instructions independently. Personal chats inherit installation values and apply user overrides. Project chats inherit installation values and apply project overrides. Missing values use the provider default. Team conversation assembly adds a system message only when it has a directive, before recalled notes and history. This applies to session and run requests and the Discord conversation path. Stateless chat and scheduled jobs retain their existing contracts.
 
 GET and PUT /v1/agent-settings take scope and, for project settings, project_id. Writes require confirmation. Only the owner edits installation defaults. Personal edits require a writable account. Project edits require membership and either the owner role or the creating administrator. The write transaction checks membership and role and audits the scope identifier. Audit rows exclude preference text.

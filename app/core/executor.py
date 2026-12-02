@@ -18,10 +18,11 @@ class ExecutionLimit(Exception):
 
 async def execute(router: Router, messages: tuple[Message, ...], request_id: str,
                   permissions: frozenset[str], tools: dict[str, Tool], *, max_turns=None, max_calls=None,
-                  timeout=None, progress=None, saved_history=None, checkpoint=None, tool_event=None):
+                  timeout=None, progress=None, saved_history=None, checkpoint=None, tool_event=None, current_grants=None):
     history = saved_history or [message.model_dump() for message in messages]
     dispatcher = Dispatcher(tools, permissions)
-    definitions = [tool.definition() for tool in dispatcher.allowed.values()]
+    async def grants():
+        return await current_grants() if dispatcher.allowed and current_grants else permissions
     call_count = 0
     turn_limit = MAX_TURNS if max_turns is None else max_turns
     call_limit = MAX_CALLS if max_calls is None else max_calls
@@ -34,7 +35,13 @@ async def execute(router: Router, messages: tuple[Message, ...], request_id: str
             for call in pending:
                 if tool_event:
                     await tool_event(call.function.name, "started")
-                status, result = await dispatcher.dispatch(call)
+                tool = dispatcher.allowed.get(call.function.name)
+                if tool is None or tool.permission not in await grants():
+                    status, result = "denied", "Tool unavailable or permission denied."
+                else:
+                    status, result = await dispatcher.dispatch(call)
+                    if tool.permission not in await grants():
+                        status, result = "denied", "Tool unavailable or permission denied."
                 if tool_event:
                     await tool_event(call.function.name, status)
                 logger.info("request=%s tool=%s outcome=%s", request_id, call.function.name, status)
@@ -46,6 +53,8 @@ async def execute(router: Router, messages: tuple[Message, ...], request_id: str
                 raise ExecutionLimit
             if progress:
                 await progress(1, 0)
+            effective = await grants()
+            definitions = [tool.definition() for tool in dispatcher.allowed.values() if tool.permission in effective]
             provider, turn = await router.chat(history, request_id, definitions)
             logger.info("request=%s turn=%d provider=%s calls=%d", request_id,
                         turn_number, provider.name, len(turn.tool_calls))

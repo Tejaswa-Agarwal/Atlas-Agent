@@ -2,14 +2,14 @@
 
 **Dashboard delivery on the redesign branch.** The built React client is the default web entry point. Source-only deployments fall back to the original console. A clean checkout passed the build, all seven responsive browser widths, approval/legacy browser checks and 73 offline Python tests. Eight hosted tests were skipped.
 
-Atlas v0.9.3 uses SQLite schema 12 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 13 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
 | Web application | FastAPI serves the responsive static client. Fresh installations support a protected owner claim, expiring sessions and single-use invitations. Existing bearers also work for browser login. | Password recovery and broader accessibility qualification. |
 | Chat | Private and project chats use the existing scoped session service. Members can create named conversations, search by title or message text, page through history, rename, archive, restore and delete. Existing API and Discord conversations retain their default history. | Live provider qualification, richer Markdown and model capability discovery. |
 | Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Endpoints are pinned to the two supported providers. | Custom compatible endpoints, additional adapters, capability discovery and provider quota telemetry. |
-| Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Scoped tool restrictions, execution limits, tool/skill policy and history screens, authorized custom capabilities. |
+| Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants and scoped tool restrictions, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Scoped execution limits, tool/skill policy and history screens, authorized custom capabilities. |
 | Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
 | Integrations | Optional Discord bot, public GitHub repository metadata and configurable SearXNG integration. | Browser connector management and operational status, Telegram, MCP servers and external API integrations. |
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Browser scheduling, cron/timezones, heartbeat, notification settings, result inspection, cancellation/retry and approval decisions. Worker liveness requires actual heartbeat telemetry. |
@@ -79,3 +79,5 @@ The staged chat passed Chromium checks at all seven target widths for conversati
 Infrastructure now displays seven UTC days of request counts, success rate, enabled routes and current cooldown count. Chromium compared all seven daily rows with the administrator API at every target width.
 
 Scoped agent settings passed 76 offline tests across the full suite, with eight live checks skipped. Coverage includes provider payloads after restart, independent field inheritance, member/viewer denials, revocation and a populated schema-11 upgrade. Chromium exercised save/reload across seven widths and read-only project settings as a member.
+
+Tool restrictions were verified across seven browser widths. The offline suite passed 79 tests with eight optional live checks skipped. Tests include mid-request revocation, inherited and role-based denials, and blocked file approval after a job restart.

@@ -75,3 +75,5 @@ The composer attachment picker lets operators upload, download, and reuse files 
 Conversation history uses a collapsible side panel beside the transcript at 768px and wider. Phones use a focus-contained dialog to leave room for scope selection and search. Named threads support direct hash links. Code fences share the same renderer during generation and after reload.
 
 Infrastructure uses a four-metric activity summary with expandable daily counts from the administrative overview. Host telemetry remains unavailable.
+
+Agents includes a Tool restrictions panel under the scoped settings. Each checkbox indicates a restriction at the selected scope. The text below the tool identifies all effective blockers for the current operator, including role, configuration and inherited policy. Read-only viewers can inspect those states.

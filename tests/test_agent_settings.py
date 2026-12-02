@@ -1,5 +1,6 @@
 import json
 import secrets
+import sqlite3
 import time
 
 import httpx
@@ -36,7 +37,11 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
         client.put(personal, json={**shared, "tone": None, "instructions": "Private formatting."}).raise_for_status()
         client.put(project, json={**shared, "tone": "concise", "instructions": None}).raise_for_status()
 
+    # Reopen the installation with the exact schema that predates tool restrictions.
+    with sqlite3.connect(config.database) as db:
+        db.executescript("DROP TABLE tool_restrictions; PRAGMA user_version=12;")
     with start() as client:
+        assert client.get(personal).json()["tools"]["clock.read"] == []
         effective = client.get(project).json()["effective"]
         assert effective == {"tone": {"source": "project", "value": "concise"},
                              "instructions": {"source": "installation", "value": "Use SI units."}}
@@ -89,7 +94,6 @@ def test_agent_settings_permissions(team):
 
 def test_schema_11_upgrade_preserves_existing_records(tmp_path):
     import asyncio
-    import sqlite3
     from app.database.store import MIGRATIONS, open_database
 
     path = tmp_path / "upgrade.sqlite3"
@@ -120,6 +124,63 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (12,)
+        assert db.execute("PRAGMA user_version").fetchone() == (13,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
+
+
+def test_tool_policy_scope_and_membership(team):
+    c, _ = team
+    member = c.post("/v1/users", json={"name": "Member", "confirm": True}).json()
+    auth = {"Authorization": "Bearer " + member["token"]}
+    project = c.post("/v1/projects", json={"name": "Shared", "confirm": True}).json()["id"]
+    private = "?scope=personal"
+    shared = "?scope=project&project_id=" + project
+    base = "/v1/agent-settings"
+    tool = base + "/tools/clock.read"
+    block = {"restricted": True, "confirm": True}
+    c.put(tool + private, json=block, headers=auth).raise_for_status()
+    assert c.get(base + private).json()["tools"]["clock.read"] == []
+    assert c.get(base + private, headers=auth).json()["tools"]["clock.read"] == ["personal"]
+    assert c.get(base + shared, headers=auth).status_code == 404
+    c.put(f"/v1/projects/{project}/members/{member['id']}", json={"confirm": True, "enabled": True}).raise_for_status()
+    assert c.get(base + shared, headers=auth).json()["tools"]["clock.read"] == []
+    assert c.put(tool + shared, json=block, headers=auth).status_code == 403
+    c.put(tool + shared, json=block).raise_for_status()
+    c.put(tool + "?scope=installation", json=block).raise_for_status()
+    c.put(tool + shared, json={**block, "restricted": False}).raise_for_status()
+    assert c.get(base + shared, headers=auth).json()["tools"]["clock.read"] == ["installation"]
+    assert c.put(base + "/tools/unknown" + private, json=block).status_code == 422
+    assert "role" in c.get(base + private, headers=auth).json()["tools"]["system.read"]
+
+
+def test_revocation_between_provider_request_and_tool_dispatch(tmp_path):
+    token = secrets.token_urlsafe(32)
+    config = Settings(SecretStr(token), tmp_path / "policy.db",
+                      (ProviderConfig("fake", "https://local.test", "test", SecretStr("fixture")),),
+                      tool_permissions=frozenset({"files.propose"}))
+    headers = {"Authorization": "Bearer " + token}
+    calls = []
+    async def model(request):
+        payload = json.loads(request.content)
+        calls.append(payload)
+        if len(calls) == 1:
+            assert [tool["function"]["name"] for tool in payload["tools"]] == ["file_write"]
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://atlas") as admin:
+                response = await admin.put("/v1/agent-settings/tools/files.propose?scope=personal",
+                                           headers=headers, json={"restricted": True, "confirm": True})
+                response.raise_for_status()
+            message = {"tool_calls": [{"id":"proposal","type":"function","function":{
+                "name":"file_write","arguments":json.dumps({"name":"sample.txt","content":"example"})}}]}
+        else:
+            assert not payload.get("tools")
+            assert json.loads(payload["messages"][-1]["content"])["outcome"] == "denied"
+            message = {"content":"Tool denied."}
+        return httpx.Response(200, json={"choices":[{"message":message}]})
+
+    app = create_app(config, httpx.MockTransport(model))
+    with TestClient(app, headers=headers) as c:
+        c.post("/v1/session", json={"prompt":"Create a file", "use_tools":True}).raise_for_status()
+        assert len(calls) == 2
+        assert c.get("/v1/write-proposals").json() == []
+        assert c.get("/v1/agent-settings?scope=personal").json()["tools"]["clock.read"] == ["server"]

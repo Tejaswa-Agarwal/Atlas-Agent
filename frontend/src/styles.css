@@ -270,3 +270,8 @@ summary {color:var(--muted);margin-top:6px}
 .tone-option input {align-self:center;accent-color:var(--accent)}
 .tone-option small {grid-column:1/-1;color:var(--muted)}
 .tone-option:has(:checked) {border-color:var(--accent);background:var(--raised)}
+
+.tool-restrictions label {display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.tool-restrictions label:last-child {border-bottom:0}
+.tool-restrictions input {accent-color:var(--accent)}
+.tool-restrictions small {display:block;color:var(--muted)}

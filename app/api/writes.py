@@ -4,6 +4,7 @@ import aiosqlite
 from fastapi import APIRouter, HTTPException, Request
 
 from app.api.team import Actor, Approval
+from app.core.tool_policy import tool_policy
 from app.tools.workspace import directory, publish
 
 routes = APIRouter(prefix="/v1/write-proposals", tags=["File approvals"])
@@ -61,7 +62,7 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
                 j.deadline<=CAST(strftime('%s','now') AS INTEGER))""",(proposal_id,)) as cursor:
                 if await cursor.fetchone():
                     raise HTTPException(409, "The background job is no longer active")
-            if role == "viewer" or "files.propose" not in config.tool_permissions:
+            if (await tool_policy(db, config, role, actor.id, pid))["files.propose"]:
                 raise HTTPException(403, "File creation denied")
 
             def write():

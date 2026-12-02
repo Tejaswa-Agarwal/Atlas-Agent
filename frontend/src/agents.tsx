@@ -1,7 +1,7 @@
-import {useState} from 'react';
-import {Field} from './components';
+import {useEffect, useState} from 'react';
+import {ErrorNotice, Field} from './components';
 import {ActionForm, ResourceStatus, Screen, useResource} from './management';
-import {query, type Api, type Project} from './api';
+import {errorText, query, type Api, type Project} from './api';
 
 const tones = {technical: 'Precise & Technical', concise: 'Concise Collaborator', socratic: 'Socratic'};
 const toneDescriptions = {technical: 'Detailed, code-focused replies', concise: 'Brief, direct answers', socratic: 'Focused follow-up questions'};
@@ -11,10 +11,42 @@ type Value<T> = {value: T | null; source: keyof typeof sources};
 type Preferences = {
   overrides: {tone: Tone | null; instructions: string | null};
   effective: {tone: Value<Tone>; instructions: Value<string>};
+  tools: Record<string, string[]>;
   can_edit: boolean;
 };
 
-function PreferenceEditor({api, path, approvals}: {api: Api; path: string; approvals: () => void}) {
+const toolNames: Record<string, string> = {
+  'clock.read': 'Current time', 'calendar.calculate': 'Calendar calculations', 'files.read': 'Read workspace files',
+  'files.propose': 'Propose file changes', 'github.read': 'Public repository metadata', 'web.search': 'Web search',
+  'system.read': 'System information', 'terminal.diagnostic': 'System diagnostics',
+};
+
+function ToolRestrictions({api, settingsQuery, scope, policy, editable, reload}: {
+  api: Api; settingsQuery: string; scope: string; policy: Preferences['tools']; editable: boolean; reload: () => void;
+}) {
+  const [pending, setPending] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => setPending(''), [policy]);
+  async function change(grant: string, restricted: boolean) {
+    setPending(grant); setError('');
+    try {
+      await api('agent-settings/tools/' + encodeURIComponent(grant) + settingsQuery, 'PUT', {restricted, confirm: true});
+      reload();
+    } catch (failure) { setPending(''); setError(errorText(failure)); }
+  }
+  return <section className="policy-panel tool-restrictions"><h2>Tool restrictions</h2>
+    <p className="muted">Select a tool to block it in this scope. Removing a restriction restores access only if every other policy allows it.</p>
+    <ErrorNotice message={error}/>
+    {Object.entries(policy).map(([grant, blockers]) => <label key={grant}>
+      <input type="checkbox" aria-label={'Restrict ' + toolNames[grant]} checked={pending === grant ? !blockers.includes(scope) : blockers.includes(scope)}
+        disabled={!editable || Boolean(pending)} onChange={event => void change(grant, event.target.checked)}/>
+      <span>{toolNames[grant]}<small>{pending === grant ? 'Saving…' : blockers.length ? 'Blocked by ' + blockers.join(', ') : 'Available when tools are enabled'}</small></span>
+    </label>)}
+  </section>;
+}
+
+function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; settingsQuery: string; scope: string; approvals: () => void}) {
+  const path = 'agent-settings' + settingsQuery;
   const settings = useResource<Preferences>(api, path);
   const [notice, setNotice] = useState('');
   const value = settings.value;
@@ -49,6 +81,7 @@ function PreferenceEditor({api, path, approvals}: {api: Api; path: string; appro
         </dl>
         <button className="button" onClick={approvals}>Review approvals</button>
       </aside>
+      <ToolRestrictions api={api} settingsQuery={settingsQuery} scope={scope} policy={value.tools} editable={value.can_edit} reload={settings.reload}/>
     </div>}
   </>;
 }
@@ -57,13 +90,13 @@ export function Agents({api, initialProject, approvals}: {api: Api; initialProje
   const projects = useResource<Project[]>(api, 'projects');
   const [selection, setSelection] = useState(initialProject || 'personal');
   const scope = selection === 'installation' || selection === 'personal' ? selection : 'project';
-  const path = 'agent-settings' + query({scope, project_id: scope === 'project' ? selection : ''});
+  const settingsQuery = query({scope, project_id: scope === 'project' ? selection : ''});
   return <Screen title="Agent Configuration" description="Set the tone and instructions Atlas uses for new conversation turns.">
     <Field name="Settings scope"><select value={selection} onChange={event => setSelection(event.target.value)}>
       <option value="personal">My private chats</option><option value="installation">Installation defaults</option>
       {projects.value?.map(project => <option key={project.id} value={project.id}>Project · {project.name}</option>)}
     </select></Field>
     <ResourceStatus resource={projects}/>
-    <PreferenceEditor key={path} api={api} path={path} approvals={approvals}/>
+    <PreferenceEditor key={settingsQuery} api={api} scope={scope} settingsQuery={settingsQuery} approvals={approvals}/>
   </Screen>;
 }

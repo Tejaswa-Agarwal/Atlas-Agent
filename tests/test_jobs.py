@@ -210,3 +210,19 @@ def test_revoked_member_cannot_publish_or_retrieve_worker_result(setup):
         assert c.post(f"/internal/worker/{jid}/complete",headers=worker,json=result).status_code==409
         assert c.get(f"/v1/jobs/{jid}",headers=headers).status_code==404
         assert c.get("/v1/jobs",headers=headers).json()==[]
+
+
+def test_restricted_proposal_after_restart(setup):
+    _, factory, _ = setup
+    def model(req):
+        return call_tool("file_write", {"name": "restricted.txt", "content": "fixture"})
+    with factory(model) as c:
+        jid = submit(c, use_tools=True)
+        proposal, = wait(c, jid, "waiting_approval")["write_proposals"]
+        c.put("/v1/agent-settings/tools/files.propose?scope=personal",
+              json={"restricted": True, "confirm": True}).raise_for_status()
+    with factory(model) as c:
+        decision = f"/v1/write-proposals/{proposal['id']}/decision"
+        assert c.post(decision, json={"confirm": True, "approve": True}).status_code == 403
+        assert c.get("/v1/workspace/restricted.txt").status_code == 404
+        c.post(decision, json={"confirm": True, "approve": False}).raise_for_status()

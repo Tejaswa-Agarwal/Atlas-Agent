@@ -16,6 +16,7 @@ from app.api.chat import ChatResponse
 from app.api.team import Actor, Prompt
 from app.providers.base import AssistantTurn, ProviderError
 from app.providers.router import Unavailable
+from app.core.tool_policy import current_grants
 from app.core.executor import execute, ExecutionLimit
 from app.tools.scoped import bind
 
@@ -189,7 +190,8 @@ async def produce(state, rid, actor, data):
         tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
         async def tool_event(name, outcome):
             await event("tool", name + " · " + outcome)
-        provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event)
+        provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event,
+                                        current_grants=lambda: current_grants(state, actor, data.project_id))
         return ChatResponse(request_id=rid,provider=provider.name,model=provider.model,reply=reply,write_proposals=proposals)
 
     status = "failed"
