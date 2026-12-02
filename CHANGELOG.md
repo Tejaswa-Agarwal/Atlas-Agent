@@ -30,3 +30,8 @@
 ## v0.8.0
 
 - Added browser-based owner setup, invitations, account login, and free-provider configuration.
+
+
+## Stitch preview
+
+- Added project membership management and authorized request and job records to the staged React console.

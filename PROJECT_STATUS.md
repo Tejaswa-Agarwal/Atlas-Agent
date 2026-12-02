@@ -62,3 +62,6 @@ The Stitch redesign is staged at `/dashboard/next/`. React, TypeScript, Vite, co
 
 
 The staged console now includes all mapped screen routes. Existing APIs power named chat and streaming, projects, scoped text files, provider and routing configuration, memory, approval review, jobs and schedules, team invitations and roles, and available infrastructure status. Agent personality editing, connector administration, account editing and security keys, and detailed telemetry are marked unavailable. Visual parity and legacy workflow parity are still open.
+
+
+Project access management and the Infrastructure runtime records are available in the staged console. Project administrators can grant and revoke existing users' access, including for administratively manageable workspaces they have not joined. The runtime records show reported model, outcome, elapsed time, job state, and attempts. Host resource telemetry remains unavailable.

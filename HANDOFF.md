@@ -66,3 +66,12 @@ The approved archive is extracted under `designs/`. The staged React console has
 The React preview now includes Projects, Files, Providers, Agents, Memory, Approvals, Automations, Integrations, Team, Infrastructure, and Account pages in the shell. Project scope and selected thread travel through the React chat URL. Existing FastAPI authorization governs requests. The earlier standalone icon refresh is still separate working-tree work.
 
 Known deviations from Stitch include partial account settings, an unavailable persistent agent configuration, no connector administration, no host telemetry, no project telemetry, and the supported text-only workspace file formats. The live preview is staged at `/dashboard/next/`. Before replacing `/dashboard/`, compare segmented settings and execution views more closely, finish legacy workflow parity, and verify setup and invitations end to end.
+
+
+## Project access and runtime records checkpoint
+
+The staged Stitch console uses the published Cloud HTTP port 8765 at `/dashboard/next/`. Run `npm ci --prefix frontend && npm run build --prefix frontend` before serving the assets from FastAPI. The older dashboard remains at `/dashboard/`.
+
+Projects now exposes the existing administrator membership APIs. Team displays member IDs used to grant access. The browser test verifies a separate signed-in member gains and loses project visibility. Infrastructure now reads request and job records from the existing administrative endpoints and supports pagination and refresh. These changes require no database migration or new backend API.
+
+Next, review the account and approval layouts against their Stitch remakes with real test data, then assess legacy workflow parity before switching the default route.

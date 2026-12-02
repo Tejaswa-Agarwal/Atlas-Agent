@@ -143,7 +143,7 @@ export function Team({api,user}: Props) {
     action={<Button className="primary" onClick={() => {setInvitation('');setMode('invite');}}>Invite teammate</Button>}>
     <ResourceStatus resource={members}/>
     <div className="data-panel">{members.value?.map(member => <div className="note-row" key={member.id}>
-      <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p></div>
+      <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p><code title="Member ID">{member.id}</code></div>
       {user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}</div>)}</div>
     <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
       <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
@@ -163,6 +163,41 @@ export function Team({api,user}: Props) {
   </Screen>;
 }
 
+type RequestLog = {id:string; created_at:string; outcome:string; model:string | null; provider:string | null; duration_ms:number};
+type JobLog = {id:string; kind:string; status:string; run_at:number; finished_at:number | null; attempts:number; turns:number; calls:number};
+
+function RuntimeRecords({api}: {api: Api}) {
+  const [tab,setTab] = useState<'requests'|'jobs'>('requests');
+  const [offset,setOffset] = useState(0);
+  const suffix = query({offset:String(offset)});
+  const requests = useResource<RequestLog[]>(api, tab==='requests' ? 'admin/requests'+suffix : '');
+  const jobs = useResource<JobLog[]>(api, tab==='jobs' ? 'admin/jobs'+suffix : '');
+  const resource = tab==='requests' ? requests : jobs;
+
+  return <section className="runtime-records">
+    <header className="record-heading">
+      <h2>Runtime records</h2><Button onClick={resource.reload}>Refresh records</Button>
+    </header>
+    <div className="command-row" aria-label="Record type">
+      {(['requests','jobs'] as const).map(kind => <Button key={kind} aria-pressed={tab===kind}
+        onClick={() => {setTab(kind);setOffset(0);}}>{kind==='requests' ? 'Requests' : 'Jobs'}</Button>)}
+    </div>
+    <ResourceStatus resource={resource}/>
+    {resource.value?.length===0 && <p className="resource-empty">No {tab} on this page.</p>}
+    <div className="data-panel">
+      {tab==='requests' ? requests.value?.map(row => <div className="record-row" key={row.id}>
+        <div><strong>{row.model ?? 'Unassigned model'}</strong>{row.provider && <p className="mono muted">{row.provider}</p>}</div>
+        <span>{row.outcome}</span><span className="mono muted">{row.duration_ms} ms</span><span className="mono muted">{row.created_at}</span>
+      </div>) : jobs.value?.map(row => <div className="record-row" key={row.id}>
+        <div><strong>{row.kind}</strong><p className="mono muted">{row.id}</p></div>
+        <span>{row.status}</span><span className="mono muted">{row.attempts} attempts</span><span className="mono muted">{timestamp(row.run_at)}</span>
+      </div>)}
+    </div>
+    <div className="command-row"><Button disabled={offset===0} onClick={() => setOffset(offset-50)}>Previous records</Button>
+      <Button disabled={resource.value?.length!==50} onClick={() => setOffset(offset+50)}>Next records</Button></div>
+  </section>;
+}
+
 export function Infrastructure({api}: Props) {
   const health=useResource<Overview>(api,'admin/overview');
   return <Screen title="Infrastructure" description="Controller state and local runtime inventory."
@@ -172,6 +207,7 @@ export function Infrastructure({api}: Props) {
       Version:health.value.version,Uptime:health.value.uptime_seconds+' seconds',Database:health.value.db_mode,
       'Worker access':health.value.worker_access,'Active jobs':health.value.active_jobs,Schedules:health.value.schedules,
     }).map(([label,value]) => <div className="detail-panel" key={label}><p className="mono muted">{label}</p><strong>{value}</strong></div>)}</div>}
+    <RuntimeRecords api={api}/>
     <p className="muted">Host resource telemetry is unavailable.</p>
   </Screen>;
 }

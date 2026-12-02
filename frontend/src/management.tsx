@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server } from 'lucide-react';
+import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server, Users } from 'lucide-react';
 import { errorText, query, type Api, type Project, type Thread, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 
@@ -46,34 +46,91 @@ export function ProjectPicker({project, setProject, list}: {project: string; set
     {list.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>;
 }
 
+type ProjectMember = {id: string; name: string; role: User['role']};
+
+function ProjectAccess({api, project, actorId, close}: {api: Api; project: Project; actorId: string; close: () => void}) {
+  const [offset, setOffset] = useState(0);
+  const members = useResource<ProjectMember[]>(api, 'admin/projects/'+project.id+'/members'+query({offset:String(offset)}));
+  const [removing, setRemoving] = useState<ProjectMember>();
+  async function update(id: string, enabled: boolean) {
+    await api('projects/'+project.id+'/members/'+encodeURIComponent(id),'PUT',{enabled,confirm:true});
+    if (!enabled && members.value?.length === 1 && offset > 0) setOffset(offset-50);
+    members.reload();
+    setRemoving(undefined);
+  }
+  return <Modal title={removing ? 'Remove project member' : 'Project access · '+project.name} close={close}>
+    {removing ? <ActionForm action="Remove access" onSubmit={() => update(removing.id,false)}>
+      <p>Remove {removing.name} from {project.name}?</p>
+      <Button onClick={() => setRemoving(undefined)}>Back to members</Button>
+    </ActionForm> : <>
+      <ResourceStatus resource={members}/>
+      {members.value && <>
+        <div className="data-panel">{members.value.map(member => <div className="note-row" key={member.id}>
+          <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p></div>
+          {member.id !== actorId && <Button onClick={() => setRemoving(member)}>Remove</Button>}
+        </div>)}
+        {members.value.length===0 && <p className="resource-empty">No members on this page.</p>}</div>
+        <div className="command-row my-3">
+          <Button disabled={offset===0} onClick={() => setOffset(offset-50)}>Previous members</Button>
+          <Button disabled={members.value.length<50} onClick={() => setOffset(offset+50)}>Next members</Button>
+        </div>
+        <ActionForm action="Add member" onSubmit={async data => {
+          await update(String(data.get('member')).trim(),true);
+          setOffset(0);
+        }}>
+          <Field name="Member ID"><input name="member" autoComplete="off" maxLength={64} required/></Field>
+          <p className="muted">Find the member ID in Team &amp; Access Control.</p>
+        </ActionForm>
+      </>}
+    </>}
+  </Modal>;
+}
+
 export function Projects({api,user,openChat}: Props & {openChat: (project: string, thread?: string) => void}) {
   const resource = useResource<Project[]>(api,'projects');
   const [selected, setSelected] = useState('');
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
-  const project = resource.value?.find(item => item.id === selected);
-  const threads = useResource<Thread[]>(api, project ? 'conversations'+query({project_id:project.id}) : '');
+  const [access, setAccess] = useState(false);
+  const admin = user.role==='owner' || user.role==='admin';
+  const [managedOffset, setManagedOffset] = useState(0);
+  const managed = useResource<Project[]>(api, admin ? 'admin/projects'+query({offset:String(managedOffset)}) : '');
+  const projects = [...new Map([...(resource.value ?? []), ...(managed.value ?? [])].map(item => [item.id,item])).values()];
+  const project = projects.find(item => item.id === selected);
+  const member = resource.value?.some(item => item.id===selected);
+  const manageable = managed.value?.some(item => item.id===selected);
+  const threads = useResource<Thread[]>(api, project && member ? 'conversations'+query({project_id:project.id}) : '');
   return <Screen title="Projects" description="Workspaces and shared conversations."
-    action={(user.role === 'owner' || user.role === 'admin') && <Button className="primary" onClick={() => setCreating(true)}><Plus size={16}/>New project</Button>}>
+    action={admin && <Button className="primary" onClick={() => setCreating(true)}><Plus size={16}/>New project</Button>}>
     <div className="split-view">
       <section className="data-panel"><label className="search-field"><Search size={15}/><input aria-label="Filter projects" placeholder="Filter projects…" value={search} onChange={event => setSearch(event.target.value)}/></label>
         <ResourceStatus resource={resource}/>
-        {resource.value?.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item =>
+        {projects.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item =>
           <Button className="data-row" key={item.id} aria-pressed={selected===item.id} onClick={() => setSelected(item.id)}><Folder size={16}/>{item.name}</Button>)}
-        {resource.value?.length === 0 && <p className="resource-empty">No projects in your workspace.</p>}
+        {resource.value && projects.length === 0 && <p className="resource-empty">No projects in your workspace.</p>}
+        {admin && (managedOffset>0 || managed.value?.length===50) && <div className="command-row px-3 py-2">
+          <Button disabled={managedOffset===0} onClick={() => setManagedOffset(managedOffset-50)}>Previous managed projects</Button>
+          <Button disabled={managed.value?.length!==50} onClick={() => setManagedOffset(managedOffset+50)}>Next managed projects</Button>
+        </div>}
+        {managed.error && <ErrorNotice message={managed.error}/>}
       </section>
       <section className="detail-panel"><h2>{project?.name || 'Scope details'}</h2>
-        {project ? <><Button onClick={() => openChat(project.id)}>Open workspace</Button>
-          <h3>Shared threads</h3><ResourceStatus resource={threads}/>
+        {project ? <><div className="command-row mb-3">
+          {member && <Button onClick={() => openChat(project.id)}>Open workspace</Button>}
+          {manageable && <Button onClick={() => setAccess(true)}><Users size={15}/>Manage access</Button>}
+        </div>
+          {member && <><h3>Shared threads</h3><ResourceStatus resource={threads}/>
           {threads.value?.map(thread => <Button className="data-row" key={thread.id} onClick={() => openChat(project.id,thread.id)}>{thread.name}</Button>)}
-          {threads.value?.length === 0 && <p className="resource-empty">No named conversations in this project.</p>}</>
+          {threads.value?.length === 0 && <p className="resource-empty">No named conversations in this project.</p>}</>}
+          {!member && <p className="muted">Workspace and conversation access require project membership.</p>}</>
           : <p className="muted">Select a project to view shared conversations.</p>}
       </section>
     </div>
+    {access && project && <ProjectAccess api={api} project={project} actorId={user.id} close={() => setAccess(false)}/>}
     {creating && <Modal title="New project" close={() => setCreating(false)}>
       <ActionForm action="Create project" onSubmit={async data => {
         const item = await api<Project>('projects','POST',{name:data.get('name'),confirm:true});
-        resource.reload();setSelected(item.id);setCreating(false);
+        resource.reload();setManagedOffset(0);managed.reload();setSelected(item.id);setCreating(false);
       }}><Field name="Project name"><input name="name" required maxLength={100}/></Field></ActionForm>
     </Modal>}
   </Screen>;

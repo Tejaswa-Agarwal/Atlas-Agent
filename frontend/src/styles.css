@@ -212,3 +212,14 @@ summary {color:var(--muted);margin-top:6px}
 @media (max-width:1279px) {
   .inspector {max-width:100%;min-width:0}
 }
+
+.runtime-records {display:grid;gap:10px}
+.record-heading {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.record-row {
+  display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;
+  align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere
+}
+.record-row p {margin-top:3px}
+@media (max-width:767px) {
+  .record-row {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

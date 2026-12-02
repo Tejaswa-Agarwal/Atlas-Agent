@@ -62,3 +62,6 @@ The prototypes contain example identities, providers, tokens, and telemetry. The
 The preview still needs visual parity review and a legacy workflow cutover review. The first migration preserves the existing browser console at `/dashboard/`. The new UI has no independent gateway, Node.js runtime, or database.
 
 The staged browser suite captured 15 states at each of the seven requested widths. It exercised named conversation creation and rename, streaming and cancellation, provider route selection, history search, project creation, file writes, memory creation, schedule creation, invitations, appearance and logout. The mock transport is used for inference and no hosted-provider check was performed. The browser suite also verified the fresh owner claim with a disposable controller and invitation redemption in a separate browser session. Owner setup has separate 390px and 1440px captures.
+
+
+The project detail panel includes an administrator-only membership action. It uses existing project and membership permissions. Infrastructure adds a compact request and job table populated only by the server's administrative projections. Resource telemetry and prototype metrics remain unavailable.
