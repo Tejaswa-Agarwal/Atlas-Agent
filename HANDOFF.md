@@ -89,3 +89,10 @@ Before making the staged console the default, port and verify the legacy stored-
 The Stitch chat now supports reuse of saved conversation attachments, custom eligible OpenRouter model IDs, and owner-scoped job activity in the execution inspector. The 503 after reapplying the HTTP preview port occurred while no Atlas process was listening on 8765. The controller was restarted on that port and the current HTML and bundled assets were verified locally. Reapplying Cloud environment settings can stop preview processes. Check the configured portal and local health before sharing the link.
 
 Next, run the remaining cutover review before promoting `/dashboard/next/` to the default dashboard.
+
+
+### Recurring Cloud preview 503
+
+The Cloud preview portal may remain registered after a runtime reboot. A 503 with no local listener on port 8765 requires restarting the FastAPI controller on that port. The latest incident confirmed a fresh runtime boot with no listener, followed by successful local health, dashboard, JavaScript, and stylesheet checks after relaunch. The anonymous HTTPS preview response was the expected gateway sign-in challenge.
+
+Use the existing trusted HTTPS ingress configuration and a detached process for previews. Detaching keeps the process independent of the interactive shell. A full Cloud runtime reboot still requires restarting the controller. Leave the existing installation database and credentials in place.
