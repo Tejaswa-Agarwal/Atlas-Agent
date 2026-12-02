@@ -75,3 +75,10 @@ The staged Stitch console uses the published Cloud HTTP port 8765 at `/dashboard
 Projects now exposes the existing administrator membership APIs. Team displays member IDs used to grant access. The browser test verifies a separate signed-in member gains and loses project visibility. Infrastructure now reads request and job records from the existing administrative endpoints and supports pagination and refresh. These changes require no database migration or new backend API.
 
 Next, review the account and approval layouts against their Stitch remakes with real test data, then assess legacy workflow parity before switching the default route.
+
+
+## Stitch approvals and account checkpoint
+
+The staged console offers run-scoped workspace approvals with original and proposed content, confirmation, and a link back to the originating conversation. Account uses the Stitch two-pane layout for the identity, available appearance controls, and sign-out. Infrastructure shows the owner-only audit trail. Team can issue one-time bearer credentials for an administrator-created member, and new projects can carry an optional Discord channel ID.
+
+Before making the staged console the default, port and verify the legacy stored-attachment picker, custom free OpenRouter model entry, and job activity inside chat. Keep the legacy console available at `/dashboard/` until then. Run `python scripts/check_stitch_approvals.py --screenshots /tmp/atlas-approval-preview` with the built frontend to exercise real file-change approvals using mock inference.

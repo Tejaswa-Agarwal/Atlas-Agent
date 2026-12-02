@@ -129,9 +129,11 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
     {access && project && <ProjectAccess api={api} project={project} actorId={user.id} close={() => setAccess(false)}/>}
     {creating && <Modal title="New project" close={() => setCreating(false)}>
       <ActionForm action="Create project" onSubmit={async data => {
-        const item = await api<Project>('projects','POST',{name:data.get('name'),confirm:true});
+        const item = await api<Project>('projects','POST',{name:data.get('name'),discord_channel:data.get('channel') || null,confirm:true});
         resource.reload();setManagedOffset(0);managed.reload();setSelected(item.id);setCreating(false);
-      }}><Field name="Project name"><input name="name" required maxLength={100}/></Field></ActionForm>
+      }}><Field name="Project name"><input name="name" required maxLength={100}/></Field>
+        <Field name="Discord channel ID (optional)"><input name="channel" inputMode="numeric" pattern="[1-9][0-9]{0,19}"/></Field>
+      </ActionForm>
     </Modal>}
   </Screen>;
 }

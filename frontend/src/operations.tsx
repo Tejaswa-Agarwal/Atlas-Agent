@@ -56,33 +56,77 @@ export function Memory({api,user}: Props) {
   </Screen>;
 }
 
-type Proposal = {id:string; name:string; expires:number; content?:string; original_content?:string};
-export function Approvals({api,user}: Props) {
+type Proposal = {id:string; name:string; expires:number; request_id:string; project_id:string | null};
+type ProposalDetail = Omit<Proposal, 'request_id'> & {content:string; original_content:string | null; status:string};
+
+export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: string; returnTo: string}) {
   const proposals = useResource<Proposal[]>(api,'write-proposals');
   const [selected,setSelected] = useState('');
-  const review = useResource<Proposal>(api,selected ? 'write-proposals/'+selected : '');
+  const review = useResource<ProposalDetail>(api,selected ? 'write-proposals/'+selected : '');
   const [error,setError] = useState('');
+  const [notice,setNotice] = useState('');
   const [busy,setBusy] = useState(false);
+  const [confirmation,setConfirmation] = useState<boolean>();
+  const visible = proposals.value?.filter(item => !requestId || item.request_id===requestId);
+
   async function decide(approve: boolean) {
     setError('');setBusy(true);
-    try {await api('write-proposals/'+selected+'/decision','POST',{approve,confirm:true});proposals.reload();setSelected('');}
-    catch (failure) {setError(errorText(failure));}
-    finally {setBusy(false);}
+    try {
+      const result = await api<{status:string}>('write-proposals/'+selected+'/decision','POST',{approve,confirm:true});
+      setNotice(result.status==='applied' ? 'Workspace change applied.' : 'Proposal rejected.');
+      proposals.reload();setSelected('');setConfirmation(undefined);
+    } catch (failure) {
+      setError(errorText(failure));setConfirmation(undefined);review.reload();
+    } finally {setBusy(false);}
   }
-  return <Screen title="Tools, Skills & Approvals" description="Review workspace changes proposed by Atlas.">
-    <h2>Pending approvals</h2><ResourceStatus resource={proposals}/>
-    <div className="data-panel">{proposals.value?.map(item => <Button className="data-row" key={item.id} onClick={() => setSelected(item.id)}>
-      {item.name}<span className="mono muted">{timestamp(item.expires)}</span></Button>)}
-      {proposals.value?.length===0 && <p className="resource-empty">No pending approvals.</p>}</div>
+  function open(id: string) {
+    setSelected(id);setError('');setNotice('');setConfirmation(undefined);
+  }
+
+  return <Screen title="Tools, Skills & Approvals" description="Review workspace changes proposed by Atlas."
+    action={<Button onClick={proposals.reload}>Refresh queue</Button>}>
+    {requestId && <p className="mono muted">Showing approvals for the selected run. <a href={returnTo}>Back to conversation</a> · <a href="#tools">Show all</a></p>}
+    {notice && <p role="status" className="notice">{notice}</p>}
+    <div className="review-layout">
+      <section className="policy-panel">
+        <h2>Pending authorization requests</h2>
+        <ResourceStatus resource={proposals}/>
+        <div className="data-panel">{visible?.map(item => <Button className="data-row proposal-row" key={item.id}
+          aria-pressed={item.id===selected} onClick={() => open(item.id)}>
+          <span><strong>{item.name}</strong><small className="mono muted">{item.project_id ? 'Project workspace' : 'Personal workspace'}</small></span>
+          <span className="mono muted">{timestamp(item.expires)}</span>
+        </Button>)}
+        {visible?.length===0 && <p className="resource-empty">No pending approvals.</p>}</div>
+      </section>
+      <section className="policy-panel">
+        <h2>Workspace change review</h2>
+        {!selected ? <p className="muted">Select a request to review its file changes.</p> : <>
+          <ResourceStatus resource={review}/>
+          {review.value && <>
+            <div className="review-summary"><strong>{review.value.name}</strong><span className="mono muted">{review.value.status}</span></div>
+            <div className="review-comparison">
+              <section><h3>Original content</h3>{review.value.original_content===null
+                ? <p className="muted">New file</p>
+                : <pre className="file-content">{review.value.original_content}</pre>}</section>
+              <section><h3>Proposed content</h3><pre className="file-content">{review.value.content}</pre></section>
+            </div>
+            <ErrorNotice message={error}/>
+            {review.value.status==='pending' && <div className="command-row">
+              <Button disabled={busy || user.role==='viewer'} onClick={() => setConfirmation(false)}>Reject</Button>
+              <Button className="primary" disabled={busy || user.role==='viewer'} onClick={() => setConfirmation(true)}>Approve</Button>
+            </div>}
+          </>}
+        </>}
+      </section>
+    </div>
     <p className="muted">Skill administration is unavailable in this Atlas version.</p>
-    {selected && <Modal title="Review workspace change" close={() => {setSelected('');setError('');}}>
-      <ResourceStatus resource={review}/>
-      {review.value && <><h2>{review.value.name}</h2>
-        {review.value.original_content!=null && <><p>Original</p><pre className="file-content">{review.value.original_content}</pre></>}
-        <p>Proposed content</p><pre className="file-content">{review.value.content}</pre>
-        <ErrorNotice message={error}/><div className="command-row">
-          <Button disabled={busy || user.role==='viewer'} onClick={() => void decide(false)}>Reject</Button>
-          <Button className="primary" disabled={busy || user.role==='viewer'} onClick={() => void decide(true)}>Approve</Button></div></>}
+    {confirmation!==undefined && review.value && <Modal title={confirmation ? 'Approve workspace change' : 'Reject workspace change'}
+      close={() => {if (!busy) setConfirmation(undefined);}}>
+      <p>{confirmation ? `Apply the proposed change to ${review.value.name}?` : `Reject the proposed change to ${review.value.name}?`}</p>
+      <div className="command-row mt-3">
+        <Button disabled={busy} onClick={() => setConfirmation(undefined)}>Cancel</Button>
+        <Button className="primary" disabled={busy} onClick={() => void decide(confirmation)}>{confirmation ? 'Apply change' : 'Reject proposal'}</Button>
+      </div>
     </Modal>}
   </Screen>;
 }
@@ -136,28 +180,38 @@ type Member = User & {name:string; discord_id?:string};
 export function Team({api,user}: Props) {
   const [offset,setOffset] = useState(0);
   const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset)}));
-  const [mode,setMode]=useState<'invite'|Member>();
+  const [mode,setMode]=useState<'invite'|'token'|Member>();
   const [invitation,setInvitation]=useState('');
+  const [token,setToken]=useState('');
   const roles=user.role==='owner' ? ['member','viewer','admin'] : ['member','viewer'];
   return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
-    action={<Button className="primary" onClick={() => {setInvitation('');setMode('invite');}}>Invite teammate</Button>}>
+    action={<div className="command-row"><Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
+      <Button className="primary" onClick={() => {setInvitation('');setMode('invite');}}>Invite teammate</Button></div>}>
     <ResourceStatus resource={members}/>
     <div className="data-panel">{members.value?.map(member => <div className="note-row" key={member.id}>
       <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p><code title="Member ID">{member.id}</code></div>
       {user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}</div>)}</div>
     <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
       <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
-    {mode && <Modal title={mode==='invite' ? 'Invite teammate' : 'Change role'} close={() => {setMode(undefined);setInvitation('');}}>
+    {mode && <Modal title={mode==='invite' ? 'Invite teammate' : mode==='token' ? 'Add bearer member' : 'Change role'} close={() => {setMode(undefined);setInvitation('');setToken('');}}>
       {invitation ? <><p>Share this single-use invitation privately.</p><input aria-label="Invitation link" value={invitation} readOnly onFocus={event => event.currentTarget.select()}/></> :
-        <ActionForm action={mode==='invite' ? 'Create invitation' : 'Save role'} onSubmit={async data => {
+        token ? <><p>Share this bearer token privately. Atlas displays it once.</p>
+          <input aria-label="Generated bearer token" value={token} readOnly onFocus={event => event.currentTarget.select()}/></> :
+        <ActionForm action={mode==='invite' ? 'Create invitation' : mode==='token' ? 'Create bearer member' : 'Save role'} onSubmit={async data => {
           if (mode==='invite') {
             const {code}=await api<{code:string}>('browser/invitations','POST',{name:data.get('name'),role:data.get('role'),confirm:true});
             const url=new URL('/dashboard/next/',location.origin);url.hash=new URLSearchParams({invite:code}).toString();setInvitation(url.href);
+          } else if (mode==='token') {
+            const result = await api<{token:string}>('users','POST',{
+              name:data.get('name'),role:data.get('role'),discord_id:data.get('discord') || null,confirm:true,
+            });
+            setToken(result.token);
           } else {await api('users/'+mode.id+'/role','PUT',{role:data.get('role'),confirm:true});setMode(undefined);}
           members.reload();
         }}>
-          {mode==='invite' && <Field name="Name"><input name="name" required maxLength={100}/></Field>}
-          <Field name="Role"><select name="role" defaultValue={mode==='invite' ? 'member' : mode.role}>{roles.map(role => <option key={role}>{role}</option>)}</select></Field>
+          {typeof mode==='string' && <Field name="Name"><input name="name" required maxLength={100}/></Field>}
+          {mode==='token' && <Field name="Discord user ID (optional)"><input name="discord" inputMode="numeric" pattern="[1-9][0-9]{0,19}"/></Field>}
+          <Field name="Role"><select name="role" defaultValue={typeof mode==='string' ? 'member' : mode.role}>{roles.map(role => <option key={role}>{role}</option>)}</select></Field>
         </ActionForm>}
     </Modal>}
   </Screen>;
@@ -166,21 +220,24 @@ export function Team({api,user}: Props) {
 type RequestLog = {id:string; created_at:string; outcome:string; model:string | null; provider:string | null; duration_ms:number};
 type JobLog = {id:string; kind:string; status:string; run_at:number; finished_at:number | null; attempts:number; turns:number; calls:number};
 
-function RuntimeRecords({api}: {api: Api}) {
-  const [tab,setTab] = useState<'requests'|'jobs'>('requests');
+type AuditLog = {actor:string;action:string;subject:string;time:string};
+
+function RuntimeRecords({api,owner}: {api: Api; owner: boolean}) {
+  const [tab,setTab] = useState<'requests'|'jobs'|'audit'>('requests');
   const [offset,setOffset] = useState(0);
   const suffix = query({offset:String(offset)});
   const requests = useResource<RequestLog[]>(api, tab==='requests' ? 'admin/requests'+suffix : '');
   const jobs = useResource<JobLog[]>(api, tab==='jobs' ? 'admin/jobs'+suffix : '');
-  const resource = tab==='requests' ? requests : jobs;
+  const audit = useResource<AuditLog[]>(api, owner && tab==='audit' ? 'team/audit' : '');
+  const resource = tab==='requests' ? requests : tab==='jobs' ? jobs : audit;
 
   return <section className="runtime-records">
     <header className="record-heading">
       <h2>Runtime records</h2><Button onClick={resource.reload}>Refresh records</Button>
     </header>
     <div className="command-row" aria-label="Record type">
-      {(['requests','jobs'] as const).map(kind => <Button key={kind} aria-pressed={tab===kind}
-        onClick={() => {setTab(kind);setOffset(0);}}>{kind==='requests' ? 'Requests' : 'Jobs'}</Button>)}
+      {(['requests','jobs','audit'] as const).filter(kind => kind!=='audit'||owner).map(kind => <Button key={kind} aria-pressed={tab===kind}
+        onClick={() => {setTab(kind);setOffset(0);}}>{kind==='requests' ? 'Requests' : kind==='jobs' ? 'Jobs' : 'Audit trail'}</Button>)}
     </div>
     <ResourceStatus resource={resource}/>
     {resource.value?.length===0 && <p className="resource-empty">No {tab} on this page.</p>}
@@ -188,17 +245,20 @@ function RuntimeRecords({api}: {api: Api}) {
       {tab==='requests' ? requests.value?.map(row => <div className="record-row" key={row.id}>
         <div><strong>{row.model ?? 'Unassigned model'}</strong>{row.provider && <p className="mono muted">{row.provider}</p>}</div>
         <span>{row.outcome}</span><span className="mono muted">{row.duration_ms} ms</span><span className="mono muted">{row.created_at}</span>
-      </div>) : jobs.value?.map(row => <div className="record-row" key={row.id}>
+      </div>) : tab==='jobs' ? jobs.value?.map(row => <div className="record-row" key={row.id}>
         <div><strong>{row.kind}</strong><p className="mono muted">{row.id}</p></div>
         <span>{row.status}</span><span className="mono muted">{row.attempts} attempts</span><span className="mono muted">{timestamp(row.run_at)}</span>
+      </div>) : audit.value?.map((row,index) => <div className="record-row" key={index}>
+        <strong>{row.action}</strong><span className="mono">{row.actor}</span>
+        <span className="mono muted">{row.subject}</span><span className="mono muted">{row.time}</span>
       </div>)}
     </div>
-    <div className="command-row"><Button disabled={offset===0} onClick={() => setOffset(offset-50)}>Previous records</Button>
-      <Button disabled={resource.value?.length!==50} onClick={() => setOffset(offset+50)}>Next records</Button></div>
+    {tab!=='audit' && <div className="command-row"><Button disabled={offset===0} onClick={() => setOffset(offset-50)}>Previous records</Button>
+      <Button disabled={resource.value?.length!==50} onClick={() => setOffset(offset+50)}>Next records</Button></div>}
   </section>;
 }
 
-export function Infrastructure({api}: Props) {
+export function Infrastructure({api,user}: Props) {
   const health=useResource<Overview>(api,'admin/overview');
   return <Screen title="Infrastructure" description="Controller state and local runtime inventory."
     action={<Button onClick={health.reload}>Refresh</Button>}>
@@ -207,7 +267,7 @@ export function Infrastructure({api}: Props) {
       Version:health.value.version,Uptime:health.value.uptime_seconds+' seconds',Database:health.value.db_mode,
       'Worker access':health.value.worker_access,'Active jobs':health.value.active_jobs,Schedules:health.value.schedules,
     }).map(([label,value]) => <div className="detail-panel" key={label}><p className="mono muted">{label}</p><strong>{value}</strong></div>)}</div>}
-    <RuntimeRecords api={api}/>
+    <RuntimeRecords api={api} owner={user.role==='owner'}/>
     <p className="muted">Host resource telemetry is unavailable.</p>
   </Screen>;
 }

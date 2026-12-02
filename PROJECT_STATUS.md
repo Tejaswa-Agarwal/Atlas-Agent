@@ -65,3 +65,6 @@ The staged console now includes all mapped screen routes. Existing APIs power na
 
 
 Project access management and the Infrastructure runtime records are available in the staged console. Project administrators can grant and revoke existing users' access, including for administratively manageable workspaces they have not joined. The runtime records show reported model, outcome, elapsed time, job state, and attempts. Host resource telemetry remains unavailable.
+
+
+The Approvals screen now reviews live file proposals with a before-and-after panel and explicit confirmation. Browser checks verified approval, rejection, and cross-account denial. The staged console also restored the owner audit trail and administrator-created bearer members. The default dashboard remains the legacy console pending the remaining chat workflow parity checks.

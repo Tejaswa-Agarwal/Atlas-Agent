@@ -6,7 +6,7 @@ import { Chat } from './chat';
 import { Files, Projects, Providers, Screen } from './management';
 import { Approvals, Automations, Infrastructure, Integrations, Memory, Team } from './operations';
 import { Brand, Button, ErrorNotice, IconButton, Modal } from './components';
-import { client, errorText, type Session } from './api';
+import { client, errorText, query, type Session } from './api';
 import '@fontsource-variable/geist/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import './styles.css';
@@ -100,7 +100,7 @@ function App() {
        screen === 'files' ? <Files api={api} user={user}/> :
        screen === 'providers' && admin ? <Providers api={api} user={user}/> :
        screen === 'memory' ? <Memory api={api} user={user}/> :
-       screen === 'tools' ? <Approvals api={api} user={user}/> :
+       screen === 'tools' ? <Approvals key={page} api={api} user={user} requestId={params.get('run') ?? undefined} returnTo={'#chat'+query({project:params.get('project') ?? '',thread:params.get('thread') ?? ''})}/> :
        screen === 'automations' ? <Automations api={api} user={user}/> :
        screen === 'integrations' ? <Integrations api={api} user={user}/> :
        screen === 'team' && admin ? <Team api={api} user={user}/> :
@@ -109,11 +109,28 @@ function App() {
          <div className="split-view"><section className="detail-panel"><h2>Identity & Persona</h2><p className="muted">Persistent personality and instructions are unavailable.</p></section>
          <section className="detail-panel"><h2>Tool access</h2><p className="muted">Tool use can be enabled per message in Chat.</p><Button onClick={() => navigate('tools')}>Review approvals</Button></section></div>
        </Screen> : screen === 'account' ?
-        <Screen title="Account Settings" description={`Signed in as ${user.role}`}>
-          <h2>Appearance</h2><div className="segments">{['system','light','dark'].map(mode => <Button key={mode} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{mode}</Button>)}</div>
-          <p className="muted">Profile edits, personal token management, and security keys are unavailable.</p>
-          <ErrorNotice message={error}/><Button onClick={() => api('browser/logout','POST').then(() => setSession({setup: false,user: null})).catch(failure => setError(errorText(failure)))}>Sign out</Button>
-          <a href="/dashboard/">Open current console</a>
+        <Screen title="Account Settings" description="Manage your Atlas session and appearance.">
+          <div className="account-layout">
+            <section className="account-primary">
+              <div className="account-identity"><span className="account-avatar"><UserIcon size={21}/></span>
+                <div><strong>Current operator</strong><p className="mono muted">{user.id}</p></div>
+                <span className="mono account-role">{user.role}</span>
+              </div>
+              <section className="policy-panel"><h2>CLI &amp; Personal Access Tokens</h2>
+                <p className="muted">Personal token management is unavailable.</p></section>
+              <section className="policy-panel"><h2>Hardware Security Keys &amp; WebAuthn</h2>
+                <p className="muted">Security key registration is unavailable.</p></section>
+            </section>
+            <section className="account-options">
+              <div className="policy-panel"><h2>Appearance</h2><p className="muted">Choose a theme for this browser.</p>
+                <div className="segments">{['system','light','dark'].map(mode => <Button key={mode} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{mode}</Button>)}</div>
+              </div>
+              <div className="policy-panel"><h2>Browser Session</h2><ErrorNotice message={error}/>
+                <Button onClick={() => api('browser/logout','POST').then(() => setSession({setup: false,user: null})).catch(failure => setError(errorText(failure)))}>Sign out</Button>
+                <a className="button" href="/dashboard/">Open current console</a>
+              </div>
+            </section>
+          </div>
         </Screen> : <section className="settings-page"><h1>{label}</h1><p className="muted">This screen is pending migration.</p><a href="/dashboard/">Open current console</a></section>}
       </div>
     </main>

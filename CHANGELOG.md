@@ -35,3 +35,6 @@
 ## Stitch preview
 
 - Added project membership management and authorized request and job records to the staged React console.
+
+
+- Added run-scoped file approval review, a redesigned Account screen, owner audit records, and bearer member creation to the Stitch preview.

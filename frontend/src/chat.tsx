@@ -47,6 +47,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   const scope = {project_id: project, conversation_id: thread};
   const suffix = query(scope);
   const managementQuery = query({project_id: project});
+  const approvalScope = {project, thread};
   const writable = user.role !== 'viewer' && !detail?.archived;
   const active = run?.status === 'running';
 
@@ -212,7 +213,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
                     <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id)}>Regenerate</Button></div>}
                 </div>,
                 <div className="assistant-message" key={turn.id + 'assistant'}><span className="speaker"><Bot size={15}/>Atlas</span><div className="markdown"><Markdown>{turn.reply}</Markdown></div>
-                  {turn.run_id && <RunDetails api={api} id={turn.run_id}/>}</div>,
+                  {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div>,
               ])}
               {active && <><div className="user-message">{run.prompt}</div><div className="assistant-message"><span className="speaker"><Bot size={15}/>Atlas</span>
                 <div className="markdown"><Markdown>{output || 'Running…'}</Markdown></div></div></>}
@@ -227,7 +228,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         {run && !active && run.status !== 'completed' && <p className="run-notice mono">Generation {run.status}</p>}
       </section>
       {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
-        {run ? <><p className="mono muted">{run.status}</p>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}{!active && <RunDetails api={api} id={run.id}/>}</>
+        {run ? <><p className="mono muted">{run.status}</p>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}{events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:run.id,...approvalScope})}>Review workspace approvals</a>}{!active && <RunDetails api={api} id={run.id} scope={approvalScope}/>}</>
           : <p className="muted">Run activity will appear here.</p>}</aside>}
     </div>
     {dialog === 'history' && <Modal title="Conversations" close={() => setDialog(undefined)}>
@@ -264,7 +265,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   </div>;
 }
 
-function RunDetails({api,id}: {api: Api; id: string}) {
+function RunDetails({api,id,scope}: {api: Api; id: string; scope: {project:string;thread:string}}) {
   const [events,setEvents] = useState<RunEvent[]>([]);
   const [error,setError] = useState('');
   async function load() {
@@ -281,5 +282,7 @@ function RunDetails({api,id}: {api: Api; id: string}) {
     } catch (failure) {setError(errorText(failure));}
   }
   return <details onToggle={event => {if (event.currentTarget.open) void load();}}><summary>Execution details</summary>
-    <ErrorNotice message={error}/>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}</details>;
+    <ErrorNotice message={error}/>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}
+    {events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:id,...scope})}>Review workspace approvals</a>}
+  </details>;
 }
