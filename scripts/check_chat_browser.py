@@ -35,6 +35,13 @@ def serve(fd):
             yield b"data: [DONE]\n\n"
 
     def transport(request):
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [
+                {"id": "openrouter/free"},
+                {"id": "example/vision:free", "architecture": {"input_modalities": ["text", "image"]},
+                 "supported_parameters": ["tools"]},
+                {"id": "example/paid"},
+            ]})
         body = json.loads(request.content)
         assert body["stream"]
         return httpx.Response(200, stream=Tokens(body["messages"][-1]["content"]))

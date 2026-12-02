@@ -235,6 +235,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     </div>
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
+        <p className="muted">Image attachments require a route that accepts image input.</p>
         <Field name="Attach file"><input type="file" accept=".txt,.md,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
           if(upload){setFile(upload);setStored('');setDialog(undefined);}

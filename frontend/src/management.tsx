@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server, Users } from 'lucide-react';
 import { errorText, query, type Api, type Project, type Thread, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -190,6 +190,24 @@ export function Files({api,user}: Props) {
 }
 
 type Provider = {name:string; base_url:string; model:string; enabled:boolean; has_key:boolean};
+type Capabilities = {images: boolean | null; tools: boolean | null; streaming: boolean | null};
+type ModelDiscovery = {models: string[]; capabilities: Record<string, Capabilities>};
+const capabilityLabels = {images: 'Image input', tools: 'Tool calling', streaming: 'Streaming'} as const;
+
+function ModelCapabilities({model, discovery}: {model: string; discovery?: ModelDiscovery}) {
+  const capabilities = discovery?.capabilities[model];
+  return <section className="policy-panel"><h2>Model capabilities</h2>
+    <p className="muted">{discovery ? 'Reported by the provider catalog.' : 'Discover models to load provider catalog data.'}</p>
+    {model === 'openrouter/free' && <p className="muted">The free router can choose a different model for each request.</p>}
+    <dl className="agent-values mt-3">
+      {(Object.keys(capabilityLabels) as (keyof Capabilities)[]).map(key => <div key={key}>
+        <dt>{capabilityLabels[key]}</dt>
+        <dd>{capabilities?.[key] === true ? 'Listed' : capabilities?.[key] === false ? 'Not listed' : 'Unknown'}</dd>
+      </div>)}
+    </dl>
+  </section>;
+}
+
 type Routing = {name:string; model:string; max_tokens:number; cooldown_seconds:number};
 type Policy = {timeout_seconds:number; retries:number; cooldown_seconds:number};
 export type Overview = {activity: {day:string; requests:number; successful:number}[]; version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
@@ -202,17 +220,35 @@ export function Providers({api}: Props) {
   const [notice,setNotice] = useState('');
   const [error,setError] = useState('');
   const [order,setOrder] = useState<Routing[]>([]);
-  const [models,setModels] = useState<string[]>([]);
+  const [model, setModel] = useState('');
+  const [discovery, setDiscovery] = useState<ModelDiscovery>();
+  const [inspecting, setInspecting] = useState<'models' | 'test'>();
+  const inspection = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => inspection.current?.abort(), []);
+  function closeEditor() {
+    inspection.current?.abort();
+    setInspecting(undefined);
+    setEditing(undefined);
+  }
   useEffect(() => {if (overview.value) setOrder(overview.value.providers);},[overview.value]);
   async function inspect(name: string, type: 'test'|'models') {
-    setNotice('');setError('');
+    const controller = new AbortController();
+    inspection.current?.abort();
+    inspection.current = controller;
+    setInspecting(type);setNotice('');setError('');
+    if (type === 'models') setDiscovery(undefined);
     try {
       if (type === 'test') {
-        const result = await api<{model:string}>('provider-setup/'+name+'/test','POST');setNotice('Provider responded using '+result.model);
+        const result = await api<{model:string}>('provider-setup/'+name+'/test','POST',undefined,controller.signal);
+        if (!controller.signal.aborted) setNotice('Provider responded using '+result.model);
       } else {
-        const result = await api<{models:string[]}>('provider-setup/'+name+'/models');setModels(result.models);setNotice('Discovered '+result.models.length+' available models.');
+        const result = await api<ModelDiscovery>('provider-setup/'+name+'/models?include_capabilities=true','GET',undefined,controller.signal);
+        if (!controller.signal.aborted) {
+          setDiscovery(result);setNotice('Discovered '+result.models.length+' available models.');
+        }
       }
-    } catch (failure) {setError(errorText(failure));}
+    } catch (failure) {if (!controller.signal.aborted) setError(errorText(failure));}
+    finally {if (!controller.signal.aborted) setInspecting(undefined);}
   }
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
     <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
@@ -220,7 +256,7 @@ export function Providers({api}: Props) {
       {providers.value?.map(provider => <div className="provider-row" key={provider.name}><Server size={18}/>
         <div><strong>{providerName(provider.name)}</strong><p className="mono muted">{provider.base_url}</p></div>
         <span className="mono">{provider.model}</span><span className="mono muted">{provider.enabled ? 'Enabled' : 'Disabled'}</span>
-        <Button onClick={() => {setEditing(provider);setModels([]);setError('');setNotice('');}}>Configure</Button></div>)}
+        <Button onClick={() => {setEditing(provider);setModel(provider.model);setDiscovery(undefined);setError('');setNotice('');}}>Configure</Button></div>)}
     </div>
     <h2>Execution Cascade Sequence</h2>
     {overview.value && order.length>0 ? <ActionForm action="Save routing" onSubmit={async data => {
@@ -241,18 +277,19 @@ export function Providers({api}: Props) {
         <Field name={label} key={key}><input type="number" name={key} min={min} max={max} required defaultValue={overview.value?.routing_policy[key]}/></Field>)}</div>
     </ActionForm> : overview.value && <p className="resource-empty">Enable a configured provider to edit the sequence.</p>}
     {!editing && notice && <p role="status">{notice}</p>}
-    {editing && <Modal title={'Configure '+providerName(editing.name)} close={() => setEditing(undefined)}>
+    {editing && <Modal title={'Configure '+providerName(editing.name)} close={closeEditor}>
       <ActionForm action="Save provider" onSubmit={async data => {
         await api('provider-setup/'+editing.name,'PUT',{base_url:editing.base_url,model:data.get('model'),key:data.get('key') || null,enabled:data.has('enabled'),confirm:true});
-        providers.reload();overview.reload();setEditing(undefined);setNotice('Provider updated.');
+        providers.reload();overview.reload();closeEditor();setNotice('Provider updated.');
       }}>
         <p className="mono muted">{editing.base_url}</p>
-        <Field name="Model"><input name="model" defaultValue={editing.model} required list="provider-models" maxLength={160}/></Field>
-        <datalist id="provider-models">{models.map(model => <option key={model} value={model}/>)}</datalist>
+        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list="provider-models" maxLength={160}/></Field>
+        <datalist id="provider-models">{discovery?.models.map(model => <option key={model} value={model}/>)}</datalist>
+        <ModelCapabilities model={model.trim()} discovery={discovery}/>
         <Field name="Replace API key"><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>
         <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
-        <div className="command-row"><Button onClick={() => void inspect(editing.name,'models')}>Discover models</Button>
-          <Button disabled={!editing.has_key} onClick={() => void inspect(editing.name,'test')}>Test connection</Button></div>
+        <div className="command-row"><Button disabled={Boolean(inspecting)} onClick={() => void inspect(editing.name,'models')}>{inspecting === 'models' ? 'Discovering…' : 'Discover models'}</Button>
+          <Button disabled={!editing.has_key || Boolean(inspecting)} onClick={() => void inspect(editing.name,'test')}>Test connection</Button></div>
         <ErrorNotice message={error}/>{notice && <p role="status">{notice}</p>}
       </ActionForm>
     </Modal>}

@@ -88,8 +88,23 @@ async def test_connection(name:str,request:Request,actor:Actor):
     return {"ok":True,"model":model}
 
 
+def model_capabilities(entry):
+    # Catalog fields are provider claims. Missing or malformed fields carry no evidence.
+    architecture = entry.get("architecture")
+    modalities = architecture.get("input_modalities") if isinstance(architecture, dict) else None
+    parameters = entry.get("supported_parameters")
+    has_modalities = isinstance(modalities, list) and bool(modalities) and all(isinstance(item, str) for item in modalities)
+    has_parameters = isinstance(parameters, list) and all(isinstance(item, str) for item in parameters)
+    return {
+        "images": "image" in modalities if has_modalities else None,
+        "tools": "tools" in parameters if has_parameters else None,
+        # Some catalogs omit transport options even when streaming works.
+        "streaming": True if has_parameters and "stream" in parameters else None,
+    }
+
+
 @routes.get("/{name}/models")
-async def models(name:str,request:Request,actor:Actor):
+async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=False):
     actor.require("owner","admin")
     state=request.app.state
     base,_,key,_=await current(state,name)
@@ -101,7 +116,17 @@ async def models(name:str,request:Request,actor:Actor):
                 content.extend(part)
                 if len(content)>4*1024*1024:
                     raise ValueError
-        ids={entry["id"] for entry in json.loads(content)["data"] if eligible(name,entry["id"])}
+        entries = json.loads(content)["data"]
+        if not isinstance(entries, list):
+            raise ValueError
+        discovered = {}
+        for entry in entries:
+            model = entry.get("id") if isinstance(entry, dict) else None
+            if isinstance(model, str) and len(model) <= 160 and eligible(name, model):
+                discovered[model] = model_capabilities(entry)
     except Exception:
         raise HTTPException(502,"Model discovery unavailable. Enter an approved model ID manually.") from None
-    return {"models":sorted(ids)}
+    result = {"models": sorted(discovered)}
+    if include_capabilities:
+        result["capabilities"] = discovered
+    return result

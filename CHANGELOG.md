@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added provider-catalog capability visibility and opt-in hosted SSE and image checks.
+
 Added scoped model-turn and tool-call ceilings for chats and agent jobs, including persisted counters on resume and a schema-14 migration.
 
 Added installation, project and personal tool restrictions, with live execution checks and approval-time enforcement. The additive schema-13 migration starts with no restrictions.

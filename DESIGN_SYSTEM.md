@@ -79,3 +79,5 @@ Infrastructure uses a four-metric activity summary with expandable daily counts 
 Agents includes a Tool restrictions panel under the scoped settings. Each checkbox indicates a restriction at the selected scope. The text below the tool identifies all effective blockers for the current operator, including role, configuration and inherited policy. Read-only viewers can inspect those states.
 
 Agents displays the scoped execution controls with effective chat and job ceilings and their sources. The limit editor uses the existing settings scope and read-only authorization states.
+
+The provider configuration dialog shows catalog-reported image input, tool calling and streaming beside the selected model. Missing metadata appears as Unknown. Chat attachment controls state the image-route requirement.

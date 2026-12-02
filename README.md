@@ -198,6 +198,7 @@ Environment variables override the repository-root `.env` file when started ther
 | ATLAS_DB_PATH | SQLite file, default `data/atlas.sqlite3`. Relative paths resolve from the working directory |
 | DISCORD_BOT_TOKEN | Optional Discord gateway credential. Leave empty for API-only operation |
 | ATLAS_LIVE_TESTS | Set to `1` only when running the opt-in provider tests |
+| ATLAS_LIVE_IMAGE_MODEL | Specific OpenRouter `:free` vision model for the optional image test. Set it in the shell |
 
 Environment configuration uses the listed endpoint and model for each provider. The browser also accepts OpenRouter model IDs ending in `:free` at the official endpoint. OpenRouter selects among free models. NVIDIA uses the catalog’s free hosted prototyping endpoint. Each endpoint receives its own key and the full conversation. Enabling both providers authorizes sending the same conversation to either one during fallback.
 
@@ -285,3 +286,7 @@ The installation owner can set defaults. Writable accounts can configure their p
 Under **Agents → Tool restrictions**, choose a settings scope and select a tool to block it. Each row lists what blocks access for your account. Personal restrictions cover private requests and private agent jobs. Project restrictions cover shared requests and agent jobs in that project. Installation restrictions cover both. Clearing a checkbox removes only that scope’s restriction. A pending file change can still be rejected after file proposals are blocked.
 
 In **Agents → Execution limits**, choose a scope and set model turns or tool calls per request or job. A blank field inherits its enclosing policy. Set tool calls to zero for text-only execution. The screen shows the effective chat and job ceilings. Lower limits apply at the next execution check, including when resuming a job.
+
+In **Settings → Model Providers → Configure**, select **Discover models** to view catalog-reported image input, tool calling and streaming for the selected free model. Providers can omit these fields. The OpenRouter free router can select a different underlying model for each request.
+
+For the optional vision check, set ATLAS_LIVE_IMAGE_MODEL to the specific free OpenRouter vision model you want to qualify, then run .venv/bin/python -m pytest -q tests/test_live.py -k streamed with ATLAS_LIVE_TESTS=1 in the shell. The image check uses a generated color swatch and a disposable database.

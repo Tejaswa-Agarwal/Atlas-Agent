@@ -10,6 +10,12 @@ Start from `stitch-redesign` for the redesign in the existing [private Atlas Age
 
 ## Latest milestone 3 checkpoint
 
+Model Providers now shows catalog-reported image input, tools and streaming in the Configure dialog. See app/api/provider_setup.py and frontend/src/management.tsx. Discovery uses the pinned endpoints, existing admin permissions and free-model validation. The optional query parameter preserves the plain model-list response. The existing schema stays at 14.
+
+Run .venv/bin/python -m pytest -q, npm run build --prefix frontend and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-cap-browser. The hosted tests require explicit opt-in. The optional image test also needs a specific free vision model in ATLAS_LIVE_IMAGE_MODEL. The build passed, 81 offline tests passed, nine hosted tests were skipped, and all seven browser widths plus approval and legacy flows passed. Hosted capability and service performance remain unverified.
+
+## Previous execution limits checkpoint
+
 Scoped ceilings are implemented on stitch-redesign. Schema 14 adds execution_limits. See app/core/execution_limits.py, app/core/executor.py, app/api/agent_settings.py, app/api/writes.py, app/workers/queue.py and frontend/src/agents.tsx. Chat and agent jobs use the lowest applicable model-turn and tool-call ceilings. Lowering a ceiling can block additional work and a pending job write. Existing durable counters are included on resume.
 
 The build passed, 81 offline tests passed, eight opt-in hosted checks were skipped, and all seven browser widths plus the desktop/mobile approval and legacy flows passed. Run .venv/bin/python -m pytest -q, npm run build --prefix frontend and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-budget-browser. The browser test initially found an ambiguous CSS locator after adding the limits panel. It now targets the original effective settings section. Next expose provider model capabilities and run the optional hosted streaming and image checks.
@@ -69,7 +75,7 @@ The latest UI revision places session actions in a single phone header and moves
 - Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
 - HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** Expose supported model capabilities for configured free routes, then qualify hosted streaming and images using the opt-in suite.
+**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue provider quota visibility using documented gateway fields.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 
