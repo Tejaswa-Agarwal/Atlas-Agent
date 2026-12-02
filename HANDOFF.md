@@ -10,6 +10,12 @@ Start from `stitch-redesign` for the redesign in the existing [private Atlas Age
 
 ## Latest milestone 3 checkpoint
 
+OpenRouter daily free quota is implemented on demand in Model Providers. See app/api/provider_setup.py and frontend/src/management.tsx. The API uses the current saved key at the pinned /key endpoint, rejects redirects and projects only validated request counters. The router and database schema 14 are unaffected.
+
+Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-free-quota-browser. The build passed, 87 offline tests passed, and all seven browser widths plus approval and legacy flows passed. Nine hosted tests were skipped. Live checks still require explicit opt-in. Next define the safe endpoint and credential constraints for custom compatible providers.
+
+## Previous rate-limit checkpoint
+
 Provider rate-limit observations now appear in Model Providers. The router records the latest observed limit per enabled provider, including the model and Retry-After when it gives a positive wait. The admin endpoint reports the remaining wait and the existing Atlas cooldown. State is process-local and clears on configuration changes. Account quota reporting remains open. Files include app/providers/router.py, app/api/admin.py and frontend/src/management.tsx.
 
 Run .venv/bin/python -m pytest -q, npm run build --prefix frontend and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-rate-browser. The build and 82 offline tests passed, nine hosted checks were skipped, and all seven browser widths plus approval and legacy flows passed. The browser fixture simulates a streamed HTTP 429 at the end of the viewport sweep. Hosted checks still require explicit opt-in.
@@ -81,7 +87,7 @@ The latest UI revision places session actions in a single phone header and moves
 - Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
 - HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue provider account quota visibility using documented gateway fields.
+**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue with custom provider isolation and explicit endpoint and credential validation.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 

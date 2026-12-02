@@ -128,6 +128,14 @@ def exercise(browser, url, token, _):
         capture("provider-capabilities")
         page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
         expect(page.get_by_text("No rate limit observed")).to_be_visible()
+        quota = page.get_by_role("region", name="OpenRouter free request quota")
+        quota.get_by_role("button", name="Check OpenRouter quota").click()
+        expect(quota.locator("dd")).to_have_text(["50", "12", "38"])
+        if width == 390:
+            with page.expect_response("**/v1/provider-setup/openrouter/free-quota") as refresh:
+                quota.get_by_role("button", name="Refresh OpenRouter quota").click()
+            assert refresh.value.ok
+            capture("provider-quota")
         capture("providers")
         page.evaluate("location.hash = 'projects'")
         page.get_by_role("button", name="New project").click()

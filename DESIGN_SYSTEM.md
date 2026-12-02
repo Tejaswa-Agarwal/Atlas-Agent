@@ -83,3 +83,5 @@ Agents displays the scoped execution controls with effective chat and job ceilin
 The provider configuration dialog shows catalog-reported image input, tool calling and streaming beside the selected model. Missing metadata appears as Unknown. Chat attachment controls state the image-route requirement.
 
 Model Providers includes a rate-limit panel with a refresh control, reported model, and separate provider and controller wait values.
+
+Model Providers shows a separate OpenRouter quota card with daily limit, used and remaining counts. It uses an explicit check/refresh action and distinguishes missing quota metadata from a zero count.

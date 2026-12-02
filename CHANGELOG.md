@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added on-demand OpenRouter account-wide daily free request counters in Model Providers.
+
 Added a provider rate-limit panel with observed model, Retry-After wait and Atlas cooldown.
 
 Added provider-catalog capability visibility and opt-in hosted SSE and image checks.

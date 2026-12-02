@@ -35,6 +35,12 @@ def serve(fd):
             yield b"data: [DONE]\n\n"
 
     def transport(request):
+        if request.url.path == "/api/v1/key":
+            assert request.url.host == "openrouter.ai"
+            assert request.headers["authorization"] == "Bearer fixture"
+            return httpx.Response(200, json={"data": {
+                "free_model_daily_requests": {"limit": 50, "used": 12, "remaining": 38},
+            }})
         if request.url.path.endswith("/models"):
             return httpx.Response(200, json={"data": [
                 {"id": "openrouter/free"},

@@ -3,6 +3,7 @@ import secrets
 import sqlite3
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -121,3 +122,42 @@ def test_upgrade_preserves_private_history_and_provider_preferences(tmp_path):
         history = client.get("/v1/session", headers={"Authorization":"Bearer " + member_token})
         assert history.json()[0]["reply"] == "Saved"
         assert client.app.state.router.providers[0].config.max_tokens == 450
+
+
+
+@pytest.mark.parametrize(("status", "body", "expected"), [
+    (200, {"data": {"free_model_daily_requests": {"limit": 50, "used": 50, "remaining": 0, "private": KEY},
+                    "label": KEY, "limit_remaining": 10}}, {"daily_requests": {"limit": 50, "used": 50, "remaining": 0}}),
+    (200, {"data": {"free_model_daily_requests": {"limit": True, "used": -1, "remaining": "0"}}}, {"daily_requests": None}),
+    (200, {"data": {}}, {"daily_requests": None}),
+    (302, {}, {"detail": "OpenRouter quota lookup failed"}),
+    (429, {"private": KEY}, {"detail": "OpenRouter quota lookup failed"}),
+])
+def test_openrouter_quota_is_pinned_and_redacted(tmp_path, status, body, expected):
+    from app.config import ProviderConfig
+
+    # An injected legacy URL can never redirect this lookup to another host.
+    config = Settings(SecretStr("fixture-owner"), tmp_path / "quota.sqlite3",
+                      (ProviderConfig("openrouter", "https://fixture.invalid", "openrouter/free", SecretStr(KEY)),))
+    seen = []
+
+    def transport(request):
+        seen.append(str(request.url))
+        assert request.method == "GET"
+        assert request.headers["authorization"] == "Bearer " + KEY
+        return httpx.Response(status, json=body, headers={"Location": "https://elsewhere.invalid"})
+
+    path = "/v1/provider-setup/openrouter/free-quota"
+    headers = {"Authorization": "Bearer fixture-owner"}
+    with TestClient(create_app(config, httpx.MockTransport(transport)), headers=headers) as client:
+        assert client.get(path, headers={"Authorization": "Bearer invalid"}).status_code == 401
+        member = client.post("/v1/users", json={"name": "Member", "confirm": True}).raise_for_status().json()
+        assert client.get(path, headers={"Authorization": "Bearer " + member["token"]}).status_code == 403
+        assert not seen
+        response = client.get(path)
+        assert response.status_code == (200 if status == 200 else 502)
+        assert response.json() == expected
+        assert KEY not in response.text
+        if status == 200:
+            assert response.headers["cache-control"] == "no-store"
+    assert seen == ["https://openrouter.ai/api/v1/key"]

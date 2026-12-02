@@ -292,3 +292,5 @@ In **Settings → Model Providers → Configure**, select **Discover models** to
 For the optional vision check, set ATLAS_LIVE_IMAGE_MODEL to the specific free OpenRouter vision model you want to qualify, then run .venv/bin/python -m pytest -q tests/test_live.py -k streamed with ATLAS_LIVE_TESTS=1 in the shell. The image check uses a generated color swatch and a disposable database.
 
 **Settings → Model Providers → Provider rate limits** displays the latest observed limit for each enabled route. **Refresh rate limits** refreshes the saved observation and countdown from Atlas. A provider can omit Retry-After. Observations clear on controller restart or when the provider is updated.
+
+In **Settings → Model Providers**, choose **Check OpenRouter quota** to read the account’s daily free-model limit, used and remaining requests. OpenRouter’s day resets at midnight UTC. Exempt usage can follow different rules. This operation requires a saved key and reads OpenRouter metadata without sending an inference request. [OpenRouter rate limits](https://openrouter.ai/docs/api/reference/limits)

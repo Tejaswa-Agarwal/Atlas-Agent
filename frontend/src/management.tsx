@@ -239,6 +239,29 @@ function ProviderRateLimits({api}: {api: Api}) {
   </section>;
 }
 
+function OpenRouterQuota({api, hasKey}: {api: Api; hasKey: boolean}) {
+  const [requested, setRequested] = useState(false);
+  const quota = useResource<{daily_requests: Partial<Record<'limit' | 'remaining' | 'used', number>> | null}>(
+    api, requested ? 'provider-setup/openrouter/free-quota' : '',
+  );
+  const counts = quota.value?.daily_requests;
+  return <section className="policy-panel" aria-label="OpenRouter free request quota">
+    <div className="command-row"><h2>OpenRouter free request quota</h2>
+      <Button disabled={!hasKey} onClick={() => requested ? quota.reload() : setRequested(true)}>
+        {requested ? 'Refresh OpenRouter quota' : 'Check OpenRouter quota'}
+      </Button>
+    </div>
+    {!hasKey && <p className="muted">Save an OpenRouter API key to check its account quota.</p>}
+    <p className="muted">OpenRouter reports account-wide free requests for the current UTC day. Some accounts and requests are exempt.</p>
+    {requested && <ResourceStatus resource={quota} waiting="Checking OpenRouter quota…"/>}
+    {quota.value && (counts ? <dl className="agent-values mt-3">
+      <dt>Daily quota</dt><dd>{counts.limit?.toLocaleString() ?? 'Unavailable'}</dd>
+      <dt>Requests used</dt><dd>{counts.used?.toLocaleString() ?? 'Unavailable'}</dd>
+      <dt>Requests remaining</dt><dd>{counts.remaining?.toLocaleString() ?? 'Unavailable'}</dd>
+    </dl> : <p className="muted">OpenRouter did not report a daily free request quota.</p>)}
+  </section>;
+}
+
 export function Providers({api}: Props) {
   const providers = useResource<Provider[]>(api,'provider-setup');
   const overview = useResource<Overview>(api,'admin/overview');
@@ -285,6 +308,8 @@ export function Providers({api}: Props) {
         <span className="mono">{provider.model}</span><span className="mono muted">{provider.enabled ? 'Enabled' : 'Disabled'}</span>
         <Button onClick={() => {setEditing(provider);setModel(provider.model);setDiscovery(undefined);setError('');setNotice('');}}>Configure</Button></div>)}
     </div>
+    {providers.value && <OpenRouterQuota api={api} key={'quota-' + limitRevision}
+      hasKey={providers.value.some(provider => provider.name === 'openrouter' && provider.has_key)}/>}
     <ProviderRateLimits api={api} key={limitRevision}/>
     <h2>Execution Cascade Sequence</h2>
     {overview.value && order.length>0 ? <ActionForm action="Save routing" onSubmit={async data => {

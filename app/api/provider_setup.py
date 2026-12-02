@@ -1,8 +1,10 @@
 """Browser-managed credentials for the existing free NVIDIA and OpenRouter adapters."""
+import asyncio
 import json
 import re
 
-from fastapi import APIRouter, HTTPException, Request
+import httpx
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
 from app.api.admin import load_preferences
@@ -86,6 +88,43 @@ async def test_connection(name:str,request:Request,actor:Actor):
     except ProviderError as exc:
         raise HTTPException(502,"Provider test failed: "+exc.kind) from None
     return {"ok":True,"model":model}
+
+
+@routes.get("/openrouter/free-quota")
+async def free_quota(request: Request, response: Response, actor: Actor):
+    actor.require("owner", "admin")
+    state = request.app.state
+    _, _, key, _ = await current(state, "openrouter")
+    if not key:
+        raise HTTPException(422, "Save an OpenRouter API key first")
+
+    # This request contains a credential. Pin the destination and refuse redirects.
+    url = DEFAULTS["openrouter"][0] + "/key"
+    try:
+        async with asyncio.timeout(10), state.tool_client.stream(
+            "GET", url, headers={"Authorization": "Bearer " + key.get_secret_value()}, follow_redirects=False
+        ) as upstream:
+            upstream.raise_for_status()
+            payload = bytearray()
+            async for chunk in upstream.aiter_bytes(8192):
+                payload.extend(chunk)
+                if len(payload) > 64 * 1024:
+                    raise ValueError("Quota response too large")
+        data = json.loads(payload)["data"]
+        if not isinstance(data, dict):
+            raise ValueError("Invalid quota response")
+    except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):
+        raise HTTPException(502, "OpenRouter quota lookup failed") from None
+
+    reported = data.get("free_model_daily_requests")
+    daily = {}
+    if isinstance(reported, dict):
+        for field in ("limit", "remaining", "used"):
+            value = reported.get(field)
+            if type(value) is int and 0 <= value <= 2**53 - 1:
+                daily[field] = value
+    response.headers["Cache-Control"] = "no-store"
+    return {"daily_requests": daily or None}
 
 
 def model_capabilities(entry):
