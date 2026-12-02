@@ -38,3 +38,6 @@
 
 
 - Added run-scoped file approval review, a redesigned Account screen, owner audit records, and bearer member creation to the Stitch preview.
+
+
+- Restored chat attachment reuse, custom free OpenRouter model selection, and scoped job activity in the Stitch execution inspector.

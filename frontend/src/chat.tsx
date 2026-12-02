@@ -6,6 +6,8 @@ import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { ActionForm } from './management';
 
 type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]};
+type Attachment = {id:string; name:string};
+type JobEvent = {id:number; job:string; description:string};
 type Detail = Thread & {creator: string; archived: boolean};
 const suggestions = [
   ['Review a pull request', 'Review the following changes for correctness and test coverage:\n'],
@@ -28,12 +30,14 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   const [source, setSource] = useState<number>();
   const [tools, setTools] = useState(false);
   const [file, setFile] = useState<File>();
+  const [stored, setStored] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
   const [routes, setRoutes] = useState<RouteOptions>();
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [dialog, setDialog] = useState<'history' | 'new' | 'settings' | 'delete'>();
+  const [dialog, setDialog] = useState<'history' | 'new' | 'settings' | 'delete' | 'attachments' | 'model'>();
   const [inspector, setInspector] = useState(false);
   const [search, setSearch] = useState('');
   const [matches, setMatches] = useState<Thread[]>([]);
@@ -63,7 +67,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     setError('');
     if (scopeChanged) {
       setLoading(true); setOlder(true); setOutput(''); setEvents([]); setCanStop(false); setRun(undefined);
-      setTurns([]); setDetail(undefined); setRoutes(undefined);
+      setTurns([]); setDetail(undefined); setRoutes(undefined);setFiles([]);setStored('');
       follow.current = true;
     }
     const signal = controller.signal;
@@ -72,18 +76,19 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
       api<Run[]>('runs' + suffix,'GET',undefined,signal),
       thread ? api<Detail>('conversations/' + thread + managementQuery,'GET',undefined,signal) : undefined,
       thread ? api<RouteOptions>('conversations/' + thread + '/routes' + managementQuery,'GET',undefined,signal) : undefined,
-    ]).then(([history, runs, meta, options]) => {
+      thread ? api<Attachment[]>('conversations/' + thread + '/files' + managementQuery,'GET',undefined,signal) : [],
+    ]).then(([history, runs, meta, options, attachments]) => {
       if (signal.aborted) return;
       loadedScope.current = suffix;
       setTurns(current => {
         if (scopeChanged || !history.length) return history;
         return [...current.filter(turn => turn.id < history[0].id), ...history];
       });
-      setRun(runs[0]); setDetail(meta); setRoutes(options);
+      setRun(runs[0]); setDetail(meta); setRoutes(options);setFiles(attachments);
     }).catch(failure => {
       if (signal.aborted) return;
       loadedScope.current = undefined;
-      setTurns([]); setRun(undefined); setDetail(undefined); setRoutes(undefined);
+      setTurns([]); setRun(undefined); setDetail(undefined); setRoutes(undefined);setFiles([]);setStored('');
       setError(errorText(failure));
     })
       .finally(() => { if (!signal.aborted) setLoading(false); });
@@ -123,7 +128,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     if (id === thread && pid === project) {setDialog(undefined); return;}
     follow.current = true;
     setProject(pid); setThread(id); setTurns([]); setDetail(undefined); setRoutes(undefined);
-    setDraft(''); setFile(undefined); setSource(undefined); setDialog(undefined); setError('');
+    setDraft(''); setFile(undefined);setStored(''); setSource(undefined); setDialog(undefined); setError('');
   }
   async function newThread(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,18 +136,22 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     try { const created = await api<Thread>('conversations','POST',{name, project_id: project || null}); select(created.id); }
     catch (failure) { setError(errorText(failure)); }
   }
-  async function send(prompt = draft, sourceTurn = source) {
+  async function send(prompt = draft, sourceTurn = source, existing = stored, upload: File | null | undefined = file) {
     if (!prompt.trim() || sending || active || loading) return;
     setSending(true); setError('');
     try {
-      const attached = file && thread ? await api<{id: string}>(
-        'conversations/' + thread + '/files' + query({project_id: project, name: file.name}), 'POST', file) : undefined;
+      let fileId=existing;
+      if(upload && thread){
+        const saved=await api<Attachment>('conversations/'+thread+'/files'+query({project_id:project,name:upload.name}),'POST',upload);
+        fileId=saved.id;
+        setFiles(current=>[...current,saved]);setFile(undefined);setStored(fileId);
+      }
       const started = await api<{id: string}>('runs','POST',{
         prompt: prompt.trim(), project_id: project || null, conversation_id: thread || null,
-        use_tools: tools, file_id: attached?.id ?? null, source_turn: sourceTurn ?? null,
+        use_tools: tools, file_id: fileId || null, source_turn: sourceTurn ?? null,
       });
       follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
-      setRun({id: started.id, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);
+      setRun({id: started.id, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');
     } catch (failure) { setError(errorText(failure)); }
     finally { setSending(false); }
   }
@@ -162,6 +171,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     finally {setFetchingHistory(false);}
   }
   async function routeChange(value: string) {
+    if(value==='custom'){setDialog('model');return;}
     const [provider, model] = JSON.parse(value) as [string, string];
     try {
       await api('conversations/' + thread + '/routes' + managementQuery,'PUT',{provider,model});
@@ -177,16 +187,20 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
       {routes ? <select aria-label="Inference route" disabled={!writable || detail?.creator !== user.id}
         value={JSON.stringify(routes.preferred[0] ? routes.preferred : ['',''])} onChange={event => void routeChange(event.target.value)}>
         <option value={'["",""]'}>Automatic route</option>
-        {routes.choices.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair[1]}</option>)}</select>
+        {routes.preferred[0] && !routes.choices.some(pair=>pair[0]===routes.preferred[0]&&pair[1]===routes.preferred[1]) &&
+          <option value={JSON.stringify(routes.preferred)}>{routes.preferred[1]}</option>}
+        {routes.choices.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair[1]}</option>)}
+        {routes.choices.some(([provider])=>provider==='openrouter') && <option value="custom">Custom free OpenRouter model…</option>}
+      </select>
         : <span className="mono muted">Automatic route</span>}
-      <label className={thread ? 'attachment' : 'attachment unavailable'} title={thread ? 'Attach file' : 'Create a named conversation to attach files'}><Paperclip size={15}/>
-        <input aria-label="Attach file" type="file" disabled={!thread} accept=".txt,.md,.png,.jpeg,.jpg" onChange={event => setFile(event.target.files?.[0])}/></label>
+      <IconButton label="Attachments" disabled={!detail || sending} onClick={() => setDialog('attachments')}><Paperclip size={15}/></IconButton>
       <label className="tool-toggle" title="Use tools"><input type="checkbox" checked={tools} onChange={event => setTools(event.target.checked)}/><Workflow size={14}/><span>Tools</span></label>
       {active ? <IconButton label="Stop generation" className="primary ml-auto" disabled={!canStop}
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
         : <IconButton label="Send message" type="submit" className="primary ml-auto" disabled={sending || loading || !draft.trim()}><ArrowUp size={17}/></IconButton>}
     </div>
-    {file && <div className="mono attachment-name">{file.name} <Button onClick={() => setFile(undefined)}>Remove</Button></div>}
+    {(file || stored) && <div className="mono attachment-name">{file?.name ?? files.find(item=>item.id===stored)?.name}
+      <Button disabled={sending} onClick={() => {setFile(undefined);setStored('');}}>Remove attachment</Button></div>}
   </form>;
 
   return <div className="chat">
@@ -209,8 +223,8 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
               {turns.flatMap(turn => [
                 <div className="user-message" key={turn.id + 'user'}>{turn.prompt}
                   {turn.file_id && <a href={'/v1/conversations/' + thread + '/files/' + turn.file_id + managementQuery}>Download attachment</a>}
-                  {writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
-                    <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id)}>Regenerate</Button></div>}
+                  {writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
+                    <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}>Regenerate</Button></div>}
                 </div>,
                 <div className="assistant-message" key={turn.id + 'assistant'}><span className="speaker"><Bot size={15}/>Atlas</span><div className="markdown"><Markdown>{turn.reply}</Markdown></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div>,
@@ -229,12 +243,34 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
       </section>
       {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
         {run ? <><p className="mono muted">{run.status}</p>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}{events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:run.id,...approvalScope})}>Review workspace approvals</a>}{!active && <RunDetails api={api} id={run.id} scope={approvalScope}/>}</>
-          : <p className="muted">Run activity will appear here.</p>}</aside>}
+          : <p className="muted">Run activity will appear here.</p>}<JobActivity api={api}/></aside>}
     </div>
+    {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
+      <div className="stack">
+        <Field name="Attach file"><input type="file" accept=".txt,.md,.png,.jpeg,.jpg" onChange={event=>{
+          const upload=event.target.files?.[0];
+          if(upload){setFile(upload);setStored('');setDialog(undefined);}
+        }}/></Field>
+        {!files.length && <p className="muted">No saved attachments in this conversation.</p>}
+        {files.map(item=><div className="command-row" key={item.id}>
+          <a href={'/v1/conversations/'+thread+'/files/'+item.id+managementQuery}>{item.name}</a>
+          <Button aria-label={'Use '+item.name} onClick={()=>{setFile(undefined);setStored(item.id);setDialog(undefined);}}>Use</Button>
+        </div>)}
+      </div>
+    </Modal>}
+    {dialog==='model' && <Modal title="Custom free OpenRouter model" close={()=>setDialog(undefined)}>
+      <ActionForm action="Save model" onSubmit={async data=>{
+        const model=String(data.get('model')).trim();
+        await api('conversations/'+thread+'/routes'+managementQuery,'PUT',{provider:'openrouter',model});
+        setRoutes(current=>current&&({...current,preferred:['openrouter',model]}));setDialog(undefined);
+      }}>
+        <Field name="Free model ID"><input name="model" placeholder="provider/model:free" maxLength={160} required/></Field>
+      </ActionForm>
+    </Modal>}
     {dialog === 'history' && <Modal title="Conversations" close={() => setDialog(undefined)}>
       <div className="stack">
         <Field name="Scope"><select value={project} onChange={event => {
-          setProject(event.target.value);setThread('');setDraft('');setFile(undefined);setSource(undefined);
+          setProject(event.target.value);setThread('');setDraft('');setFile(undefined);setStored('');setSource(undefined);
         }}><option value="">Private chat</option>
           {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
         <Field name="Search names and messages"><input type="search" maxLength={100} value={search} onChange={event => setSearch(event.target.value)}/></Field>
@@ -284,5 +320,40 @@ function RunDetails({api,id,scope}: {api: Api; id: string; scope: {project:strin
   return <details onToggle={event => {if (event.currentTarget.open) void load();}}><summary>Execution details</summary>
     <ErrorNotice message={error}/>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}
     {events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:id,...scope})}>Review workspace approvals</a>}
+  </details>;
+}
+
+
+function JobActivity({api}: {api: Api}) {
+  const [open,setOpen]=useState(false);
+  const [items,setItems]=useState<JobEvent[]>([]);
+  const [error,setError]=useState('');
+  const cursor=useRef(0);
+  useEffect(() => {
+    if(!open)return;
+    const controller=new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const batch=await api<JobEvent[]>('job-events'+query({after:String(cursor.current)}),'GET',undefined,controller.signal);
+        if(controller.signal.aborted)return;
+        if(batch.length){
+          cursor.current=batch[batch.length-1].id;
+          setItems(current=>[...current,...batch].slice(-50));
+        }
+        setError('');
+      } catch(failure) {
+        if(!controller.signal.aborted)setError(errorText(failure));
+      }
+      if(!controller.signal.aborted)timer=setTimeout(poll,1500);
+    }
+    void poll();
+    return ()=>{controller.abort();clearTimeout(timer);};
+  },[api,open]);
+  return <details onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary>My job activity</summary>
+    <ErrorNotice message={error}/>
+    {!items.length&&!error&&<p className="muted">No job activity yet.</p>}
+    {items.map(item=><p className="mono" key={item.id}>{item.job.slice(0,8)} · {item.description}</p>)}
   </details>;
 }

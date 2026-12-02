@@ -68,3 +68,6 @@ The project detail panel includes an administrator-only membership action. It us
 
 
 Account now follows the remake's identity row and two-pane grouping. Personal access tokens and hardware keys use explicit unavailable states. The approval screen follows the original authorization queue and review hierarchy. Atlas shows the actual original and proposed file content in two columns where space allows and stacks them on phones. The review captures use proposals generated through the real file tool and a mock inference provider.
+
+
+The composer attachment picker lets operators upload, download, and reuse files for the current named conversation. Free OpenRouter model selection uses the existing route preference API. The inspector lists user-scoped job events while its activity section is expanded.

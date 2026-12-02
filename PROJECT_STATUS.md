@@ -68,3 +68,6 @@ Project access management and the Infrastructure runtime records are available i
 
 
 The Approvals screen now reviews live file proposals with a before-and-after panel and explicit confirmation. Browser checks verified approval, rejection, and cross-account denial. The staged console also restored the owner audit trail and administrator-created bearer members. The default dashboard remains the legacy console pending the remaining chat workflow parity checks.
+
+
+The staged chat console includes saved attachment reuse, custom free OpenRouter model entry, and job activity in the execution inspector. Attachments keep their existing conversation scope. The existing server validates custom free model eligibility and filters job activity to the signed-in account and accessible projects.

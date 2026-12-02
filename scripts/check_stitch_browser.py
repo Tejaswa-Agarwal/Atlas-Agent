@@ -47,6 +47,31 @@ def exercise(browser, url, token, _):
             page.get_by_role("button", name="Send message").click()
             page.get_by_role("button", name="Stop generation").click()
             expect(page.get_by_text("Generation cancelled")).to_be_visible()
+            page.get_by_label("Inference route").select_option(value="custom")
+            page.get_by_label("Free model ID").fill("example/test:free")
+            page.get_by_role("button", name="Save model").click()
+            expect(page.get_by_label("Inference route")).to_have_value('["openrouter","example/test:free"]')
+            page.get_by_role("button", name="Attachments", exact=True).click()
+            page.get_by_label("Attach file", exact=True).set_input_files({
+                "name":"stitch-notes.txt","mimeType":"text/plain","buffer":b"Attachment verification.",
+            })
+            page.get_by_role("textbox", name="Message", exact=True).fill("Review the attachment.")
+            page.get_by_role("button", name="Send message").click()
+            expect(page.get_by_role("link", name="Download attachment")).to_have_count(1)
+            page.get_by_role("button", name="Attachments", exact=True).click()
+            page.get_by_role("button", name="Use stitch-notes.txt").click()
+            page.get_by_role("textbox", name="Message", exact=True).fill("Reuse the attachment.")
+            page.get_by_role("button", name="Send message").click()
+            expect(page.get_by_role("link", name="Download attachment")).to_have_count(2)
+            links = page.get_by_role("link", name="Download attachment")
+            assert links.nth(0).get_attribute("href") == links.nth(1).get_attribute("href")
+            job = page.request.post(url + "/v1/jobs", headers={"Authorization":"Bearer "+token},
+                                    data={"prompt":"Future queue activity", "run_at":int(time.time())+3600})
+            assert job.ok
+            page.get_by_role("button", name="Execution inspector").click()
+            page.get_by_text("My job activity", exact=True).click()
+            expect(page.get_by_text(job.json()["id"][:8], exact=False)).to_be_visible()
+            page.get_by_role("button", name="Close", exact=True).click()
         page.get_by_role("button", name="Conversation settings").click()
         page.get_by_role("dialog").get_by_label("Conversation name").fill(f"Verification {width} updated")
         page.get_by_role("button", name="Save conversation").click()
@@ -115,7 +140,10 @@ def exercise(browser, url, token, _):
                 records = page.get_by_role("heading", name="Runtime records").locator("xpath=../..")
                 expect(records.get_by_text("openrouter/free", exact=True).first).to_be_visible()
                 records.get_by_role("button", name="Jobs", exact=True).click()
-                expect(records.get_by_text("No jobs on this page.", exact=True)).to_be_visible()
+                if width==360:
+                    expect(records.get_by_text("No jobs on this page.", exact=True)).to_be_visible()
+                else:
+                    expect(records.get_by_text("queued", exact=True).first).to_be_visible()
                 records.get_by_role("button", name="Audit trail", exact=True).click()
                 expect(records.get_by_text("workspace_write", exact=True).first).to_be_visible()
                 records.get_by_role("button", name="Requests", exact=True).click()
