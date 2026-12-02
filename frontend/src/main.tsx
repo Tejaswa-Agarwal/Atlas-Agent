@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Bot, Folder, FolderOpen, List, Menu, MessageSquare, Network, Search, Settings, User as UserIcon } from 'lucide-react';
+import { Bot, Folder, FolderOpen, List, Menu, MessageSquare, Network, Search, Settings, Server, Brain, Cable, Shield, Users, Activity, User as UserIcon } from 'lucide-react';
 import { Access } from './access';
 import { Chat } from './chat';
+import { Files, Projects, Providers, Screen } from './management';
+import { Approvals, Automations, Infrastructure, Integrations, Memory, Team } from './operations';
 import { Brand, Button, ErrorNotice, IconButton, Modal } from './components';
 import { client, errorText, type Session } from './api';
 import '@fontsource-variable/geist/wght.css';
@@ -11,7 +13,9 @@ import './styles.css';
 
 const pages = [
   ['chat', 'Chat', MessageSquare], ['projects', 'Projects', Folder], ['files', 'Files', FolderOpen],
-  ['agents', 'Agents', Bot], ['automations', 'Automations', Network], ['account', 'Settings', Settings],
+  ['agents', 'Agents', Bot], ['automations', 'Automations', Network], ['providers', 'Model Providers', Server], ['memory', 'Memory', Brain],
+  ['tools', 'Tools & Approvals', Shield], ['integrations', 'Integrations', Cable], ['team', 'Team', Users],
+  ['infrastructure', 'Infrastructure', Activity], ['account', 'Settings', Settings],
 ] as const;
 
 function App() {
@@ -63,12 +67,18 @@ function App() {
   if (!session.user) return <Access setup={session.setup} invite={invite} signedIn={state => {location.hash = 'chat'; setSession(state);}}/>;
   const user = session.user;
   function navigate(target: string) {location.hash = target; setPage(target); setDrawer(false); setSearch(false);}
-  const label = pages.find(([id]) => page === id)?.[1] ?? 'Workspace';
+  const admin=['admin','owner'].includes(user.role);
+  const visiblePages=pages.filter(([id])=>admin||!['providers','team','infrastructure'].includes(id));
+  const params=new URLSearchParams(page.split('?')[1]);
+  const screen=page.split('?')[0];
+  const settingsPages = visiblePages.filter(([id])=>['account','providers','memory','tools','integrations','team','infrastructure'].includes(id));
+  const inSettings = settingsPages.some(([id]) => id===screen);
+  const label = visiblePages.find(([id]) => screen === id)?.[1] ?? 'Workspace';
   return <div className="shell">
     <aside className={drawer ? 'rail open' : 'rail'}>
       <div className="rail-brand"><Brand/></div>
-      <nav aria-label="Workspace"><small>Workspace</small>{pages.filter(([id]) => id !== 'account').map(([id, name, Icon]) =>
-        <Button key={id} title={name} aria-current={id === page ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={16}/><span>{name}</span></Button>)}</nav>
+      <nav aria-label="Workspace"><small>Workspace</small>{visiblePages.filter(([id]) => ['chat','projects','files','agents','automations'].includes(id)).map(([id, name, Icon]) =>
+        <Button key={id} title={name} aria-current={id === screen ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={16}/><span>{name}</span></Button>)}</nav>
       <Button className="rail-settings" title="Settings" onClick={() => navigate('account')}><Settings size={16}/><span>Settings</span></Button>
     </aside>
     {drawer && <button className="scrim" aria-label="Close navigation" onClick={() => setDrawer(false)}/>}
@@ -79,16 +89,36 @@ function App() {
         <div className="toolbar"><Button className="search" onClick={() => setSearch(true)}><Search size={14}/><span>Search or command…</span><kbd>⌘K</kbd></Button>
         <IconButton className="profile" label="Account settings" onClick={() => navigate('account')}><UserIcon size={16}/></IconButton></div>
       </header>
-      {page === 'chat' ? <Chat api={api} user={user} status={status}/> : page === 'account' ?
-        <section className="settings-page"><h1>Account Settings</h1><p className="muted">Signed in as {user.role}</p>
+      <div className={inSettings ? 'view settings-view' : 'view'}>
+      {inSettings && <nav className="settings-rail" aria-label="Configuration">
+        <span className="mono muted">Configuration</span>
+        {settingsPages.map(([id,name,Icon]) => <Button key={id} aria-current={screen===id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={15}/>{name}</Button>)}
+      </nav>}
+      {screen === 'chat' ? <Chat key={page} api={api} user={user} status={status} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}/> :
+       screen === 'projects' ? <Projects api={api} user={user} openChat={(project,thread) => navigate('chat?'+new URLSearchParams({project,thread:thread ?? ''}))}/> :
+       screen === 'files' ? <Files api={api} user={user}/> :
+       screen === 'providers' && admin ? <Providers api={api} user={user}/> :
+       screen === 'memory' ? <Memory api={api} user={user}/> :
+       screen === 'tools' ? <Approvals api={api} user={user}/> :
+       screen === 'automations' ? <Automations api={api} user={user}/> :
+       screen === 'integrations' ? <Integrations api={api} user={user}/> :
+       screen === 'team' && admin ? <Team api={api} user={user}/> :
+       screen === 'infrastructure' && admin ? <Infrastructure api={api} user={user}/> :
+       screen === 'agents' ? <Screen title="Agent Configuration" description="Agent identity and behavior.">
+         <div className="split-view"><section className="detail-panel"><h2>Identity & Persona</h2><p className="muted">Persistent personality and instructions are unavailable.</p></section>
+         <section className="detail-panel"><h2>Tool access</h2><p className="muted">Tool use can be enabled per message in Chat.</p><Button onClick={() => navigate('tools')}>Review approvals</Button></section></div>
+       </Screen> : screen === 'account' ?
+        <Screen title="Account Settings" description={`Signed in as ${user.role}`}>
           <h2>Appearance</h2><div className="segments">{['system','light','dark'].map(mode => <Button key={mode} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{mode}</Button>)}</div>
+          <p className="muted">Profile edits, personal token management, and security keys are unavailable.</p>
           <ErrorNotice message={error}/><Button onClick={() => api('browser/logout','POST').then(() => setSession({setup: false,user: null})).catch(failure => setError(errorText(failure)))}>Sign out</Button>
           <a href="/dashboard/">Open current console</a>
-        </section> : <section className="settings-page"><h1>{label}</h1><p className="muted">This screen is pending migration.</p><a href="/dashboard/">Open current console</a></section>}
+        </Screen> : <section className="settings-page"><h1>{label}</h1><p className="muted">This screen is pending migration.</p><a href="/dashboard/">Open current console</a></section>}
+      </div>
     </main>
     <nav className="bottom-nav" aria-label="Mobile workspace">{pages.filter(([id]) => ['chat','projects','agents','account'].includes(id)).map(([id, name, Icon]) =>
-      <Button key={id} aria-current={id === page ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={18}/>{name}</Button>)}</nav>
-    {search && <Modal title="Search workspace" close={() => setSearch(false)}>{pages.map(([id,name,Icon]) =>
+      <Button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={18}/>{name}</Button>)}</nav>
+    {search && <Modal title="Search workspace" close={() => setSearch(false)}>{visiblePages.map(([id,name,Icon]) =>
       <Button key={id} onClick={() => navigate(id)}><Icon size={16}/>{name}</Button>)}<a href="/dashboard/"><List size={16}/>Current console</a></Modal>}
   </div>;
 }

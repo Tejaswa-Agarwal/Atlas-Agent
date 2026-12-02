@@ -70,3 +70,8 @@ Expose agent name, personality, system prompt, autonomy level, tool grants, exec
 | System management | Show CPU, memory, disk, uptime, provider health, worker heartbeats and live application logs with server-side secret redaction. Attribute token usage and estimated API costs to known models and pricing. Indicate unknown usage or prices explicitly. Provide configuration import/export, consistent database backup and restoration, and narrowly authorized service-management operations. |
 
 For restoration, verify schema compatibility, encryption-key availability and attachment/workspace dependencies. Preview the change, require owner authorization and explicit confirmation, take a recovery copy, quiesce writers and verify integrity before switching back to service. Delegate service operations to a bounded supervisor interface. Do not expose a general shell through the panel.
+
+
+## Staged Stitch client
+
+The React application lives in `frontend/`. Vite emits same-origin static assets into `app/dashboard/next/`, which FastAPI serves under `/dashboard/next/`. Navigation uses hash routes, so deep links require only the static entry point. The client uses the existing browser session, cookie origin checks, CSRF header, and SSE run protocol. The legacy dashboard remains the production entry point while visual and workflow parity are reviewed.

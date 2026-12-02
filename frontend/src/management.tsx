@@ -1,0 +1,201 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server } from 'lucide-react';
+import { errorText, query, type Api, type Project, type Thread, type User } from './api';
+import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
+
+type Props = {api: Api; user: User};
+type Resource<T> = {value?: T; error: string; reload: () => void};
+export function useResource<T>(api: Api, path: string): Resource<T> {
+  const [result, setResult] = useState<{path: string; value?: T; error: string}>();
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!path) return;
+    const controller = new AbortController();
+    api<T>(path, 'GET', undefined, controller.signal).then(value => {
+      if (!controller.signal.aborted) setResult({path, value, error: ''});
+    }).catch(error => {
+      if (!controller.signal.aborted) setResult({path, error: errorText(error)});
+    });
+    return () => controller.abort();
+  }, [api, path, revision]);
+  return {...(result?.path === path ? result : {error: ''}), reload: () => setRevision(value => value + 1)};
+}
+export function Screen({title, description, action, children}: {title: string; description?: string; action?: ReactNode; children: ReactNode}) {
+  return <section className="management">
+    <div className="screen-heading"><div><h1>{title}</h1>{description && <p className="muted">{description}</p>}</div>{action}</div>
+    {children}
+  </section>;
+}
+export function ResourceStatus({resource, waiting = 'Loading…'}: {resource: Resource<unknown>; waiting?: string}) {
+  return resource.error ? <ErrorNotice message={resource.error}/> :
+    resource.value === undefined ? <p className="resource-empty" role="status">{waiting}</p> : null;
+}
+export function ActionForm({action, onSubmit, children}: {action: string; onSubmit: (data: FormData) => Promise<void>; children: ReactNode}) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(''); setBusy(true);
+    try {await onSubmit(new FormData(event.currentTarget));}
+    catch (failure) {setError(errorText(failure));}
+    finally {setBusy(false);}
+  }
+  return <form className="stack" onSubmit={submit}>{children}<ErrorNotice message={error}/><Button type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : action}</Button></form>;
+}
+export function ProjectPicker({project, setProject, list}: {project: string; setProject: (value: string) => void; list: Project[]}) {
+  return <Field name="Workspace scope"><select value={project} onChange={event => setProject(event.target.value)}><option value="">Personal</option>
+    {list.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>;
+}
+
+export function Projects({api,user,openChat}: Props & {openChat: (project: string, thread?: string) => void}) {
+  const resource = useResource<Project[]>(api,'projects');
+  const [selected, setSelected] = useState('');
+  const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
+  const project = resource.value?.find(item => item.id === selected);
+  const threads = useResource<Thread[]>(api, project ? 'conversations'+query({project_id:project.id}) : '');
+  return <Screen title="Projects" description="Workspaces and shared conversations."
+    action={(user.role === 'owner' || user.role === 'admin') && <Button className="primary" onClick={() => setCreating(true)}><Plus size={16}/>New project</Button>}>
+    <div className="split-view">
+      <section className="data-panel"><label className="search-field"><Search size={15}/><input aria-label="Filter projects" placeholder="Filter projects…" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        <ResourceStatus resource={resource}/>
+        {resource.value?.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item =>
+          <Button className="data-row" key={item.id} aria-pressed={selected===item.id} onClick={() => setSelected(item.id)}><Folder size={16}/>{item.name}</Button>)}
+        {resource.value?.length === 0 && <p className="resource-empty">No projects in your workspace.</p>}
+      </section>
+      <section className="detail-panel"><h2>{project?.name || 'Scope details'}</h2>
+        {project ? <><Button onClick={() => openChat(project.id)}>Open workspace</Button>
+          <h3>Shared threads</h3><ResourceStatus resource={threads}/>
+          {threads.value?.map(thread => <Button className="data-row" key={thread.id} onClick={() => openChat(project.id,thread.id)}>{thread.name}</Button>)}
+          {threads.value?.length === 0 && <p className="resource-empty">No named conversations in this project.</p>}</>
+          : <p className="muted">Select a project to view shared conversations.</p>}
+      </section>
+    </div>
+    {creating && <Modal title="New project" close={() => setCreating(false)}>
+      <ActionForm action="Create project" onSubmit={async data => {
+        const item = await api<Project>('projects','POST',{name:data.get('name'),confirm:true});
+        resource.reload();setSelected(item.id);setCreating(false);
+      }}><Field name="Project name"><input name="name" required maxLength={100}/></Field></ActionForm>
+    </Modal>}
+  </Screen>;
+}
+
+type WorkspaceFile = {name: string; content: string};
+export function Files({api,user}: Props) {
+  const projects = useResource<Project[]>(api,'projects');
+  const [project,setProject] = useState('');
+  const [selected,setSelected] = useState('');
+  const [filter,setFilter] = useState('');
+  const [mode,setMode] = useState<'create'|'upload'|'edit'|'delete'>();
+  const scope = query({project_id:project});
+  const files = useResource<string[]>(api,'workspace'+scope);
+  const file = useResource<WorkspaceFile>(api,selected ? 'workspace/'+encodeURIComponent(selected)+scope : '');
+  const writable = user.role !== 'viewer';
+  return <Screen title="Workspace Files & Artifacts" description="Browse and edit scoped workspace text files."
+    action={writable && <div className="command-row"><Button onClick={() => setMode('create')}>New file</Button><Button className="primary" onClick={() => setMode('upload')}>Upload file</Button></div>}>
+    <div className="file-workbench">
+      <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>
+        <ResourceStatus resource={projects}/></section>
+      <section className="data-panel"><label className="search-field"><Search size={15}/><input placeholder="Filter files…" aria-label="Filter files" value={filter} onChange={event => setFilter(event.target.value)}/></label>
+        <ResourceStatus resource={files}/>
+        {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
+          <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}
+        {files.value?.length === 0 && <p className="resource-empty">No files in this scope.</p>}</section>
+      <section className="detail-panel"><h2>{selected || 'File preview'}</h2>
+        {selected && <ResourceStatus resource={file}/>}
+        {file.value ? <><div className="command-row">
+          <a href={'/v1/workspace/'+encodeURIComponent(file.value.name)+query({project_id:project,download:'true'})}>Download</a>
+          {writable && <><Button onClick={() => setMode('edit')}>Edit</Button><Button onClick={() => setMode('delete')}>Delete</Button></>}
+          </div><pre className="file-content mono">{file.value.content}</pre></> : !selected && <p className="muted">Select a file to see its contents.</p>}</section>
+    </div>
+    {mode && <Modal title={mode==='delete' ? 'Delete file' : mode==='edit' ? 'Edit file' : mode==='upload' ? 'Upload file' : 'New file'} close={() => setMode(undefined)}>
+      <ActionForm action={mode === 'delete' ? 'Delete permanently' : 'Save file'} onSubmit={async data => {
+        if (mode === 'delete' && file.value) {
+          await api('workspace/'+encodeURIComponent(file.value.name)+scope,'DELETE',{original:file.value.content,confirm:true});setSelected('');
+        } else {
+          const uploaded = data.get('upload');
+          const name = mode === 'edit' ? file.value?.name : uploaded instanceof File ? uploaded.name : data.get('name');
+          if (uploaded instanceof File && uploaded.size > 16384) throw new Error('Workspace files are limited to 16 KiB.');
+          const content = uploaded instanceof File ? new TextDecoder('utf-8',{fatal:true}).decode(await uploaded.arrayBuffer()) : data.get('content');
+          await api('workspace/'+encodeURIComponent(String(name))+scope,'PUT',{content,original:mode==='edit' ? file.value?.content : null,confirm:true});
+          setSelected(String(name));file.reload();
+        }
+        files.reload();setMode(undefined);
+      }}>
+        {mode === 'delete' ? <p>Permanently delete {selected}?</p> : mode === 'upload' ?
+          <Field name="Text file"><input type="file" name="upload" accept=".txt,.md,.csv,.json" required/></Field> :
+          <>{mode === 'create' && <Field name="Filename"><input name="name" placeholder="notes.md" required maxLength={80}/></Field>}
+          <Field name="File contents"><textarea name="content" rows={10} defaultValue={mode === 'edit' ? file.value?.content : ''}/></Field></>}
+      </ActionForm>
+    </Modal>}
+  </Screen>;
+}
+
+type Provider = {name:string; base_url:string; model:string; enabled:boolean; has_key:boolean};
+type Routing = {name:string; model:string; max_tokens:number; cooldown_seconds:number};
+type Policy = {timeout_seconds:number; retries:number; cooldown_seconds:number};
+export type Overview = {version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
+const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter'}[name] ?? name);
+
+export function Providers({api}: Props) {
+  const providers = useResource<Provider[]>(api,'provider-setup');
+  const overview = useResource<Overview>(api,'admin/overview');
+  const [editing,setEditing] = useState<Provider>();
+  const [notice,setNotice] = useState('');
+  const [error,setError] = useState('');
+  const [order,setOrder] = useState<Routing[]>([]);
+  const [models,setModels] = useState<string[]>([]);
+  useEffect(() => {if (overview.value) setOrder(overview.value.providers);},[overview.value]);
+  async function inspect(name: string, type: 'test'|'models') {
+    setNotice('');setError('');
+    try {
+      if (type === 'test') {
+        const result = await api<{model:string}>('provider-setup/'+name+'/test','POST');setNotice('Provider responded using '+result.model);
+      } else {
+        const result = await api<{models:string[]}>('provider-setup/'+name+'/models');setModels(result.models);setNotice('Discovered '+result.models.length+' available models.');
+      }
+    } catch (failure) {setError(errorText(failure));}
+  }
+  return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
+    <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
+    <div className="data-panel">
+      {providers.value?.map(provider => <div className="provider-row" key={provider.name}><Server size={18}/>
+        <div><strong>{providerName(provider.name)}</strong><p className="mono muted">{provider.base_url}</p></div>
+        <span className="mono">{provider.model}</span><span className="mono muted">{provider.enabled ? 'Enabled' : 'Disabled'}</span>
+        <Button onClick={() => {setEditing(provider);setModels([]);setError('');setNotice('');}}>Configure</Button></div>)}
+    </div>
+    <h2>Execution Cascade Sequence</h2>
+    {overview.value && order.length>0 ? <ActionForm action="Save routing" onSubmit={async data => {
+      await api('admin/routing','PUT',{confirm:true,
+        providers:order.map(route => ({name:route.name,max_tokens:Number(data.get('limit-'+route.name))})),
+        policy:Object.fromEntries(['timeout_seconds','retries','cooldown_seconds'].map(key => [key,Number(data.get(key))])),
+      });overview.reload();setNotice('Routing updated.');
+    }}>
+      {order.map((route,index) => <div className="provider-row" key={route.name}>
+        <span className="mono">{index+1}</span><div>{providerName(route.name)}<p className="mono muted">{route.model}{route.cooldown_seconds>0 && ' · Cooling down'}</p></div>
+        <Field name="Output limit"><input name={'limit-'+route.name} type="number" min={1} required defaultValue={route.max_tokens}/></Field>
+        <div className="command-row">{([-1,1] as const).map(direction => <IconButton key={direction} label={direction===-1 ? 'Move up' : 'Move down'}
+          disabled={!order[index+direction]} onClick={() => setOrder(items => {
+            const next=[...items];[next[index],next[index+direction]]=[next[index+direction],next[index]];return next;
+          })}>{direction===-1 ? <ArrowUp size={15}/> : <ArrowDown size={15}/>}</IconButton>)}</div>
+      </div>)}
+      <div className="metric-fields">{([['timeout_seconds','Timeout (seconds)',1,120],['retries','Retries',0,2],['cooldown_seconds','Cooldown (seconds)',1,600]] as const).map(([key,label,min,max]) =>
+        <Field name={label} key={key}><input type="number" name={key} min={min} max={max} required defaultValue={overview.value?.routing_policy[key]}/></Field>)}</div>
+    </ActionForm> : overview.value && <p className="resource-empty">Enable a configured provider to edit the sequence.</p>}
+    {!editing && notice && <p role="status">{notice}</p>}
+    {editing && <Modal title={'Configure '+providerName(editing.name)} close={() => setEditing(undefined)}>
+      <ActionForm action="Save provider" onSubmit={async data => {
+        await api('provider-setup/'+editing.name,'PUT',{base_url:editing.base_url,model:data.get('model'),key:data.get('key') || null,enabled:data.has('enabled'),confirm:true});
+        providers.reload();overview.reload();setEditing(undefined);setNotice('Provider updated.');
+      }}>
+        <p className="mono muted">{editing.base_url}</p>
+        <Field name="Model"><input name="model" defaultValue={editing.model} required list="provider-models" maxLength={160}/></Field>
+        <datalist id="provider-models">{models.map(model => <option key={model} value={model}/>)}</datalist>
+        <Field name="Replace API key"><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>
+        <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
+        <div className="command-row"><Button onClick={() => void inspect(editing.name,'models')}>Discover models</Button>
+          <Button disabled={!editing.has_key} onClick={() => void inspect(editing.name,'test')}>Test connection</Button></div>
+        <ErrorNotice message={error}/>{notice && <p role="status">{notice}</p>}
+      </ActionForm>
+    </Modal>}
+  </Screen>;
+}

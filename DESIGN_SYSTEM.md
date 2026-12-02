@@ -51,3 +51,14 @@ Use stable signed-in scopes throughout the client. Keep same-origin cookie and C
 ## Verification checklist
 
 Capture desktop and mobile screenshots of each implemented screen and compare them with the reference inventory. Verify layouts at 360, 390, 430, 768, 1024, 1440, and 1920 CSS pixels. Check keyboard routes, navigation and dialog focus, scroll behavior, and actual API effects with a disposable database and mock inference provider. Track verified screens and reference deviations in this file as they are implemented.
+
+
+## Staged implementation review
+
+The mapped routes are implemented in the React preview. The supplied desktop and mobile images remain the visual baseline. The shell adopts the remake colors, 240px desktop rail, 56px tablet rail, mobile navigation, and centered empty composer. Execution details use observed run events and work as a side panel on desktop and an overlay on smaller screens.
+
+The prototypes contain example identities, providers, tokens, and telemetry. The UI shows actual signed-in identity, configured routes, and reported status. Prototype actions that need missing APIs stay unavailable. Project details omit prototype metrics that Atlas cannot report. Files use a scoped text list and preview in place of the example directory tree. Owner setup uses a one-time code and operator login, matching the existing API. Light colors follow the light references while keeping the shared component geometry.
+
+The preview still needs visual parity review and a legacy workflow cutover review. The first migration preserves the existing browser console at `/dashboard/`. The new UI has no independent gateway, Node.js runtime, or database.
+
+The staged browser suite captured 15 states at each of the seven requested widths. It exercised named conversation creation and rename, streaming and cancellation, provider route selection, history search, project creation, file writes, memory creation, schedule creation, invitations, appearance and logout. The mock transport is used for inference and no hosted-provider check was performed. Operator login was exercised in the browser. Initial owner activation and invitation redemption still need direct browser verification in the replacement interface.

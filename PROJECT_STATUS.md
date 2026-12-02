@@ -59,3 +59,6 @@ v0.9.3 consolidates phone chat navigation and actions into one row. The mobile d
 ## Stitch console checkpoint
 
 The Stitch redesign is staged at `/dashboard/next/`. React, TypeScript, Vite, compiled Tailwind, Lucide, Geist, and JetBrains Mono build locally. The initial browser smoke passed at 360, 390, 430, 768, 1024, 1440, and 1920 pixels with mock inference. It covered token login, named chat, streaming, execution inspector, conversation search, appearance, and logout. Existing Python coverage reported 72 passing and eight skipped hosted checks. Management screens and complete visual parity remain in progress.
+
+
+The staged console now includes all mapped screen routes. Existing APIs power named chat and streaming, projects, scoped text files, provider and routing configuration, memory, approval review, jobs and schedules, team invitations and roles, and available infrastructure status. Agent personality editing, connector administration, account editing and security keys, and detailed telemetry are marked unavailable. Visual parity and legacy workflow parity are still open.

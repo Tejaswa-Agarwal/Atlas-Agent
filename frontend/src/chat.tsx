@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, ArrowUpRight, Bot, History, Paperclip, Plus, Square, Workflow } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Bot, History, Paperclip, Plus, Settings2, Square, Workflow } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
+import { ActionForm } from './management';
 
 type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]};
 type Detail = Thread & {creator: string; archived: boolean};
@@ -13,9 +14,9 @@ const suggestions = [
   ['Explore project knowledge', 'Help me find project context about: '],
 ] as const;
 
-export function Chat({api, user, status}: {api: Api; user: User; status: string}) {
-  const [project, setProject] = useState('');
-  const [thread, setThread] = useState('');
+export function Chat({api, user, status, initialProject, initialThread}: {api: Api; user: User; status: string; initialProject: string; initialThread: string}) {
+  const [project, setProject] = useState(initialProject);
+  const [thread, setThread] = useState(initialThread);
   const [projects, setProjects] = useState<Project[]>([]);
   const [detail, setDetail] = useState<Detail>();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -32,11 +33,13 @@ export function Chat({api, user, status}: {api: Api; user: User; status: string}
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [dialog, setDialog] = useState<'history' | 'new'>();
+  const [dialog, setDialog] = useState<'history' | 'new' | 'settings' | 'delete'>();
   const [inspector, setInspector] = useState(false);
   const [search, setSearch] = useState('');
   const [matches, setMatches] = useState<Thread[]>([]);
   const [archived, setArchived] = useState(false);
+  const [older, setOlder] = useState(true);
+  const [fetchingHistory, setFetchingHistory] = useState(false);
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const follow = useRef(true);
@@ -54,7 +57,7 @@ export function Chat({api, user, status}: {api: Api; user: User; status: string}
   }, [api]);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError(''); setOutput(''); setEvents([]); setCanStop(false); setRun(undefined);
+    setLoading(true); setError(''); setOlder(true); setOutput(''); setEvents([]); setCanStop(false); setRun(undefined);
     const signal = controller.signal;
     Promise.all([
       api<Turn[]>('session' + query({project_id: project, conversation_id: thread, include_ids: 'true'}),'GET',undefined,signal),
@@ -124,6 +127,21 @@ export function Chat({api, user, status}: {api: Api; user: User; status: string}
     } catch (failure) { setError(errorText(failure)); }
     finally { setSending(false); }
   }
+  async function earlier() {
+    if (!turns.length || fetchingHistory) return;
+    const first = turns[0].id;
+    const viewport = feed.current;
+    const fromBottom = viewport ? viewport.scrollHeight - viewport.scrollTop : 0;
+    setFetchingHistory(true);setError('');
+    try {
+      const history = await api<Turn[]>('session'+query({...scope,before:String(first),include_ids:'true'}));
+      follow.current = false;
+      setTurns(current => current[0]?.id === first ? [...history,...current] : current);
+      setOlder(history.length>=15);
+      requestAnimationFrame(() => {if (viewport?.isConnected) viewport.scrollTop=viewport.scrollHeight-fromBottom;});
+    } catch (failure) {setError(errorText(failure));}
+    finally {setFetchingHistory(false);}
+  }
   async function routeChange(value: string) {
     const [provider, model] = JSON.parse(value) as [string, string];
     try {
@@ -156,8 +174,9 @@ export function Chat({api, user, status}: {api: Api; user: User; status: string}
     <div className="session-bar">
       {thread && detail && !loading ? <span className="session-name">{detail.name}</span> :
         <span className="runtime"><i/>{status || 'Checking controller'}</span>}
-      <div><Button disabled={sending} onClick={() => setDialog('history')}><History size={15}/>History</Button>
-      {writable && <IconButton label="New conversation" disabled={sending} onClick={() => setDialog('new')}><Plus size={16}/></IconButton>}
+      <div><Button disabled={sending || fetchingHistory} onClick={() => setDialog('history')}><History size={15}/>History</Button>
+      {writable && <IconButton label="New conversation" disabled={sending || fetchingHistory} onClick={() => setDialog('new')}><Plus size={16}/></IconButton>}
+      {detail?.creator===user.id && user.role!=='viewer' && <IconButton label="Conversation settings" onClick={() => setDialog('settings')}><Settings2 size={16}/></IconButton>}
       <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton></div>
     </div>
     <div className={inspector ? 'chat-body with-inspector' : 'chat-body'}>
@@ -167,6 +186,7 @@ export function Chat({api, user, status}: {api: Api; user: User; status: string}
           turns.length || active ? <>
             <div className="thread-title"><h1>{title}</h1>{detail?.archived && <span>Archived</span>}</div>
             <div className="feed" ref={feed} onScroll={event => {const element=event.currentTarget;follow.current=element.scrollHeight-element.clientHeight-element.scrollTop<100;}}>
+              {older && turns.length>=15 && <Button onClick={() => void earlier()} disabled={fetchingHistory}>Load earlier messages</Button>}
               {turns.flatMap(turn => [
                 <div className="user-message" key={turn.id + 'user'}>{turn.prompt}
                   {turn.file_id && <a href={'/v1/conversations/' + thread + '/files/' + turn.file_id + managementQuery}>Download attachment</a>}
@@ -204,6 +224,19 @@ export function Chat({api, user, status}: {api: Api; user: User; status: string}
         <ErrorNotice message={error}/>
       </div>
     </Modal>}
+    {dialog === 'settings' && detail && <Modal title="Conversation settings" close={() => setDialog(undefined)}>
+      <ActionForm action="Save conversation" onSubmit={async data => {
+        await api('conversations/'+thread,'PUT',{name:data.get('name'),archived:data.has('archive'),confirm:true});
+        setDialog(undefined);setRevision(value=>value+1);
+      }}>
+        <Field name="Conversation name"><input required maxLength={100} name="name" defaultValue={detail.name}/></Field>
+        <label><input type="checkbox" name="archive" defaultChecked={detail.archived}/> Archived</label>
+        <Button disabled={active} onClick={() => setDialog('delete')}>Delete conversation</Button>
+      </ActionForm></Modal>}
+    {dialog === 'delete' && detail && <Modal title="Delete conversation" close={() => setDialog(undefined)}>
+      <ActionForm action="Delete permanently" onSubmit={async () => {
+        await api('conversations/'+thread,'DELETE',{confirm:true});select('');
+      }}><p>Permanently delete {detail.name} and its conversation history?</p></ActionForm></Modal>}
     {dialog === 'new' && <Modal title="New conversation" close={() => setDialog(undefined)}>
       <form className="stack" onSubmit={newThread}><Field name="Conversation name"><input name="name" maxLength={100} required autoFocus/></Field>
         <ErrorNotice message={error}/><Button className="primary" type="submit">Create conversation</Button></form>

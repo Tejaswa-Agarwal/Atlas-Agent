@@ -144,3 +144,71 @@ summary {color:var(--muted);margin-top:6px}
 .hljs-string,.hljs-number,.hljs-attr {color:#79c5a8}
 .hljs-comment {color:var(--muted)}
 :root[data-theme=light] :is(.hljs-string,.hljs-number,.hljs-attr) {color:#12634d}
+
+.management {
+  overflow:auto;min-height:0;flex:1;padding:clamp(14px,3vw,36px);
+  display:flex;flex-direction:column;gap:16px
+}
+.management h1 {font-size:28px}
+.screen-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
+.screen-heading p {margin-top:4px}
+.split-view,.file-workbench {display:grid;min-width:0;border:1px solid var(--line);border-radius:4px;min-height:320px}
+.split-view {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.file-workbench {grid-template-columns:minmax(150px,.65fr) minmax(0,1fr) minmax(0,1.3fr)}
+.data-panel {background:var(--panel);min-width:0}
+.detail-panel {padding:14px;background:var(--rail);border-left:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.detail-panel :is(h2,h3) {margin:0 0 10px}
+.data-row {width:100%;justify-content:flex-start;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:10px;overflow-wrap:anywhere}
+.search-field {display:flex;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);color:var(--muted)}
+.search-field input {min-width:0;width:100%;padding:4px}
+.resource-empty {padding:12px;color:var(--muted)}
+.file-content {overflow:auto;max-height:60dvh;white-space:pre;background:var(--canvas);border:1px solid var(--line);padding:10px;border-radius:4px}
+.command-row {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.provider-row {
+  display:flex;align-items:center;gap:12px;padding:12px;background:var(--panel);
+  border-bottom:1px solid var(--line);overflow-wrap:anywhere;flex-wrap:wrap
+}
+.provider-row>div:nth-child(2) {flex:1 1 145px;min-width:0}
+.provider-row>.mono {color:var(--muted)}
+.metric-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:767px) {
+  .management h1 {font-size:23px}
+  .screen-heading {align-items:start;flex-direction:column}
+  .split-view,.file-workbench {grid-template-columns:minmax(0,1fr)}
+  .detail-panel {border-left:0;border-top:1px solid var(--line)}
+  .management .button {min-height:44px}
+}
+
+.note-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.note-row>div {min-width:0;white-space:pre-wrap}
+.status-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.status-grid .detail-panel {border:1px solid var(--line);border-radius:4px}
+.status-grid strong {font-size:17px}
+.settings-index {display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px}
+.settings-index button {justify-content:flex-start}
+.management > .button, .management .stack > .primary {align-self:flex-start}
+@media(max-width:767px){.status-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+.session-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+@media(max-width:430px){
+  .session-bar>div {gap:0}
+  .session-bar>div>.button:not(.icon-button) {padding-inline:4px}
+}
+.view {display:flex;min-width:0;min-height:0;flex:1}
+.settings-rail {
+  display:flex;flex-direction:column;gap:4px;flex:none;width:215px;padding:22px 12px;
+  background:var(--rail);border-right:1px solid var(--line);overflow:auto
+}
+.settings-rail>span {padding:3px 10px 10px;text-transform:uppercase}
+.settings-rail .button {justify-content:flex-start}
+@media (max-width:1023px) {
+  .settings-view {flex-direction:column}
+  .settings-rail {width:100%;padding:5px 8px;flex-direction:row;border-right:0;border-bottom:1px solid var(--line)}
+  .settings-rail>span {display:none}
+  .settings-rail .button {min-width:max-content}
+  .settings-rail .button[aria-current=page] {color:var(--accent)}
+}
+.chat,.chat-body,.management {min-width:0}
+.chat,.management {max-width:100%}
+@media (max-width:1279px) {
+  .inspector {max-width:100%;min-width:0}
+}

@@ -59,3 +59,10 @@ The approved Stitch archive is still needed. The existing API audit, reference s
 ## Stitch implementation checkpoint
 
 The approved archive is extracted under `designs/`. The staged React console has locally built assets, an Atlas Precision shell, operator authentication, chat, an execution inspector, and appearance selection. It runs at `/dashboard/next/` after `npm ci --prefix frontend && npm run build --prefix frontend`. The existing dashboard remains available at `/dashboard/`. Continue with the mapped management screens and add screenshot and action verification for each. Run `python scripts/check_stitch_browser.py --screenshots /tmp/atlas-stitch` with the browser test prerequisites installed.
+
+
+## Stitch management checkpoint
+
+The React preview now includes Projects, Files, Providers, Agents, Memory, Approvals, Automations, Integrations, Team, Infrastructure, and Account pages in the shell. Project scope and selected thread travel through the React chat URL. Existing FastAPI authorization governs requests. The earlier standalone icon refresh is still separate working-tree work.
+
+Known deviations from Stitch include partial account settings, an unavailable persistent agent configuration, no connector administration, no host telemetry, no project telemetry, and the supported text-only workspace file formats. The live preview is staged at `/dashboard/next/`. Before replacing `/dashboard/`, compare segmented settings and execution views more closely, finish legacy workflow parity, and verify setup and invitations end to end.
