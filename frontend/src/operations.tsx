@@ -258,6 +258,27 @@ function RuntimeRecords({api,owner}: {api: Api; owner: boolean}) {
   </section>;
 }
 
+function RequestActivity({overview}: {overview: Overview}) {
+  const total = overview.activity.reduce((sum, day) => sum + day.requests, 0);
+  const successful = overview.activity.reduce((sum, day) => sum + day.successful, 0);
+  const cooling = overview.providers.filter(route => route.cooldown_seconds > 0).length;
+  return <section className="policy-panel activity-summary">
+    <header><h2>Request activity</h2><span className="mono muted">Last 7 UTC days</span></header>
+    <dl>
+      <div><dt>Total requests</dt><dd>{total}</dd></div>
+      <div><dt>Success rate</dt><dd>{total ? Math.round(100 * successful / total) + '%' : '—'}</dd></div>
+      <div><dt>Enabled routes</dt><dd>{overview.providers.length}</dd></div>
+      <div><dt>Cooling down</dt><dd>{cooling}</dd></div>
+    </dl>
+    <details><summary>Daily counts</summary>
+      <table aria-label="Daily request activity"><thead><tr><th scope="col">UTC date</th><th scope="col">Requests</th>
+        <th scope="col">Successful</th></tr></thead><tbody>{overview.activity.map(day =>
+          <tr key={day.day}><th scope="row">{day.day}</th><td>{day.requests}</td><td>{day.successful}</td></tr>
+        )}</tbody></table>
+    </details>
+  </section>;
+}
+
 export function Infrastructure({api,user}: Props) {
   const health=useResource<Overview>(api,'admin/overview');
   return <Screen title="Infrastructure" description="Controller state and local runtime inventory."
@@ -267,6 +288,7 @@ export function Infrastructure({api,user}: Props) {
       Version:health.value.version,Uptime:health.value.uptime_seconds+' seconds',Database:health.value.db_mode,
       'Worker access':health.value.worker_access,'Active jobs':health.value.active_jobs,Schedules:health.value.schedules,
     }).map(([label,value]) => <div className="detail-panel" key={label}><p className="mono muted">{label}</p><strong>{value}</strong></div>)}</div>}
+    {health.value && <RequestActivity overview={health.value}/>}
     <RuntimeRecords api={api} owner={user.role==='owner'}/>
     <p className="muted">Host resource telemetry is unavailable.</p>
   </Screen>;

@@ -246,3 +246,11 @@ summary {color:var(--muted);margin-top:6px}
 .conversation-history {flex:0 0 clamp(215px,21vw,280px);min-width:0;overflow:auto;background:var(--rail);border-right:1px solid var(--line);padding:14px}
 .conversation-history header {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .conversation-history .stack>.button {justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+
+.activity-summary header {display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.activity-summary dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:12px;margin-block:16px}
+.activity-summary dt {color:var(--muted)}
+.activity-summary dd {font-size:18px;font-variant-numeric:tabular-nums}
+.activity-summary table {width:100%;font:12px "JetBrains Mono Variable",monospace;margin-top:10px}
+.activity-summary :is(th,td) {text-align:right;padding:6px 2px;border-bottom:1px solid var(--line)}
+.activity-summary tr>:first-child {text-align:left}

@@ -159,6 +159,14 @@ def exercise(browser, url, token, _):
             expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
             expect(page.get_by_text(evidence, exact=True).first).to_be_visible()
             if route == "infrastructure":
+                activity = page.get_by_role("heading", name="Request activity").locator("xpath=../..")
+                overview = page.request.get(url + "/v1/admin/overview").json()
+                expect(activity.locator("dd").first).to_have_text(str(sum(day["requests"] for day in overview["activity"])))
+                activity.get_by_text("Daily counts", exact=True).click()
+                days = activity.locator("tbody tr")
+                expect(days).to_have_count(7)
+                for index, day in enumerate(overview["activity"]):
+                    expect(days.nth(index).locator("td")).to_have_text([str(day["requests"]), str(day["successful"])])
                 records = page.get_by_role("heading", name="Runtime records").locator("xpath=../..")
                 expect(records.get_by_text("openrouter/free", exact=True).first).to_be_visible()
                 records.get_by_role("button", name="Jobs", exact=True).click()

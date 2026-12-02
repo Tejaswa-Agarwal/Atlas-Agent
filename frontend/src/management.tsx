@@ -192,7 +192,7 @@ export function Files({api,user}: Props) {
 type Provider = {name:string; base_url:string; model:string; enabled:boolean; has_key:boolean};
 type Routing = {name:string; model:string; max_tokens:number; cooldown_seconds:number};
 type Policy = {timeout_seconds:number; retries:number; cooldown_seconds:number};
-export type Overview = {version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
+export type Overview = {activity: {day:string; requests:number; successful:number}[]; version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
 const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter'}[name] ?? name);
 
 export function Providers({api}: Props) {
