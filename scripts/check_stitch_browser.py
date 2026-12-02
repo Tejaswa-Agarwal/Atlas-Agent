@@ -211,6 +211,22 @@ def exercise(browser, url, token, _):
                 page.get_by_label("Message", exact=True).fill(f"Confirm {name} route")
                 page.get_by_role("button", name="Send message").click()
                 expect(page.locator(".markdown")).to_contain_text(f"{name} fixture reply")
+                if name == "Groq":
+                    from base64 import b64decode
+                    page.get_by_role("button", name="Attachments", exact=True).click()
+                    page.get_by_label("Attach file", exact=True).set_input_files({
+                        "name": "image.png", "mimeType": "image/png",
+                        "buffer": b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6jS8AAAAASUVORK5CYII="),
+                    })
+                    expect(page.get_by_role("status").filter(has_text="The selected model cannot accept images.")).to_be_visible()
+                    page.get_by_label("Message", exact=True).fill("Describe the image")
+                    page.get_by_role("button", name="Send message").click()
+                    expect(page.get_by_role("alert").filter(has_text="Choose another model or remove the image")).to_be_visible()
+                    expect(page.get_by_label("Message", exact=True)).to_have_value("Describe the image")
+                    capture("chat-image-routing")
+                    page.get_by_label("Inference route").select_option(label="Automatic route")
+                    page.get_by_role("button", name="Send message").click()
+                    expect(page.locator(".markdown").last).to_contain_text("Image route verified")
                 page.evaluate("location.hash = 'providers'")
                 provider.get_by_role("button", name="Configure").click()
                 editor.get_by_role("button", name="Remove saved provider").click()

@@ -204,3 +204,78 @@ def test_job_events_scoped_and_ordered(team):
     later=c.get("/v1/job-events",params={"after":initial[-1]["id"]}).json()
     assert later[-1]["description"].startswith("cancelled")
     assert c.get("/v1/job-events",headers=auth).json()==[]
+
+
+def test_image_routing_skips_text_model_and_keeps_pinned_route(team):
+    import base64
+
+    from app.config import DEFAULTS, GROQ_ROUTE
+
+    client, _ = team
+    attempts = []
+    reject_image_route = False
+
+    def transport(request):
+        body = json.loads(request.content)
+        name = request.url.host
+        attempts.append((name, body["messages"][-1]["content"]))
+        if name == "openrouter.test" and reject_image_route:
+            return httpx.Response(503)
+        return httpx.Response(200, content=chunk("ok", "stop"))
+
+    async def load_routes():
+        return [
+            await provider("unknown", transport),
+            CompatibleProvider(ProviderConfig("groq", "https://groq.test", GROQ_ROUTE[1], SecretStr("test")),
+                               httpx.AsyncClient(transport=httpx.MockTransport(transport))),
+            CompatibleProvider(ProviderConfig("openrouter", "https://openrouter.test", DEFAULTS["openrouter"][1], SecretStr("test")),
+                               httpx.AsyncClient(transport=httpx.MockTransport(transport))),
+        ]
+
+    unknown, text, vision = asyncio.run(load_routes())
+    router = client.app.state.router
+    router.retries = 0
+    router.providers = [unknown, text, vision]
+    thread = client.post("/v1/conversations", json={"name": "Image routing"}).raise_for_status().json()["id"]
+    path = f"/v1/conversations/{thread}"
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6jS8AAAAASUVORK5CYII=")
+    file_id = client.post(path + "/files", params={"name": "image.PNG"}, content=png).raise_for_status().json()["id"]
+    image = {"prompt": "Describe", "conversation_id": thread, "file_id": file_id}
+    assert "image_support" not in client.get(path + "/routes").json()
+    assert client.get(path + "/routes?include_capabilities=true").json()["image_support"] == [
+        ["unknown", "free", None], ["groq", GROQ_ROUTE[1], False], ["openrouter", DEFAULTS["openrouter"][1], True],
+    ]
+    client.put(path + "/routes", json={"provider": "groq", "model": GROQ_ROUTE[1]}).raise_for_status()
+    response = client.post("/v1/runs", json=image)
+    assert response.status_code == 422
+    assert "selected model cannot accept images" in response.json()["detail"]
+    assert not attempts
+    assert client.get("/v1/runs", params={"conversation_id": thread}).json() == []
+
+    response = client.post("/v1/runs", json={"prompt": "Text only", "conversation_id": thread}).raise_for_status()
+    wait(client, "/v1/runs/" + response.json()["id"], lambda run: run["status"] == "completed")
+    assert attempts.pop() == ("groq.test", "Text only")
+
+    client.put(path + "/routes", json={}).raise_for_status()
+    response = client.post("/v1/runs", json=image).raise_for_status()
+    wait(client, "/v1/runs/" + response.json()["id"], lambda run: run["status"] == "completed")
+    assert [name for name, _ in attempts] == ["openrouter.test"]
+    assert attempts.pop()[1][1]["image_url"]["url"].startswith("data:image/png;base64,")
+
+    reject_image_route = True
+    response = client.post("/v1/runs", json=image).raise_for_status()
+    wait(client, "/v1/runs/" + response.json()["id"], lambda run: run["status"] == "completed")
+    assert [name for name, _ in attempts] == ["openrouter.test", "test.invalid"]
+    attempts.clear()
+    client.put(path + "/routes", json={"provider": "unknown", "model": "free"}).raise_for_status()
+    response = client.post("/v1/runs", json=image).raise_for_status()
+    wait(client, "/v1/runs/" + response.json()["id"], lambda run: run["status"] == "completed")
+    assert [name for name, _ in attempts] == ["test.invalid"]
+    router.providers = [text]
+    response = client.post("/v1/runs", json=image)
+    assert response.status_code == 422
+    assert "selected route is unavailable" in response.json()["detail"]
+    client.put(path + "/routes", json={}).raise_for_status()
+    response = client.post("/v1/runs", json=image)
+    assert response.status_code == 422
+    assert "No enabled route" in response.json()["detail"]

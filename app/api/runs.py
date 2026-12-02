@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from app.config import DEFAULTS
 from app.api.provider_setup import eligible
 from app.providers.compatible import CompatibleProvider
+from app.providers.capabilities import IMAGE_MIME, accepts_images
 from pydantic import Field
 from contextlib import aclosing, asynccontextmanager
 from time import monotonic
@@ -57,7 +58,7 @@ async def recent(request: Request, actor: Actor, project_id: str | None = None, 
     state = request.app.state
     await access(state, actor, project_id, conversation_id)
     async with state.db.execute("""SELECT id,status,prompt,
-        (SELECT value FROM chat_events WHERE run_id=chat_runs.id AND kind='limit' ORDER BY id DESC LIMIT 1)
+        (SELECT value FROM chat_events WHERE run_id=chat_runs.id AND kind IN ('limit','image_route') ORDER BY id DESC LIMIT 1)
         FROM chat_runs WHERE project_id IS ? AND conversation_id IS ?
         AND (project_id IS NOT NULL OR author=?) ORDER BY rowid DESC LIMIT 1""",
         (project_id, conversation_id, actor.id)) as cur:
@@ -96,6 +97,43 @@ class RunPrompt(Prompt):
     file_id: str | None = Field(None, max_length=64)
 
 
+class ImageRouteUnavailable(Exception):
+    pass
+
+
+async def select_providers(state, cid, *, image=False):
+    providers = state.router.providers
+    preferred = None
+    if cid:
+        async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
+            preferred = await cur.fetchone()
+    selected = preferred and preferred[0]
+    if selected:
+        providers = [provider for provider in providers if provider.name == selected]
+        if providers and providers[0].model != preferred[1]:
+            base = providers[0]
+            providers = ([CompatibleProvider(replace(base.config, model=preferred[1]), base.client)]
+                         if base.name in DEFAULTS and eligible(base.name, preferred[1]) else [])
+    if not image:
+        return providers
+
+    capable = []
+    unknown = []
+    for provider in providers:
+        support = accepts_images(provider.name, provider.model)
+        if support is True:
+            capable.append(provider)
+        elif support is None:
+            unknown.append(provider)
+    if capable or unknown:
+        return capable + unknown
+    if selected:
+        if providers:
+            raise ImageRouteUnavailable("The selected model cannot accept images. Choose another model or remove the image.")
+        raise ImageRouteUnavailable("The selected route is unavailable. Choose another model or remove the image.")
+    raise ImageRouteUnavailable("No enabled route can accept this image. Enable an image-capable model or remove the image.")
+
+
 @routes.post("", status_code=202)
 async def start(data: RunPrompt, request: Request, actor: Actor):
     state = request.app.state
@@ -110,10 +148,16 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
             if not await cur.fetchone():
                 raise HTTPException(404, "Source turn not found")
     if data.file_id:
-        async with state.db.execute("SELECT 1 FROM chat_files WHERE id=? AND conversation_id=?",
+        async with state.db.execute("SELECT name FROM chat_files WHERE id=? AND conversation_id=?",
                                     (data.file_id,data.conversation_id)) as cur:
-            if not await cur.fetchone():
-                raise HTTPException(404, "Attachment not found")
+            attachment = await cur.fetchone()
+        if not attachment:
+            raise HTTPException(404, "Attachment not found")
+        if attachment[0].rsplit(".", 1)[-1].lower() in IMAGE_MIME:
+            try:
+                await select_providers(state, data.conversation_id, image=True)
+            except ImageRouteUnavailable as exc:
+                raise HTTPException(422, str(exc)) from None
     rid = uuid4().hex
     inserted = await state.db.execute("""INSERT INTO chat_runs(id,author,project_id,conversation_id,prompt,source_turn,file_id)
         SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM chat_runs WHERE status='running') < 16
@@ -133,17 +177,7 @@ async def produce(state, rid, actor, data):
         await state.db.execute("INSERT INTO chat_events(run_id,kind,value) VALUES(?,?,?)", (rid,kind,value))
 
     async def route(history, request_id, definitions):
-        providers = state.router.providers
-        if data.conversation_id:
-            async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?",
-                                        (data.conversation_id,)) as cur:
-                pref = await cur.fetchone()
-            if pref and pref[0]:
-                providers = [p for p in providers if p.name==pref[0]]
-                if providers and providers[0].model!=pref[1]:
-                    base = providers[0]
-                    providers = ([CompatibleProvider(replace(base.config,model=pref[1]),base.client)]
-                                 if base.name in DEFAULTS and eligible(base.name,pref[1]) else [])
+        mime = None
         if data.file_id:
             async with state.db.execute("SELECT name,content FROM chat_files WHERE id=? AND conversation_id=?",
                                         (data.file_id,data.conversation_id)) as cur:
@@ -154,12 +188,14 @@ async def produce(state, rid, actor, data):
             history = [dict(item) for item in history]
             last = next(item for item in reversed(history) if item["role"]=="user")
             suffix = name.lower().rsplit(".",1)[1]
-            if suffix in ("md","txt"):
+            mime = IMAGE_MIME.get(suffix)
+            if mime is None:
                 last["content"] += "\n\nAttached file " + name + ":\n" + content.decode()
             else:
-                mime = "image/png" if suffix=="png" else "image/jpeg"
                 url = "data:"+mime+";base64,"+base64.b64encode(content).decode("ascii")
                 last["content"] = [{"type":"text","text":last["content"]},{"type":"image_url","image_url":{"url":url}}]
+        providers = await select_providers(state, data.conversation_id, image=mime is not None)
+
         async def complete(provider):
             (await state.team.access(actor.id, data.project_id)).require("owner", "admin", "member")
             await event("attempt", provider.name + " / " + provider.model)
@@ -209,6 +245,8 @@ async def produce(state, rid, actor, data):
         status = "cancelled"
     except ExecutionLimit:
         await event("limit", "Execution limit reached.")
+    except ImageRouteUnavailable as exc:
+        await event("image_route", str(exc))
     except (ProviderError, HTTPException, Unavailable):
         pass
     finally:

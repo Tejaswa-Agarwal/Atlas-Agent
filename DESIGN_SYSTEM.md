@@ -93,3 +93,5 @@ An approved local Ollama route appears in Model Providers. Its shared Configure 
 The Gemini route appears in Model Providers after deployment opt-in. Its Configure dialog shows the pinned model, free-tier key requirement, discovery, connection test and credential removal.
 
 The Groq route appears in Model Providers after deployment opt-in. The dashboard shares the pinned hosted provider controls with Gemini.
+
+The chat composer shows a status message when the selected model is known to reject images. The existing attachment and draft controls allow recovery after choosing another route.

@@ -320,3 +320,5 @@ Set ATLAS_GEMINI_FREE_TIER=1 only when using a Gemini API project on the free ti
 ## Configure Groq
 
 Set ATLAS_GROQ_FREE_PLAN=1 only for an account on Groq’s Free Plan, then restart Atlas. Open **Settings → Model Providers → Groq** to save its dedicated key and enable llama-3.1-8b-instant. The endpoint and model are fixed. This route serves text. Atlas cannot confirm your billing plan. [Groq Free Plan limits](https://console.groq.com/docs/rate-limits)
+
+For PNG and JPEG attachments, **Automatic route** tries known image-capable models first and skips known text-only routes. Unknown capabilities remain eligible for fallback. If a pinned model is known to reject images, Atlas keeps your draft and attachment so you can select another route and send again.

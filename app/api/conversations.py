@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.api.provider_setup import eligible
 from app.config import DEFAULTS
+from app.providers.capabilities import accepts_images
 from pydantic import Field
 from app.api.team import Actor, Approval, Input, Name
 
@@ -95,12 +96,17 @@ class RoutePreference(Input):
 
 
 @routes.get("/{cid}/routes")
-async def choices(cid: str, request: Request, actor: Actor, project_id: str | None = None):
+async def choices(cid: str, request: Request, actor: Actor, project_id: str | None = None,
+                  include_capabilities: bool = False):
     state = request.app.state
     await state.team.conversation(actor.id, project_id, cid)
     async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
         preferred = await cur.fetchone()
-    return {"preferred": preferred, "choices": [[p.name,p.model] for p in state.router.providers]}
+    available = [[provider.name, provider.model] for provider in state.router.providers]
+    result = {"preferred": preferred, "choices": available}
+    if include_capabilities:
+        result["image_support"] = [[name, model, accepts_images(name, model)] for name, model in available]
+    return result
 
 
 @routes.put("/{cid}/routes")

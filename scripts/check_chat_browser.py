@@ -41,6 +41,7 @@ def serve(fd):
                 return httpx.Response(200, json={"data": [{"id": "llama-3.1-8b-instant"}]})
             body = json.loads(request.content)
             assert body["model"] == "llama-3.1-8b-instant" and "max_completion_tokens" in body
+            assert isinstance(body["messages"][-1]["content"], str)
             if body["stream"]:
                 return httpx.Response(200, stream=Tokens("Groq fixture reply"))
             return httpx.Response(200, json={"choices": [{"message": {"content": "Ready"}}]})
@@ -85,7 +86,11 @@ def serve(fd):
         assert body["stream"]
         if body["messages"][-1]["content"] == "Trigger fixture rate limit":
             return httpx.Response(429, headers={"Retry-After": "45"})
-        return httpx.Response(200, stream=Tokens(body["messages"][-1]["content"]))
+        content = body["messages"][-1]["content"]
+        if isinstance(content, list):
+            assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
+            content = "Image route verified"
+        return httpx.Response(200, stream=Tokens(content))
 
     with tempfile.TemporaryDirectory() as directory:
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",

@@ -5,7 +5,7 @@ import { errorText, query, type Api, type Project, type Thread, type Run, type R
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { ActionForm, useResource } from './management';
 
-type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]};
+type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]; image_support?: [string, string, boolean | null][]};
 type Attachment = {id:string; name:string};
 type JobEvent = {id:number; job:string; description:string};
 type Detail = Thread & {creator: string; archived: boolean};
@@ -72,7 +72,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
       api<Turn[]>('session' + query({project_id: project, conversation_id: thread, include_ids: 'true'}),'GET',undefined,signal),
       api<Run[]>('runs' + suffix,'GET',undefined,signal),
       thread ? api<Detail>('conversations/' + thread + managementQuery,'GET',undefined,signal) : undefined,
-      thread ? api<RouteOptions>('conversations/' + thread + '/routes' + managementQuery,'GET',undefined,signal) : undefined,
+      thread ? api<RouteOptions>('conversations/' + thread + '/routes' + query({project_id: project, include_capabilities: 'true'}),'GET',undefined,signal) : undefined,
       thread ? api<Attachment[]>('conversations/' + thread + '/files' + managementQuery,'GET',undefined,signal) : [],
     ]).then(([history, runs, meta, options, attachments]) => {
       if (signal.aborted) return;
@@ -162,9 +162,15 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     try {
       await api('conversations/' + thread + '/routes' + managementQuery,'PUT',{provider,model});
       setRoutes(current => current && {...current,preferred: [provider,model]});
+      setError('');
     } catch (failure) { setError(errorText(failure)); }
   }
   const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name : 'Private conversation');
+  const attachmentName = file?.name ?? files.find(item => item.id === stored)?.name;
+  const imageAttached = Boolean(attachmentName && /\.(png|jpe?g)$/i.test(attachmentName));
+  const selectedImageSupport = routes?.image_support?.find(
+    ([name, model]) => name === routes.preferred[0] && model === routes.preferred[1],
+  )?.[2];
   const composer = writable && <form className="composer" onSubmit={event => {event.preventDefault(); void send();}}>
     <textarea aria-label="Message" placeholder={turns.length ? 'Reply to Atlas…' : 'Ask a technical question or describe a task…'} ref={input} value={draft}
       onChange={event => setDraft(event.target.value)} maxLength={16000}
@@ -185,7 +191,9 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
         : <IconButton label="Send message" type="submit" className="primary ml-auto" disabled={sending || loading || !draft.trim()}><ArrowUp size={17}/></IconButton>}
     </div>
-    {(file || stored) && <div className="mono attachment-name">{file?.name ?? files.find(item=>item.id===stored)?.name}
+    {imageAttached && selectedImageSupport === false && !error &&
+      <p className="error" role="status">The selected model cannot accept images.</p>}
+    {(file || stored) && <div className="mono attachment-name">{attachmentName}
       <Button disabled={sending} onClick={() => {setFile(undefined);setStored('');}}>Remove attachment</Button></div>}
   </form>;
 
@@ -235,7 +243,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     </div>
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
-        <p className="muted">Image attachments require a route that accepts image input.</p>
+        <p className="muted">Automatic routing tries known image-capable models first and skips known text-only models.</p>
         <Field name="Attach file"><input type="file" accept=".txt,.md,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
           if(upload){setFile(upload);setStored('');setDialog(undefined);}

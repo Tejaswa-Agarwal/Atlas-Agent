@@ -10,6 +10,12 @@ Start from `stitch-redesign` for the redesign in the existing [private Atlas Age
 
 ## Latest milestone 3 checkpoint
 
+Image-aware routing uses exact documented route capabilities in app/providers/capabilities.py. See app/api/runs.py, app/api/conversations.py and frontend/src/chat.tsx. Requests with images skip known text-only models and prefer known capable options. Missing capability data stays unknown. Pinned routes stay pinned. No schema change was required.
+
+Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-image-browser. The build and 107 offline tests passed. Nine hosted checks were skipped. Chromium passed all seven widths and the approval and legacy workflows. The mobile fixture confirmed recovery with the same draft and image after switching away from a text-only model. Hosted images remain opt-in. Next implement browser management for Discord under milestone 4.
+
+## Previous Groq checkpoint
+
 Groq is opt-in through ATLAS_GROQ_FREE_PLAN. See app/config.py, app/providers/compatible.py, app/api/provider_setup.py and frontend/src/management.tsx. The adapter pins the official endpoint and llama-3.1-8b-instant. Use a dedicated Free Plan key. Existing credential storage, route selection, response streaming and rate-limit observations are reused. The model is text-only. No migration was needed.
 
 Run .venv/bin/python -m pytest -q, npm run build --prefix frontend and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-groq-browser. The build passed, 106 offline tests passed and nine hosted tests were skipped. Chromium passed all seven widths and legacy checks. The first approval run timed out waiting for the proposal row and both widths passed on retry. Mock tests cover the route lifecycle. Live inference remains opt-in. Next respect known model capabilities when routing image attachments.
@@ -111,7 +117,7 @@ The latest UI revision places session actions in a single phone header and moves
 - Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
 - HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue with capability-aware routing for image attachments and separate route eligibility from catalog uncertainty.
+**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue milestone 4 with browser management for the existing Discord integration.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 
