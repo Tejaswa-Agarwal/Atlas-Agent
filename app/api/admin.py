@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import Field
 
 from app.api.team import Actor, Approval, Input
-from app.config import ProviderConfig
+from app.config import HOSTED_OPT_IN_ROUTES, ProviderConfig
 from pydantic import SecretStr
 from app.providers.compatible import CompatibleProvider
 from app.providers.ollama import OllamaProvider
@@ -68,7 +68,7 @@ async def load_preferences(state):
         state.router.retries = policy[0]["retries"]
         state.router.cooldown_seconds = policy[0]["cooldown_seconds"]
     preferences = await rows(state.db,"SELECT * FROM provider_preferences ORDER BY priority")
-    available = {p.name:p for p in state.settings.providers if p.name not in {"ollama", "gemini"} and not p.name.startswith("custom-")}
+    available = {p.name:p for p in state.settings.providers if p.name != "ollama" and p.name not in HOSTED_OPT_IN_ROUTES and not p.name.startswith("custom-")}
     credential_routes = state.settings.credential_routes
     reserved_keys = await reserved_custom_keys(state.db, state.vault, state.settings) if credential_routes else []
     ollama = state.settings.ollama_route
@@ -79,7 +79,7 @@ async def load_preferences(state):
             if ollama == (saved["base_url"], saved["model"]):
                 ollama_enabled = bool(saved["enabled"])
             continue
-        if name == "gemini" or name.startswith("custom-"):
+        if name in HOSTED_OPT_IN_ROUTES or name.startswith("custom-"):
             route = credential_routes.get(name)
             if saved["enabled"] and route and route == (saved["base_url"], saved["model"]):
                 key = unseal_custom_key(state.vault, name, route, saved["encrypted_key"])
@@ -124,7 +124,7 @@ class RoutingPolicy(Input):
 
 class Routing(Approval):
     policy: RoutingPolicy | None = None
-    providers: list[ProviderSetting] = Field(min_length=1,max_length=7)
+    providers: list[ProviderSetting] = Field(min_length=1,max_length=8)
 
 
 @routes.put("/routing")

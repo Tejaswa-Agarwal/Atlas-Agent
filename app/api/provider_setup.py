@@ -87,7 +87,7 @@ async def edit(name:str,data:Edit,request:Request,actor:Actor):
     custom = state.settings.credential_routes.get(name)
     if custom:
         if (data.base_url.rstrip("/"), data.model) != custom:
-            raise HTTPException(422, "Use the deployment-approved custom endpoint and model")
+            raise HTTPException(422, "Use the deployment-approved endpoint and model")
         await save_custom(state, actor, name, custom, data)
         return {"saved": True}
     if name not in DEFAULTS or data.base_url.rstrip("/")!=DEFAULTS[name][0] or not eligible(name,data.model):
@@ -136,7 +136,7 @@ async def remove_custom(name: str, data: Approval, request: Request, actor: Acto
     state = request.app.state
     actor.require("owner", "admin")
     if name not in state.settings.credential_routes:
-        raise HTTPException(404, "Unknown custom provider")
+        raise HTTPException(404, "Unknown managed provider")
     async with state.routing_lock:
         async with state.team.change(actor, "remove_provider", name, ("owner", "admin")) as db:
             await db.execute("DELETE FROM managed_providers WHERE name=?", (name,))
@@ -272,7 +272,7 @@ async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=
         for entry in entries:
             model = entry.get("id") if isinstance(entry, dict) else None
             if isinstance(model, str) and len(model) <= 160 and (
-                eligible(name, model) if name in DEFAULTS else model == state.settings.custom_free_routes[name][1]
+                eligible(name, model) if name in DEFAULTS else model == state.settings.credential_routes[name][1]
             ):
                 discovered[model] = model_capabilities(entry)
     except Exception:

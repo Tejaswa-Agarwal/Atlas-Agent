@@ -91,3 +91,5 @@ Approved custom routes appear in Model Providers with the fixed endpoint and mod
 An approved local Ollama route appears in Model Providers. Its shared Configure dialog shows the fixed model and endpoint, discovery and connection-test actions, and no credential field.
 
 The Gemini route appears in Model Providers after deployment opt-in. Its Configure dialog shows the pinned model, free-tier key requirement, discovery, connection test and credential removal.
+
+The Groq route appears in Model Providers after deployment opt-in. The dashboard shares the pinned hosted provider controls with Gemini.

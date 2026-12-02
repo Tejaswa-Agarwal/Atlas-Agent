@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added opt-in Groq Llama 3.1 8B Instant with discovery, connection tests, encrypted credentials and streamed chat.
+
 Added opt-in native Gemini Flash-Lite discovery, credentials and SSE chat through the pinned Gemini API.
 
 Added native loopback Ollama discovery, connection tests and NDJSON chat, with dashboard enablement and routing.

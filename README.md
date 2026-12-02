@@ -316,3 +316,7 @@ The approved route appears under **Settings → Model Providers**. Discover the 
 ## Configure Gemini
 
 Set ATLAS_GEMINI_FREE_TIER=1 only when using a Gemini API project on the free tier, then restart Atlas. Open **Settings → Model Providers → Gemini** to save its dedicated key and enable gemini-2.5-flash-lite. Use **Discover models** to check the pinned model metadata and **Test connection** to send a real request. Atlas cannot determine the Google project billing tier. Use a free-tier project to avoid paid inference. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+
+## Configure Groq
+
+Set ATLAS_GROQ_FREE_PLAN=1 only for an account on Groq’s Free Plan, then restart Atlas. Open **Settings → Model Providers → Groq** to save its dedicated key and enable llama-3.1-8b-instant. The endpoint and model are fixed. This route serves text. Atlas cannot confirm your billing plan. [Groq Free Plan limits](https://console.groq.com/docs/rate-limits)

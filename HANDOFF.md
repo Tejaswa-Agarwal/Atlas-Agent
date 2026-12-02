@@ -10,6 +10,12 @@ Start from `stitch-redesign` for the redesign in the existing [private Atlas Age
 
 ## Latest milestone 3 checkpoint
 
+Groq is opt-in through ATLAS_GROQ_FREE_PLAN. See app/config.py, app/providers/compatible.py, app/api/provider_setup.py and frontend/src/management.tsx. The adapter pins the official endpoint and llama-3.1-8b-instant. Use a dedicated Free Plan key. Existing credential storage, route selection, response streaming and rate-limit observations are reused. The model is text-only. No migration was needed.
+
+Run .venv/bin/python -m pytest -q, npm run build --prefix frontend and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-groq-browser. The build passed, 106 offline tests passed and nine hosted tests were skipped. Chromium passed all seven widths and legacy checks. The first approval run timed out waiting for the proposal row and both widths passed on retry. Mock tests cover the route lifecycle. Live inference remains opt-in. Next respect known model capabilities when routing image attachments.
+
+## Previous Gemini checkpoint
+
 Native Gemini Flash-Lite is opt-in through ATLAS_GEMINI_FREE_TIER. See app/providers/gemini.py, app/config.py, app/api/provider_setup.py, app/api/admin.py and frontend/src/management.tsx. Google does not report project billing tier in the model catalog. Use a dedicated key from a free-tier project. Native SSE uses the existing routing, cancellation and tool checks. Existing schema 14 is sufficient.
 
 Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-gemini-browser. The build and 104 offline tests passed, nine hosted checks were skipped, and all seven browser widths plus the approval and legacy checks passed. The browser sweep logged a transient SQLite scheduler lock and completed. Mock gateway checks cover setup, streaming, fallback, discovery and credential removal. Live checks still require explicit opt-in. Next implement native Groq support with a pinned free model.
@@ -105,7 +111,7 @@ The latest UI revision places session actions in a single phone header and moves
 - Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
 - HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue with native Groq support and preserve the free-route and credential constraints.
+**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue with capability-aware routing for image attachments and separate route eligibility from catalog uncertainty.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 

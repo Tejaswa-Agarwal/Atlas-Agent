@@ -35,6 +35,15 @@ def serve(fd):
             yield b"data: [DONE]\n\n"
 
     def transport(request):
+        if request.url.host == "api.groq.com":
+            assert request.headers["authorization"] == "Bearer groq-fixture-key"
+            if request.method == "GET":
+                return httpx.Response(200, json={"data": [{"id": "llama-3.1-8b-instant"}]})
+            body = json.loads(request.content)
+            assert body["model"] == "llama-3.1-8b-instant" and "max_completion_tokens" in body
+            if body["stream"]:
+                return httpx.Response(200, stream=Tokens("Groq fixture reply"))
+            return httpx.Response(200, json={"choices": [{"message": {"content": "Ready"}}]})
         if request.url.host == "generativelanguage.googleapis.com":
             assert request.headers["x-goog-api-key"] == "gemini-fixture-key"
             assert "authorization" not in request.headers
@@ -83,7 +92,7 @@ def serve(fd):
                             (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),),
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
-                            gemini_free_tier=True)
+                            gemini_free_tier=True, groq_free_plan=True)
         uvicorn.run(create_app(settings,httpx.MockTransport(transport)),fd=fd,log_level="warning")
 
 

@@ -18,6 +18,8 @@ DEFAULTS = {
 }
 
 GEMINI_ROUTE = ("https://generativelanguage.googleapis.com/v1beta", "gemini-2.5-flash-lite")
+GROQ_ROUTE = ("https://api.groq.com/openai/v1", "llama-3.1-8b-instant")
+HOSTED_OPT_IN_ROUTES = {"gemini": GEMINI_ROUTE, "groq": GROQ_ROUTE}
 
 
 def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
@@ -27,7 +29,7 @@ def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
         if not isinstance(routes, dict) or len(routes) > 3:
             raise ValueError
         approved = {}
-        reserved_hosts = {urlsplit(base).hostname for base, _ in (*DEFAULTS.values(), GEMINI_ROUTE)}
+        reserved_hosts = {urlsplit(base).hostname for base, _ in (*DEFAULTS.values(), *HOSTED_OPT_IN_ROUTES.values())}
         for name, entry in routes.items():
             if not re.fullmatch(r"custom-[a-z0-9][a-z0-9-]{0,30}", name) or type(entry) is not dict or set(entry) != {"base_url", "model"}:
                 raise ValueError
@@ -103,10 +105,16 @@ class Settings:
     custom_free_routes: dict[str, tuple[str, str]] = field(default_factory=dict)
     ollama_route: tuple[str, str] | None = None
     gemini_free_tier: bool = False
+    groq_free_plan: bool = False
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
-        return {**self.custom_free_routes, **({"gemini": GEMINI_ROUTE} if self.gemini_free_tier else {})}
+        routes = dict(self.custom_free_routes)
+        if self.gemini_free_tier:
+            routes["gemini"] = GEMINI_ROUTE
+        if self.groq_free_plan:
+            routes["groq"] = GROQ_ROUTE
+        return routes
 
     @classmethod
     def load(cls):
@@ -162,8 +170,11 @@ class Settings:
         gemini_tier = env.get("ATLAS_GEMINI_FREE_TIER") or "0"
         if gemini_tier not in {"0", "1"}:
             raise ValueError("ATLAS_GEMINI_FREE_TIER must be 0 or 1")
+        groq_plan = env.get("ATLAS_GROQ_FREE_PLAN") or "0"
+        if groq_plan not in {"0", "1"}:
+            raise ValueError("ATLAS_GROQ_FREE_PLAN must be 0 or 1")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
                    bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64),
-                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama, gemini_tier == "1")
+                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama, gemini_tier == "1", groq_plan == "1")

@@ -36,7 +36,7 @@ def failure(status: int, delay: float) -> ProviderError:
 
 
 class CompatibleProvider:
-    """NIM and OpenRouter share the text chat completions wire format."""
+    """Adapter for approved gateways using the chat completions wire format."""
 
     def __init__(self, config: ProviderConfig, client: httpx.AsyncClient):
         self.name = config.name
@@ -44,11 +44,15 @@ class CompatibleProvider:
         self.config = config
         self.client = client
 
-    async def complete(self, messages: list[dict], tools: list[dict]) -> AssistantTurn:
-        payload = {"model": self.model, "messages": messages,
-                   "max_tokens": self.config.max_tokens, "stream": False}
+    def payload(self, messages, tools, *, stream):
+        limit_field = "max_completion_tokens" if self.name == "groq" else "max_tokens"
+        payload = {"model": self.model, "messages": messages, limit_field: self.config.max_tokens, "stream": stream}
         if tools:
             payload["tools"] = tools
+        return payload
+
+    async def complete(self, messages: list[dict], tools: list[dict]) -> AssistantTurn:
+        payload = self.payload(messages, tools, stream=False)
         try:
             async with asyncio.timeout(self.config.timeout_seconds):
                 response = await self.client.post(
@@ -82,10 +86,7 @@ class CompatibleProvider:
         """Yield text deltas only after reading them from the provider's SSE response."""
         import json
 
-        payload = {"model": self.model, "messages": messages, "stream": True,
-                   "max_tokens": self.config.max_tokens}
-        if tools:
-            payload["tools"] = tools
+        payload = self.payload(messages, tools, stream=True)
         fragments = {}
         try:
             async with self.client.stream("POST", self.config.base_url + "/chat/completions",
