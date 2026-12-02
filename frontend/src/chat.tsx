@@ -43,6 +43,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const follow = useRef(true);
+  const loadedScope = useRef<string | undefined>(undefined);
   const scope = {project_id: project, conversation_id: thread};
   const suffix = query(scope);
   const managementQuery = query({project_id: project});
@@ -57,7 +58,13 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   }, [api]);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setError(''); setOlder(true); setOutput(''); setEvents([]); setCanStop(false); setRun(undefined);
+    const scopeChanged = loadedScope.current !== suffix;
+    setError('');
+    if (scopeChanged) {
+      setLoading(true); setOlder(true); setOutput(''); setEvents([]); setCanStop(false); setRun(undefined);
+      setTurns([]); setDetail(undefined); setRoutes(undefined);
+      follow.current = true;
+    }
     const signal = controller.signal;
     Promise.all([
       api<Turn[]>('session' + query({project_id: project, conversation_id: thread, include_ids: 'true'}),'GET',undefined,signal),
@@ -66,8 +73,18 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
       thread ? api<RouteOptions>('conversations/' + thread + '/routes' + managementQuery,'GET',undefined,signal) : undefined,
     ]).then(([history, runs, meta, options]) => {
       if (signal.aborted) return;
-      setTurns(history); setRun(runs[0]); setDetail(meta); setRoutes(options);
-    }).catch(failure => { if (!signal.aborted) setError(errorText(failure)); })
+      loadedScope.current = suffix;
+      setTurns(current => {
+        if (scopeChanged || !history.length) return history;
+        return [...current.filter(turn => turn.id < history[0].id), ...history];
+      });
+      setRun(runs[0]); setDetail(meta); setRoutes(options);
+    }).catch(failure => {
+      if (signal.aborted) return;
+      loadedScope.current = undefined;
+      setTurns([]); setRun(undefined); setDetail(undefined); setRoutes(undefined);
+      setError(errorText(failure));
+    })
       .finally(() => { if (!signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [api, managementQuery, project, revision, suffix, thread]);
@@ -102,6 +119,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   }, [api, archived, dialog, project, search]);
 
   function select(id: string, pid = project) {
+    if (id === thread && pid === project) {setDialog(undefined); return;}
     follow.current = true;
     setProject(pid); setThread(id); setTurns([]); setDetail(undefined); setRoutes(undefined);
     setDraft(''); setFile(undefined); setSource(undefined); setDialog(undefined); setError('');
@@ -214,7 +232,9 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
     </div>
     {dialog === 'history' && <Modal title="Conversations" close={() => setDialog(undefined)}>
       <div className="stack">
-        <Field name="Scope"><select value={project} onChange={event => {setProject(event.target.value);setThread('');}}><option value="">Private chat</option>
+        <Field name="Scope"><select value={project} onChange={event => {
+          setProject(event.target.value);setThread('');setDraft('');setFile(undefined);setSource(undefined);
+        }}><option value="">Private chat</option>
           {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
         <Field name="Search names and messages"><input type="search" maxLength={100} value={search} onChange={event => setSearch(event.target.value)}/></Field>
         <label><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)}/> Archived</label>

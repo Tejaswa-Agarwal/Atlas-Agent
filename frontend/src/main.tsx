@@ -25,6 +25,7 @@ function App() {
   const [page, setPage] = useState(() => location.hash.slice(1).split('?')[0] || 'chat');
   const [drawer, setDrawer] = useState(false);
   const [search, setSearch] = useState(false);
+  const [command, setCommand] = useState('');
   const [status, setStatus] = useState('');
   const [invite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
@@ -118,8 +119,13 @@ function App() {
     </main>
     <nav className="bottom-nav" aria-label="Mobile workspace">{pages.filter(([id]) => ['chat','projects','agents','account'].includes(id)).map(([id, name, Icon]) =>
       <Button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={18}/>{name}</Button>)}</nav>
-    {search && <Modal title="Search workspace" close={() => setSearch(false)}>{visiblePages.map(([id,name,Icon]) =>
-      <Button key={id} onClick={() => navigate(id)}><Icon size={16}/>{name}</Button>)}<a href="/dashboard/"><List size={16}/>Current console</a></Modal>}
+    {search && <Modal title="Search workspace" close={() => {setSearch(false);setCommand('');}}>
+      <label className="search-field"><Search size={15}/><input autoFocus aria-label="Find a page" placeholder="Find a page…" value={command}
+        onChange={event => setCommand(event.target.value)}/></label>
+      {visiblePages.filter(([,name])=>name.toLowerCase().includes(command.trim().toLowerCase())).map(([id,name,Icon]) =>
+      <Button key={id} onClick={() => {navigate(id);setCommand('');}}><Icon size={16}/>{name}</Button>)}
+      <a className="button" href="/dashboard/"><List size={16}/>Current console</a>
+    </Modal>}
   </div>;
 }
 

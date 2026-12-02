@@ -1,8 +1,13 @@
 """Check the staged Stitch console against a disposable Atlas controller."""
 import argparse
 from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.request import urlopen
 
-from playwright.sync_api import expect
+from playwright.sync_api import expect, sync_playwright
 import check_chat_browser as fixture
 
 WIDTHS = (360, 390, 430, 768, 1024, 1440, 1920)
@@ -112,6 +117,17 @@ def exercise(browser, url, token, _):
         page.get_by_label("Name", exact=True).fill(f"Member {width}")
         page.get_by_role("button", name="Create invitation").click()
         expect(page.get_by_label("Invitation link")).to_be_visible()
+        if width == 390:
+            link = page.get_by_label("Invitation link").input_value()
+            guest = browser.new_page(viewport={"width": width, "height": 900})
+            guest.goto(link)
+            expect(guest.get_by_role("heading", name="Accept invitation")).to_be_visible()
+            guest.get_by_label("Operator login").fill("stitch-guest")
+            guest.get_by_label("Passphrase").fill("long disposable passphrase")
+            guest.get_by_role("button", name="Continue").click()
+            expect(guest.get_by_role("heading", name="How can Atlas help today?")).to_be_visible()
+            expect(guest.get_by_role("button", name="Account settings")).to_be_visible()
+            guest.close()
         page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
         expect(page.get_by_text(f"Member {width}", exact=True)).to_be_visible()
         capture("team")
@@ -122,6 +138,64 @@ def exercise(browser, url, token, _):
         assert not errors, errors
         page.close()
         print(f"{width}px · access, chat, history, theme, providers, projects, files, logout", flush=True)
+
+
+def check_initial_setup():
+    source = """
+from pathlib import Path
+import sys
+from pydantic import SecretStr
+import uvicorn
+from app.config import Settings
+from app.main import create_app
+
+settings = Settings(SecretStr(""), Path(sys.argv[1]), ())
+uvicorn.run(create_app(settings), fd=int(sys.argv[2]), log_level="warning")
+"""
+    with tempfile.TemporaryDirectory(prefix="atlas-stitch-setup-") as directory, socket.socket() as listener:
+        database = Path(directory) / "atlas.sqlite3"
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        fd = listener.fileno()
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        process = subprocess.Popen(
+            [fixture.ROOT / ".venv/bin/python", "-c", source, str(database), str(fd)],
+            cwd=fixture.ROOT, pass_fds=(fd,),
+        )
+        try:
+            for _ in range(80):
+                if process.poll() is not None:
+                    raise RuntimeError("The disposable setup controller failed to start")
+                try:
+                    with urlopen(url + "/health", timeout=0.3) as health:
+                        if health.status == 200:
+                            break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                raise RuntimeError("The disposable setup controller did not become ready")
+            code = database.with_suffix(".sqlite3.claim").read_text().strip()
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
+                page = browser.new_page(viewport={"width": 390, "height": 900}, color_scheme="dark")
+                page.goto(url + "/dashboard/next/")
+                expect(page.get_by_role("heading", name="Sovereign Workspace")).to_be_visible()
+                if screenshots:
+                    page.screenshot(path=screenshots / "owner-setup-390.png")
+                page.set_viewport_size({"width": 1440, "height": 900})
+                if screenshots:
+                    page.screenshot(path=screenshots / "owner-setup-1440.png")
+                page.get_by_label("Operator login").fill("stitch-owner")
+                page.get_by_label("Passphrase").fill("long disposable passphrase")
+                page.get_by_label("Owner setup code").fill(code)
+                page.get_by_role("button", name="Initialize Sovereign Workspace").click()
+                expect(page.get_by_role("heading", name="How can Atlas help today?")).to_be_visible()
+                assert not database.with_suffix(".sqlite3.claim").exists()
+                browser.close()
+            print("Owner setup · one-time claim and workspace entry", flush=True)
+        finally:
+            process.terminate()
+            process.wait(timeout=10)
 
 
 if __name__ == "__main__":
@@ -141,3 +215,4 @@ if __name__ == "__main__":
             exercise(*args)
     fixture.exercise = run_once
     fixture.browser_check()
+    check_initial_setup()
