@@ -229,6 +229,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         {run && !active && run.status !== 'completed' && <p className="run-notice mono">Generation {run.status}</p>}
       </section>
       {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
+        <a className="button" href={'#agents' + query({project})}>Agent preferences</a>
         {run ? <><p className="mono muted">{run.status}</p>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}{events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:run.id,...approvalScope})}>Review workspace approvals</a>}{!active && <RunDetails api={api} id={run.id} scope={approvalScope}/>}</>
           : <p className="muted">Run activity will appear here.</p>}<JobActivity api={api}/></aside>}
     </div>

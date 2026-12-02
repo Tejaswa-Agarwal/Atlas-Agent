@@ -2,11 +2,17 @@
 
 ## Current dashboard entry point
 
-On the redesign branch, FastAPI serves the compiled Stitch UI at /dashboard/. Existing preview links use /dashboard/next/. Source-only installs use the legacy dashboard until the frontend is built. Its direct link is /dashboard/legacy/. The production controller needs Python and the built files. SQLite schema 11 and the Atlas v0.9.4 API stay compatible.
+On the redesign branch, FastAPI serves the compiled Stitch UI at /dashboard/. Existing preview links use /dashboard/next/. Source-only installs use the legacy dashboard until the frontend is built. Its direct link is /dashboard/legacy/. The production controller needs Python and the built files. SQLite schema 12 and the Atlas v0.9.4 API stay compatible.
 
-A clean checkout passed the TypeScript/Vite build, 73 offline tests, seven Chromium widths, the approval checks at 390/1280 and the legacy console checks at 390/1280. Eight optional live tests were skipped. The browser fixtures used mock inference. See README for build commands and the checkpoint history below for browser commands. Next implement scoped agent settings from roadmap milestone 3, including effective-value display, authorization and runtime verification.
+A clean checkout passed the TypeScript/Vite build, 73 offline tests, seven Chromium widths, the approval checks at 390/1280 and the legacy console checks at 390/1280. Eight optional live tests were skipped. The browser fixtures used mock inference. See README for build commands and the checkpoint history below for browser commands. The scoped settings checkpoint below supersedes that verification baseline.
 
-Start from `stitch-redesign` for the redesign in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.3, SQLite schema 11. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
+Start from `stitch-redesign` for the redesign in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.3, SQLite schema 12. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
+
+## Latest milestone 3 checkpoint
+
+Agents implements tone and directives for installation, personal and project scopes. See app/core/agent_settings.py, app/api/agent_settings.py, migrations/012_agent_settings.sql and frontend/src/agents.tsx. Schema 12 adds an empty settings table to existing installations. Project requests exclude personal overrides. The shared Team conversation path injects effective settings per turn.
+
+Validation used 76 passing offline tests, eight skipped optional live tests, all seven Stitch browser widths, the approval flow and the legacy desktop/mobile checks. The upgrade fixture initially inserted a five-column legacy conversation positionally; specifying named columns fixed the fixture. No dependency or environment variable was added. Next implement scoped tool restrictions that can narrow installation grants. Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-stitch.
 
 ## Decisions carried forward
 
@@ -51,7 +57,7 @@ The latest UI revision places session actions in a single phone header and moves
 - Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
 - HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** Implement scoped agent settings with effective-value and provenance feedback, then test persistence, precedence, and denied writes in the API and browser.
+**Recommended next task:** Add scoped tool restrictions bounded by server grants, and test enforcement during a running conversation.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 

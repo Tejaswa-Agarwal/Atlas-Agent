@@ -150,7 +150,7 @@ def exercise(browser, url, token, _):
         expect(page.get_by_text("Every 90 seconds").first).to_be_visible()
         capture("automations")
         for route, title, evidence in (
-            ("agents", "Agent Configuration", "Persistent personality and instructions are unavailable."),
+            ("agents", "Agent Configuration", "Effective settings"),
             ("tools", "Tools, Skills & Approvals", "No pending approvals."),
             ("integrations", "Integrations & Connectors", "Discord"),
             ("infrastructure", "Infrastructure", "Host resource telemetry is unavailable."),
@@ -158,6 +158,15 @@ def exercise(browser, url, token, _):
             page.evaluate("(route) => location.hash = route", route)
             expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
             expect(page.get_by_text(evidence, exact=True).first).to_be_visible()
+            if route == "agents":
+                page.get_by_role("radio", name="Concise Collaborator", exact=False).check()
+                directive = f"Use examples for viewport {width}."
+                page.get_by_label("System directives").fill(directive)
+                page.get_by_role("button", name="Save preferences").click()
+                expect(page.locator(".agent-values")).to_contain_text(directive)
+                page.reload()
+                expect(page.get_by_label("System directives")).to_have_value(directive)
+                expect(page.locator(".agent-values")).to_contain_text("Personal")
             if route == "infrastructure":
                 activity = page.get_by_role("heading", name="Request activity").locator("xpath=../..")
                 overview = page.request.get(url + "/v1/admin/overview").json()
@@ -208,6 +217,10 @@ def exercise(browser, url, token, _):
             access.get_by_role("button", name="Add member").click()
             expect(access.get_by_text("Member 390", exact=True)).to_be_visible()
             assert [item["name"] for item in guest.request.get(url + "/v1/projects").json()] == ["Project 390"]
+            guest.goto(url + "/dashboard/#agents")
+            guest.get_by_label("Settings scope").select_option(label="Project · Project 390")
+            expect(guest.get_by_text("You have read-only access to these preferences.")).to_be_visible()
+            expect(guest.get_by_role("button", name="Save preferences")).to_have_count(0)
             access.get_by_role("button", name="Remove", exact=True).click()
             access.get_by_role("button", name="Remove access", exact=True).click()
             expect(access.get_by_text("Member 390", exact=True)).to_have_count(0)

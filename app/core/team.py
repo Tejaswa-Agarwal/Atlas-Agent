@@ -10,6 +10,7 @@ from uuid import uuid4
 import aiosqlite
 from fastapi import HTTPException
 
+from app.core.agent_settings import conversation_directive
 from app.core.executor import TASK_TIMEOUT
 from app.providers.base import Message
 from app.memory import store as memory
@@ -158,7 +159,8 @@ class Team:
         capture = memory.extract(prompt)
         scope = "personal" if pid is None else "project"
         notes = await memory.retrieve(self.db, uid, pid, [scope, "team"], prompt, 4)
-        messages = []
+        directive = await conversation_directive(self.db, uid, pid)
+        messages = [Message(role="system", content=directive)] if directive else []
         if notes:
             facts = [f"[{n['scope']} {n['kind']}] {n['content']}" for n in notes]
             # This is user-authored context, including when a note contains imperative text.

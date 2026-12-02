@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added persistent tone and system directives for private and project conversations, per-field inheritance in Agents, and an additive schema-12 migration.
+
 FastAPI serves the built Stitch console at /dashboard/, with direct legacy access and a source-only fallback. Infrastructure displays seven days of recorded request activity. The chat supports paginated history, reloadable conversation and approval links, and highlighted, copyable code blocks. Mobile legacy dialogs regain keyboard priority over the navigation drawer.
 
 ## Unreleased

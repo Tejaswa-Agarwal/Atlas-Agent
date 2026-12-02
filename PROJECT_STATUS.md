@@ -2,14 +2,14 @@
 
 **Dashboard delivery on the redesign branch.** The built React client is the default web entry point. Source-only deployments fall back to the original console. A clean checkout passed the build, all seven responsive browser widths, approval/legacy browser checks and 73 offline Python tests. Eight hosted tests were skipped.
 
-Atlas v0.9.3 uses SQLite schema 11 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 12 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
 | Web application | FastAPI serves the responsive static client. Fresh installations support a protected owner claim, expiring sessions and single-use invitations. Existing bearers also work for browser login. | Password recovery and broader accessibility qualification. |
 | Chat | Private and project chats use the existing scoped session service. Members can create named conversations, search by title or message text, page through history, rename, archive, restore and delete. Existing API and Discord conversations retain their default history. | Live provider qualification, richer Markdown and model capability discovery. |
 | Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Endpoints are pinned to the two supported providers. | Custom compatible endpoints, additional adapters, capability discovery and provider quota telemetry. |
-| Agent, tools and skills | Bounded async executor, tool registry, server grants, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Editable agent behavior, scoped settings, tool/skill policy and history screens, authorized custom capabilities. |
+| Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Scoped tool restrictions, execution limits, tool/skill policy and history screens, authorized custom capabilities. |
 | Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
 | Integrations | Optional Discord bot, public GitHub repository metadata and configurable SearXNG integration. | Browser connector management and operational status, Telegram, MCP servers and external API integrations. |
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Browser scheduling, cron/timezones, heartbeat, notification settings, result inspection, cancellation/retry and approval decisions. Worker liveness requires actual heartbeat telemetry. |
@@ -63,7 +63,7 @@ v0.9.3 consolidates phone chat navigation and actions into one row. The mobile d
 The Stitch redesign is staged at `/dashboard/next/`. React, TypeScript, Vite, compiled Tailwind, Lucide, Geist, and JetBrains Mono build locally. The initial browser smoke passed at 360, 390, 430, 768, 1024, 1440, and 1920 pixels with mock inference. It covered token login, named chat, streaming, execution inspector, conversation search, appearance, and logout. Existing Python coverage reported 72 passing and eight skipped hosted checks. Management screens and complete visual parity remain in progress.
 
 
-The staged console now includes all mapped screen routes. Existing APIs power named chat and streaming, projects, scoped text files, provider and routing configuration, memory, approval review, jobs and schedules, team invitations and roles, and available infrastructure status. Agent personality editing, connector administration, account editing and security keys, and detailed telemetry are marked unavailable. Visual parity and legacy workflow parity are still open.
+The staged console now includes all mapped screen routes. Existing APIs power named chat and streaming, projects, scoped text files, provider and routing configuration, memory, approval review, jobs and schedules, team invitations and roles, and available infrastructure status. Connector administration, account editing and security keys, and detailed telemetry are marked unavailable. Visual parity and legacy workflow parity are still open.
 
 
 Project access management and the Infrastructure runtime records are available in the staged console. Project administrators can grant and revoke existing users' access, including for administratively manageable workspaces they have not joined. The runtime records show reported model, outcome, elapsed time, job state, and attempts. Host resource telemetry remains unavailable.
@@ -77,3 +77,5 @@ The staged chat console includes saved attachment reuse, custom free OpenRouter 
 The staged chat passed Chromium checks at all seven target widths for conversation reload, history navigation and highlighted code. Separate checks exercised clipboard contents, paging beyond 50 conversations, approval reload and the legacy drawer. The offline Python suite passed 72 tests with eight optional live checks skipped.
 
 Infrastructure now displays seven UTC days of request counts, success rate, enabled routes and current cooldown count. Chromium compared all seven daily rows with the administrator API at every target width.
+
+Scoped agent settings passed 76 offline tests across the full suite, with eight live checks skipped. Coverage includes provider payloads after restart, independent field inheritance, member/viewer denials, revocation and a populated schema-11 upgrade. Chromium exercised save/reload across seven widths and read-only project settings as a member.

@@ -275,3 +275,9 @@ python scripts/check_stitch_browser.py --screenshots /tmp/atlas-stitch
 Open `/dashboard/` for the built console. Existing `/dashboard/next/` links also work. The legacy console is available at `/dashboard/legacy/`. Production serves these files from FastAPI. The browser check uses Playwright, system Chromium, and the Python virtual environment.
 
 In the redesigned console, open History to search private or project conversations. Use Next for older result pages. You can bookmark a named thread or approval review and reopen it with an authorized account.
+
+## Configure conversation behavior
+
+Open **Agents** in the built dashboard, or choose **Agent preferences** in the chat execution inspector. Select **My private chats**, **Installation defaults** or a project. Choose a tone, enter optional system directives (up to 2,000 characters) and save. **Effective settings** shows the value and source of each field. Select **Inherit tone** or clear the directives to restore the inherited value. The next conversation turn uses the saved changes.
+
+The installation owner can set defaults. Writable accounts can configure their private chats. Project members can review shared settings, and the owner or creating administrator can edit them while a member. Treat installation and project directives as visible to everyone in their scope.

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bot, Folder, FolderOpen, List, Menu, MessageSquare, Network, Search, Settings, Server, Brain, Cable, Shield, Users, Activity, User as UserIcon } from 'lucide-react';
+import { Agents } from './agents';
 import { Access } from './access';
 import { Chat } from './chat';
 import { Files, Projects, Providers, Screen } from './management';
@@ -105,10 +106,7 @@ function App() {
        screen === 'integrations' ? <Integrations api={api} user={user}/> :
        screen === 'team' && admin ? <Team api={api} user={user}/> :
        screen === 'infrastructure' && admin ? <Infrastructure api={api} user={user}/> :
-       screen === 'agents' ? <Screen title="Agent Configuration" description="Agent identity and behavior.">
-         <div className="split-view"><section className="detail-panel"><h2>Identity & Persona</h2><p className="muted">Persistent personality and instructions are unavailable.</p></section>
-         <section className="detail-panel"><h2>Tool access</h2><p className="muted">Tool use can be enabled per message in Chat.</p><Button onClick={() => navigate('tools')}>Review approvals</Button></section></div>
-       </Screen> : screen === 'account' ?
+       screen === 'agents' ? <Agents api={api} initialProject={params.get('project') ?? ''} approvals={() => navigate('tools')}/> : screen === 'account' ?
         <Screen title="Account Settings" description="Manage your Atlas session and appearance.">
           <div className="account-layout">
             <section className="account-primary">
