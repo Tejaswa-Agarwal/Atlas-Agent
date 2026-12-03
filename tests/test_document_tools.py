@@ -52,6 +52,8 @@ def test_attachment_tools_read_past_excerpt_and_preserve_scope(team):
         tools = bind_documents(c.app.state, User("owner", "owner"), None, cid, file["id"])
         result = await tools["read_chat_attachment"].handler(Read(file_id=unrelated["id"]))
         assert "No readable text attachment" in result and "Hidden" not in result
+        authorized = await tools["read_chat_attachment"].handler(Read(conversation_id=other, file_id=unrelated["id"]))
+        assert json.loads(authorized)["untrusted_text"] == "Hidden"
         report = await tools["search_chat_attachment"].handler(Search(query="missing", offset=len(data)))
         assert json.loads(report)["next_byte"] is None
     c.portal.call(check)
@@ -167,7 +169,7 @@ def test_copy_fifty_mb_attachment_to_download_without_model_materializing_it(tea
 
     def upstream(request):
         payload = json.loads(request.content)
-        assert len(request.content) < 10_000
+        assert sum(len(message.get("content") or "") for message in payload["messages"]) < 10_000
         if payload["messages"][-1]["role"] == "tool":
             assert "50000000 bytes staged" in payload["messages"][-1]["content"]
             return httpx.Response(200, content=chunk("Large export ready.", "stop"))

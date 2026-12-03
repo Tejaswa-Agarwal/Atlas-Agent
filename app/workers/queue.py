@@ -135,7 +135,10 @@ class Queue:
                     await self.finish(job, json.dumps({"provider": "atlas", "model": "identity", "reply": introduction}))
                     return
                 budget = context.route_budget(provider.config for provider in self.state.router.providers)
-                messages = await context.build(self.db, user.id, job["project_id"], values, spec["prompt"], model_limit=budget)
+                document_access = spec["use_tools"] and "files.read" in await current_grants(
+                    self.state, user, job["project_id"])
+                messages = await context.build(self.db, user.id, job["project_id"], values, spec["prompt"],
+                                               model_limit=budget, document_access=document_access)
             remaining = job["deadline"] - time.time()
             if remaining <= 0:
                 raise TimeoutError

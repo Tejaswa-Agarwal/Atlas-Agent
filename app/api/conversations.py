@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.provider_setup import eligible
 from app.config import DEFAULTS
-from app.core import attachments, image_preview
+from app.core import attachments, image_preview, office_extract
 from app.core.team import row
 from app.providers.capabilities import accepts_images
 from pydantic import Field
@@ -58,8 +58,8 @@ async def create(data: NewConversation, request: Request, actor: Actor):
 
 
 @routes.get("/attachment-capabilities")
-async def attachment_capabilities(actor: Actor):
-    return {"image_resize": image_preview.available()}
+async def attachment_capabilities(request: Request, actor: Actor):
+    return {"image_resize": image_preview.available(), "upload_limit_bytes": request.app.state.settings.attachment_limit_bytes}
 
 
 @routes.get("/{cid}")
@@ -145,23 +145,28 @@ async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min
     actor.require("member", "admin", "owner")
     if detail["archived"]:
         raise HTTPException(409, "Conversation is archived")
-    suffix = name.rsplit(".", 1)[-1].lower()
+    suffix = office_extract.suffix(name)
+    document = suffix if suffix in office_extract.DOCUMENTS else None
+    limit = request.app.state.settings.attachment_limit_bytes
     if not re.fullmatch(r"[\w .-]+\.[a-z]+", name, re.I) or (
-        suffix not in attachments.TEXT_SUFFIXES and not attachments.image_mime(name)
+        suffix not in attachments.TEXT_SUFFIXES and not attachments.image_mime(name) and not document
     ):
-        raise HTTPException(422, "Choose a supported text, source code, PNG or JPEG file")
+        raise HTTPException(422, "Choose a supported text, source code, Office, PDF, ZIP, PNG or JPEG file")
     declared = request.headers.get("content-length")
     if declared:
         try:
             size_hint = int(declared)
         except ValueError:
             raise HTTPException(400, "Invalid content length") from None
-        if size_hint > attachments.MAX_UPLOAD:
-            raise HTTPException(413, "Maximum attachment size is 50 MB")
+        if size_hint > limit:
+            raise HTTPException(413, f"Attachment exceeds the configured limit of {limit:,} bytes")
     fid = uuid4().hex
     with attachments.temporary_file(team.path.parent) as file:
-        size = await attachments.stage(request, file, attachments.image_mime(name))
+        size = await attachments.stage(request, file, attachments.image_mime(name), document=document, maximum=limit)
         async with team.change(actor, "attach_file", cid, ("owner", "admin", "member")) as db:
+            used, = await row(db, f"SELECT coalesce(sum({attachments.FILE_SIZE}),0) FROM chat_files")
+            if used + size > request.app.state.settings.attachment_storage_bytes:
+                raise HTTPException(413, "Attachment storage quota reached")
             cur = await db.execute("""INSERT INTO chat_files(id,conversation_id,author,name,content,size)
                 SELECT ?,id,?,?,X'',? FROM conversations WHERE id=? AND archived=0 AND
                 ((project_id IS NULL AND creator=?) OR EXISTS
@@ -171,16 +176,24 @@ async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min
             if not cur.rowcount:
                 raise HTTPException(409, "Conversation unavailable or attachment limit reached")
             await attachments.store_parts(db, fid, file, size)
-    return {"id": fid, "name": name, "size": size}
+    return {"id": fid, "name": name, "size": size} | ({"processing_state": "stored"} if document else {})
 
 
 @routes.get("/{cid}/files")
 async def files(cid: str, request: Request, actor: Actor, project_id: str | None = None):
     team = request.app.state.team
     await team.conversation(actor.id, project_id, cid)
-    async with team.db.execute(f"""SELECT id,name,{attachments.FILE_SIZE}
-        FROM chat_files WHERE conversation_id=? ORDER BY rowid""", (cid,)) as cur:
-        return [dict(id=fid, name=name, size=size) for fid, name, size in await cur.fetchall()]
+    async with team.db.execute(f"""SELECT id,name,{attachments.FILE_SIZE},i.partial
+        FROM chat_files LEFT JOIN chat_document_index i ON i.file_id=chat_files.id
+        WHERE conversation_id=? ORDER BY chat_files.rowid""", (cid,)) as cur:
+        items = []
+        for fid, name, size, partial in await cur.fetchall():
+            item = {"id": fid, "name": name, "size": size}
+            if office_extract.suffix(name) in office_extract.DOCUMENTS:
+                item["processing_state"] = ("stored" if partial is None else
+                                            "partially indexed" if partial else "supported text indexed")
+            items.append(item)
+        return items
 
 
 @routes.get("/{cid}/files/{fid}")

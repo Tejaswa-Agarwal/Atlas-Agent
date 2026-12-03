@@ -1,5 +1,6 @@
 """Check the staged Stitch console against a disposable Atlas controller."""
 import argparse
+from io import BytesIO
 import re
 from pathlib import Path
 import socket
@@ -74,7 +75,7 @@ def exercise(browser, url, token, _):
                 image = b"\x89PNG\r\n\x1a\n" + b"fixture" * 160000
                 paperclip = page.get_by_role("button", name="Attachments", exact=True)
                 paperclip.click()
-                expect(page.get_by_text("Upload a text document or a PNG or JPEG up to 50 MB.", exact=False)).to_be_visible()
+                expect(page.get_by_text("Upload a document, ZIP archive, PNG or JPEG up to 50 MB.", exact=False)).to_be_visible()
                 page.get_by_label("Attach file").set_input_files({
                     "name": "large-image.png", "mimeType": "image/png", "buffer": image,
                 })
@@ -87,6 +88,24 @@ def exercise(browser, url, token, _):
                     page.get_by_role("link", name="large-image.png", exact=True).click()
                 assert saved.value.path().read_bytes() == image
                 capture("large-upload")
+                page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
+                bundle = BytesIO()
+                with ZipFile(bundle, "w") as archive:
+                    archive.writestr("appendix.md", "# Results\nBrowser artifact status")
+                paperclip.click()
+                page.get_by_label("Attach file").set_input_files({
+                    "name": "browser-documents.zip", "mimeType": "application/zip", "buffer": bundle.getvalue(),
+                })
+                expect(page.get_by_text("The original is retained.", exact=False)).to_be_visible()
+                toggle = page.get_by_role("button", name="Tools", exact=True)
+                if toggle.get_attribute("aria-pressed") != "true":
+                    toggle.click()
+                page.get_by_label("Message", exact=True).fill("Index the browser archive")
+                page.get_by_role("button", name="Send message").click()
+                expect(page.get_by_text("Archive text indexed.", exact=False)).to_be_visible()
+                paperclip.click()
+                expect(page.get_by_text("supported text indexed", exact=True)).to_be_visible()
+                capture("indexed-document")
                 page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
         page.get_by_role("button", name="New conversation").click()
         page.get_by_label("Conversation name").fill(f"Verification {width}")

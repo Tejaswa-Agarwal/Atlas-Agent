@@ -148,15 +148,15 @@ class Team:
                 turns.append(turn)
             return turns
 
-    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False, finalize=None, model_limit=None):
+    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False, finalize=None, model_limit=None, document_access=False):
         lock = self.locks[hash(cid or pid or user.id) % len(self.locks)]
         try:
             async with asyncio.timeout(TASK_TIMEOUT), lock:
-                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit)
+                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit, document_access)
         except TimeoutError:
             raise HTTPException(504, "Session request timed out") from None
 
-    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit):
+    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit, document_access):
         current = await self.access(uid, pid)
         current.require("owner", "admin", "member")
         if cid and (await self.conversation(uid, pid, cid))["archived"]:
@@ -169,7 +169,8 @@ class Team:
             answer = await generate((), False, introduction=introduction)
         else:
             history = await self.history(uid, pid, cid=cid, before=before)
-            messages = await context.build(self.db, uid, pid, values, prompt, history, model_limit)
+            messages = await context.build(self.db, uid, pid, values, prompt, history, model_limit,
+                                           document_access=document_access)
             answer = await generate(tuple(messages), use_tools)
         policy = await automatic.settings(self.db, uid)
         auto_capture = policy["enabled"] and before is None and capture is None
@@ -182,7 +183,7 @@ class Team:
                 if capture:
                     await memory.save(db, uid, scope, pid, *capture)
                 if auto_capture:
-                    await automatic.capture(db, uid, pid, turn_id, prompt)
+                    await automatic.capture(db, uid, turn_id)
                 if run_id:
                     if finalize:
                         await finalize(db)

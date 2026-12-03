@@ -54,12 +54,15 @@ async def preferences(request: Request, response: Response, actor: Actor):
 async def save_preferences(data: Preferences, request: Request, actor: Actor):
     team = request.app.state.team
     async with team.change(actor, "memory_preferences", actor.id, ("owner", "admin", "member")) as db:
+        previous = await automatic.settings(db, actor.id)
         await db.execute("""INSERT INTO memory_preferences(user_id,enabled,frequency,context_tokens,max_memories,retention_days)
             VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,
             frequency=excluded.frequency, context_tokens=excluded.context_tokens,
             max_memories=excluded.max_memories, retention_days=excluded.retention_days,
             turns=CASE WHEN enabled != excluded.enabled OR frequency != excluded.frequency THEN 0 ELSE turns END""",
             (actor.id, data.enabled, data.frequency, data.context_tokens, data.max_memories, data.retention_days))
+        if not data.enabled or data.frequency != previous["frequency"]:
+            await db.execute("DELETE FROM memory_pending WHERE user_id=?", (actor.id,))
         await db.execute("""UPDATE memory_automatic SET expires_at=updated_at+? WHERE memory_id IN
                           (SELECT id FROM memories WHERE owner_id=?)""", (data.retention_days * 86400, actor.id))
     return {"saved": True}

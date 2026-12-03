@@ -6,10 +6,21 @@ import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { ActionForm, useResource } from './management';
 
 type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]; image_support?: [string, string, boolean | null][]};
-type Attachment = {id: string; name: string; size: number};
+type Attachment = {id: string; name: string; size: number; processing_state?: string};
 const MAX_ATTACHMENT_BYTES = 50_000_000;
 const MODEL_IMAGE_BYTES = 1024 * 1024;
 const isImage = (name: string) => /\.(png|jpe?g)$/i.test(name);
+const fileActivity: Record<string, string> = {
+  index_chat_document: 'Indexing document…',
+  search_chat_document: 'Searching indexed document…',
+  search_chat_attachment: 'Searching attachment…',
+  read_chat_attachment: 'Reading attachment…',
+  read_chat_document: 'Reading document section…',
+  create_chat_file: 'Generating a file…',
+  append_chat_file: 'Writing a file…',
+  copy_chat_text: 'Copying authorized text…',
+  zip_chat_files: 'Packaging files…',
+};
 type JobEvent = {id:number; job:string; description:string};
 type Detail = Thread & {creator: string; archived: boolean};
 export function Chat({api, user, initialProject, initialThread}: {api: Api; user: User; initialProject: string; initialThread: string}) {
@@ -49,10 +60,16 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const approvalScope = {project, thread};
   const identity = useResource<{name: string}>(api, 'agent-settings/identity' + managementQuery);
   const assistantName = identity.value?.name ?? 'Atlas';
-  const capabilities = useResource<{image_resize: boolean}>(api, 'conversations/attachment-capabilities');
+  const capabilities = useResource<{image_resize: boolean; upload_limit_bytes: number}>(api, 'conversations/attachment-capabilities');
   const canResizeImages = capabilities.value?.image_resize === true;
+  const uploadLimit = capabilities.value?.upload_limit_bytes ?? MAX_ATTACHMENT_BYTES;
+  const displayLimit = uploadLimit % 1_000_000 === 0 ? (uploadLimit / 1_000_000) + ' MB' :
+    uploadLimit.toLocaleString() + ' bytes';
   const writable = user.role !== 'viewer' && !detail?.archived;
   const active = run?.status === 'running';
+  const lastTool = [...events].reverse().find(event => event.kind === 'tool');
+  const [toolName, toolStatus] = lastTool?.value.split(' · ') ?? [];
+  const fileProgress = toolStatus === 'started' ? fileActivity[toolName] : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -228,7 +245,9 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     {oversizedImage && <p className="muted" role="status">Save this image for download. Model analysis accepts images up to 1 MiB.</p>}
     {imageAttached && largeAttachment && canResizeImages &&
       <p className="muted" role="status">Atlas prepares a smaller image for the model and keeps the original.</p>}
-    {!imageAttached && largeAttachment && <p className="muted" role="status">The initial model input includes the first 64 KiB. Enable Tools to search or read more from a text file.</p>}
+    {attachmentName && /\.(docx|xlsx|pptx|zip|pdf)$/i.test(attachmentName) &&
+      <p className="muted" role="status">The original is retained. Enable Tools and ask Atlas to index and read the document.</p>}
+    {!imageAttached && largeAttachment && attachmentName && !/\.(docx|xlsx|pptx|zip|pdf)$/i.test(attachmentName) && <p className="muted" role="status">The initial model input includes the first 64 KiB. Enable Tools to search or read more from a text file.</p>}
     {sending && file && <p className="muted" role="status">Uploading attachment…</p>}
     {attachmentNotice && <p className="muted" role="status">{attachmentNotice}</p>}
     {imageAttached && !oversizedImage && selectedImageSupport === false && !error &&
@@ -273,7 +292,8 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
                 <div className="assistant-message chat-group assistant">
-                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming"><MessageMarkdown>{output || 'Running…'}</MessageMarkdown></div></div>
+                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming"><MessageMarkdown>{output || fileProgress || 'Running…'}</MessageMarkdown></div>
+                    {output && fileProgress && <p className="muted" role="status">{fileProgress}</p>}</div>
                 </div></>}
             </div>
             <div className="pinned-composer">{composer}</div>
@@ -289,12 +309,12 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     </div>
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
-        <p className="muted">Upload a text document or a PNG or JPEG up to 50 MB. Use Save to chat to keep a file without sending it to a model.</p>
-        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.png,.jpeg,.jpg" onChange={event=>{
+        <p className="muted">Upload a document, ZIP archive, PNG or JPEG up to {displayLimit}. Use Save to chat to store the original.</p>
+        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.docx,.xlsx,.pptx,.zip,.pdf,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
           if (!upload) return;
-          if (upload.size > MAX_ATTACHMENT_BYTES) {
-            setError('Maximum attachment size is 50 MB.');
+          if (upload.size > uploadLimit) {
+            setError('Maximum attachment size is ' + displayLimit + '.');
             setDialog(undefined);
             return;
           }
@@ -302,7 +322,8 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         }}/></Field>
         {!files.length && <p className="muted">No saved attachments in this conversation.</p>}
         {files.map(item=><div className="command-row" key={item.id}>
-          <a href={'/v1/conversations/'+thread+'/files/'+item.id+managementQuery}>{item.name}</a>
+          <div><a href={'/v1/conversations/'+(thread || uploadThread.current)+'/files/'+item.id+managementQuery}>{item.name}</a>
+            {item.processing_state && <p className="muted">{item.processing_state}</p>}</div>
           {isImage(item.name) && item.size > MODEL_IMAGE_BYTES && !canResizeImages ?
             <span className="muted">Download only</span> :
             <Button aria-label={'Use '+item.name} onClick={()=>{setFile(undefined);setStored(item.id);setDialog(undefined);}}>Use</Button>}

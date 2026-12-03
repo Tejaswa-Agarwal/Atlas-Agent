@@ -38,6 +38,12 @@ class Copy(NoArguments):
     complete: bool = True
 
 
+class ExportIndexed(NoArguments):
+    name: str = Field(pattern=f"^{TEXT_NAME}$")
+    file_id: str = Field(max_length=64)
+    conversation_id: str | None = Field(default=None, max_length=64)
+
+
 class StorageLimit(Exception):
     pass
 
@@ -162,6 +168,46 @@ class Batch:
         return Tool("copy_chat_text", "Copy all or part of an authorized text attachment into a staged TXT or Markdown file. "
                     "Preserves the source; use UTF-8 byte offsets to combine existing text with new chunks.",
                     Copy, "files.propose", copy)
+
+    def export_tool(self, state, actor, project, conversation):
+        async def export(args):
+            target = args.conversation_id or conversation
+            await state.team.conversation(actor.id, project, target)
+            if not {"files.read", "files.propose"} <= await current_grants(state, actor, project):
+                return "Attachment and generated-file permissions are required."
+            key = args.name.casefold()
+            if key in self.files or len(self.files) >= 4:
+                return "Choose an unused filename. Atlas can stage up to four files per reply."
+            saved = await row(state.db, """SELECT i.partial FROM chat_document_index i
+                JOIN chat_files f ON f.id=i.file_id WHERE f.id=? AND f.conversation_id=?""",
+                (args.file_id, target))
+            if saved is None:
+                return "Index an authorized document before exporting its text."
+            remaining = self.limit - self.total()
+            with temporary_file(self.directory) as preview:
+                async with state.db.execute("""SELECT location,content FROM chat_document_sections
+                    WHERE file_id=? ORDER BY ordinal""", (args.file_id,)) as cursor:
+                    while (section := await cursor.fetchone()) is not None:
+                        location, text = section
+                        chunk = f"{location}\n{text}\n\n".encode("utf-8")
+                        remaining -= len(chunk)
+                        if remaining < 0:
+                            return "The export would exceed the configured generated-file limit."
+                        await run_in_threadpool(preview.write, chunk)
+                await state.team.conversation(actor.id, project, target)
+                if not {"files.read", "files.propose"} <= await current_grants(state, actor, project):
+                    return "Attachment access changed before the export was staged."
+                item = self.add(args.name)
+                item.size = preview.tell()
+                await run_in_threadpool(preview.seek, 0)
+                await run_in_threadpool(shutil.copyfileobj, preview, item.file, PART_SIZE)
+                item.complete = True
+            scope = "partial indexed text" if saved[0] else "supported indexed text"
+            return f"Staged {item.name} from {scope}. It will attach with the reply."
+
+        return Tool("export_chat_document_text", "Convert an authorized indexed PDF, Office or ZIP document to TXT or Markdown "
+                    "with its section references. Exports the indexed text, which may be partial.", ExportIndexed,
+                    "files.propose", export)
 
     async def bundle(self, args):
         names = [name.casefold() for name in args.files]

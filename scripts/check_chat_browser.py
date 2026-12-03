@@ -103,6 +103,17 @@ def serve(fd):
         if body["messages"][-1]["content"] == "Trigger fixture rate limit":
             return httpx.Response(429, headers={"Retry-After": "45"})
         content = body["messages"][-1]["content"]
+        if isinstance(content, str) and content.startswith("Index the browser archive"):
+            assert "index_chat_document" in [tool["function"]["name"] for tool in body["tools"]]
+            call = {"index": 0, "id": "index", "function": {"name": "index_chat_document", "arguments": "{}"}}
+            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and any(
+            message.get("role") == "user" and isinstance(message.get("content"), str)
+            and message["content"].startswith("Index the browser archive") for message in body["messages"]
+        ):
+            assert json.loads(json.loads(content)["result"])["state"] == "supported text indexed"
+            return httpx.Response(200, stream=Tokens("Archive text indexed."))
         if content == "Create the fixture Word document":
             assert "create_chat_file" in [tool["function"]["name"] for tool in body["tools"]]
             call = {"index": 0, "id": "document", "function": {"name": "create_chat_file",

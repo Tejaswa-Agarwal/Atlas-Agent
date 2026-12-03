@@ -8,13 +8,14 @@ const timestamp = (value: number) => new Date(value * 1000).toLocaleString();
 const admin = (user: User) => user.role === 'admin' || user.role === 'owner';
 
 type MemoryNote = {id:number; owner_id:string; kind:string; content:string;
-  category?:string; source_turn?:number | null; active?:boolean; updated_at?:number; expires_at?:number};
+  category?:string; source_turn?:number | null; source_conversation?:string | null;
+  project_id?:string | null; active?:boolean; updated_at?:number; expires_at?:number};
 type MemoryPolicy = {enabled:boolean; frequency:number; context_tokens:number; max_memories:number; retention_days:number};
 
 function MemorySettings({api, close}: {api: Api; close: () => void}) {
   const settings = useResource<MemoryPolicy>(api, 'memories/settings');
   const fields = [
-    ['frequency', 'Capture every N completed turns', 1, 20],
+    ['frequency', 'Process every N completed turns', 1, 20],
     ['context_tokens', 'Context budget (estimated tokens)', 2048, 64000],
     ['max_memories', 'Maximum recalled memories', 0, 20],
     ['retention_days', 'Automatic memory retention (days)', 1, 365],
@@ -64,7 +65,9 @@ export function Memory({api,user}: Props) {
       <div><span className="mono muted">{note.category ? note.category + ' · automatic' : note.kind}</span>
         <p>{note.content}</p>
         {note.updated_at && <small className="muted">{note.active ? 'Active' : 'Paused'} · {timestamp(note.updated_at)}
-          {note.source_turn ? ' · Source turn ' + note.source_turn : ''}{note.expires_at ? ' · Expires ' + timestamp(note.expires_at) : ''}
+          {note.source_turn && <> · <a href={'#chat' + query({project: note.project_id || '', thread: note.source_conversation || ''})}>
+            Source turn {note.source_turn}</a></>}
+          {note.expires_at ? ' · Expires ' + timestamp(note.expires_at) : ''}
         </small>}
       </div>
       {writable && note.owner_id===user.id && <Button onClick={() => {setMemoryError('');setDeleting(false);setSelected(note);}}>Edit</Button>}

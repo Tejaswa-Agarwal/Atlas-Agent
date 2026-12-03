@@ -229,7 +229,7 @@ async def produce(state, rid, actor, data):
             if prepared is None:
                 prepared = await attachments.model_input(
                     state.db, data.file_id, data.conversation_id, directory=state.settings.database.parent,
-                    gate=state.image_preparation,
+                    gate=state.document_processing,
                 )
             name, mime, content = prepared
             history = [dict(item) for item in history]
@@ -284,6 +284,8 @@ async def produce(state, rid, actor, data):
             if "files.read" in grants and data.conversation_id:
                 copy = staged.copy_tool(state, actor, data.project_id, data.conversation_id)
                 tools[copy.name] = copy
+                export = staged.export_tool(state, actor, data.project_id, data.conversation_id)
+                tools[export.name] = export
         async def tool_event(name, outcome):
             await event("tool", name + " · " + outcome)
         provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event,
@@ -296,8 +298,10 @@ async def produce(state, rid, actor, data):
     answer = None
     try:
         configs = await select_providers(state, data.conversation_id)
+        document_access = data.use_tools and "files.read" in await current_grants(state, actor, data.project_id)
         answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None,finalize=finalize,
-                                           model_limit=route_budget(provider.config for provider in configs))
+                                           model_limit=route_budget(provider.config for provider in configs),
+                                           document_access=document_access)
         status = "completed"
     except asyncio.CancelledError:
         status = "cancelled"

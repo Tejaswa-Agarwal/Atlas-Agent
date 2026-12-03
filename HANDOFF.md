@@ -2,6 +2,13 @@
 
 ## Current checkpoint
 
+Schema 25 adds persistent FTS5 indexes for bounded document sections and restart-safe pending turns for automatic memory. `app/core/office_extract.py` bounds ZIP processing and extracts Office text, table rows and slide provenance. `app/core/pdf_worker.py` is optional and uses a resource-limited subprocess. `app/tools/document_index.py` handles authorization and indexes completed results. The memory context builder retrieves authorized indexed snippets only for tools-enabled runs and jobs. The export tool can convert the indexed projection to TXT or Markdown and reports when its source index is partial. Originals and artifacts keep their chunked SQLite storage; extraction uses anonymous temporary files. PDF text, not OCR, is supported. The first browser check surfaced an index-status rendering gap in the attachment list. The final build displays the persisted state. True semantic memory extraction, exact token counts, persistent long-history summaries, full tool-result preservation and visual document conversion remain open.
+
+Validation passed with 130 backend tests, nine opt-in hosted skips and three optional-library skips. Twelve focused tests passed with optional dependencies loaded. On SQLite 3.37.2, 18 passed and one optional test was skipped. The production build, seven Chromium viewport checks, and focused desktop/mobile chat and approvals checks passed. The tests covered restart-safe extraction, ZIP traversal and expansion rejection, isolated PDF parsing, text export, exact 50 MB text copy, preservation of resized originals and scoped recall. Vite still warns about the main chunk size.
+
+Next, qualify hosted provider and VPS behavior with the optional document packages, then extend extraction beyond the present per-file bounds without loading large documents into the controller process. Use the README build and test commands.
+
+
 Schema 24 adds bounded text attachment inspection, optional image derivatives and rich formats, and streamed artifacts. See `app/tools/document_sections.py`, `app/tools/artifact_batch.py`, `app/tools/rich_output.py` and `app/core/image_preview.py`. The default controller has no new mandatory dependencies. Optional PDF/XLSX/PPTX output and image resizing use `requirements-documents.txt`. The generated-file size and storage quotas are deployment settings, and aborting a run leaves no partial attachment. The backend suite passed 126 tests and skipped nine live and two optional tests. The optional suite passed rich output and image derivative checks. Next, implement bounded rich input extraction and index searchable sections with provenance.
 
 
@@ -42,7 +49,7 @@ Validation passed with `npm run build --prefix frontend`, `.venv/bin/python -m p
 
 Next, show the selected route’s applicable input/context information and Atlas output cap in the conversation route picker. Reuse the profile registry and the conversation-scoped route API. Keep admin-only catalog and credential data scoped to provider settings, and keep routing and attachment policy enforced by the controller.
 
-Atlas v0.9.3, SQLite schema 22, milestone 4 in progress. Branch `atlas-clawui` starts from `stitch-redesign` at `2862bd4`. The pushed tag `atlas-pre-clawui-2026-12-03` identifies the pre-migration checkpoint. Existing uncommitted work was preserved in the original checkout. Current changes are isolated in the ClawUI branch.
+Atlas v0.9.3, SQLite schema 25, milestone 4 in progress. Branch `atlas-clawui` starts from `stitch-redesign` at `2862bd4`. The pushed tag `atlas-pre-clawui-2026-12-03` identifies the pre-migration checkpoint. Existing uncommitted work was preserved in the original checkout. Current changes are isolated in the ClawUI branch.
 
 The ClawUI cutover uses vendored Lit templates, styles and icons in `frontend/src/clawui/`. `frontend/src/shell.tsx` owns the navigation drawer and creates a portal for Atlas’s React views. `frontend/src/api.ts` and `chat.tsx` keep browser cookies, CSRF, Atlas REST and durable SSE. `app/api/redesign.py` serves both current entry URLs, redirects the retired legacy route, and returns build instructions if assets are missing. Vite emits same-origin fonts to satisfy the existing content security policy. The full upstream notice is under `frontend/public/licenses/`.
 

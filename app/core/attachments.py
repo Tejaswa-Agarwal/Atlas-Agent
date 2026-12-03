@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from app.core.team import row
-from app.core import image_preview
+from app.core import image_preview, office_extract
 from app.providers.capabilities import IMAGE_MIME
 
 MAX_UPLOAD = 50_000_000
@@ -26,15 +26,15 @@ def image_mime(name):
     return IMAGE_MIME.get(name.rsplit(".", 1)[-1].lower())
 
 
-async def stage(request, file, mime):
-    decoder = None if mime else codecs.getincrementaldecoder("utf-8")()
+async def stage(request, file, mime, *, document=None, maximum=MAX_UPLOAD):
+    decoder = None if mime or document else codecs.getincrementaldecoder("utf-8")()
     size = 0
     header = b""
     try:
         async for chunk in request.stream():
             size += len(chunk)
-            if size > MAX_UPLOAD:
-                raise HTTPException(413, "Maximum attachment size is 50 MB")
+            if size > maximum:
+                raise HTTPException(413, f"Attachment exceeds the configured limit of {maximum:,} bytes")
             for offset in range(0, len(chunk), PART_SIZE):
                 part = chunk[offset:offset + PART_SIZE]
                 if decoder:
@@ -44,6 +44,12 @@ async def stage(request, file, mime):
                 await run_in_threadpool(file.write, part)
         if decoder:
             decoder.decode(b"", final=True)
+        elif document == "pdf":
+            if not header.startswith(b"%PDF-"):
+                raise HTTPException(422, "Expected a PDF document")
+        elif document:
+            if not header.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+                raise HTTPException(422, "Expected a ZIP-based document")
         elif not header.startswith(b"\x89PNG\r\n\x1a\n" if mime == "image/png" else b"\xff\xd8\xff"):
             raise HTTPException(422, "Unexpected image format")
     except UnicodeDecodeError:
@@ -94,6 +100,15 @@ async def model_input(db, fid, cid, *, directory=None, gate=None):
         raise HTTPException(404, "Attachment not found")
     name, stored_size, size = item
     mime = image_mime(name)
+    if office_extract.suffix(name) in office_extract.DOCUMENTS:
+        state = await row(db, "SELECT partial FROM chat_document_index WHERE file_id=?", (fid,))
+        detail = "The original file is stored. The full document is not included in this message. "
+        if state is None:
+            detail += "With Tools enabled, index the document before searching or reading sections."
+        else:
+            detail += ("The index is partial. " if state[0] else "Supported text was indexed. ")
+            detail += "Use the indexed section tools to inspect it."
+        return name, None, detail
     if mime and size > IMAGE_CONTEXT:
         if directory is None or gate is None or stored_size is None:
             raise HTTPException(422, "Use an image up to 1 MiB for model analysis")

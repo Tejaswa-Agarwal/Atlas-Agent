@@ -110,6 +110,9 @@ class Settings:
     groq_free_plan: bool = False
     artifact_limit_bytes: int = 50_000_000
     artifact_storage_bytes: int = 500_000_000
+    attachment_limit_bytes: int = 50_000_000
+    attachment_storage_bytes: int = 1_000_000_000
+    document_text_limit: int = 1_000_000
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -183,4 +186,7 @@ class Settings:
                    bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64),
                    parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama, gemini_tier == "1", groq_plan == "1",
                    bound("ATLAS_ARTIFACT_LIMIT_BYTES", 50_000_000, 100_000_000),
-                   bound("ATLAS_ARTIFACT_STORAGE_BYTES", 500_000_000, 10_000_000_000))
+                   bound("ATLAS_ARTIFACT_STORAGE_BYTES", 500_000_000, 10_000_000_000),
+                   bound("ATLAS_ATTACHMENT_LIMIT_BYTES", 50_000_000, 50_000_000),
+                   bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
+                   bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000))

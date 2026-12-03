@@ -1,5 +1,7 @@
 from dataclasses import replace
 
+import httpx
+
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -59,3 +61,24 @@ def test_project_capture_and_compaction(team):
     assert turns == [(recent["prompt"], recent["reply"])]
     config = ProviderConfig("groq", *GROQ_ROUTE, SecretStr("fixture"), max_tokens=1024)
     assert route_budget([config]) == 130048
+
+
+def test_batched_capture_recovers_pending_turns_after_restart(team):
+    client, db = team
+    configured = {**automatic.DEFAULTS, "enabled": True, "frequency": 2, "confirm": True}
+    client.put("/v1/memories/settings", json=configured).raise_for_status()
+    client.post("/v1/session", json={"prompt": "I prefer quiet notifications."}).raise_for_status()
+    assert client.get("/v1/memories").json() == []
+    cfg = client.app.state.settings
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, json={
+        "choices": [{"message": {"content": "Noted"}}],
+    }))
+    with TestClient(create_app(replace(cfg, database=db), transport), headers=client.headers) as restarted:
+        restarted.post("/v1/session", json={"prompt": "My long-term goal is learning Italian."}).raise_for_status()
+        assert {note["category"] for note in restarted.get("/v1/memories").json()} == {"user", "core"}
+        restarted.post("/v1/session", json={"prompt": "My default editor is Helix."}).raise_for_status()
+        restarted.put("/v1/memories/settings", json={**configured, "enabled": False}).raise_for_status()
+        restarted.put("/v1/memories/settings", json=configured).raise_for_status()
+        for _ in range(2):
+            restarted.post("/v1/session", json={"prompt": "Hello again."}).raise_for_status()
+        assert not restarted.get("/v1/memories?q=Helix").json()

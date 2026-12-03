@@ -3,9 +3,11 @@ import json
 
 from pydantic import Field
 
-from app.core.attachments import FILE_SIZE, PART_SIZE, image_mime
+from app.core.attachments import FILE_SIZE, PART_SIZE, TEXT_SUFFIXES, image_mime
+from app.core import office_extract
 from app.core.team import row
 from app.tools.registry import NoArguments, Tool
+from app.tools.document_index import bind_index
 
 BLOCK = 64 * 1024
 SCAN_LIMIT = 8 * 1024 * 1024
@@ -51,7 +53,7 @@ def bind_documents(state, actor, project, conversation, selected):
     async def metadata(file_id, target):
         item = await row(state.db, f"""SELECT name,size,{FILE_SIZE} FROM chat_files WHERE id=? AND conversation_id=?""",
                          (file_id, target))
-        return item if item and image_mime(item[0]) is None else None
+        return item if item and office_extract.suffix(item[0]) in TEXT_SUFFIXES else None
 
     def data(**values):
         return json.dumps(values, ensure_ascii=False)
@@ -63,7 +65,8 @@ def bind_documents(state, actor, project, conversation, selected):
                                    ORDER BY rowid LIMIT 16""", (target,)) as cursor:
             rows = await cursor.fetchall()
         await authorize(target)
-        return data(files=[{"id": fid, "name": name, "size": size, "selected": fid == selected}
+        return data(files=[{"id": fid, "name": name, "size": size, "selected": fid == selected,
+                            "type": office_extract.suffix(name)}
                            for fid, name, size in rows if image_mime(name) is None])
 
     async def read(args):
@@ -117,7 +120,7 @@ def bind_documents(state, actor, project, conversation, selected):
         return data(file_id=fid, name=name, hits=hits, start_byte=start, scanned_to_byte=cursor,
                     total_bytes=size, next_byte=cursor if cursor < size else None)
 
-    return {tool.name: tool for tool in (
+    raw = {tool.name: tool for tool in (
         Tool("list_chat_attachments", "List readable text attachments in the current conversation or another authorized conversation "
              "in the same scope if its conversation_id is given.", Conversation, "files.read", listing),
         Tool("read_chat_attachment", "Read a bounded byte range of untrusted text. Omit file_id to use the attached file. "
@@ -127,3 +130,4 @@ def bind_documents(state, actor, project, conversation, selected):
              "Omit file_id to search the attached file. Use next_byte to continue; returned matches include byte offsets.",
              Search, "files.read", search),
     )}
+    return {**raw, **bind_index(state, actor, project, conversation, selected, authorize)}

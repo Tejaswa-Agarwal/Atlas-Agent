@@ -70,14 +70,24 @@ async def settings(db, uid):
     return dict(zip(DEFAULTS, (bool(record[0]), *record[1:]), strict=True))
 
 
-async def capture(db, uid, pid, turn_id, text):
+async def capture(db, uid, turn_id):
     async with db.execute("""UPDATE memory_preferences SET turns=turns+1
         WHERE user_id=? AND enabled=1 RETURNING turns,frequency,retention_days""", (uid,)) as cursor:
         policy = await cursor.fetchone()
-    if not policy or policy[0] % policy[1]:
+    if not policy:
         return
-    for item in list(extract(text, pid is not None))[:3]:
-        await consolidate(db, uid, pid, turn_id, item, policy[2])
+    await db.execute("INSERT INTO memory_pending(turn_id,user_id) VALUES(?,?)", (turn_id, uid))
+    if policy[0] % policy[1]:
+        return
+    async with db.execute("""SELECT t.id,t.project_id,t.prompt FROM memory_pending p JOIN session_turns t ON t.id=p.turn_id
+        WHERE p.user_id=? AND t.author=? AND (t.project_id IS NULL OR EXISTS
+            (SELECT 1 FROM project_members WHERE user_id=? AND project_id=t.project_id))
+        ORDER BY t.id""", (uid, uid, uid)) as cursor:
+        turns = await cursor.fetchall()
+    for source_id, pid, text in turns:
+        for item in list(extract(text, pid is not None))[:3]:
+            await consolidate(db, uid, pid, source_id, item, policy[2])
+    await db.execute("DELETE FROM memory_pending WHERE user_id=?", (uid,))
 
 
 async def consolidate(db, uid, pid, turn_id, item, days):
