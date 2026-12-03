@@ -65,6 +65,9 @@ def test_gemini_lifecycle_stream_and_fallback(tmp_path, failure_status):
         assert request.url.path == f"/v1beta/models/{model}:streamGenerateContent"
         assert dict(request.url.params) == {"alt": "sse"}
         body = json.loads(request.content)
+        assert body["generationConfig"]["temperature"] == 0.6
+        assert body["generationConfig"]["topP"] == 0.85
+        assert "top_p" not in body and "top_p" not in body["generationConfig"]
         prompt = body["contents"][0]["parts"][0]["text"]
         native.append(prompt)
         if prompt == "fail":
@@ -85,6 +88,9 @@ def test_gemini_lifecycle_stream_and_fallback(tmp_path, failure_status):
         assert c.put(setup, json={**edit, "base_url": "https://elsewhere.invalid"}).status_code == 422
         assert c.put(setup, json={**edit, "model": "gemini-other"}).status_code == 422
         c.put(setup, json=edit).raise_for_status()
+        c.put("/v1/admin/provider-sampling/gemini", json={
+            "model": model, "confirm": True, "temperature": 0.6, "top_p": 0.85,
+        }).raise_for_status()
         assert c.get(setup + "/models").json() == {"models": [model]}
         assert key not in c.get("/v1/provider-setup").text
         thread = c.post("/v1/conversations", json={"name": "Gemini"}).json()["id"]

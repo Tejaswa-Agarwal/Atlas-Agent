@@ -7,7 +7,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
-from app.api.admin import load_preferences
+from app.api.admin import apply_sampling, load_preferences
 from app.api.team import Actor, Approval
 from app.config import DEFAULTS, ProviderConfig
 from app.core.team import row
@@ -141,6 +141,7 @@ async def remove_custom(name: str, data: Approval, request: Request, actor: Acto
         async with state.team.change(actor, "remove_provider", name, ("owner", "admin")) as db:
             await db.execute("DELETE FROM managed_providers WHERE name=?", (name,))
             await db.execute("DELETE FROM provider_preferences WHERE name=?", (name,))
+            await db.execute("DELETE FROM provider_sampling WHERE name=?", (name,))
         await load_preferences(state)
         state.router.reset_provider(name)
     return {"removed": True}
@@ -165,8 +166,11 @@ async def test_connection(name:str,request:Request,actor:Actor):
     max_tokens = preference[0] if preference else (env.max_tokens if env else 1024)
     client = state.custom_provider_client if name in state.settings.custom_free_routes else state.tool_client
     adapter = GeminiProvider if name == "gemini" else CompatibleProvider
-    provider = (local_provider(state, model, base, max_tokens) if name == "ollama" else
-                adapter(ProviderConfig(name, base, model, key, max_tokens), client))
+    if name == "ollama":
+        provider = local_provider(state, model, base, max_tokens)
+    else:
+        config = await apply_sampling(state.db, ProviderConfig(name, base, model, key, max_tokens))
+        provider = adapter(config, client)
     try:
         await provider.complete([{"role":"user","content":"Reply with OK."}],[])
     except ProviderError as exc:

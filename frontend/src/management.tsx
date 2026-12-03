@@ -208,7 +208,7 @@ function ModelCapabilities({model, discovery}: {model: string; discovery?: Model
   </section>;
 }
 
-type Routing = {name:string; model:string; max_tokens:number; cooldown_seconds:number};
+type Routing = {name:string; model:string; max_tokens:number; cooldown_seconds:number; sampling_supported:boolean; temperature:number | null; top_p:number | null};
 type Policy = {timeout_seconds:number; retries:number; cooldown_seconds:number};
 export type Overview = {activity: {day:string; requests:number; successful:number}[]; version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
 const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter',ollama:'Ollama',gemini:'Gemini',groq:'Groq'}[name] ?? name);
@@ -271,6 +271,7 @@ export function Providers({api}: Props) {
   const [notice,setNotice] = useState('');
   const [error,setError] = useState('');
   const [order,setOrder] = useState<Routing[]>([]);
+  const [sampling, setSampling] = useState<Routing>();
   const [model, setModel] = useState('');
   const [discovery, setDiscovery] = useState<ModelDiscovery>();
   const [inspecting, setInspecting] = useState<'models' | 'test'>();
@@ -334,6 +335,31 @@ export function Providers({api}: Props) {
       <div className="metric-fields">{([['timeout_seconds','Timeout (seconds)',1,120],['retries','Retries',0,2],['cooldown_seconds','Cooldown (seconds)',1,600]] as const).map(([key,label,min,max]) =>
         <Field name={label} key={key}><input type="number" name={key} min={min} max={max} required defaultValue={overview.value?.routing_policy[key]}/></Field>)}</div>
     </ActionForm> : overview.value && <p className="resource-empty">Enable a configured provider to edit the sequence.</p>}
+    {overview.value && <section className="policy-panel" aria-label="Model sampling">
+      <h2>Model sampling</h2>
+      <p className="muted">Adjust randomness on supported routes. Blank fields use the provider defaults.</p>
+      <div className="command-row mt-3">
+        {overview.value.providers.filter(route => route.sampling_supported).map(route =>
+          <Button key={route.name} onClick={() => {setNotice('');setSampling(route);}}>Tune {providerName(route.name)}</Button>)}
+      </div>
+      {!overview.value.providers.some(route => route.sampling_supported) && <p className="muted">Enable a supported route to tune sampling.</p>}
+    </section>}
+    {sampling && <Modal title={'Tune '+providerName(sampling.name)} close={() => setSampling(undefined)}>
+      <ActionForm action="Save sampling" onSubmit={async data => {
+        const number = (key: string) => data.get(key) === '' ? null : Number(data.get(key));
+        await api('admin/provider-sampling/'+sampling.name,'PUT',{
+          model:sampling.model, temperature:number('temperature'), top_p:number('top_p'), confirm:true,
+        });
+        overview.reload();setSampling(undefined);setNotice('Sampling updated.');
+      }}>
+        <p className="mono muted">{sampling.model}</p>
+        <Field name="Temperature"><input name="temperature" type="number" min={0} max={2} step="any"
+          placeholder="Provider default" defaultValue={sampling.temperature ?? ''}/></Field>
+        <Field name="Top-p"><input name="top_p" type="number" min={0} max={1} step="any"
+          placeholder="Provider default" defaultValue={sampling.top_p ?? ''}/></Field>
+        <p className="muted">Top-p must be greater than zero. Clear both fields and save to restore defaults.</p>
+      </ActionForm>
+    </Modal>}
     {!editing && notice && <p role="status">{notice}</p>}
     {editing && removing && <Modal title="Remove saved provider" close={() => setRemoving(false)}>
       <ActionForm action="Remove provider" onSubmit={async () => {

@@ -53,6 +53,7 @@ def serve(fd):
             assert body["model"] == "llama-3.1-8b-instant" and "max_completion_tokens" in body
             assert isinstance(body["messages"][-1]["content"], str)
             if body["stream"]:
+                assert body["temperature"] == 0.6 and body["top_p"] == 0.85
                 return httpx.Response(200, stream=Tokens("Groq fixture reply"))
             return httpx.Response(200, json={"choices": [{"message": {"content": "Ready"}}]})
         if request.url.host == "generativelanguage.googleapis.com":
@@ -63,6 +64,10 @@ def serve(fd):
                     "name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"],
                 })
             assert request.url.path.endswith("/gemini-2.5-flash-lite:streamGenerateContent")
+            body = json.loads(request.content)
+            if body["contents"][-1]["parts"][0].get("text") != "Reply with OK.":
+                assert body["generationConfig"]["temperature"] == 0.6
+                assert body["generationConfig"]["topP"] == 0.85
             frame = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "Gemini fixture reply"}]}}]}
             return httpx.Response(200, text="data: " + json.dumps(frame) + "\n\n")
         if request.url.host == "127.0.0.1":

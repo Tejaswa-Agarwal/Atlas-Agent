@@ -32,10 +32,13 @@ def test_groq_routes_streams_and_falls_back_with_isolated_credentials(tmp_path):
     fallback = ProviderConfig("openrouter", *DEFAULTS["openrouter"], SecretStr("openrouter-fixture"))
     settings = Settings(SecretStr("owner-fixture"), tmp_path / "atlas.sqlite3", (fallback,), groq_free_plan=True)
     groq_requests = []
+    sampling_requests = []
 
     def transport(request):
         if request.url.host == "openrouter.ai":
             assert request.headers["authorization"] == "Bearer openrouter-fixture"
+            body = json.loads(request.content)
+            assert "temperature" not in body and "top_p" not in body
             return httpx.Response(200, json={"choices": [{"message": {"content": "Fallback"}}]})
         assert request.url.host == "api.groq.com"
         assert not request.url.query
@@ -49,6 +52,7 @@ def test_groq_routes_streams_and_falls_back_with_isolated_credentials(tmp_path):
         assert body["max_completion_tokens"] == 1024 and "max_tokens" not in body
         prompt = body["messages"][-1]["content"]
         groq_requests.append(prompt)
+        sampling_requests.append({key: body[key] for key in ("temperature", "top_p") if key in body})
         if prompt == "rate limited":
             return httpx.Response(429, headers={"Retry-After": "25"})
         if prompt == "redirect":
@@ -63,6 +67,8 @@ def test_groq_routes_streams_and_falls_back_with_isolated_credentials(tmp_path):
         return TestClient(create_app(cfg, httpx.MockTransport(transport)), headers=AUTH)
 
     data = {"base_url": base, "model": model, "key": KEY, "enabled": True, "confirm": True}
+    sampling = "/v1/admin/provider-sampling/groq"
+    tuning = {"model": model, "confirm": True, "temperature": 0, "top_p": 0.72}
     with open_app(False) as c:
         assert c.put(PATH, json=data).status_code == 422
     with open_app() as c:
@@ -72,6 +78,17 @@ def test_groq_routes_streams_and_falls_back_with_isolated_credentials(tmp_path):
         c.put(PATH, json=data).raise_for_status()
         assert c.get(PATH + "/models").json() == {"models": [model]}
         assert c.post(PATH + "/test").json() == {"ok": True, "model": model}
+        assert sampling_requests[-1] == {}
+        member = c.post("/v1/users", json={"name": "Member", "confirm": True}).raise_for_status().json()
+        assert c.put(sampling, json=tuning, headers={"Authorization": "Bearer " + member["token"]}).status_code == 403
+        assert c.put(sampling, json={**tuning, "model": "stale-model"}).status_code == 409
+        assert c.put(sampling, json={**tuning, "top_p": 0}).status_code == 422
+        assert c.put(sampling, json={**tuning, "temperature": 2.5}).status_code == 422
+        unsupported = "/v1/admin/provider-sampling/openrouter"
+        assert c.put(unsupported, json={**tuning, "model": DEFAULTS["openrouter"][1]}).status_code == 422
+        c.put(sampling, json=tuning).raise_for_status()
+        c.post(PATH + "/test").raise_for_status()
+        assert sampling_requests[-1] == {"temperature": 0, "top_p": 0.72}
         assert KEY not in c.get("/v1/provider-setup").text
         thread = c.post("/v1/conversations", json={"name": "Groq"}).json()["id"]
         c.put(f"/v1/conversations/{thread}/routes", json={"provider": "groq", "model": model}).raise_for_status()
@@ -94,10 +111,15 @@ def test_groq_routes_streams_and_falls_back_with_isolated_credentials(tmp_path):
                 limit = next(item for item in c.get("/v1/admin/provider-limits").json() if item["name"] == "groq")
                 assert limit["limited_model"] == model and limit["retry_after_seconds"] > 0
         assert groq_requests[-3:] == ["stream", "rate limited", "redirect"]
+        assert sampling_requests[-3:] == [{"temperature": 0, "top_p": 0.72}] * 3
     with open_app(False) as c:
         assert c.post(PATH + "/test").status_code == 404
         assert all(item["name"] != "groq" for item in c.get("/v1/admin/overview").json()["providers"])
     with open_app() as c:
         assert c.post(PATH + "/test").is_success
+        assert sampling_requests[-1] == {"temperature": 0, "top_p": 0.72}
+        c.put(sampling, json={**tuning, "temperature": None, "top_p": None}).raise_for_status()
+        c.post(PATH + "/test").raise_for_status()
+        assert sampling_requests[-1] == {}
         c.request("DELETE", PATH, json={"confirm": True}).raise_for_status()
         assert c.post(PATH + "/test").status_code == 422

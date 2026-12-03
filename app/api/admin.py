@@ -8,8 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import Field
 
 from app.api.team import Actor, Approval, Input
+from app.core.team import row
 from app.config import HOSTED_OPT_IN_ROUTES, ProviderConfig
 from pydantic import SecretStr
+from app.providers.capabilities import allows_sampling
 from app.providers.compatible import CompatibleProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.gemini import GeminiProvider
@@ -28,6 +30,14 @@ async def rows(db, query, args=()):
     async with db.execute(query,args) as cursor:
         names = [col[0] for col in cursor.description]
         return [dict(zip(names, record)) for record in await cursor.fetchall()]
+
+
+async def apply_sampling(db, config: ProviderConfig) -> ProviderConfig:
+    if not allows_sampling(config):
+        return config
+    saved = await row(db, """SELECT temperature,top_p FROM provider_sampling
+        WHERE name=? AND base_url=? AND model=?""", (config.name, config.base_url, config.model))
+    return replace(config, temperature=saved[0], top_p=saved[1]) if saved else config
 
 
 async def load_preferences(state):
@@ -71,6 +81,7 @@ async def load_preferences(state):
         if config:
             ordered.append(replace(config, max_tokens=pref["max_tokens"]))
     ordered.extend(available.values())
+    ordered = [await apply_sampling(state.db, config) for config in ordered]
     state.router.providers = [
         ({"ollama": OllamaProvider, "gemini": GeminiProvider}.get(config.name, CompatibleProvider))(
             replace(config, timeout_seconds=state.router.timeout_seconds),
@@ -114,6 +125,34 @@ async def routing(data: Routing, request: Request, actor: Actor):
     return {"updated":True}
 
 
+class Sampling(Approval):
+    model: str = Field(min_length=1, max_length=160)
+    temperature: float | None = Field(ge=0, le=2)
+    top_p: float | None = Field(gt=0, le=1)
+
+
+@routes.put("/provider-sampling/{name}")
+async def save_sampling(name: str, data: Sampling, request: Request, actor: Actor):
+    state = request.app.state
+    async with state.routing_lock:
+        config = next((provider.config for provider in state.router.providers if provider.name == name), None)
+        if config is None or config.model != data.model:
+            raise HTTPException(409, "The provider route changed. Refresh its settings.")
+        if not allows_sampling(config):
+            raise HTTPException(422, "Sampling controls are unavailable for this route")
+        async with state.team.change(actor, "configure_sampling", name, ("owner", "admin")) as db:
+            if data.temperature is None and data.top_p is None:
+                await db.execute("DELETE FROM provider_sampling WHERE name=?", (name,))
+            else:
+                await db.execute("""INSERT INTO provider_sampling(name,base_url,model,temperature,top_p)
+                    VALUES(?,?,?,?,?)
+                    ON CONFLICT(name) DO UPDATE SET base_url=excluded.base_url,model=excluded.model,
+                        temperature=excluded.temperature,top_p=excluded.top_p""",
+                    (name, config.base_url, config.model, data.temperature, data.top_p))
+        await load_preferences(state)
+    return {"updated": True}
+
+
 @routes.get("/provider-limits")
 async def provider_limits(request: Request):
     return request.app.state.router.rate_limit_status()
@@ -135,7 +174,9 @@ async def overview(request: Request):
     journal, = await rows(db,"PRAGMA journal_mode")
     now = time.monotonic()
     providers = [{"name":p.name,"model":p.model,"max_tokens":p.config.max_tokens,
-                  "cooldown_seconds":max(0,math.ceil(state.router.cooldowns.get(p.name,0)-now))}
+                  "cooldown_seconds":max(0,math.ceil(state.router.cooldowns.get(p.name,0)-now)),
+                  "sampling_supported":allows_sampling(p.config),
+                  "temperature":p.config.temperature,"top_p":p.config.top_p}
                  for p in state.router.providers]
     discord = state.discord.snapshot()
     return {"activity":days,**counts,"providers":providers,"db_mode":journal["journal_mode"],

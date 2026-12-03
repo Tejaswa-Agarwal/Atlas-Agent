@@ -5,6 +5,7 @@ from email.utils import parsedate_to_datetime
 import httpx
 
 from app.config import ProviderConfig
+from app.providers.capabilities import sampling_parameters
 from app.providers.base import AssistantTurn, ProviderError
 
 
@@ -47,6 +48,7 @@ class CompatibleProvider:
     def payload(self, messages, tools, *, stream):
         limit_field = "max_completion_tokens" if self.name == "groq" else "max_tokens"
         payload = {"model": self.model, "messages": messages, limit_field: self.config.max_tokens, "stream": stream}
+        payload.update(sampling_parameters(self.config))
         if tools:
             payload["tools"] = tools
         return payload

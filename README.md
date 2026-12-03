@@ -338,6 +338,12 @@ Open `/dashboard/` for the ClawUI-based console. Existing `/dashboard/next/` lin
 
 In the redesigned console, open History to search private or project conversations. Use Next for older result pages. You can bookmark a named thread or approval review and reopen it with an authorized account.
 
+## Tune model sampling
+
+In **Model Providers → Model sampling**, owners and admins can set temperature (0–2) or top-p (greater than 0, up to 1) for the approved Gemini Flash-Lite and Groq Llama routes. Clear a field and save to use the provider default for that parameter. The setting applies to new chat requests, streams, agent jobs and connection tests on that exact route. Each fallback route uses its own configuration.
+
+Atlas leaves sampling parameters unset for the OpenRouter free router, NVIDIA NIM, Ollama and custom endpoints in this release. Sampling does not change route order, credentials or free-tier eligibility. [Gemini generation settings](https://ai.google.dev/api/generate-content) · [Groq chat completion API](https://console.groq.com/docs/api-reference)
+
 ## Configure conversation behavior
 
 Open **Agents** in the built dashboard, or choose **Agent preferences** in the chat execution inspector. Select **My private chats**, **Installation defaults** or a project. Set an assistant name (up to 60 characters), purpose (400 characters), tone and optional system directives (2,000 characters). **Effective settings** shows each value and where it came from. Clear a text field or select **Inherit tone** to restore inheritance.

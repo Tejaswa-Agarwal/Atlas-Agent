@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added optional temperature and top-p controls for approved Gemini and Groq routes.
+
 Added scoped assistant names and purposes shared by conversations and background jobs.
 
 Simplified the dashboard shell and chat. The default palette uses warm neutral surfaces. Threads show one title, assistant replies sit directly on the reading surface, and duplicate theme controls moved out of the header. Fixed a mobile backdrop that dimmed chat while the navigation drawer was closed.

@@ -7,6 +7,7 @@ from uuid import uuid4
 import httpx
 
 from app.config import GEMINI_ROUTE
+from app.providers.capabilities import sampling_parameters
 from app.providers.base import AssistantTurn, ProviderError, ToolCall
 from app.providers.compatible import failure, retry_delay
 
@@ -132,6 +133,8 @@ class GeminiProvider:
         finished = False
         try:
             payload = native_payload(messages, tools, self.config.max_tokens)
+            for name, value in sampling_parameters(self.config).items():
+                payload["generationConfig"]["topP" if name == "top_p" else name] = value
             async with asyncio.timeout(self.config.timeout_seconds), self.request(
                 "POST", ":streamGenerateContent", params={"alt": "sse"}, json=payload,
             ) as response:
