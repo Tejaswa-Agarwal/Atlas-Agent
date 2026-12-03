@@ -134,15 +134,15 @@ async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min
     team = request.app.state.team
     await team.conversation(actor.id, project_id, cid)
     actor.require("member","admin","owner")
-    if not re.fullmatch(r"[\w .-]+\.(txt|md|png|jpg|jpeg)", name, re.I):
-        raise HTTPException(422, "Choose a text, Markdown, PNG or JPEG file")
+    if not re.fullmatch(r"[\w .-]+\.(txt|md|csv|json|png|jpg|jpeg)", name, re.I):
+        raise HTTPException(422, "Choose a text, Markdown, CSV, JSON, PNG or JPEG file")
     content = bytearray()
     async for chunk in request.stream():
         if len(content) + len(chunk) > 1024 * 1024:
             raise HTTPException(413, "Maximum attachment size is 1 MiB")
         content.extend(chunk)
     suffix = name.lower().rsplit(".",1)[1]
-    if suffix in ("txt","md"):
+    if suffix in ("txt","md","csv","json"):
         try:
             content.decode("utf-8")
         except UnicodeError:

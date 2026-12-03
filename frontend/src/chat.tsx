@@ -36,6 +36,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const [fetchingHistory, setFetchingHistory] = useState(false);
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const uploadThread = useRef('');
   const follow = useRef(true);
   const loadedScope = useRef<string | undefined>(undefined);
   const scope = {project_id: project, conversation_id: thread};
@@ -121,16 +122,29 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     if (!prompt.trim() || sending || active || loading) return;
     setSending(true); setError('');
     try {
-      let fileId=existing;
-      if(upload && thread){
-        const saved=await api<Attachment>('conversations/'+thread+'/files'+query({project_id:project,name:upload.name}),'POST',upload);
+      let fileId = existing;
+      let target = thread;
+      if (upload && !target) {
+        if (!uploadThread.current) {
+          const created = await api<Thread>('conversations', 'POST', {
+            name: prompt.trim().replace(/\s+/g, ' ').slice(0, 80), project_id: project || null,
+          });
+          uploadThread.current = created.id;
+        }
+        target = uploadThread.current;
+      } else if (existing && !target) {
+        target = uploadThread.current;
+      }
+      if (upload) {
+        const saved=await api<Attachment>('conversations/'+target+'/files'+query({project_id:project,name:upload.name}),'POST',upload);
         fileId=saved.id;
         setFiles(current=>[...current,saved]);setFile(undefined);setStored(fileId);
       }
       const started = await api<{id: string}>('runs','POST',{
-        prompt: prompt.trim(), project_id: project || null, conversation_id: thread || null,
-        use_tools: tools, file_id: fileId || null, source_turn: sourceTurn ?? null,
+        prompt: prompt.trim(), project_id: project || null, conversation_id: target || null,
+        use_tools: tools, file_id: fileId || null, source_turn: target === thread ? sourceTurn ?? null : null,
       });
+      if (target !== thread) {select(target); return;}
       follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
       setRun({id: started.id, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');
     } catch (failure) { setError(errorText(failure)); }
@@ -171,7 +185,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       onChange={event => setDraft(event.target.value)} maxLength={16000}
       onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/></div>
     <div className="composer-actions chat-compose__actions">
-      <IconButton label="Attachments" disabled={!detail || sending} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
+      <IconButton label="Attachments" disabled={loading || sending} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
       <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>
       {routes ? <select aria-label="Inference route" disabled={!writable || detail?.creator !== user.id}
         value={JSON.stringify(routes.preferred[0] ? routes.preferred : ['',''])} onChange={event => void routeChange(event.target.value)}>
@@ -218,6 +232,9 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
                     <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}>Regenerate</Button></div>}
                 </div></div>,
                 <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
+                  {turn.run_id && turn.artifacts?.map(item =>
+                    <a className="chat-artifact" key={item.id}
+                      href={'/v1/runs/' + turn.run_id + '/artifacts/' + item.id}>Download {item.name}</a>)}
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
@@ -240,8 +257,8 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     </div>
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
-        <p className="muted">Automatic routing tries known image-capable models first and skips known text-only models.</p>
-        <Field name="Attach file"><input type="file" accept=".txt,.md,.png,.jpeg,.jpg" onChange={event=>{
+        <p className="muted">Choose a text document or a PNG or JPEG image up to 1 MiB. Images require an image-capable model.</p>
+        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.json,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
           if(upload){setFile(upload);setStored('');setDialog(undefined);}
         }}/></Field>

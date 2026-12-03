@@ -10,15 +10,19 @@ from pydantic import Field
 from contextlib import aclosing, asynccontextmanager
 from time import monotonic
 from uuid import uuid4
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.api.chat import ChatResponse
 from app.api.team import Actor, Prompt
 from app.providers.base import AssistantTurn, ProviderError
 from app.providers.router import Unavailable
 from app.core.execution_limits import current_limits
-from app.core.tool_policy import current_grants
+from app.core.tool_policy import current_grants, tool_policy
+from app.core.team import row
+from app.tools import artifacts
+from app.tools.registry import Tool
 from app.core.executor import execute, ExecutionLimit
 from app.tools.scoped import bind
 
@@ -76,6 +80,21 @@ async def events(rid: str, request: Request, actor: Actor, after: int = Query(0,
     await record(state, actor, rid)
     return {"status": status, "can_stop": author == actor.id,
             "events": [dict(id=i,kind=k,value=v) for i,k,v in rows]}
+
+
+@routes.get("/{rid}/artifacts/{artifact_id}")
+async def download_artifact(rid: str, artifact_id: str, request: Request, actor: Actor):
+    state = request.app.state
+    await record(state, actor, rid)
+    item = await row(state.db, """SELECT a.name,a.content FROM chat_artifacts a
+        JOIN chat_runs r ON r.id=a.run_id AND r.status='completed' WHERE a.run_id=? AND a.id=?""", (rid, artifact_id))
+    if not item:
+        raise HTTPException(404, "Generated file not found")
+    await record(state, actor, rid)
+    return Response(item[1], media_type="application/octet-stream", headers={
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(item[0]),
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+    })
 
 
 @routes.delete("/{rid}")
@@ -173,6 +192,31 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
 
 
 async def produce(state, rid, actor, data):
+    staged = {}
+
+    async def create_file(draft):
+        key = draft.name.lower()
+        if key in staged:
+            return "That filename is already staged. Choose another name."
+        if len(staged) >= 4:
+            return "The limit is four generated files per reply."
+        try:
+            content = artifacts.render(draft)
+        except (ValueError, RecursionError):
+            return "Invalid file content. Correct the content and try again."
+        if len(content) > 65536:
+            return "The generated file exceeds 64 KiB. Shorten the content and try again."
+        staged[key] = (uuid4().hex, rid, draft.name, content)
+        return f"Staged {draft.name}. Atlas attaches it to the reply when generation completes."
+
+    async def finalize(db):
+        if not staged:
+            return
+        role, = await row(db, "SELECT role FROM users WHERE id=?", (actor.id,))
+        policy = await tool_policy(db, state.settings, role, actor.id, data.project_id)
+        if not policy["files.propose"]:
+            await db.executemany("INSERT INTO chat_artifacts(id,run_id,name,content) VALUES(?,?,?,?)", staged.values())
+
     async def event(kind, value):
         await state.db.execute("INSERT INTO chat_events(run_id,kind,value) VALUES(?,?,?)", (rid,kind,value))
 
@@ -231,6 +275,12 @@ async def produce(state, rid, actor, data):
         proposals = []
         grants = state.settings.tool_permissions if data.use_tools else frozenset()
         tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
+        if "files.propose" in grants:
+            tools["create_chat_file"] = Tool(
+                "create_chat_file", "Attach a new .txt, .md, .csv, .json or .docx download to this reply. "
+                "Pass plain text for .docx. Atlas displays downloads automatically. Never use it to edit workspaces.",
+                artifacts.Draft, "files.propose", create_file,
+            )
         async def tool_event(name, outcome):
             await event("tool", name + " · " + outcome)
         provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event,
@@ -242,7 +292,7 @@ async def produce(state, rid, actor, data):
     started = monotonic()
     answer = None
     try:
-        answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None)
+        answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None,finalize=finalize)
         status = "completed"
     except asyncio.CancelledError:
         status = "cancelled"

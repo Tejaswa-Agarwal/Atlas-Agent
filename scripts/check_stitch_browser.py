@@ -1,11 +1,13 @@
 """Check the staged Stitch console against a disposable Atlas controller."""
 import argparse
+import re
 from pathlib import Path
 import socket
 import subprocess
 import tempfile
 import time
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 import check_chat_browser as fixture
@@ -46,6 +48,28 @@ def exercise(browser, url, token, _):
         page.get_by_role("button", name="Continue").click()
         expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
         capture("chat-empty")
+        if width in (390, 1440):
+            page.get_by_role("button", name="Attachments", exact=True).click()
+            page.get_by_label("Attach file").set_input_files({
+                "name": "numbers.csv", "mimeType": "text/csv", "buffer": b"item,value\ncount,17",
+            })
+            page.get_by_label("Message", exact=True).fill(f"Review these numbers {width}")
+            page.get_by_role("button", name="Send message").click()
+            expect(page.locator(".session-name")).to_have_text(f"Review these numbers {width}")
+            expect(page.get_by_role("link", name="Download attachment")).to_be_visible()
+            expect(page.get_by_text("count,17", exact=False).last).to_be_visible()
+            page.get_by_role("button", name="Tools", exact=True).click()
+            page.get_by_label("Message", exact=True).fill("Create the fixture Word document")
+            page.get_by_role("button", name="Send message").click()
+            link = page.get_by_role("link", name="Download report.docx")
+            expect(link).to_be_visible()
+            page.reload()
+            with page.expect_download() as saved:
+                link.click()
+            assert saved.value.suggested_filename == "report.docx"
+            with ZipFile(saved.value.path()) as document:
+                assert b"Fixture report contents." in document.read("word/document.xml")
+            capture("generated-document")
         page.get_by_role("button", name="New conversation").click()
         page.get_by_label("Conversation name").fill(f"Verification {width}")
         page.get_by_role("button", name="Create conversation").click()
@@ -322,6 +346,32 @@ def exercise(browser, url, token, _):
         expect(page.get_by_role("dialog")).to_have_count(0)
         expect(page.get_by_text("Every 90 seconds").first).to_be_visible()
         capture("automations")
+        if width in (390, 1440):
+            page.evaluate("location.hash = 'agent-documents'")
+            expect(page.get_by_role("heading", name="Agent Documents")).to_be_visible()
+            page.get_by_role("button", name="Open AGENTS.md").click()
+            expect(page.get_by_role("dialog").get_by_role("button", name="Delete file")).to_have_count(0)
+            expect(page.get_by_label("Markdown content")).to_have_value(re.compile(r"^# AGENTS.md"))
+            page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
+            page.get_by_role("button", name="Add Markdown file").click()
+            page.get_by_label("Markdown filename").fill(f"guide-{width}.md")
+            page.get_by_label("Load Markdown file").set_input_files({
+                "name": f"guide-{width}.md", "mimeType": "text/markdown", "buffer": b"# First draft",
+            })
+            expect(page.get_by_label("Markdown content")).to_have_value("# First draft")
+            page.get_by_role("button", name="Save document").click()
+            item = page.get_by_role("button", name=f"Open guide-{width}.md")
+            item.click()
+            page.get_by_label("Markdown content").fill("# Revised guide")
+            page.get_by_label("Include in agent context").check()
+            page.get_by_role("button", name="Save document").click()
+            item.click()
+            expect(page.get_by_label("Markdown content")).to_have_value("# Revised guide")
+            expect(page.get_by_label("Include in agent context")).to_be_checked()
+            page.get_by_role("button", name="Delete file").click()
+            page.get_by_role("button", name="Delete document").click()
+            expect(item).to_have_count(0)
+            capture("agent-documents")
         for route, title, evidence in (
             ("agents", "Agent Configuration", "Effective settings"),
             ("tools", "Tools, Skills & Approvals", "No pending approvals."),

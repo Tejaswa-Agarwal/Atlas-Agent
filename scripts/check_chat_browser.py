@@ -103,6 +103,14 @@ def serve(fd):
         if body["messages"][-1]["content"] == "Trigger fixture rate limit":
             return httpx.Response(429, headers={"Retry-After": "45"})
         content = body["messages"][-1]["content"]
+        if content == "Create the fixture Word document":
+            assert "create_chat_file" in [tool["function"]["name"] for tool in body["tools"]]
+            call = {"index": 0, "id": "document", "function": {"name": "create_chat_file",
+                "arguments": json.dumps({"name": "report.docx", "content": "Fixture report contents."})}}
+            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and "Staged report.docx" in content:
+            return httpx.Response(200, stream=Tokens("Your Word document is ready."))
         if isinstance(content, list):
             assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
             content = "Image route verified"

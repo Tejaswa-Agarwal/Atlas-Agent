@@ -344,3 +344,5 @@ summary {color:var(--muted);margin-top:6px}
   .composer-actions :is(.button,select) {min-height:44px}
   .feed .message-actions .button {min-height:32px}
 }
+
+.chat-artifact {display:block;max-width:100%;overflow-wrap:anywhere;margin-top:8px}

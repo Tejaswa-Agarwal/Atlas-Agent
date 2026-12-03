@@ -13,6 +13,7 @@ import { palettes, parseThemeSelection, resolveTheme, themeModes, type ThemeName
 import type { NavigationItem } from './clawui/shell';
 import './styles.css';
 
+const AgentDocuments = lazy(() => import('./agent-documents').then(module => ({default: module.AgentDocuments})));
 const Agents = lazy(() => import('./agents').then(module => ({default: module.Agents})));
 const Approvals = lazy(() => import('./operations').then(module => ({default: module.Approvals})));
 const Automations = lazy(() => import('./operations').then(module => ({default: module.Automations})));
@@ -24,14 +25,14 @@ const Team = lazy(() => import('./operations').then(module => ({default: module.
 
 const pages = [
   ['chat', 'Chat', MessageSquare], ['projects', 'Projects', Folder], ['files', 'Files', FolderOpen],
-  ['agents', 'Agents', Bot], ['automations', 'Automations', Network], ['providers', 'Model Providers', Server], ['memory', 'Memory', Brain],
+  ['agents', 'Agents', Bot], ['agent-documents', 'Agent Documents', FolderOpen], ['automations', 'Automations', Network], ['providers', 'Model Providers', Server], ['memory', 'Memory', Brain],
   ['tools', 'Tools & Approvals', Shield], ['integrations', 'Integrations', Cable], ['team', 'Team', Users],
   ['infrastructure', 'Infrastructure', Activity], ['account', 'Settings', Settings],
 ] as const;
 
 const navigation: Record<string, Record<string, NavigationItem['icon']>> = {
   Workspace: {chat: 'messageSquare', projects: 'folder', files: 'fileText'},
-  Agent: {agents: 'terminal', automations: 'zap', memory: 'brain', tools: 'wrench'},
+  Agent: {agents: 'terminal', 'agent-documents': 'fileText', automations: 'zap', memory: 'brain', tools: 'wrench'},
   Settings: {providers: 'radio', integrations: 'link', team: 'globe', infrastructure: 'barChart', account: 'settings'},
 };
 
@@ -90,7 +91,8 @@ function App() {
   const user = session.user;
   function navigate(target: string) {location.hash = target; setPage(target); setSearch(false); setCommand('');}
   const admin=['admin','owner'].includes(user.role);
-  const visiblePages=pages.filter(([id])=>admin||!['providers','team','infrastructure'].includes(id));
+  const visiblePages=pages.filter(([id])=>id === 'agent-documents' ? user.role === 'owner' :
+    admin || !['providers','team','infrastructure'].includes(id));
   const params=new URLSearchParams(page.split('?')[1]);
   const screen=page.split('?')[0];
   const matches = visiblePages.filter(([,name]) => name.toLowerCase().includes(command.trim().toLowerCase()));
@@ -117,7 +119,8 @@ function App() {
        screen === 'integrations' ? <Integrations api={api} user={user}/> :
        screen === 'team' && admin ? <Team api={api} user={user}/> :
        screen === 'infrastructure' && admin ? <Infrastructure api={api} user={user}/> :
-       screen === 'agents' ? <Agents api={api} initialProject={params.get('project') ?? ''} approvals={() => navigate('tools')}/> : screen === 'account' ?
+       screen === 'agent-documents' && user.role === 'owner' ? <AgentDocuments api={api}/> :
+       screen === 'agents' ? <Agents key={page} api={api} initialProject={params.get('scope') === 'installation' ? 'installation' : params.get('project') ?? ''} approvals={() => navigate('tools')}/> : screen === 'account' ?
         <Screen title="Account Settings" description="Manage your Atlas session and appearance.">
           <div className="account-layout">
             <section className="account-primary">

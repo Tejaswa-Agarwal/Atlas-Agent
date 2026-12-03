@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 20 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 21 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -15,6 +15,10 @@ Atlas v0.9.3 uses SQLite schema 20 and delivers the first Milestone 4 integratio
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Cron and timezones, worker heartbeat telemetry, notification settings and richer job results. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
+
+## Agent documents and generated chat files
+
+Agent Documents is an owner-only library for six protected Markdown files and optional custom context. Chat accepts text, CSV, JSON, PNG and JPEG uploads up to 1 MiB, including the first message of a conversation. With tools and the effective file grant enabled, browser runs can attach TXT, Markdown, CSV, JSON and DOCX files. The files are saved with the reply and access is checked again on download. Schema 21 adds two tables. PDF generation, PDF and Word input parsing, and document delivery to messaging channels remain pending. The production build, 119 Python tests, 18 targeted SQLite 3.37.2 tests, and all seven Chromium widths passed. The focused browser checks covered chat and approvals at 390px and 1280px, and the new library and Word download at 390px and 1440px. Nine opt-in live tests were skipped.
 
 ## Provider model capabilities
 

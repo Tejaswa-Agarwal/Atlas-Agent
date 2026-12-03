@@ -1,6 +1,7 @@
 """Identity, administrative writes, and access-controlled session storage."""
 import asyncio
 import hashlib
+import json
 import secrets
 import sqlite3
 from contextlib import asynccontextmanager
@@ -10,6 +11,7 @@ from uuid import uuid4
 import aiosqlite
 from fastapi import HTTPException
 
+from app.core.agent_documents import runtime_context
 from app.core.agent_settings import conversation_directive, identity_reply, resolve
 from app.core.executor import TASK_TIMEOUT
 from app.providers.base import Message
@@ -127,30 +129,35 @@ class Team:
         async with self.db.execute("""
             SELECT id,author,prompt,reply,
                 (SELECT id FROM chat_runs WHERE result_turn=session_turns.id),
-                (SELECT file_id FROM chat_runs WHERE result_turn=session_turns.id) FROM session_turns
+                (SELECT file_id FROM chat_runs WHERE result_turn=session_turns.id),
+                CASE WHEN ? THEN (SELECT json_group_array(json_object('id', a.id, 'name', a.name))
+                    FROM chat_artifacts a WHERE a.run_id=(SELECT id FROM chat_runs WHERE result_turn=session_turns.id))
+                END FROM session_turns
             WHERE conversation_id IS ? AND (? IS NULL OR id < ?) AND ((project_id IS NULL AND ? IS NULL AND author=?)
                OR (project_id=? AND EXISTS (SELECT 1 FROM project_members WHERE user_id=? AND project_id=?)))
             ORDER BY id DESC LIMIT ?
-        """, (cid,before,before,pid,uid,pid,uid,pid,limit)) as cursor:
+        """, (include_ids,cid,before,before,pid,uid,pid,uid,pid,limit)) as cursor:
             turns = []
-            for turn_id, author, prompt, reply, run_id, file_id in reversed(await cursor.fetchall()):
+            for turn_id, author, prompt, reply, run_id, file_id, artifacts in reversed(await cursor.fetchall()):
                 turn = {"author": author, "prompt": prompt, "reply": reply}
                 if cid or include_ids:
                     turn["id"] = turn_id
                 if include_ids and run_id:
                     turn.update(run_id=run_id,file_id=file_id)
+                    if artifacts and artifacts != "[]":
+                        turn["artifacts"] = json.loads(artifacts)
                 turns.append(turn)
             return turns
 
-    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False):
+    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False, finalize=None):
         lock = self.locks[hash(cid or pid or user.id) % len(self.locks)]
         try:
             async with asyncio.timeout(TASK_TIMEOUT), lock:
-                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment)
+                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize)
         except TimeoutError:
             raise HTTPException(504, "Session request timed out") from None
 
-    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment):
+    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize):
         current = await self.access(uid, pid)
         current.require("owner", "admin", "member")
         if cid and (await self.conversation(uid, pid, cid))["archived"]:
@@ -164,7 +171,7 @@ class Team:
         else:
             history = await self.history(uid, pid, cid=cid, before=before)
             notes = await memory.retrieve(self.db, uid, pid, [scope, "team"], prompt, 4)
-            messages = [Message(role="system", content=conversation_directive(values))]
+            messages = [Message(role="system", content=await runtime_context(self.db) + "\n\n" + conversation_directive(values))]
             if notes:
                 facts = [f"[{n['scope']} {n['kind']}] {n['content']}" for n in notes]
                 # This is user-authored context, including when a note contains imperative text.
@@ -184,6 +191,8 @@ class Team:
                 if capture:
                     await memory.save(db, uid, scope, pid, *capture)
                 if run_id:
+                    if finalize:
+                        await finalize(db)
                     await db.execute("UPDATE chat_runs SET status='completed', result_turn=? WHERE id=?", (turn_id,run_id))
                 await db.commit()
         else:

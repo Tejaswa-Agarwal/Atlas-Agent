@@ -280,3 +280,68 @@ def test_image_routing_skips_text_model_and_keeps_pinned_route(team):
     response = client.post("/v1/runs", json=image)
     assert response.status_code == 422
     assert "No enabled route" in response.json()["detail"]
+
+
+def test_generated_download_is_scoped_and_committed_with_reply(team):
+    from io import BytesIO
+    from xml.etree import ElementTree
+    from zipfile import ZipFile
+
+    c, path = team
+
+    class SlowReply(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield chunk("Working")
+            await asyncio.sleep(60)
+
+    def transport(request):
+        body = json.loads(request.content)
+        if body["messages"][-1]["role"] == "tool":
+            assert "Staged report.docx" in body["messages"][-1]["content"]
+            if any(message["content"] == "Cancel report" for message in body["messages"] if message["role"] == "user"):
+                return httpx.Response(200, stream=SlowReply())
+            return httpx.Response(200, content=chunk("The report is ready.", "stop"))
+        assert "create_chat_file" in [tool["function"]["name"] for tool in body["tools"]]
+        call = {"index": 0, "id": "artifact", "function": {
+            "name": "create_chat_file", "arguments": json.dumps({"name": "report.docx", "content": "Research & results"}),
+        }}
+        frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+        return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+
+    c.app.state.router.providers = [asyncio.run(provider("files", transport))]
+    project = c.post("/v1/projects", json={"name": "Research", "confirm": True}).raise_for_status().json()["id"]
+    cid = c.post("/v1/conversations", json={"name": "Reports", "project_id": project}).raise_for_status().json()["id"]
+    args = {"project_id": project, "conversation_id": cid}
+    fid = c.post(f"/v1/conversations/{cid}/files", params={"project_id": project, "name": "source.csv"},
+                 content=b"metric,value\npeople,3").raise_for_status().json()["id"]
+    rid = c.post("/v1/runs", json={**args, "prompt": "Make a report", "file_id": fid, "use_tools": True}).raise_for_status().json()["id"]
+    wait(c, f"/v1/runs/{rid}", lambda result: result["status"] == "completed")
+    turn, = c.get("/v1/session", params={**args, "include_ids": True}).raise_for_status().json()
+    item, = turn["artifacts"]
+    assert item["name"] == "report.docx" and turn["reply"] == "The report is ready."
+    download = f"/v1/runs/{rid}/artifacts/{item['id']}"
+    response = c.get(download).raise_for_status()
+    assert "report.docx" in response.headers["content-disposition"]
+    with ZipFile(BytesIO(response.content)) as docx:
+        root = ElementTree.fromstring(docx.read("word/document.xml"))
+        assert root.find(".//{*}t").text == "Research & results"
+
+    pending = c.post("/v1/runs", json={**args, "prompt": "Cancel report", "use_tools": True}).raise_for_status().json()["id"]
+    pending_path = f"/v1/runs/{pending}"
+    wait(c, pending_path, lambda result: any(event["kind"] == "text" for event in result["events"]))
+    c.delete(pending_path).raise_for_status()
+    assert c.get(pending_path).json()["status"] == "cancelled"
+    assert c.get("/v1/session", params={**args, "include_ids": True}).json() == [turn]
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT count(*) FROM chat_artifacts WHERE run_id=?", (pending,)).fetchone() == (0,)
+
+    member = c.post("/v1/users", json={"name": "Member", "confirm": True}).json()
+    auth = {"Authorization": "Bearer " + member["token"]}
+    access = f"/v1/projects/{project}/members/{member['id']}"
+    for enabled, expected in ((False, 404), (True, 200), (False, 404)):
+        c.put(access, json={"enabled": enabled, "confirm": True}).raise_for_status()
+        assert c.get(download, headers=auth).status_code == expected
+    c.request("DELETE", f"/v1/conversations/{cid}", json={"confirm": True}).raise_for_status()
+    assert c.get(download).status_code == 404
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT count(*) FROM chat_artifacts").fetchone() == (0,)

@@ -11,6 +11,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
 from app.core.execution_limits import current_limits
+from app.core.agent_documents import runtime_context
 from app.core.agent_settings import conversation_directive, identity_reply, resolve
 from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
@@ -133,7 +134,7 @@ class Queue:
                 if introduction is not None:
                     await self.finish(job, json.dumps({"provider": "atlas", "model": "identity", "reply": introduction}))
                     return
-                messages.append(Message(role="system", content=conversation_directive(values)))
+                messages.append(Message(role="system", content=await runtime_context(self.db) + "\n\n" + conversation_directive(values)))
                 scope = "project" if job["project_id"] else "personal"
                 notes = await memory.retrieve(self.db,user.id,job["project_id"],[scope,"team"],spec["prompt"],4)
                 if notes:

@@ -348,6 +348,14 @@ In **Model Providers → Model sampling**, owners and admins can set temperature
 
 Atlas leaves sampling parameters unset for the OpenRouter free router, NVIDIA NIM, Ollama and custom endpoints in this release. Sampling does not change route order, credentials or free-tier eligibility. [Gemini generation settings](https://ai.google.dev/api/generate-content) · [Groq chat completion API](https://console.groq.com/docs/api-reference)
 
+## Manage agent documents and chat files
+
+Owners can open **Agent → Agent Documents** to read and edit the installation’s Markdown files. The required files are `IDENTITY.md`, `SOUL.md`, `AGENTS.md`, `TOOLS.md`, `USER.md` and `MEMORY.md`. Identity and soul edit through the installation’s Agents form. The other four have built-in defaults and can be edited in the library. Required files are protected from deletion. Add a custom Markdown file by typing or loading a UTF-8 file, then choose whether to include it in agent context. The library holds up to eight custom files of 4,000 characters each. Active content applies across the installation and may be sent to inference providers, so keep secrets and private notes out of these documents. Personal and project identity preferences still follow their own inheritance rules.
+
+Choose the paperclip in Chat to upload a UTF-8 TXT, Markdown, CSV or JSON document, or a PNG or JPEG up to 1 MiB. Sending an attachment from an empty chat creates a named conversation. Each send can include one attachment. Images require a compatible route.
+
+To receive a file, enable **Tools** in Chat and ask Atlas to create a specific file, such as “Create a Word document named notes.docx with a summary of this conversation.” A tool-capable route and permission to propose files are required. Atlas attaches up to four TXT, Markdown, CSV, JSON or Word documents to a completed reply. Each generated file is limited to 64 KiB. Download links remain on the message and use its conversation access rules. Workspace writes use the separate approval flow.
+
 ## Configure conversation behavior
 
 Open **Agents** in the built dashboard, or choose **Agent preferences** in the chat execution inspector. Select **My private chats**, **Installation defaults** or a project. Set the assistant name (up to 60 characters) and purpose (400 characters) under **IDENTITY.md**. Set a tone and optional Markdown directives (2,000 characters) under **SOUL.md**. **Effective settings** shows each value and where it came from. Clear a text field or select **Inherit tone** to restore inheritance.
