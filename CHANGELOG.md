@@ -1,6 +1,10 @@
 # Atlas changelog
 
-## Unreleased — Stitch console
+## Unreleased
+
+Adopted the ClawUI-based Atlas shell, palette and mode preferences, sign-in layout and chat styling. Atlas API-backed views now share one navigation system, with on-demand code loading for secondary views.
+
+Retired the legacy static browser client and redirected its entry URL. The application serves the built console and bundled third-party licence from FastAPI.
 
 Added browser-managed Discord setup, encrypted token rotation, reconnect and deployment reset.
 

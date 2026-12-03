@@ -121,175 +121,120 @@ def serve(fd):
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
                             gemini_free_tier=True, groq_free_plan=True)
-        uvicorn.run(create_app(settings,httpx.MockTransport(transport)),fd=fd,log_level="warning")
+        controller = create_app(settings, httpx.MockTransport(transport))
+        interrupted = set()
+
+        async def fixture_app(scope, receive, send):
+            path = scope.get("path", "")
+            cookie = dict(scope.get("headers", [])).get(b"cookie", b"")
+            if not (path.endswith("/stream") and b"atlas_fixture_disconnect=1" in cookie):
+                await controller(scope, receive, send)
+                return
+
+            async def disconnect_after_text(message):
+                if message["type"] == "http.response.body" and path not in interrupted:
+                    if b'"kind": "text"' in message.get("body", b""):
+                        interrupted.add(path)
+                        message = {**message, "more_body": False}
+                await send(message)
+
+            await controller(scope, receive, disconnect_after_text)
+
+        uvicorn.run(fixture_app, fd=fd, log_level="warning")
 
 
 def exercise(browser, url, token, width):
     from playwright.sync_api import expect
-    page = browser.new_page(viewport={"width":width,"height":850})
-    page.set_default_timeout(10000)
+
+    page = browser.new_page(viewport={"width": width, "height": 850}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(url+"/dashboard/legacy/")
-    page.locator("#access-mode").select_option("token")
-    page.locator("#token").fill(token)
-    page.locator("#access-submit").click()
-    menu = page.locator("#menu")
-    def navigate(name):
-        expect(page.locator("#shell")).to_be_visible()
-        if not page.locator("#navigation").is_visible():
-            menu.click()
-        page.get_by_role("button",name=name,exact=True).click()
+    page.goto(url + "/dashboard/legacy/")
+    assert page.url.endswith("/dashboard/")
+    page.get_by_label("Access method").select_option("token")
+    page.get_by_label("Bearer token", exact=True).fill(token)
+    page.get_by_role("button", name="Continue").click()
+    expect(page.get_by_role("heading", name="How can Atlas help today?")).to_be_visible()
 
-    expect(page.get_by_role("heading",name="Private conversation")).to_be_visible()
-    expect(page.get_by_role("status",name="").filter(has_text="Controller online")).to_be_visible()
-    if width <= 720:
+    if width <= 1100:
+        menu = page.get_by_role("button", name="Open navigation")
         menu.click()
-        expect(page.get_by_role("button",name="Chat",exact=True)).to_be_focused()
-        groups=page.locator("#navigation .nav-group")
-        workspace=groups.nth(0).bounding_box()
-        administration=groups.nth(1).bounding_box()
-        assert administration["y"] >= workspace["y"]+workspace["height"]
-        assert page.locator("#navigation nav").evaluate("n => n.scrollWidth <= n.clientWidth")
-        assert page.locator("#navigation").evaluate("n => n.scrollWidth <= n.clientWidth")
-        for action in page.locator("#session-toolbar .thread-actions > button").all():
-            assert action.bounding_box()["width"] >= 44
+        nav = page.get_by_role("dialog", name="Navigation")
+        expect(nav.get_by_role("link", name="Chat", exact=True)).to_be_focused()
+        assert nav.evaluate("element => element.scrollWidth <= element.clientWidth")
         page.keyboard.press("Escape")
         expect(menu).to_be_focused()
+    else:
+        page.get_by_role("button", name="Collapse sidebar").click()
+        expect(page.locator(".shell--nav-collapsed")).to_be_visible()
+        page.reload()
+        expect(page.get_by_role("button", name="Expand sidebar")).to_be_visible()
+        page.get_by_role("button", name="Expand sidebar").click()
+
     page.keyboard.press("Control+k")
-    page.get_by_label("Search pages").fill("Overview")
-    page.get_by_label("Search pages").press("Enter")
-    expect(page.get_by_text("Enabled routes",exact=True)).to_be_visible()
-    if width <= 720:
-        expect(page.locator("#navigation")).to_be_hidden()
-    navigate("Providers")
-    expect(page.get_by_role("heading",name="Routing policy")).to_be_visible()
-    timeout = page.get_by_label("Attempt timeout (seconds)")
-    timeout_value = str(45 + width % 7)
-    timeout.fill(timeout_value)
-    page.get_by_role("button",name="Review routing changes").click()
-    page.get_by_role("button",name="Confirm routing").click()
-    expect(timeout).to_have_value(timeout_value)
+    search = page.get_by_label("Find a page")
+    search.fill("Account")
+    expect(page.get_by_text("No matching pages.")).to_be_visible()
+    search.fill("Settings")
+    search.press("Enter")
+    expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
+    page.get_by_label("Palette", exact=True).select_option("slate")
+    page.get_by_role("button", name="light", exact=True).click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
     page.reload()
-    navigate("Providers")
-    expect(timeout).to_have_value(timeout_value)
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    navigate("Memory")
-    expect(page.get_by_role("heading",name="Saved memories")).to_be_visible()
-    for note in page.get_by_role("button",name="Delete",exact=True).all():
-        note.click()
-        page.get_by_role("button",name="Delete memory",exact=True).click()
-        expect(page.get_by_text("No memories in this scope.")).to_be_visible()
-    page.get_by_role("button",name="New memory").click()
-    page.get_by_label("Memory text").fill("Browser memory")
-    page.get_by_role("button",name="Save memory").click()
-    expect(page.get_by_text("Browser memory",exact=True)).to_be_visible()
-    page.get_by_role("button",name="Edit",exact=True).click()
-    page.get_by_label("Memory text").fill("Edited memory")
-    page.get_by_role("button",name="Save memory").click()
-    expect(page.get_by_text("Edited memory",exact=True)).to_be_visible()
-    with page.expect_download() as download:
-        page.get_by_role("link",name="Export",exact=True).click()
-    archive=Path(download.value.path()).read_bytes()
-    page.get_by_role("button",name="Delete",exact=True).click()
-    page.get_by_role("button",name="Delete memory",exact=True).click()
-    expect(page.get_by_text("No memories in this scope.")).to_be_visible()
-    page.get_by_role("button",name="Import",exact=True).click()
-    page.get_by_label("Atlas memory archive").set_input_files(
-        {"name":"memory.json","mimeType":"application/json","buffer":archive})
-    page.get_by_role("button",name="Import into Personal").click()
-    expect(page.get_by_text("Edited memory",exact=True)).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    navigate("Files")
-    page.get_by_role("button",name="Upload",exact=True).click()
-    page.get_by_label("Text file (up to 16 KiB)").set_input_files(
-        {"name":f"upload-{width}.txt","mimeType":"text/plain","buffer":b"Uploaded file"})
-    page.get_by_role("button",name="Upload file",exact=True).click()
-    expect(page.get_by_role("button",name=f"upload-{width}.txt",exact=True)).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.get_by_role("button",name="New file").click()
-    filename="browser-"+str(width)+".txt"
-    page.get_by_label("Filename").fill(filename)
-    page.get_by_label("File contents").fill("Text file")
-    page.get_by_role("button",name="Save file").click()
-    page.get_by_role("button",name=filename,exact=True).click()
-    expect(page.get_by_label("File contents")).to_have_value("Text file")
-    page.get_by_label("File contents").fill("Edited file")
-    page.get_by_role("button",name="Save file").click()
-    with page.expect_download() as download:
-        page.get_by_role("link",name="Download "+filename).click()
-    assert Path(download.value.path()).read_text()=="Edited file"
-    page.get_by_role("button",name=filename,exact=True).click()
-    page.get_by_role("button",name="Delete file").click()
-    page.get_by_role("button",name="Delete permanently").click()
-    expect(page.get_by_role("button",name=filename,exact=True)).to_have_count(0)
-    navigate("Chat")
+    expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
+
+    page.keyboard.press("Control+k")
+    search.fill("Chat")
+    search.press("Enter")
     page.get_by_role("button", name="New conversation").click()
-    name = "Design "+str(width)
+    name = f"Conversation recovery {width}"
     page.get_by_label("Conversation name").fill(name)
-    page.get_by_text("Save conversation",exact=True).click()
-    expect(page.get_by_role("heading",name=name)).to_be_visible()
-    inspector=page.locator(".chat-inspector")
-    page.get_by_role("button",name="Plan a task").click()
-    expect(page.get_by_label("Message",exact=True)).to_have_value("Help me plan the following task: ")
-    expect(inspector).not_to_have_attribute("open","")
-    inspector.locator("summary").first.click()
-    expect(page.get_by_label("Scope",exact=True)).to_be_visible()
-    message = page.get_by_label("Message",exact=True)
-    message.fill("first draft")
+    page.get_by_role("button", name="Create conversation").click()
+    expect(page.locator(".session-name")).to_have_text(name)
+    message = page.get_by_label("Message", exact=True)
+    message.fill("First draft")
     message.press("Enter")
-    expect(page.locator(".markdown b")).to_have_text("Received")
-    page.get_by_text("Edit and resend",exact=True).click()
-    message.fill("updated draft")
+    expect(page.locator(".markdown strong")).to_have_count(1)
+    page.get_by_role("button", name="Edit and resend").click()
+    message.fill("Revised draft")
     message.press("Enter")
-    expect(page.locator(".markdown b")).to_have_count(2)
-    page.get_by_text("Regenerate",exact=True).last.click()
-    expect(page.locator(".markdown b")).to_have_count(3)
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(2)
+    page.get_by_role("button", name="Regenerate").last.click()
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(3)
+
+    page.context.add_cookies([{"name": "atlas_fixture_disconnect", "value": "1", "url": url}])
     message.fill("Stop this run")
-    message.press("Enter")
-    expect(page.locator(".live p")).to_contain_text("Received")
+    partial = page.locator(".chat-bubble.streaming .markdown")
+    with page.expect_request(
+        lambda request: request.url.endswith("/stream") and "last-event-id" in request.all_headers(),
+        timeout=12000,
+    ) as request:
+        message.press("Enter")
+        expect(partial).to_have_text("Received", use_inner_text=True)
+    assert int(request.value.all_headers().get("last-event-id", "0")) > 0
+    expect(partial).to_have_text("Received", use_inner_text=True)
     page.reload()
-    navigate("Chat")
-    expect(page.locator(".live p")).to_contain_text("Received")
-    page.get_by_role("button",name="Stop generation").click()
-    expect(page.get_by_text("Generation cancelled",exact=True)).to_be_visible()
-    if inspector.get_attribute("open") is None:
-        inspector.locator("summary").first.click()
-    expect(page.get_by_text("Last generation · cancelled")).to_be_visible()
-    expect(page.locator(".markdown b")).to_have_count(3)
-    page.get_by_text("Attachments and model",exact=True).click()
-    page.get_by_label("Inference route").select_option(label="openrouter / openrouter/free")
-    page.get_by_label("Attach to conversation").set_input_files(
-        {"name":"notes.txt","mimeType":"text/plain","buffer":b"reference"})
-    expect(page.get_by_role("link",name="notes.txt")).to_be_visible()
-    expect(page.get_by_label("Inference route")).to_have_value('["openrouter","openrouter/free"]')
-    page.get_by_role("button",name="Browse conversations").click()
-    page.get_by_label("Search names and messages").fill("updated draft")
-    page.get_by_role("button",name="Search",exact=True).click()
-    page.get_by_role("dialog").get_by_role("button",name=name,exact=True).click()
-    if inspector.get_attribute("open") is None:
-        inspector.locator("summary").first.click()
-    page.get_by_role("button",name="Conversation settings").click()
-    page.get_by_label("Conversation name").fill(name+" archive")
-    page.get_by_label("Status").select_option("archived")
-    page.get_by_role("button",name="Save conversation").click()
-    expect(page.locator(".thread-title").get_by_text("Archived",exact=True)).to_be_visible()
-    if inspector.get_attribute("open") is None:
-        inspector.locator("summary").first.click()
-    page.get_by_role("button",name="Conversation settings").click()
-    page.get_by_role("button",name="Delete conversation").click()
-    page.get_by_role("button",name="Delete permanently").click()
-    expect(page.get_by_role("heading",name="Private conversation")).to_be_visible()
-    if width<=720:
-        menu.click()
-    page.locator("#theme").click()
-    if page.locator("#navigation").is_visible():
-        (page.locator("#drawer-close") if width<=720 else menu).click()
-    expect(page.locator("#navigation")).to_be_hidden()
+    expect(page.locator(".session-name")).to_have_text(name)
+    expect(partial).to_have_text("Received", use_inner_text=True)
+    page.get_by_role("button", name="Stop generation").click()
+    expect(page.get_by_text("Generation cancelled", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(3)
+
+    page.get_by_role("button", name="Conversation settings").click()
+    page.get_by_role("checkbox", name="Archived").check()
+    page.get_by_role("button", name="Save conversation").click()
+    expect(page.get_by_text("Archived", exact=True)).to_be_visible()
+    expect(message).to_have_count(0)
+    page.get_by_role("button", name="Conversation settings").click()
+    page.get_by_role("button", name="Delete conversation").click()
+    page.get_by_role("button", name="Delete permanently").click()
+    expect(page.get_by_role("heading", name="How can Atlas help today?")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
     page.close()
-    print(f"{width}px dashboard, routing, memory, workspace files, chat, replay, stop, attachments, search, model and appearance passed")
+    print(f"{width}px · navigation, persistence, resend, regenerate, SSE reconnect, stop, archive and delete")
 
 
 def browser_check():

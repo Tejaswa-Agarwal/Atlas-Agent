@@ -1,12 +1,16 @@
 # Atlas handoff for Codex Cloud
 
-## Current dashboard entry point
+## Current checkpoint
 
-On the redesign branch, FastAPI serves the compiled Stitch UI at /dashboard/. Existing preview links use /dashboard/next/. Source-only installs use the legacy dashboard until the frontend is built. Its direct link is /dashboard/legacy/. The production controller needs Python and the built files. SQLite schema 15 and the Atlas v0.9.4 API stay compatible.
+Atlas v0.9.3, SQLite schema 15, milestone 4 in progress. Branch `atlas-clawui` starts from `stitch-redesign` at `2862bd4`. The pushed tag `atlas-pre-clawui-2026-12-03` identifies the pre-migration checkpoint. Existing uncommitted work was preserved in the original checkout. Current changes are isolated in the ClawUI branch.
 
-A clean checkout passed the TypeScript/Vite build, 73 offline tests, seven Chromium widths, the approval checks at 390/1280 and the legacy console checks at 390/1280. Eight optional live tests were skipped. The browser fixtures used mock inference. See README for build commands and the checkpoint history below for browser commands. The scoped settings checkpoint below supersedes that verification baseline.
+The ClawUI cutover uses vendored Lit templates, styles and icons in `frontend/src/clawui/`. `frontend/src/shell.tsx` owns the navigation drawer and creates a portal for Atlas’s React views. `frontend/src/api.ts` and `chat.tsx` keep browser cookies, CSRF, Atlas REST and durable SSE. `app/api/redesign.py` serves both current entry URLs, redirects the retired legacy route, and returns build instructions if assets are missing. Vite emits same-origin fonts to satisfy the existing content security policy. The full upstream notice is under `frontend/public/licenses/`.
 
-Start from `stitch-redesign` for the redesign in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.3, SQLite schema 15. Milestone 4 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
+Build with `npm ci --prefix frontend && npm run build --prefix frontend`. Run `.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 32` on a local machine. Deploy the complete `app/dashboard/next/` directory alongside FastAPI. Use existing database, installation key and deployment settings. No database migration or new environment variables were introduced.
+
+Validation passed with 108 offline Python tests, the seven-width Chromium sweep, focused chat checks and approval checks at 1280/390. Nine opt-in hosted checks were skipped. Use the README commands for reruns. Browser console checks initially found a Vite-inlined font blocked by CSP, so Vite now emits fonts as files. Chromium offline emulation left an active SSE connection open, so the focused fixture now terminates the SSE response after its first text frame and verifies the browser’s real reconnect header. The hosted preview serves the new build locally on port 8765 with the same installation database. The external preview requires the environment owner’s login.
+
+The next product task is browser configuration for the existing GitHub public repository metadata tool. Inspect `app/tools/` and the integration API first, then add role-gated controls, rotate or remove credentials only if the current integration requires them, and verify activation and revocation in a disposable installation. Keep separate agent creation, configurable heartbeats, and connector or system controls without supporting APIs out of the UI.
 
 ## Latest milestone 4 checkpoint
 

@@ -15,16 +15,31 @@ WIDTHS = (360, 390, 430, 768, 1024, 1440, 1920)
 
 def exercise(browser, url, token, _):
     for width in WIDTHS:
-        page = browser.new_page(viewport={"width": width, "height": 900}, color_scheme="dark")
+        page = browser.new_page(viewport={"width": width, "height": 900}, color_scheme="dark", reduced_motion="reduce")
         page.set_default_timeout(8000)
         errors = []
+        network_errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        def console_message(message):
+            if message.type == "error" and not message.text.startswith("Failed to load resource"):
+                errors.append(message.text)
+
+        def check_response(response):
+            if response.status < 400:
+                return
+            path = response.url.removeprefix(url)
+            if response.status == 422 and path == "/v1/runs" and width == 390:
+                return  # Sending an image with the pinned text model is an intentional denial.
+            network_errors.append((response.status, path))
+
+        page.on("console", console_message)
+        page.on("response", check_response)
         page.goto(url + "/dashboard/")
         expect(page.get_by_role("heading", name="Sign in to Atlas")).to_be_visible()
         def capture(screen):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (screen, width)
             if screenshots:
-                page.screenshot(path=screenshots / f"{screen}-{width}.png")
+                page.screenshot(path=screenshots / f"{screen}-{width}.png", animations="disabled")
         capture("access")
         page.get_by_label("Access method").select_option("token")
         page.get_by_label("Bearer token", exact=True).fill(token)
@@ -112,7 +127,10 @@ def exercise(browser, url, token, _):
         capture("account")
         page.get_by_role("button", name="dark", exact=True).click()
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-        page.get_by_role("button", name="Model Providers").click()
+        if width <= 1100:
+            page.get_by_role("button", name="Open navigation").click()
+            capture("navigation")
+        page.get_by_role("link", name="Model Providers", exact=True).click()
         expect(page.get_by_role("heading", name="Model Providers")).to_be_visible()
         expect(page.get_by_role("button", name="Configure").first).to_be_visible()
         page.locator(".provider-row").filter(has_text="OpenRouter").get_by_role("button", name="Configure").click()
@@ -408,6 +426,7 @@ def exercise(browser, url, token, _):
         expect(page.get_by_role("heading", name="Sign in to Atlas")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
         assert not errors, errors
+        assert not network_errors, network_errors
         page.close()
         print(f"{width}px · access, chat, history, theme, providers, projects, files, logout", flush=True)
 
@@ -449,7 +468,7 @@ uvicorn.run(create_app(settings), fd=int(sys.argv[2]), log_level="warning")
             code = database.with_suffix(".sqlite3.claim").read_text().strip()
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
-                page = browser.new_page(viewport={"width": 390, "height": 900}, color_scheme="dark")
+                page = browser.new_page(viewport={"width": 390, "height": 900}, color_scheme="dark", reduced_motion="reduce")
                 page.goto(url + "/dashboard/")
                 expect(page.get_by_role("heading", name="Sovereign Workspace")).to_be_visible()
                 if screenshots:

@@ -84,11 +84,17 @@ Expose agent name, personality, system prompt, autonomy level, tool grants, exec
 For restoration, verify schema compatibility, encryption-key availability and attachment/workspace dependencies. Preview the change, require owner authorization and explicit confirmation, take a recovery copy, quiesce writers and verify integrity before switching back to service. Delegate service operations to a bounded supervisor interface. Do not expose a general shell through the panel.
 
 
-## Stitch client
+## Web console
 
-The React application lives in `frontend/`. Vite emits same-origin static assets into `app/dashboard/next/`, which FastAPI serves under `/dashboard/next/`. Navigation uses hash routes, so deep links require only the static entry point. The client uses the existing browser session, cookie origin checks, CSRF header, and SSE run protocol. FastAPI serves the compiled entry point at /dashboard/ and /dashboard/next/. Without the built entry point, /dashboard/ serves the bundled legacy client. /dashboard/legacy/ always serves that client. Both use the same cookie and API.
+The browser client lives in `frontend/`. Atlas adapts ClawUI’s Lit shell, icons, theme resolver and layout styles under `frontend/src/clawui/`. `Shell` mounts the Atlas React views into the Lit content region via a portal. The shell handles grouped navigation, keyboard focus, collapse and responsive drawers. React owns session state, conversation rendering, dialogs and settings. Vite emits locally built CSS, JavaScript, fonts and the licence notice into `app/dashboard/next/`. Secondary screens load code on demand.
+
+FastAPI serves the same entry point at `/dashboard/` and `/dashboard/next/`, with hashed same-origin assets and a restrictive content security policy. The retired `/dashboard/legacy/` URL redirects to the main entry point. Hash navigation preserves deep links for conversations, project scopes and approval requests. Missing build assets return HTTP 503 with instructions.
+
+The frontend adapter uses Atlas's existing session cookie, origin checks, CSRF header and `/v1` HTTP APIs. Chat consumes durable run updates via same-origin Server-Sent Events. The browser reconnects with `Last-Event-ID`; reloading recreates the stream and replays the run. Server-side authentication and scope checks cover every page of the stream and all mutations. Discord connects only if configured as an Atlas integration. The web console requires no gateway service or WebSocket client. No SQLite migration is needed for the cutover.
 
 Chat selection now lives in the hash route. Project, thread and approval parameters survive browser reload. The history panel keeps its search scope separate from the displayed transcript and pages the authorized conversations endpoint in groups of 50.
+
+## Provider routing and observability
 
 Provider discovery can return a capability projection for approved free model IDs. It reads the provider catalog on demand and exposes only normalized image input, tool calling and streaming fields. Missing metadata stays unknown. The projection is advisory and does not change routing, tool grants or attachment validation.
 
@@ -105,5 +111,7 @@ Native Gemini is available when the deployment opts in with ATLAS_GEMINI_FREE_TI
 Groq uses the existing OpenAI-compatible streaming adapter and the documented max_completion_tokens request field. Deployment opt-in pins the official endpoint and llama-3.1-8b-instant. The key uses the existing encrypted endpoint binding. The platform operator supplies a Free Plan key because model discovery does not identify the billing plan. [Groq API](https://console.groq.com/docs/api-reference)
 
 Image routing uses an exact provider/model capability table. Automatic routes omit known text-only models and try known image-capable routes before unknown routes. Admin routing order is preserved within each group. A pinned eligible route stays pinned. Attachment authorization precedes the check, and the run rechecks routing before inference. The optional conversation route projection exposes only documented capability values. [OpenRouter free router](https://openrouter.ai/openrouter/free) · [Groq model](https://console.groq.com/docs/model/llama-3.1-8b-instant) · [Gemini models](https://ai.google.dev/gemini-api/docs/models)
+
+## Integration configuration
 
 Schema 15 adds a singleton encrypted Discord configuration. A browser override can disable an environment-configured bot, retain or replace its token, or restore the deployment state. The optional Discord task starts independently of FastAPI. A failed login or missing optional library leaves the controller available. Admin-only integration endpoints show sanitized health and audit changes. Jobs use the current active connection.

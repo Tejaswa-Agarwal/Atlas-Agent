@@ -1,4 +1,8 @@
-# Atlas Stitch redesign
+# Atlas web console
+
+The active console uses ClawUI’s shell, navigation, tokens, login and grouped chat formats. The Atlas adapter keeps Geist for interface text and JetBrains Mono for code. The 258px desktop sidebar collapses to a 78px icon rail and becomes a modal drawer at 1100px or below. Theme modes are System, Light and Dark, with Ember, Slate and Paper palettes. Atlas views use the shell’s semantic surface, border, typography and accent tokens. The existing React views retain their role gates and domain-specific layouts. [Source and licence mapping](THIRD_PARTY_NOTICES.md)
+
+## Historical Stitch reference
 
 ## Reference status
 
@@ -25,7 +29,7 @@ Targets record planned navigation and do not indicate implementation. Use Geist 
 
 ## Shared frontend requirements
 
-Build with React, TypeScript, Vite, locally compiled Tailwind CSS, Lucide, Geist, and JetBrains Mono. Derive design tokens from the reference files. Include light, dark, and system preference modes. Serve the compiled frontend through FastAPI under `/dashboard/`. Keep the current dashboard available during incremental migration.
+Build with React, TypeScript, Vite, locally compiled Tailwind CSS, Lucide, Geist, and JetBrains Mono. Derive design tokens from the reference files. Include light, dark, and system preference modes. Serve the compiled frontend through FastAPI under `/dashboard/`. The following design mapping is retained for historical reference.
 
 ## Screen and API audit
 

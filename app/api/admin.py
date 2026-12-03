@@ -1,12 +1,10 @@
 """Administrative projections intentionally omit prompts, results and credentials."""
 from dataclasses import replace
 import math
-from pathlib import Path
 import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import Field
 
 from app.api.team import Actor, Approval, Input
@@ -16,35 +14,6 @@ from app.providers.compatible import CompatibleProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.gemini import GeminiProvider
 from app.providers.custom import reserved_custom_keys, unseal_custom_key
-
-assets = APIRouter(include_in_schema=False)
-DIRECTORY = Path(__file__).resolve().parents[1] / "dashboard"
-HEADERS = {"Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-           "Referrer-Policy": "no-referrer", "X-Content-Type-Options":"nosniff", "Cache-Control":"no-store"}
-
-
-@assets.get("/")
-async def home():
-    return RedirectResponse("/dashboard/")
-
-
-@assets.get("/dashboard/")
-async def dashboard():
-    built = DIRECTORY / "next" / "index.html"
-    return FileResponse(built if built.is_file() else DIRECTORY / "index.html", headers=HEADERS)
-
-
-@assets.get("/dashboard/legacy/")
-async def legacy_dashboard():
-    return FileResponse(DIRECTORY / "index.html", headers=HEADERS)
-
-
-@assets.get("/dashboard/{asset}")
-async def asset(asset: str):
-    if asset not in {"console.css","console.js","control.css"}:
-        raise HTTPException(404)
-    return FileResponse(DIRECTORY / asset,headers=HEADERS)
-
 
 async def administrator(actor: Actor, response: Response):
     response.headers["Cache-Control"] = "no-store"

@@ -1,6 +1,6 @@
 # Atlas project status
 
-**Dashboard delivery on the redesign branch.** The built React client is the default web entry point. Source-only deployments fall back to the original console. A clean checkout passed the build, all seven responsive browser widths, approval/legacy browser checks and 73 offline Python tests. Eight hosted tests were skipped.
+**ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
 Atlas v0.9.3 uses SQLite schema 15 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
@@ -12,9 +12,15 @@ Atlas v0.9.3 uses SQLite schema 15 and delivers the first Milestone 4 integratio
 | Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants, scoped tool restrictions and execution ceilings, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Tool/skill policy and history screens, authorized custom capabilities. |
 | Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
 | Integrations | Browser-managed Discord configuration, public GitHub repository metadata and configurable SearXNG integration. | Live Discord qualification, Telegram, MCP servers and broader connector management. |
-| Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Browser scheduling, cron/timezones, heartbeat, notification settings, result inspection, cancellation/retry and approval decisions. Worker liveness requires actual heartbeat telemetry. |
+| Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Cron and timezones, worker heartbeat telemetry, notification settings and richer job results. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
+
+## ClawUI cutover verification
+
+The TypeScript/Vite build and all 108 offline tests passed. Nine hosted-provider tests require explicit opt-in and were skipped. Chromium passed at 360, 390, 430, 768, 1024, 1440 and 1920 pixels with the real Atlas HTTP APIs and fixture inference. The sweep covered owner setup, invitations, role-gated settings, provider and routing controls, Discord management, conversation and attachment controls, workspace files, memory, schedules and runtime records. It tracked browser console errors and unexpected HTTP failures. Screenshots were captured for access, conversations, and management views. The desktop and mobile focused suites verified appearance persistence, navigation, recovered SSE cursors, edit and resend, regeneration, stop, archive and deletion. A separate desktop/mobile approval suite verified approval, rejection and cross-account denial.
+
+The build works with one FastAPI process and SQLite. The total emitted static directory is approximately 768 KiB, including multiple language font subsets. Live Discord delivery, real hosted streaming and vision, detailed telemetry, independently provisioned agents and configurable worker heartbeats remain outside this cutover.
 
 ## Verification baseline
 

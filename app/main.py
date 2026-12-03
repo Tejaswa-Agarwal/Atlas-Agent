@@ -68,7 +68,6 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     app.include_router(agent_settings.routes)
     app.include_router(integrations.routes)
     app.include_router(redesign.routes)
-    app.include_router(admin.assets)
     app.include_router(admin.routes)
     app.include_router(routes)
     app.include_router(team_routes)

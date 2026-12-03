@@ -171,11 +171,11 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   const selectedImageSupport = routes?.image_support?.find(
     ([name, model]) => name === routes.preferred[0] && model === routes.preferred[1],
   )?.[2];
-  const composer = writable && <form className="composer" onSubmit={event => {event.preventDefault(); void send();}}>
-    <textarea aria-label="Message" placeholder={turns.length ? 'Reply to Atlas…' : 'Ask a technical question or describe a task…'} ref={input} value={draft}
+  const composer = writable && <form className="composer chat-compose" onSubmit={event => {event.preventDefault(); void send();}}>
+    <div className="chat-compose__field"><textarea aria-label="Message" placeholder={turns.length ? 'Reply to Atlas…' : 'Ask a technical question or describe a task…'} ref={input} value={draft}
       onChange={event => setDraft(event.target.value)} maxLength={16000}
-      onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/>
-    <div className="composer-actions">
+      onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/></div>
+    <div className="composer-actions chat-compose__actions">
       {routes ? <select aria-label="Inference route" disabled={!writable || detail?.creator !== user.id}
         value={JSON.stringify(routes.preferred[0] ? routes.preferred : ['',''])} onChange={event => void routeChange(event.target.value)}>
         <option value={'["",""]'}>Automatic route</option>
@@ -187,9 +187,9 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         : <span className="mono muted">Automatic route</span>}
       <IconButton label="Attachments" disabled={!detail || sending} onClick={() => setDialog('attachments')}><Paperclip size={15}/></IconButton>
       <label className="tool-toggle" title="Use tools"><input type="checkbox" checked={tools} onChange={event => setTools(event.target.checked)}/><Workflow size={14}/><span>Tools</span></label>
-      {active ? <IconButton label="Stop generation" className="primary ml-auto" disabled={!canStop}
+      {active ? <IconButton label="Stop generation" className="primary ml-auto chat-send-btn" disabled={!canStop}
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
-        : <IconButton label="Send message" type="submit" className="primary ml-auto" disabled={sending || loading || !draft.trim()}><ArrowUp size={17}/></IconButton>}
+        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || !draft.trim()}><ArrowUp size={17}/></IconButton>}
     </div>
     {imageAttached && selectedImageSupport === false && !error &&
       <p className="error" role="status">The selected model cannot accept images.</p>}
@@ -198,9 +198,9 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
   </form>;
 
   return <div className="chat">
-    <div className="session-bar">
+    <div className="session-bar chat-header">
       {thread && detail && !loading ? <span className="session-name">{detail.name}</span> :
-        <span className="runtime"><i/>{status || 'Checking controller'}</span>}
+        <span className="runtime">{status || 'Checking controller'}</span>}
       <div><Button disabled={sending || fetchingHistory} aria-expanded={dialog === 'history'} onClick={() => setDialog(dialog === 'history' ? undefined : 'history')}><History size={15}/>History</Button>
       {writable && <IconButton label="New conversation" disabled={sending || fetchingHistory} onClick={() => setDialog('new')}><Plus size={16}/></IconButton>}
       {detail?.creator===user.id && user.role!=='viewer' && <IconButton label="Conversation settings" onClick={() => setDialog('settings')}><Settings2 size={16}/></IconButton>}
@@ -213,19 +213,22 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         {loading ? <div className="loading-feed" role="status">Loading conversation…</div> :
           turns.length || active ? <>
             <div className="thread-title"><h1>{title}</h1>{detail?.archived && <span>Archived</span>}</div>
-            <div className="feed" ref={feed} onScroll={event => {const element=event.currentTarget;follow.current=element.scrollHeight-element.clientHeight-element.scrollTop<100;}}>
+            <div className="feed chat-thread" ref={feed} onScroll={event => {const element=event.currentTarget;follow.current=element.scrollHeight-element.clientHeight-element.scrollTop<100;}}>
               {older && turns.length>=15 && <Button onClick={() => void earlier()} disabled={fetchingHistory}>Load earlier messages</Button>}
               {turns.flatMap(turn => [
-                <div className="user-message" key={turn.id + 'user'}>{turn.prompt}
+                <div className="chat-group user" key={turn.id + 'user'}><div className="chat-group-messages"><div className="chat-bubble user-message">{turn.prompt}
                   {turn.file_id && <a href={'/v1/conversations/' + thread + '/files/' + turn.file_id + managementQuery}>Download attachment</a>}
                   {writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
                     <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}>Regenerate</Button></div>}
-                </div>,
-                <div className="assistant-message" key={turn.id + 'assistant'}><span className="speaker"><Bot size={15}/>Atlas</span><MessageMarkdown>{turn.reply}</MessageMarkdown>
-                  {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div>,
+                </div></div></div>,
+                <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><span className="chat-avatar assistant" aria-hidden="true"><Bot/></span><div className="chat-group-messages"><span className="speaker">Atlas</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
+                  {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
-              {active && <><div className="user-message">{run.prompt}</div><div className="assistant-message"><span className="speaker"><Bot size={15}/>Atlas</span>
-                <MessageMarkdown>{output || 'Running…'}</MessageMarkdown></div></>}
+              {active && <>
+                <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
+                <div className="assistant-message chat-group assistant"><span className="chat-avatar assistant" aria-hidden="true"><Bot/></span>
+                  <div className="chat-group-messages"><span className="speaker">Atlas</span><div className="chat-bubble streaming"><MessageMarkdown>{output || 'Running…'}</MessageMarkdown></div></div>
+                </div></>}
             </div>
             <div className="pinned-composer">{composer}</div>
           </> : <div className="empty-chat"><h1>How can Atlas help today?</h1>

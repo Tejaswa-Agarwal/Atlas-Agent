@@ -16,22 +16,25 @@ def auth(user):
 
 
 def test_dashboard_shell_selection(team, tmp_path, monkeypatch):
-    from app.api import admin
+    from app.api import redesign
     client, _ = team
-    monkeypatch.setattr(admin, "DIRECTORY", tmp_path)
-    (tmp_path / "index.html").write_text("legacy")
-    assert client.get("/dashboard/").text == "legacy"
-    (tmp_path / "next").mkdir()
-    (tmp_path / "next" / "index.html").write_text("stitch")
-    assert client.get("/dashboard/").text == "stitch"
-    assert client.get("/dashboard/legacy/").text == "legacy"
+    monkeypatch.setattr(redesign, "DIST", tmp_path)
+    assert client.get("/dashboard/").status_code == 503
+    assert client.get("/dashboard/next/").status_code == 503
+    (tmp_path / "index.html").write_text("atlas")
+    assert client.get("/dashboard/").text == "atlas"
+    assert client.get("/dashboard/next/").text == "atlas"
+    assert client.get("/dashboard/legacy/", follow_redirects=False).headers["location"] == "/dashboard/"
+    assert client.get("/dashboard/console.js").status_code == 404
+    (tmp_path / "licenses").mkdir()
+    (tmp_path / "licenses" / "clawui.txt").write_text("MIT License")
+    assert client.get("/dashboard/next/licenses/clawui.txt").text == "MIT License"
 
 
 def test_dashboard_access_and_assets(team):
     c,_ = team
     assert c.get("/").url.path=="/dashboard/"
     assert "frame-ancestors 'none'" in c.get("/dashboard/").headers["content-security-policy"]
-    assert c.get("/dashboard/console.js").is_success
     assert c.get("/dashboard/other").status_code==404
     path="/v1/admin/overview"
     assert c.get(path,headers={"Authorization":"Bearer invalid"}).status_code==401
