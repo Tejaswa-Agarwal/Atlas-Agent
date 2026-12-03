@@ -136,10 +136,17 @@ def test_project_image_attachment_limits_and_membership(team):
     path=f"/v1/conversations/{cid}/files"
     params={"project_id":pid,"name":"figure.png"}
     assert c.post(path,params=params,content=b"<svg/>").status_code==422
-    assert c.post(path,params=params,content=b"x"*(1024*1024+1)).status_code==413
+    assert c.post(path,params=params,headers={"content-length": "50000001"}).status_code==413
     import base64
     png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6jS8AAAAASUVORK5CYII=")
     fid=c.post(path,params=params,content=png).json()["id"]
+    large_image = png + b"x" * (1024 * 1024)
+    saved = c.post(path, params=params, content=large_image).raise_for_status().json()
+    assert c.get(path + "/" + saved["id"], params={"project_id": pid}).content == large_image
+    denied = c.post("/v1/runs", json={
+        "project_id": pid, "conversation_id": cid, "file_id": saved["id"], "prompt": "describe",
+    })
+    assert denied.status_code == 422 and "1 MiB" in denied.json()["detail"]
     user=c.post("/v1/users",json={"name":"Guest","confirm":True}).json()
     auth={"Authorization":"Bearer "+user["token"]}
     member=f"/v1/projects/{pid}/members/{user['id']}"
@@ -345,3 +352,75 @@ def test_generated_download_is_scoped_and_committed_with_reply(team):
     assert c.get(download).status_code == 404
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT count(*) FROM chat_artifacts").fetchone() == (0,)
+
+
+def test_fifty_mb_attachment_round_trip_and_model_excerpt(team):
+    import hashlib
+
+    c, path = team
+    cid = c.post("/v1/conversations", json={"name": "Large files"}).raise_for_status().json()["id"]
+    files = f"/v1/conversations/{cid}/files"
+    params = {"name": "large.txt"}
+    block = b"abc\n" * (65536 // 4)
+    end = b"private-tail"
+
+    def body(size, prefix=b""):
+        yield prefix
+        remaining = size - len(prefix) - len(end)
+        for _ in range(remaining // len(block)):
+            yield block
+        yield block[:remaining % len(block)]
+        yield end
+
+    prefix = b"a" * (65536 - 1) + "è".encode()
+    response = c.post(files, params=params, content=body(50_000_000, prefix))
+    item = response.raise_for_status().json()
+    assert item["size"] == 50_000_000
+    assert c.post(files, params=params, content=body(50_000_001)).status_code == 413
+    assert c.get(files).json() == [item]
+    download = c.get(files + "/" + item["id"]).raise_for_status()
+    digest = hashlib.sha256()
+    for part in body(50_000_000, prefix):
+        digest.update(part)
+    assert download.headers["content-length"] == "50000000"
+    assert hashlib.sha256(download.content).digest() == digest.digest()
+
+    def upstream(request):
+        text = json.loads(request.content)["messages"][-1]["content"]
+        assert "Only the first 64 KiB are included" in text
+        assert "private-tail" not in text and "�" not in text
+        return httpx.Response(200, content=chunk("Read excerpt", "stop"))
+
+    c.app.state.router.providers = [asyncio.run(provider("fixture", upstream))]
+    run = c.post("/v1/runs", json={
+        "prompt": "Summarize", "conversation_id": cid, "file_id": item["id"],
+    }).raise_for_status().json()["id"]
+    wait(c, f"/v1/runs/{run}", lambda result: result["status"] == "completed")
+    c.request("DELETE", "/v1/conversations/" + cid, json={"confirm": True}).raise_for_status()
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT count(*) FROM chat_file_parts").fetchone() == (0,)
+
+
+def test_schema_21_attachment_remains_downloadable(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.config import Settings
+    from app.database.store import MIGRATIONS
+    from app.main import create_app
+
+    path = tmp_path / "schema-21.sqlite3"
+    with sqlite3.connect(path) as db:
+        for migration in sorted(MIGRATIONS.glob("*.sql"))[:21]:
+            db.executescript(migration.read_text())
+        db.executescript("""
+            PRAGMA user_version=21;
+            INSERT INTO conversations(id,creator,name) VALUES('thread','owner','Old chat');
+            INSERT INTO chat_files(id,conversation_id,author,name,content)
+            VALUES('file','thread','owner','legacy.txt',X'6C6567616379');
+        """)
+    config = Settings(SecretStr("fixture-owner"), path, ())
+    with TestClient(create_app(config), headers={"Authorization": "Bearer fixture-owner"}) as c:
+        assert c.get("/v1/conversations/thread/files").json() == [
+            {"id": "file", "name": "legacy.txt", "size": 6},
+        ]
+        assert c.get("/v1/conversations/thread/files/file").content == b"legacy"

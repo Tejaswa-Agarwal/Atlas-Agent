@@ -1,0 +1,88 @@
+"""Bounded storage and provider input for conversation attachments."""
+import codecs
+from tempfile import TemporaryFile
+
+from fastapi import HTTPException
+from starlette.concurrency import run_in_threadpool
+
+from app.core.team import row
+from app.providers.capabilities import IMAGE_MIME
+
+MAX_UPLOAD = 50_000_000
+PART_SIZE = 256 * 1024
+TEXT_CONTEXT = 64 * 1024
+IMAGE_CONTEXT = 1024 * 1024
+FILE_SIZE = "coalesce(size,length(content))"
+
+
+def image_mime(name):
+    return IMAGE_MIME.get(name.rsplit(".", 1)[-1].lower())
+
+
+async def stage(request, file, mime):
+    decoder = None if mime else codecs.getincrementaldecoder("utf-8")()
+    size = 0
+    header = b""
+    try:
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > MAX_UPLOAD:
+                raise HTTPException(413, "Maximum attachment size is 50 MB")
+            for offset in range(0, len(chunk), PART_SIZE):
+                part = chunk[offset:offset + PART_SIZE]
+                if decoder:
+                    decoder.decode(part)
+                elif len(header) < 8:
+                    header += part[:8 - len(header)]
+                await run_in_threadpool(file.write, part)
+        if decoder:
+            decoder.decode(b"", final=True)
+        elif not header.startswith(b"\x89PNG\r\n\x1a\n" if mime == "image/png" else b"\xff\xd8\xff"):
+            raise HTTPException(422, "Unexpected image format")
+    except UnicodeDecodeError:
+        raise HTTPException(422, "Expected UTF-8 text") from None
+    await run_in_threadpool(file.seek, 0)
+    return size
+
+
+def temporary_file(directory):
+    # Unlinked on Linux. A cancelled request or process restart leaves no orphaned file.
+    return TemporaryFile(dir=directory)
+
+
+async def store_parts(db, fid, file, size):
+    for index in range((size + PART_SIZE - 1) // PART_SIZE):
+        part = await run_in_threadpool(file.read, PART_SIZE)
+        await db.execute("INSERT INTO chat_file_parts(file_id,part,content) VALUES(?,?,?)", (fid, index, part))
+
+
+async def parts(db, fid, size):
+    for index in range((size + PART_SIZE - 1) // PART_SIZE):
+        found = await row(db, "SELECT content FROM chat_file_parts WHERE file_id=? AND part=?", (fid, index))
+        if found is None:
+            break
+        yield found[0]
+
+
+async def model_input(db, fid, cid):
+    item = await row(db, f"SELECT name,size,{FILE_SIZE} FROM chat_files WHERE id=? AND conversation_id=?", (fid, cid))
+    if item is None:
+        raise HTTPException(404, "Attachment not found")
+    name, stored_size, size = item
+    mime = image_mime(name)
+    if mime and size > IMAGE_CONTEXT:
+        raise HTTPException(422, "Use an image up to 1 MiB for model analysis")
+    limit = IMAGE_CONTEXT if mime or size <= IMAGE_CONTEXT else TEXT_CONTEXT
+    if stored_size is None:
+        data, = await row(db, "SELECT substr(content,1,?) FROM chat_files WHERE id=?", (limit, fid))
+    else:
+        data = bytearray()
+        async for part in parts(db, fid, min(size, limit)):
+            data.extend(part[:limit - len(data)])
+    if mime:
+        return name, mime, data
+    clipped = size > limit
+    text = codecs.getincrementaldecoder("utf-8")().decode(data, final=not clipped)
+    if clipped:
+        text += "\n\n[Only the first 64 KiB are included. The rest of the file is unavailable to the model.]"
+    return name, None, text

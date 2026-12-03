@@ -25,14 +25,15 @@ const Team = lazy(() => import('./operations').then(module => ({default: module.
 
 const pages = [
   ['chat', 'Chat', MessageSquare], ['projects', 'Projects', Folder], ['files', 'Files', FolderOpen],
-  ['agents', 'Agents', Bot], ['agent-documents', 'Agent Documents', FolderOpen], ['automations', 'Automations', Network], ['providers', 'Model Providers', Server], ['memory', 'Memory', Brain],
-  ['tools', 'Tools & Approvals', Shield], ['integrations', 'Integrations', Cable], ['team', 'Team', Users],
+  ['agents', 'Assistant Settings', Bot], ['agent-documents', 'Agent Documents', FolderOpen], ['automations', 'Automations', Network], ['providers', 'Model Providers', Server], ['memory', 'Memory', Brain],
+  ['tools', 'Approvals', Shield], ['integrations', 'Integrations', Cable], ['team', 'Team', Users],
   ['infrastructure', 'Infrastructure', Activity], ['account', 'Settings', Settings],
 ] as const;
 
 const navigation: Record<string, Record<string, NavigationItem['icon']>> = {
-  Workspace: {chat: 'messageSquare', projects: 'folder', files: 'fileText'},
-  Agent: {agents: 'terminal', 'agent-documents': 'fileText', automations: 'zap', memory: 'brain', tools: 'wrench'},
+  Workspace: {chat: 'messageSquare', projects: 'folder', files: 'fileText', memory: 'brain'},
+  Assistant: {agents: 'settings', 'agent-documents': 'fileText'},
+  Workflows: {automations: 'zap', tools: 'wrench'},
   Settings: {providers: 'radio', integrations: 'link', team: 'globe', infrastructure: 'barChart', account: 'settings'},
 };
 
@@ -95,7 +96,9 @@ function App() {
     admin || !['providers','team','infrastructure'].includes(id));
   const params=new URLSearchParams(page.split('?')[1]);
   const screen=page.split('?')[0];
-  const matches = visiblePages.filter(([,name]) => name.toLowerCase().includes(command.trim().toLowerCase()));
+  const searchTerm = command.trim().toLowerCase();
+  const matches = visiblePages.filter(([, name]) => name.toLowerCase().includes(searchTerm))
+    .sort((left, right) => Number(right[1].toLowerCase() === searchTerm) - Number(left[1].toLowerCase() === searchTerm));
   const label = visiblePages.find(([id]) => screen === id)?.[1] ?? 'Workspace';
   const groups = Object.entries(navigation).map(([group, items]) => ({
     label: group,

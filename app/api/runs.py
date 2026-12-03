@@ -5,7 +5,8 @@ from types import SimpleNamespace
 from app.config import DEFAULTS
 from app.api.provider_setup import eligible
 from app.providers.compatible import CompatibleProvider
-from app.providers.capabilities import IMAGE_MIME, accepts_images
+from app.providers.capabilities import accepts_images
+from app.core import attachments
 from pydantic import Field
 from contextlib import aclosing, asynccontextmanager
 from time import monotonic
@@ -167,12 +168,14 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
             if not await cur.fetchone():
                 raise HTTPException(404, "Source turn not found")
     if data.file_id:
-        async with state.db.execute("SELECT name FROM chat_files WHERE id=? AND conversation_id=?",
+        async with state.db.execute(f"SELECT name,{attachments.FILE_SIZE} FROM chat_files WHERE id=? AND conversation_id=?",
                                     (data.file_id,data.conversation_id)) as cur:
             attachment = await cur.fetchone()
         if not attachment:
             raise HTTPException(404, "Attachment not found")
-        if attachment[0].rsplit(".", 1)[-1].lower() in IMAGE_MIME:
+        if attachments.image_mime(attachment[0]):
+            if attachment[1] > attachments.IMAGE_CONTEXT:
+                raise HTTPException(422, "Use an image up to 1 MiB for model analysis")
             try:
                 await select_providers(state, data.conversation_id, image=True)
             except ImageRouteUnavailable as exc:
@@ -223,21 +226,15 @@ async def produce(state, rid, actor, data):
     async def route(history, request_id, definitions):
         mime = None
         if data.file_id:
-            async with state.db.execute("SELECT name,content FROM chat_files WHERE id=? AND conversation_id=?",
-                                        (data.file_id,data.conversation_id)) as cur:
-                attachment = await cur.fetchone()
-                if attachment is None:
-                    raise HTTPException(404, "Attachment not found")
-                name, content = attachment
+            name, mime, content = await attachments.model_input(state.db, data.file_id, data.conversation_id)
             history = [dict(item) for item in history]
-            last = next(item for item in reversed(history) if item["role"]=="user")
-            suffix = name.lower().rsplit(".",1)[1]
-            mime = IMAGE_MIME.get(suffix)
+            last = next(item for item in reversed(history) if item["role"] == "user")
             if mime is None:
-                last["content"] += "\n\nAttached file " + name + ":\n" + content.decode()
+                last["content"] += "\n\nAttached file " + name + ":\n" + content
             else:
-                url = "data:"+mime+";base64,"+base64.b64encode(content).decode("ascii")
-                last["content"] = [{"type":"text","text":last["content"]},{"type":"image_url","image_url":{"url":url}}]
+                url = "data:" + mime + ";base64," + base64.b64encode(content).decode("ascii")
+                last["content"] = [{"type": "text", "text": last["content"]},
+                                   {"type": "image_url", "image_url": {"url": url}}]
         providers = await select_providers(state, data.conversation_id, image=mime is not None)
 
         async def complete(provider):

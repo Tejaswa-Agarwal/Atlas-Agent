@@ -212,13 +212,6 @@ summary {color:var(--muted);margin-top:6px}
 .agent-values dd {color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:8px}
 @media(max-width:767px){.agent-layout {grid-template-columns:minmax(0,1fr)}}
 
-.tone-options legend {color:var(--muted);font:11px "JetBrains Mono Variable",monospace;text-transform:uppercase}
-.inherit-tone {display:inline-flex;align-items:center;gap:6px;margin:8px 0}
-.tone-options>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:6px}
-.tone-option {display:grid;align-content:start;grid-template-columns:auto 1fr;gap:4px 6px;padding:8px;border:1px solid var(--line);border-radius:4px;cursor:pointer}
-.tone-option input {align-self:center;accent-color:var(--accent)}
-.tone-option small {grid-column:1/-1;color:var(--muted)}
-.tone-option:has(:checked) {border-color:var(--accent);background:var(--raised)}
 
 .tool-restrictions label {display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
 .tool-restrictions label:last-child {border-bottom:0}
@@ -346,3 +339,5 @@ summary {color:var(--muted);margin-top:6px}
 }
 
 .chat-artifact {display:block;max-width:100%;overflow-wrap:anywhere;margin-top:8px}
+
+.assistant-sections .button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:var(--accent-subtle)}

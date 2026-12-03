@@ -83,13 +83,13 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
     setSelected(id);setError('');setNotice('');setConfirmation(undefined);
   }
 
-  return <Screen title="Tools, Skills & Approvals" description="Review workspace changes proposed by Atlas."
+  return <Screen title="Approvals" description="Review workspace changes proposed by Atlas."
     action={<Button onClick={proposals.reload}>Refresh queue</Button>}>
     {requestId && <p className="mono muted">Showing approvals for the selected run. <a href={returnTo}>Back to conversation</a> · <a href="#tools">Show all</a></p>}
     {notice && <p role="status" className="notice">{notice}</p>}
     <div className="review-layout">
       <section className="policy-panel">
-        <h2>Pending authorization requests</h2>
+        <h2>Pending approvals</h2>
         <ResourceStatus resource={proposals}/>
         <div className="data-panel">{visible?.map(item => <Button className="data-row proposal-row" key={item.id}
           aria-pressed={item.id===selected} onClick={() => open(item.id)}>

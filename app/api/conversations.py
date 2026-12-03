@@ -1,9 +1,14 @@
+import re
+from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 
 from app.api.provider_setup import eligible
 from app.config import DEFAULTS
+from app.core import attachments
+from app.core.team import row
 from app.providers.capabilities import accepts_images
 from pydantic import Field
 from app.api.team import Actor, Approval, Input, Name
@@ -130,57 +135,72 @@ async def preference(cid: str, data: RoutePreference, request: Request, actor: A
 @routes.post("/{cid}/files", status_code=201)
 async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min_length=1,max_length=100),
                  project_id: str | None = None):
-    import re
     team = request.app.state.team
-    await team.conversation(actor.id, project_id, cid)
-    actor.require("member","admin","owner")
+    detail = await team.conversation(actor.id, project_id, cid)
+    actor.require("member", "admin", "owner")
+    if detail["archived"]:
+        raise HTTPException(409, "Conversation is archived")
     if not re.fullmatch(r"[\w .-]+\.(txt|md|csv|json|png|jpg|jpeg)", name, re.I):
         raise HTTPException(422, "Choose a text, Markdown, CSV, JSON, PNG or JPEG file")
-    content = bytearray()
-    async for chunk in request.stream():
-        if len(content) + len(chunk) > 1024 * 1024:
-            raise HTTPException(413, "Maximum attachment size is 1 MiB")
-        content.extend(chunk)
-    suffix = name.lower().rsplit(".",1)[1]
-    if suffix in ("txt","md","csv","json"):
+    declared = request.headers.get("content-length")
+    if declared:
         try:
-            content.decode("utf-8")
-        except UnicodeError:
-            raise HTTPException(422, "Expected UTF-8 text")
-    elif not content.startswith(b"\x89PNG\r\n\x1a\n" if suffix=="png" else b"\xff\xd8\xff"):
-        raise HTTPException(422, "Unexpected image format")
+            size_hint = int(declared)
+        except ValueError:
+            raise HTTPException(400, "Invalid content length") from None
+        if size_hint > attachments.MAX_UPLOAD:
+            raise HTTPException(413, "Maximum attachment size is 50 MB")
     fid = uuid4().hex
-    async with team.change(actor,"attach_file",cid,("owner","admin","member")) as db:
-        cur = await db.execute("""INSERT INTO chat_files(id,conversation_id,author,name,content)
-            SELECT ?,id,?,?,? FROM conversations WHERE id=? AND archived=0 AND
-            ((project_id IS NULL AND creator=?) OR EXISTS
-            (SELECT 1 FROM project_members WHERE project_id=conversations.project_id AND user_id=?))
-            AND (SELECT count(*) FROM chat_files WHERE conversation_id=?)<16""",
-            (fid,actor.id,name,bytes(content),cid,actor.id,actor.id,cid))
-        if not cur.rowcount:
-            raise HTTPException(409, "Conversation unavailable or attachment limit reached")
-    return {"id":fid,"name":name}
+    with attachments.temporary_file(team.path.parent) as file:
+        size = await attachments.stage(request, file, attachments.image_mime(name))
+        async with team.change(actor, "attach_file", cid, ("owner", "admin", "member")) as db:
+            cur = await db.execute("""INSERT INTO chat_files(id,conversation_id,author,name,content,size)
+                SELECT ?,id,?,?,X'',? FROM conversations WHERE id=? AND archived=0 AND
+                ((project_id IS NULL AND creator=?) OR EXISTS
+                (SELECT 1 FROM project_members WHERE project_id=conversations.project_id AND user_id=?))
+                AND (SELECT count(*) FROM chat_files WHERE conversation_id=?)<16""",
+                (fid, actor.id, name, size, cid, actor.id, actor.id, cid))
+            if not cur.rowcount:
+                raise HTTPException(409, "Conversation unavailable or attachment limit reached")
+            await attachments.store_parts(db, fid, file, size)
+    return {"id": fid, "name": name, "size": size}
 
 
 @routes.get("/{cid}/files")
 async def files(cid: str, request: Request, actor: Actor, project_id: str | None = None):
     team = request.app.state.team
     await team.conversation(actor.id, project_id, cid)
-    async with team.db.execute("SELECT id,name FROM chat_files WHERE conversation_id=? ORDER BY rowid",(cid,)) as cur:
-        return [dict(id=i,name=n) for i,n in await cur.fetchall()]
+    async with team.db.execute(f"""SELECT id,name,{attachments.FILE_SIZE}
+        FROM chat_files WHERE conversation_id=? ORDER BY rowid""", (cid,)) as cur:
+        return [dict(id=fid, name=name, size=size) for fid, name, size in await cur.fetchall()]
 
 
 @routes.get("/{cid}/files/{fid}")
 async def download(cid: str, fid: str, request: Request, actor: Actor, project_id: str | None = None):
-    from urllib.parse import quote
-    from fastapi.responses import Response
     team = request.app.state.team
     await team.conversation(actor.id, project_id, cid)
-    async with team.db.execute("SELECT name,content FROM chat_files WHERE conversation_id=? AND id=?",(cid,fid)) as cur:
-        row = await cur.fetchone()
-    if not row:
+    item = await row(team.db, "SELECT name,size FROM chat_files WHERE conversation_id=? AND id=?", (cid, fid))
+    if not item:
         raise HTTPException(404, "Attachment not found")
+    name, size = item
+    headers = {
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name),
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+    }
+    if size is None:
+        legacy = await row(team.db, "SELECT content FROM chat_files WHERE id=?", (fid,))
+        if legacy is None:
+            raise HTTPException(404, "Attachment not found")
+        await team.conversation(actor.id, project_id, cid)
+        return Response(legacy[0], media_type="application/octet-stream", headers=headers)
     await team.conversation(actor.id, project_id, cid)
-    return Response(row[1], media_type="application/octet-stream", headers={
-        "Content-Disposition":"attachment; filename*=UTF-8''"+quote(row[0]),
-        "X-Content-Type-Options":"nosniff","Cache-Control":"no-store"})
+    headers["Content-Length"] = str(size)
+    async def download_parts():
+        async for part in attachments.parts(team.db, fid, size):
+            try:
+                await team.conversation(actor.id, project_id, cid)
+            except HTTPException:
+                return
+            yield part
+
+    return StreamingResponse(download_parts(), media_type="application/octet-stream", headers=headers)

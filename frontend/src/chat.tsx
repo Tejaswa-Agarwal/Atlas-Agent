@@ -6,7 +6,10 @@ import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { ActionForm, useResource } from './management';
 
 type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]; image_support?: [string, string, boolean | null][]};
-type Attachment = {id:string; name:string};
+type Attachment = {id: string; name: string; size: number};
+const MAX_ATTACHMENT_BYTES = 50_000_000;
+const MODEL_IMAGE_BYTES = 1024 * 1024;
+const isImage = (name: string) => /\.(png|jpe?g)$/i.test(name);
 type JobEvent = {id:number; job:string; description:string};
 type Detail = Thread & {creator: string; archived: boolean};
 export function Chat({api, user, initialProject, initialThread}: {api: Api; user: User; initialProject: string; initialThread: string}) {
@@ -30,6 +33,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [attachmentNotice, setAttachmentNotice] = useState('');
   const [dialog, setDialog] = useState<'history' | 'new' | 'settings' | 'delete' | 'attachments' | 'model'>();
   const [inspector, setInspector] = useState(false);
   const [older, setOlder] = useState(true);
@@ -118,27 +122,43 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     try { const created = await api<Thread>('conversations','POST',{name, project_id: project || null}); select(created.id); }
     catch (failure) { setError(errorText(failure)); }
   }
+  async function uploadFile(upload: File, title: string) {
+    let target = thread || uploadThread.current;
+    if (!target) {
+      const created = await api<Thread>('conversations', 'POST', {
+        name: title.trim().replace(/\s+/g, ' ').slice(0, 80), project_id: project || null,
+      });
+      uploadThread.current = target = created.id;
+    }
+    const saved = await api<Attachment>('conversations/' + target + '/files' +
+      query({project_id: project, name: upload.name}), 'POST', upload);
+    setFiles(current => [...current, saved]);
+    setFile(undefined);
+    return {saved, target};
+  }
+  async function saveAttachment() {
+    if (!file || sending) return;
+    setSending(true); setError(''); setAttachmentNotice('');
+    try {
+      const {saved, target} = await uploadFile(file, file.name);
+      setAttachmentNotice(saved.name + ' saved to this conversation.');
+      if (target !== thread && !draft.trim()) select(target);
+    } catch (failure) {setError(errorText(failure));}
+    finally {setSending(false);}
+  }
   async function send(prompt = draft, sourceTurn = source, existing = stored, upload: File | null | undefined = file) {
     if (!prompt.trim() || sending || active || loading) return;
-    setSending(true); setError('');
+    const attachment = upload ?? files.find(item => item.id === existing);
+    if (attachment && isImage(attachment.name) && attachment.size > MODEL_IMAGE_BYTES) return;
+    setSending(true); setError(''); setAttachmentNotice('');
     try {
       let fileId = existing;
-      let target = thread;
-      if (upload && !target) {
-        if (!uploadThread.current) {
-          const created = await api<Thread>('conversations', 'POST', {
-            name: prompt.trim().replace(/\s+/g, ' ').slice(0, 80), project_id: project || null,
-          });
-          uploadThread.current = created.id;
-        }
-        target = uploadThread.current;
-      } else if (existing && !target) {
-        target = uploadThread.current;
-      }
+      let target = thread || (sourceTurn === undefined ? uploadThread.current : '');
       if (upload) {
-        const saved=await api<Attachment>('conversations/'+target+'/files'+query({project_id:project,name:upload.name}),'POST',upload);
-        fileId=saved.id;
-        setFiles(current=>[...current,saved]);setFile(undefined);setStored(fileId);
+        const result = await uploadFile(upload, prompt);
+        target = result.target;
+        fileId = result.saved.id;
+        setStored(fileId);
       }
       const started = await api<{id: string}>('runs','POST',{
         prompt: prompt.trim(), project_id: project || null, conversation_id: target || null,
@@ -175,8 +195,11 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     } catch (failure) { setError(errorText(failure)); }
   }
   const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name ?? 'Project chat' : 'Private chat');
-  const attachmentName = file?.name ?? files.find(item => item.id === stored)?.name;
-  const imageAttached = Boolean(attachmentName && /\.(png|jpe?g)$/i.test(attachmentName));
+  const selectedAttachment = file ?? files.find(item => item.id === stored);
+  const attachmentName = selectedAttachment?.name;
+  const imageAttached = Boolean(attachmentName && isImage(attachmentName));
+  const largeAttachment = (selectedAttachment?.size ?? 0) > MODEL_IMAGE_BYTES;
+  const oversizedImage = imageAttached && largeAttachment;
   const selectedImageSupport = routes?.image_support?.find(
     ([name, model]) => name === routes.preferred[0] && model === routes.preferred[1],
   )?.[2];
@@ -198,11 +221,16 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         : <span className="route-label">Automatic route</span>}
       {active ? <IconButton label="Stop generation" className="primary ml-auto chat-send-btn" disabled={!canStop}
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
-        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || !draft.trim()}><ArrowUp size={17}/></IconButton>}
+        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || !draft.trim() || oversizedImage}><ArrowUp size={17}/></IconButton>}
     </div>
-    {imageAttached && selectedImageSupport === false && !error &&
+    {oversizedImage && <p className="muted" role="status">Save this image for download. Model analysis accepts images up to 1 MiB.</p>}
+    {!imageAttached && largeAttachment && <p className="muted" role="status">The model reads the first 64 KiB. The full file stays available for download.</p>}
+    {sending && file && <p className="muted" role="status">Uploading attachment…</p>}
+    {attachmentNotice && <p className="muted" role="status">{attachmentNotice}</p>}
+    {imageAttached && !oversizedImage && selectedImageSupport === false && !error &&
       <p className="error" role="status">The selected model cannot accept images.</p>}
     {(file || stored) && <div className="mono attachment-name">{attachmentName}
+      {file && <Button disabled={sending} onClick={() => void saveAttachment()}>Save to chat</Button>}
       <Button disabled={sending} onClick={() => {setFile(undefined);setStored('');}}>Remove attachment</Button></div>}
   </form>;
 
@@ -251,21 +279,29 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         {run && !active && run.status !== 'completed' && <p className="run-notice mono">{run.error || 'Generation ' + run.status}</p>}
       </section>
       {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
-        <a className="button" href={'#agents' + query({project})}>Agent preferences</a>
+        <a className="button" href={'#agents' + query({project})}>Assistant settings</a>
         {run ? <><p className="mono muted">{run.status}</p>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}{events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:run.id,...approvalScope})}>Review workspace approvals</a>}{!active && <RunDetails api={api} id={run.id} scope={approvalScope}/>}</>
           : <p className="muted">Run activity will appear here.</p>}<JobActivity api={api}/></aside>}
     </div>
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
-        <p className="muted">Choose a text document or a PNG or JPEG image up to 1 MiB. Images require an image-capable model.</p>
+        <p className="muted">Upload a text document or a PNG or JPEG up to 50 MB. Use Save to chat to keep a file without sending it to a model.</p>
         <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.json,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
-          if(upload){setFile(upload);setStored('');setDialog(undefined);}
+          if (!upload) return;
+          if (upload.size > MAX_ATTACHMENT_BYTES) {
+            setError('Maximum attachment size is 50 MB.');
+            setDialog(undefined);
+            return;
+          }
+          setError('');setAttachmentNotice('');setFile(upload);setStored('');setDialog(undefined);
         }}/></Field>
         {!files.length && <p className="muted">No saved attachments in this conversation.</p>}
         {files.map(item=><div className="command-row" key={item.id}>
           <a href={'/v1/conversations/'+thread+'/files/'+item.id+managementQuery}>{item.name}</a>
-          <Button aria-label={'Use '+item.name} onClick={()=>{setFile(undefined);setStored(item.id);setDialog(undefined);}}>Use</Button>
+          {isImage(item.name) && item.size > MODEL_IMAGE_BYTES ?
+            <span className="muted">Download only</span> :
+            <Button aria-label={'Use '+item.name} onClick={()=>{setFile(undefined);setStored(item.id);setDialog(undefined);}}>Use</Button>}
         </div>)}
       </div>
     </Modal>}

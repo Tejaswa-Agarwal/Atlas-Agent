@@ -70,6 +70,24 @@ def exercise(browser, url, token, _):
             with ZipFile(saved.value.path()) as document:
                 assert b"Fixture report contents." in document.read("word/document.xml")
             capture("generated-document")
+            if width == 390:
+                image = b"\x89PNG\r\n\x1a\n" + b"fixture" * 160000
+                paperclip = page.get_by_role("button", name="Attachments", exact=True)
+                paperclip.click()
+                expect(page.get_by_text("Upload a text document or a PNG or JPEG up to 50 MB.", exact=False)).to_be_visible()
+                page.get_by_label("Attach file").set_input_files({
+                    "name": "large-image.png", "mimeType": "image/png", "buffer": image,
+                })
+                expect(page.get_by_text("Model analysis accepts images up to 1 MiB.", exact=False)).to_be_visible()
+                page.get_by_role("button", name="Save to chat").click()
+                expect(page.get_by_text("large-image.png saved to this conversation.")).to_be_visible()
+                paperclip.click()
+                expect(page.get_by_text("Download only", exact=True)).to_be_visible()
+                with page.expect_download() as saved:
+                    page.get_by_role("link", name="large-image.png", exact=True).click()
+                assert saved.value.path().read_bytes() == image
+                capture("large-upload")
+                page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
         page.get_by_role("button", name="New conversation").click()
         page.get_by_label("Conversation name").fill(f"Verification {width}")
         page.get_by_role("button", name="Create conversation").click()
@@ -174,6 +192,9 @@ def exercise(browser, url, token, _):
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         if width <= 1100:
             page.get_by_role("button", name="Open navigation").click()
+            expect(page.get_by_role("button", name="Assistant", exact=True)).to_be_visible()
+            expect(page.get_by_role("link", name="Assistant Settings", exact=True)).to_be_visible()
+            expect(page.get_by_role("button", name="Workflows", exact=True)).to_be_visible()
             capture("navigation")
         page.get_by_role("link", name="Model Providers", exact=True).click()
         expect(page.get_by_role("heading", name="Model Providers")).to_be_visible()
@@ -373,8 +394,8 @@ def exercise(browser, url, token, _):
             expect(item).to_have_count(0)
             capture("agent-documents")
         for route, title, evidence in (
-            ("agents", "Agent Configuration", "Effective settings"),
-            ("tools", "Tools, Skills & Approvals", "No pending approvals."),
+            ("agents", "Assistant Settings", "Effective settings"),
+            ("tools", "Approvals", "No pending approvals."),
             ("integrations", "Integrations & Connectors", "Discord"),
             ("infrastructure", "Infrastructure", "Host resource telemetry is unavailable."),
         ):
@@ -385,7 +406,7 @@ def exercise(browser, url, token, _):
                 if width in (390, 1440):
                     page.get_by_label("Assistant name").fill(f"Compass {width}")
                     page.get_by_role("textbox", name="Assistant purpose", exact=True).fill("Help review draft documents.")
-                page.get_by_role("radio", name="Concise Collaborator", exact=False).check()
+                page.get_by_label("Reply style").select_option("concise")
                 directive = f"Use examples for viewport {width}."
                 page.get_by_label("System directives").fill(directive)
                 page.get_by_role("button", name="Save preferences").click()
@@ -417,10 +438,13 @@ def exercise(browser, url, token, _):
                     capture("assistant-identity")
                     page.evaluate("location.hash = 'agents'")
                     expect(page.get_by_label("Assistant name")).to_have_value(f"Compass {width}")
+                page.get_by_role("button", name="Tools & limits", exact=True).click()
+                expect(page.get_by_role("button", name="Tools & limits", exact=True)).to_have_attribute("aria-pressed", "true")
                 page.get_by_label("Tool calls", exact=True).fill("0")
                 page.get_by_role("button", name="Save limits").click()
                 expect(page.get_by_text("Chat 0 (Personal)", exact=False)).to_be_visible()
                 page.reload()
+                page.get_by_role("button", name="Tools & limits", exact=True).click()
                 expect(page.get_by_label("Tool calls", exact=True)).to_have_value("0")
                 page.get_by_label("Tool calls", exact=True).fill("")
                 page.get_by_role("button", name="Save limits").click()
@@ -429,10 +453,13 @@ def exercise(browser, url, token, _):
                 restriction.check()
                 expect(page.get_by_text("Blocked by personal", exact=True)).to_be_visible()
                 page.reload()
+                page.get_by_role("button", name="Tools & limits", exact=True).click()
                 expect(restriction).to_be_checked()
                 restriction.uncheck()
                 expect(restriction).to_be_enabled()
                 expect(restriction).not_to_be_checked()
+                capture("assistant-tools")
+                page.get_by_role("button", name="Behavior", exact=True).click()
             if route == "integrations" and width in (390, 1440):
                 for name, success in (("GitHub", "GitHub public metadata lookup succeeded."),
                                       ("SearXNG", "SearXNG search succeeded.")):
@@ -531,6 +558,7 @@ def exercise(browser, url, token, _):
             guest.get_by_label("Settings scope").select_option(label="Project · Project 390")
             expect(guest.get_by_text("You have read-only access to these preferences.")).to_be_visible()
             expect(guest.get_by_role("button", name="Save preferences")).to_have_count(0)
+            guest.get_by_role("button", name="Tools & limits", exact=True).click()
             expect(guest.get_by_role("checkbox", name="Restrict Current time")).to_be_disabled()
             access.get_by_role("button", name="Remove", exact=True).click()
             with page.expect_response(lambda response: response.request.method == "PUT"

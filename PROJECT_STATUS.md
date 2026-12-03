@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 21 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 22 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -16,9 +16,13 @@ Atlas v0.9.3 uses SQLite schema 21 and delivers the first Milestone 4 integratio
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
 
+## Large uploads and assistant navigation
+
+Schema 22 stores new uploads in bounded chunks and streams full downloads. The chat composer distinguishes saving an original from sending it to a model. The dashboard groups Assistant Settings and Agent Documents together, places Memory in Workspace, and moves Automations and Approvals to Workflows. Assistant Settings has separate Behavior and Tools & limits sections. The production build, 121 Python tests, 12 targeted SQLite 3.37.2 tests, all seven Chromium widths, and the focused chat and approvals checks passed. Nine opt-in live tests were skipped. A loopback HTTP round trip through Uvicorn returned all 50,000,000 bytes with a matching SHA-256 digest. Production proxy limits remain unverified.
+
 ## Agent documents and generated chat files
 
-Agent Documents is an owner-only library for six protected Markdown files and optional custom context. Chat accepts text, CSV, JSON, PNG and JPEG uploads up to 1 MiB, including the first message of a conversation. With tools and the effective file grant enabled, browser runs can attach TXT, Markdown, CSV, JSON and DOCX files. The files are saved with the reply and access is checked again on download. Schema 21 adds two tables. PDF generation, PDF and Word input parsing, and document delivery to messaging channels remain pending. The production build, 119 Python tests, 18 targeted SQLite 3.37.2 tests, and all seven Chromium widths passed. The focused browser checks covered chat and approvals at 390px and 1280px, and the new library and Word download at 390px and 1440px. Nine opt-in live tests were skipped.
+Agent Documents is an owner-only library for six protected Markdown files and optional custom context. Chat accepts text, CSV, JSON, PNG and JPEG uploads up to 50 MB, including the first attachment in a conversation. With tools and the effective file grant enabled, browser runs can attach TXT, Markdown, CSV, JSON and DOCX files. The files are saved with the reply and access is checked again on download. Schema 21 adds two tables. PDF generation, PDF and Word input parsing, and document delivery to messaging channels remain pending. The production build, 119 Python tests, 18 targeted SQLite 3.37.2 tests, and all seven Chromium widths passed. The focused browser checks covered chat and approvals at 390px and 1280px, and the new library and Word download at 390px and 1440px. Nine opt-in live tests were skipped.
 
 ## Provider model capabilities
 
@@ -90,7 +94,7 @@ The offline suite passed 58 tests, including a schema 6 upgrade with a pre-exist
 - The offline suite covered real SSE framing through HTTPX mock transports, interruption after partial output, explicit fallback, cursor replay, cancellation, project membership revocation, private run and attachment isolation, attachment validation, streamed tool calls, approval and job activity, and schema 8 upgrade preservation.
 - Chromium exercised conversation creation and search, keyboard send, rendered Markdown, edit and resend, regeneration, reload during a live run, Stop, attachment upload, route selection, sidebar collapse and themes on a disposable installation at 1280px and 390px.
 - The complete offline suite reported **69 passed**. Eight tests require explicit live inference opt-in and were skipped, including the two new hosted streaming checks. Existing Starlette TestClient and Discord audio deprecation warnings remain.
-- Conversation changes preserve previous answers and append revisions using context from before the selected turn. Attachments are limited to one per send, 1 MiB each and 16 per named conversation. Image inference depends on the chosen route accepting image input. Provider capability discovery, hosted image checks, and 1 GB VPS load and retention qualification remain open.
+- Conversation changes preserve previous answers and append revisions using context from before the selected turn. Attachments are limited to one per send and 16 per named conversation. Uploads can be up to 50 MB. Image inference requires a compatible route and an image up to 1 MiB. Text files above 1 MiB send a UTF-8-safe 64 KiB excerpt. Provider capability discovery, hosted image checks, and 1 GB VPS load and retention qualification remain open.
 - Markdown currently covers headings, emphasis, inline code and fenced code with simple keyword highlighting. Job activity refreshes from an authenticated cursor endpoint. Run deltas use SSE and survive a browser disconnect. Controller restart marks unfinished runs interrupted and leaves their recorded events available.
 
 Run the repeatable browser check with `python scripts/check_chat_browser.py` using Playwright, system Chromium and the project's installed `.venv`. The script starts its own temporary controller and mock provider.

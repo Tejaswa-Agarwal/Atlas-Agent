@@ -1,10 +1,9 @@
 import {useEffect, useState} from 'react';
-import {ErrorNotice, Field} from './components';
+import {Button, ErrorNotice, Field} from './components';
 import {ActionForm, ResourceStatus, Screen, useResource} from './management';
 import {errorText, query, type Api, type Project} from './api';
 
-const tones = {technical: 'Precise & Technical', concise: 'Concise Collaborator', socratic: 'Socratic'};
-const toneDescriptions = {technical: 'Detailed, code-focused replies', concise: 'Brief, direct answers', socratic: 'Focused follow-up questions'};
+const tones = {technical: 'Technical', concise: 'Concise', socratic: 'Socratic'};
 const sources = {builtin: 'Built-in', installation: 'Installation', project: 'Project', personal: 'Personal', controller: 'Controller'};
 type Tone = keyof typeof tones;
 type Value<T> = {value: T | null; source: keyof typeof sources};
@@ -80,7 +79,11 @@ function ExecutionLimits({api, settingsQuery, limits, editable, reload}: {
   </section>;
 }
 
-function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; settingsQuery: string; scope: string; approvals: () => void}) {
+type Section = 'behavior' | 'tools';
+
+function PreferenceEditor({api, settingsQuery, scope, section, approvals}: {
+  api: Api; settingsQuery: string; scope: string; section: Section; approvals: () => void;
+}) {
   const path = 'agent-settings' + settingsQuery;
   const settings = useResource<Preferences>(api, path);
   const [notice, setNotice] = useState('');
@@ -88,9 +91,8 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
   const effective = value?.effective;
   return <>
     <ResourceStatus resource={settings}/>
-    {value && effective && <div className="agent-layout">
-      <section className="policy-panel"><h2>Identity &amp; Persona</h2>
-        <p className="muted">Atlas uses these settings to introduce the assistant and guide its replies.</p>
+    {value && effective && (section === 'behavior' ? <div className="agent-layout">
+      <section className="policy-panel"><h2>Identity and behavior</h2>
         {value.can_edit ? <ActionForm action="Save preferences" onSubmit={async data => {
           setNotice('');
           await api(path, 'PUT', {
@@ -102,20 +104,15 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
           });
           settings.reload(); setNotice('Preferences saved.');
         }}>
-          <h3 className="mono">IDENTITY.md</h3>
           <Field name="Assistant name"><input name="name" maxLength={60} placeholder="Inherit name"
             defaultValue={value.overrides.name ?? ''}/></Field>
           <Field name="Purpose"><textarea aria-label="Assistant purpose" name="purpose" maxLength={400} rows={3} placeholder="Inherit purpose"
             defaultValue={value.overrides.purpose ?? ''}/></Field>
-          <h3 className="mono">SOUL.md</h3>
-          <fieldset className="tone-options"><legend>Personality tone &amp; cadence</legend>
-            <label className="inherit-tone"><input type="radio" name="tone" value="" defaultChecked={!value.overrides.tone}/> Inherit tone</label>
-            <div>{(Object.keys(tones) as Tone[]).map(id => <label className="tone-option" key={id}>
-              <input type="radio" name="tone" value={id} defaultChecked={value.overrides.tone === id}/>
-              <span>{tones[id]}</span><small>{toneDescriptions[id]}</small>
-            </label>)}</div>
-          </fieldset>
-          <Field name="System directives"><textarea name="instructions" rows={7} maxLength={2000}
+          <Field name="Reply style"><select name="tone" defaultValue={value.overrides.tone ?? ''}>
+            <option value="">Inherit style</option>
+            {Object.entries(tones).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select></Field>
+          <Field name="System directives"><textarea name="instructions" rows={5} maxLength={2000}
             placeholder="Write persona guidance in Markdown or leave blank to inherit" defaultValue={value.overrides.instructions ?? ''}/></Field>
         </ActionForm> : <p className="muted">You have read-only access to these preferences.</p>}
         {notice && <p role="status">{notice}</p>}
@@ -126,7 +123,7 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
           <dd>{effective.name.value || 'Atlas'}</dd>
           <dt>Purpose <small>{sources[effective.purpose.source]}</small></dt>
           <dd>{effective.purpose.value || 'No additional purpose'}</dd>
-          <dt>Personality tone <small>{sources[effective.tone.source]}</small></dt>
+          <dt>Reply style <small>{sources[effective.tone.source]}</small></dt>
           <dd>{effective.tone.value ? tones[effective.tone.value] : 'Default tone'}</dd>
           <dt>System directives <small>{sources[effective.instructions.source]}</small></dt>
           <dd>{effective.instructions.value || 'No additional instructions'}</dd>
@@ -135,25 +132,33 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
           {['IDENTITY.md', 'SOUL.md'].map(name => <a key={name}
             href={'/v1/agent-settings/documents/' + name + settingsQuery}>Download {name}</a>)}
         </div>
-        <button className="button mt-3" onClick={approvals}>Review approvals</button>
       </aside>
-      <ExecutionLimits api={api} settingsQuery={settingsQuery} limits={value.limits} editable={value.can_edit} reload={settings.reload}/>
-      <ToolRestrictions api={api} settingsQuery={settingsQuery} scope={scope} policy={value.tools} editable={value.can_edit} reload={settings.reload}/>
-    </div>}
+    </div> : <>
+      <div className="agent-layout">
+        <ExecutionLimits api={api} settingsQuery={settingsQuery} limits={value.limits} editable={value.can_edit} reload={settings.reload}/>
+        <ToolRestrictions api={api} settingsQuery={settingsQuery} scope={scope} policy={value.tools} editable={value.can_edit} reload={settings.reload}/>
+      </div>
+      <Button className="mt-3" onClick={approvals}>Review pending approvals</Button>
+    </>)}
   </>;
 }
 
 export function Agents({api, initialProject, approvals}: {api: Api; initialProject: string; approvals: () => void}) {
   const projects = useResource<Project[]>(api, 'projects');
+  const [section, setSection] = useState<Section>('behavior');
   const [selection, setSelection] = useState(initialProject || 'personal');
   const scope = selection === 'installation' || selection === 'personal' ? selection : 'project';
   const settingsQuery = query({scope, project_id: scope === 'project' ? selection : ''});
-  return <Screen title="Agent Configuration" description="Set the assistant identity and instructions for chat and agent jobs.">
+  return <Screen title="Assistant Settings" description="Customize how Atlas replies and what it can do.">
     <Field name="Settings scope"><select value={selection} onChange={event => setSelection(event.target.value)}>
       <option value="personal">My private chats</option><option value="installation">Installation defaults</option>
       {projects.value?.map(project => <option key={project.id} value={project.id}>Project · {project.name}</option>)}
     </select></Field>
     <ResourceStatus resource={projects}/>
-    <PreferenceEditor key={settingsQuery} api={api} scope={scope} settingsQuery={settingsQuery} approvals={approvals}/>
+    <div className="command-row assistant-sections mt-3" role="group" aria-label="Assistant settings sections">
+      <Button aria-pressed={section === 'behavior'} onClick={() => setSection('behavior')}>Behavior</Button>
+      <Button aria-pressed={section === 'tools'} onClick={() => setSection('tools')}>Tools &amp; limits</Button>
+    </div>
+    <PreferenceEditor key={settingsQuery} api={api} scope={scope} section={section} settingsQuery={settingsQuery} approvals={approvals}/>
   </Screen>;
 }
