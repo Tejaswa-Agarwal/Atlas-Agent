@@ -3,7 +3,7 @@ ALTER TABLE conversations ADD COLUMN preferred_model TEXT;
 CREATE TABLE chat_runs (
  id TEXT PRIMARY KEY, author TEXT NOT NULL REFERENCES users(id), project_id TEXT REFERENCES projects(id),
  conversation_id TEXT REFERENCES conversations(id) ON DELETE CASCADE,
- prompt TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running', created_at INTEGER DEFAULT (unixepoch())
+ prompt TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running', created_at INTEGER DEFAULT (CAST(strftime('%s','now') AS INTEGER))
 );
 CREATE INDEX runs_scope ON chat_runs(conversation_id, project_id, author);
 CREATE TABLE chat_events (
