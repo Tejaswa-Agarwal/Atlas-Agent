@@ -59,7 +59,7 @@ def exercise(browser, url, token, width):
     page.get_by_label("Access method").select_option("token")
     page.get_by_label("Bearer token", exact=True).fill(token)
     page.get_by_role("button", name="Continue").click()
-    expect(page.get_by_role("heading", name="How can Atlas help today?")).to_be_visible()
+    expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
 
     conversation = page.request.post(url + "/v1/conversations", headers=owner_auth,
                                      data={"name": f"Approval verification {width}"}).json()
@@ -69,7 +69,7 @@ def exercise(browser, url, token, width):
 
     for approve in (True, False):
         prompt = "Update the sample file" if approve else "Propose a second file"
-        page.get_by_role("checkbox", name="Tools").check()
+        page.get_by_role("button", name="Tools", exact=True).click()
         page.get_by_role("textbox", name="Message", exact=True).fill(prompt)
         page.get_by_role("button", name="Send message").click()
         expect(page.get_by_text(prompt, exact=True).last).to_be_visible()

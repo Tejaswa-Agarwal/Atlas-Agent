@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Simplified the dashboard shell and chat. The default palette uses warm neutral surfaces. Threads show one title, assistant replies sit directly on the reading surface, and duplicate theme controls moved out of the header. Fixed a mobile backdrop that dimmed chat while the navigation drawer was closed.
+
 Added verified Discord linking for existing accounts, self-service disconnect and administrative revocation.
 
 Added opt-in Discord text DMs and linked project channel mentions with private replies.

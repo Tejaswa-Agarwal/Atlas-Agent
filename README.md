@@ -35,6 +35,8 @@ Use **Memory** to manage personal, team, or project notes and exchange Atlas JSO
 
 ## Named conversations
 
+Change dark, light, system appearance and the palette in **Account settings → Appearance**.
+
 In **Chat**, select a private or project scope and choose **New conversation**. Each conversation has its own transcript. **Browse conversations** searches names in the selected scope and opens active or archived chats. The browser remembers the selected conversation across reloads in the same tab. **Open default chat** returns to the history used by existing API and Discord clients. Named conversations use the same personal, team and project memory scopes as default chat.
 
 Project members can read shared conversations. Members with a writable role can contribute. The creator can rename, archive, restore or permanently delete a conversation under **Conversation settings** while they have write access to its scope. Archiving keeps history readable and prevents additional replies. Deletion removes its transcript. Independently saved memories, files, approvals and jobs retain their existing lifecycles.

@@ -103,11 +103,11 @@ function App() {
     }),
   }));
   return <>
-    <Shell active={screen} title={label} groups={groups} healthy={healthy} mode={theme}
-      navigate={navigate} search={() => setSearch(true)} setMode={setTheme}>
+    <Shell active={screen} title={label} groups={groups} healthy={healthy}
+      navigate={navigate} search={() => setSearch(true)}>
       <div className="view">
       <Suspense fallback={<div className="loading-feed" role="status">Loading {label}…</div>}>
-      {screen === 'chat' ? <Chat key={page} api={api} user={user} status={healthy === null ? '' : healthy ? 'Atlas controller reachable' : 'Controller unavailable'} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}/> :
+      {screen === 'chat' ? <Chat key={page} api={api} user={user} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}/> :
        screen === 'projects' ? <Projects api={api} user={user} openChat={(project,thread) => navigate('chat?'+new URLSearchParams({project,thread:thread ?? ''}))}/> :
        screen === 'files' ? <Files api={api} user={user}/> :
        screen === 'providers' && admin ? <Providers api={api} user={user}/> :

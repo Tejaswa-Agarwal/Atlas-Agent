@@ -2,7 +2,6 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNod
 import {createPortal} from 'react-dom';
 import {render} from 'lit';
 import {renderShell, type NavigationGroup} from './clawui/shell';
-import type {ThemeMode} from './clawui/theme';
 
 const compactViewport = '(max-width: 1100px)';
 
@@ -16,9 +15,9 @@ function savedGroups(): Record<string, boolean> {
   return {};
 }
 
-export function Shell({active, title, groups, mode, healthy, navigate, search, setMode, children}: {
-  active: string; title: string; groups: NavigationGroup[]; mode: ThemeMode; healthy: boolean | null;
-  navigate: (page: string) => void; search: () => void; setMode: (mode: ThemeMode) => void; children: ReactNode;
+export function Shell({active, title, groups, healthy, navigate, search, children}: {
+  active: string; title: string; groups: NavigationGroup[]; healthy: boolean | null;
+  navigate: (page: string) => void; search: () => void; children: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [content, setContent] = useState<Element>();
@@ -47,7 +46,7 @@ export function Shell({active, title, groups, mode, healthy, navigate, search, s
   useLayoutEffect(() => {
     if (!host.current) return;
     render(renderShell({
-      active, title, groups, groupCollapsed, collapsed: !compact && collapsed, compact, drawer, mode, healthy,
+      active, title, groups, groupCollapsed, collapsed: !compact && collapsed, compact, drawer, healthy,
       navigate: page => {setDrawer(false); navigate(page); if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());},
       toggleGroup: label => setGroupCollapsed(previous => {
         const next = {...previous, [label]: !previous[label]};
@@ -62,7 +61,7 @@ export function Shell({active, title, groups, mode, healthy, navigate, search, s
           setCollapsed(!collapsed);
         }
       },
-      closeDrawer, search, setMode, contentRef,
+      closeDrawer, search, contentRef,
     }), host.current);
   });
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, ArrowUpRight, Bot, History, Paperclip, Plus, Settings2, Square, Workflow, X } from 'lucide-react';
+import { ArrowUp, History, Paperclip, Plus, Settings2, Square, Workflow, X } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -9,14 +9,7 @@ type RouteOptions = {preferred: [string | null, string | null]; choices: [string
 type Attachment = {id:string; name:string};
 type JobEvent = {id:number; job:string; description:string};
 type Detail = Thread & {creator: string; archived: boolean};
-const suggestions = [
-  ['Review a pull request', 'Review the following changes for correctness and test coverage:\n'],
-  ['Analyze SQLite performance', 'Help me interpret this SQLite query plan:\n'],
-  ['Draft a background task', 'Help me draft a reliable background task for: '],
-  ['Explore project knowledge', 'Help me find project context about: '],
-] as const;
-
-export function Chat({api, user, status, initialProject, initialThread}: {api: Api; user: User; status: string; initialProject: string; initialThread: string}) {
+export function Chat({api, user, initialProject, initialThread}: {api: Api; user: User; initialProject: string; initialThread: string}) {
   const project = initialProject;
   const thread = initialThread;
   const [projects, setProjects] = useState<Project[]>([]);
@@ -165,17 +158,19 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
       setError('');
     } catch (failure) { setError(errorText(failure)); }
   }
-  const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name : 'Private conversation');
+  const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name ?? 'Project chat' : 'Private chat');
   const attachmentName = file?.name ?? files.find(item => item.id === stored)?.name;
   const imageAttached = Boolean(attachmentName && /\.(png|jpe?g)$/i.test(attachmentName));
   const selectedImageSupport = routes?.image_support?.find(
     ([name, model]) => name === routes.preferred[0] && model === routes.preferred[1],
   )?.[2];
   const composer = writable && <form className="composer chat-compose" onSubmit={event => {event.preventDefault(); void send();}}>
-    <div className="chat-compose__field"><textarea aria-label="Message" placeholder={turns.length ? 'Reply to Atlas…' : 'Ask a technical question or describe a task…'} ref={input} value={draft}
+    <div className="chat-compose__field"><textarea aria-label="Message" placeholder="Message Atlas…" ref={input} value={draft}
       onChange={event => setDraft(event.target.value)} maxLength={16000}
       onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/></div>
     <div className="composer-actions chat-compose__actions">
+      <IconButton label="Attachments" disabled={!detail || sending} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
+      <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>
       {routes ? <select aria-label="Inference route" disabled={!writable || detail?.creator !== user.id}
         value={JSON.stringify(routes.preferred[0] ? routes.preferred : ['',''])} onChange={event => void routeChange(event.target.value)}>
         <option value={'["",""]'}>Automatic route</option>
@@ -184,9 +179,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         {routes.choices.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair[1]}</option>)}
         {routes.choices.some(([provider])=>provider==='openrouter') && <option value="custom">Custom free OpenRouter model…</option>}
       </select>
-        : <span className="mono muted">Automatic route</span>}
-      <IconButton label="Attachments" disabled={!detail || sending} onClick={() => setDialog('attachments')}><Paperclip size={15}/></IconButton>
-      <label className="tool-toggle" title="Use tools"><input type="checkbox" checked={tools} onChange={event => setTools(event.target.checked)}/><Workflow size={14}/><span>Tools</span></label>
+        : <span className="route-label">Automatic route</span>}
       {active ? <IconButton label="Stop generation" className="primary ml-auto chat-send-btn" disabled={!canStop}
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
         : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || !draft.trim()}><ArrowUp size={17}/></IconButton>}
@@ -199,8 +192,10 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
 
   return <div className="chat">
     <div className="session-bar chat-header">
-      {thread && detail && !loading ? <span className="session-name">{detail.name}</span> :
-        <span className="runtime">{status || 'Checking controller'}</span>}
+      <div className="session-identification">
+        {turns.length || active ? <h1 className="session-name">{title}</h1> : <span className="session-name">{title}</span>}
+        {detail?.archived && <span className="session-archive">Archived</span>}
+      </div>
       <div><Button disabled={sending || fetchingHistory} aria-expanded={dialog === 'history'} onClick={() => setDialog(dialog === 'history' ? undefined : 'history')}><History size={15}/>History</Button>
       {writable && <IconButton label="New conversation" disabled={sending || fetchingHistory} onClick={() => setDialog('new')}><Plus size={16}/></IconButton>}
       {detail?.creator===user.id && user.role!=='viewer' && <IconButton label="Conversation settings" onClick={() => setDialog('settings')}><Settings2 size={16}/></IconButton>}
@@ -212,31 +207,27 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
         <ErrorNotice message={error}/>
         {loading ? <div className="loading-feed" role="status">Loading conversation…</div> :
           turns.length || active ? <>
-            <div className="thread-title"><h1>{title}</h1>{detail?.archived && <span>Archived</span>}</div>
             <div className="feed chat-thread" ref={feed} onScroll={event => {const element=event.currentTarget;follow.current=element.scrollHeight-element.clientHeight-element.scrollTop<100;}}>
               {older && turns.length>=15 && <Button onClick={() => void earlier()} disabled={fetchingHistory}>Load earlier messages</Button>}
               {turns.flatMap(turn => [
                 <div className="chat-group user" key={turn.id + 'user'}><div className="chat-group-messages"><div className="chat-bubble user-message">{turn.prompt}
                   {turn.file_id && <a href={'/v1/conversations/' + thread + '/files/' + turn.file_id + managementQuery}>Download attachment</a>}
-                  {writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
+                </div>{writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
                     <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}>Regenerate</Button></div>}
-                </div></div></div>,
-                <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><span className="chat-avatar assistant" aria-hidden="true"><Bot/></span><div className="chat-group-messages"><span className="speaker">Atlas</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
+                </div></div>,
+                <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">Atlas</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
-                <div className="assistant-message chat-group assistant"><span className="chat-avatar assistant" aria-hidden="true"><Bot/></span>
+                <div className="assistant-message chat-group assistant">
                   <div className="chat-group-messages"><span className="speaker">Atlas</span><div className="chat-bubble streaming"><MessageMarkdown>{output || 'Running…'}</MessageMarkdown></div></div>
                 </div></>}
             </div>
             <div className="pinned-composer">{composer}</div>
-          </> : <div className="empty-chat"><h1>How can Atlas help today?</h1>
-            <p>Technical questions, code analysis, and workspace tasks.</p>
+          </> : <div className="empty-chat"><h1>{writable ? 'Start a conversation' : 'No messages yet'}</h1>
             {composer}
-            {writable && <div className="suggestions">{suggestions.map(([label, prompt]) =>
-              <Button key={label} onClick={() => {setDraft(prompt);input.current?.focus();}}>{label}<ArrowUpRight size={14}/></Button>)}</div>}
           </div>}
         {run && !active && run.status !== 'completed' && <p className="run-notice mono">{run.error || 'Generation ' + run.status}</p>}
       </section>

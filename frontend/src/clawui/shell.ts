@@ -2,16 +2,15 @@
 import {html, nothing} from 'lit';
 import {ref} from 'lit/directives/ref.js';
 import {icons} from './icons';
-import {themeModes, type ThemeMode} from './theme';
 
 export type NavigationItem = {id: string; label: string; icon: keyof typeof icons};
 export type NavigationGroup = {label: string; items: NavigationItem[]};
 
 type ShellState = {
   active: string; title: string; groups: NavigationGroup[]; groupCollapsed: Record<string, boolean>;
-  collapsed: boolean; compact: boolean; drawer: boolean; mode: ThemeMode; healthy: boolean | null;
+  collapsed: boolean; compact: boolean; drawer: boolean; healthy: boolean | null;
   navigate: (page: string) => void; toggleGroup: (label: string) => void; toggleNav: () => void;
-  closeDrawer: () => void; search: () => void; setMode: (mode: ThemeMode) => void;
+  closeDrawer: () => void; search: () => void;
   contentRef: (element?: Element) => void;
 };
 
@@ -30,19 +29,6 @@ function renderTab(item: NavigationItem, state: ShellState) {
   `;
 }
 
-function renderThemeModeToggle(state: ShellState) {
-  const modeIcon = {system: icons.monitor, light: icons.sun, dark: icons.moon};
-  return html`
-    <div class="topbar-theme-mode" role="group" aria-label="Color mode">
-      ${themeModes.map(mode => html`
-        <button type="button" class="topbar-theme-mode__btn ${mode === state.mode ? 'topbar-theme-mode__btn--active' : ''}"
-          title=${mode} aria-label=${'Color mode: ' + mode} aria-pressed=${mode === state.mode}
-          @click=${() => state.setMode(mode)}>${modeIcon[mode]}</button>
-      `)}
-    </div>
-  `;
-}
-
 export function renderShell(state: ShellState) {
   const drawer = state.compact && state.drawer;
   const chat = state.active === 'chat';
@@ -58,14 +44,13 @@ export function renderShell(state: ShellState) {
             <span class="nav-collapse-toggle__icon" aria-hidden="true">${icons.menu}</span>
           </button>
           <div class="topnav-shell__content">
-            <div class="dashboard-header"><div class="atlas-breadcrumb"><span>Atlas</span><span aria-hidden="true">/</span><strong>${state.title}</strong></div></div>
+            <div class="dashboard-header"><div class="atlas-breadcrumb"><strong>${state.title}</strong></div></div>
           </div>
           <div class="topnav-shell__actions">
             <button type="button" class="topbar-search" aria-label="Open command palette" @click=${state.search}>
               <span class="atlas-search-icon" aria-hidden="true">${icons.search}</span>
-              <span class="topbar-search__label">Search or jump to…</span><kbd class="topbar-search__kbd">⌘K</kbd>
+              <span class="topbar-search__label">Search workspace</span><kbd class="topbar-search__kbd">⌘K</kbd>
             </button>
-            <div class="topbar-status">${renderThemeModeToggle(state)}</div>
             <button type="button" class="atlas-account" aria-label="Account settings" @click=${() => state.navigate('account')}>${icons.settings}</button>
           </div>
         </div>
@@ -107,7 +92,6 @@ export function renderShell(state: ShellState) {
             </div>
             <div class="sidebar-shell__footer">
               <div class="sidebar-utility-group">
-                <div class="sidebar-mode-switch">${renderThemeModeToggle(state)}</div>
                 <div class="sidebar-version" title=${connection}>
                   <span class="sidebar-version__status ${state.healthy === null ? '' : state.healthy ? 'sidebar-connection-status--online' : 'sidebar-connection-status--offline'}"
                     role="img" aria-label=${connection}></span>

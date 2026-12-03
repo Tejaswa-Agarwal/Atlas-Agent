@@ -16,7 +16,7 @@ v0.9.0 implements durable runs over provider token streams, scoped SSE replay, S
 
 Offline tests cover shared project visibility, revocation, replay, cancellation, restart and provider fallback after partial output. Desktop and mobile browser results and remaining qualification are recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-Remaining qualification includes hosted provider SSE and image support, richer Markdown, and event retention and load measurements on the target VPS.
+The chat and shared dashboard shell now use a quieter palette, a single thread heading, and a consistent composer. Remaining qualification includes hosted provider SSE and image support, and event retention and load measurements on the target VPS.
 
 ## 3. Runtime settings, provider lifecycle, memory and workspace
 

@@ -16,6 +16,10 @@ Atlas v0.9.3 uses SQLite schema 18 and delivers the first Milestone 4 integratio
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
 
+## Chat interface refinement
+
+The dashboard uses a simpler navigation rail and warm neutral default palette. Chat has a single thread title, unframed assistant replies, an expanding composer, and a clear mobile drawer. Appearance controls live in Account settings. The public ChatGPT and Duck.ai start screens were reviewed alongside the Atlas fixture interface. The TypeScript/Vite build, all seven Chromium viewport checks, and focused desktop and mobile chat and approvals checks passed. Python reported 116 passed and nine opt-in tests skipped.
+
 ## Discord account linking
 
 Existing accounts can link a Discord ID using a 10-minute, single-use code redeemed from that ID with `/atlas_link` in a bot DM. Atlas stores the code hash and keeps previous mappings. Account holders can disconnect and authorized operators can revoke links. Live Discord gateway and command delivery remain unverified. The production build, 116 Python tests and the seven-viewport Chromium sweep passed. Nine opt-in provider tests were skipped. Three targeted link and migration tests also passed on SQLite 3.37.2.
