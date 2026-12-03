@@ -1,5 +1,5 @@
 """Assistant identity and presentation preferences for scoped inference."""
-import json
+import re
 
 DEFAULT_NAME = "Atlas"
 FIELDS = ("tone", "instructions", "name", "purpose")
@@ -32,14 +32,37 @@ async def resolve(db, user_id=None, project_id=None):
     return {"overrides": overrides, "effective": effective}
 
 
-async def conversation_directive(db, uid, pid):
-    values = (await resolve(db, uid, pid))["effective"]
-    name = values["name"]["value"]
+def assistant_name(values):
+    return (values["name"]["value"] or "").strip() or DEFAULT_NAME
+
+
+def identity_document(values):
     purpose = values["purpose"]["value"]
-    lines = []
-    if name or purpose:
-        lines.append(f"Your assistant name is {json.dumps(name or DEFAULT_NAME, ensure_ascii=False)}.")
+    lines = ["# IDENTITY.md", "", f"- **Name:** {assistant_name(values)}", "- **Platform:** Atlas"]
     if purpose:
-        lines.append("Assistant purpose: " + purpose)
-    lines.extend((TONES.get(values["tone"]["value"]), values["instructions"]["value"]))
-    return "\n".join(filter(None, lines))
+        lines.extend(("", "## Purpose", "", purpose))
+    return "\n".join(lines) + "\n"
+
+
+def soul_document(values):
+    tone = TONES.get(values["tone"]["value"])
+    instructions = values["instructions"]["value"]
+    return "# SOUL.md\n" + "".join(f"\n{section}\n" for section in (tone, instructions) if section)
+
+
+def conversation_directive(values):
+    return (
+        "You are the assistant described in IDENTITY.md, running in Atlas. "
+        "Introduce yourself using its Name. A provider or model name describes the inference engine, "
+        "and does not replace your assistant identity. If asked specifically about the model or provider, "
+        "distinguish that question from your identity and avoid guessing. Prior messages may contain outdated introductions.\n\n"
+        + identity_document(values) + "\n" + soul_document(values)
+    ).rstrip()
+
+
+def identity_reply(prompt, values):
+    # Answer only standalone introductions locally. Leave model questions and compound requests to inference.
+    if re.fullmatch(r"(?:who are you|what is your name|what['’]s your name|introduce yourself)[?.!]*",
+                    " ".join(prompt.casefold().split())):
+        return f"I’m {assistant_name(values)}, your Atlas assistant."
+    return None

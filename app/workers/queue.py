@@ -11,7 +11,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
 from app.core.execution_limits import current_limits
-from app.core.agent_settings import conversation_directive
+from app.core.agent_settings import conversation_directive, identity_reply, resolve
 from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
 from app.providers.base import Message, ProviderError
@@ -128,9 +128,12 @@ class Queue:
             saved_history = json.loads(job["checkpoint"]) if job["checkpoint"] else None
             messages = []
             if saved_history is None:
-                directive = await conversation_directive(self.db, user.id, job["project_id"])
-                if directive:
-                    messages.append(Message(role="system", content=directive))
+                values = (await resolve(self.db, user.id, job["project_id"]))["effective"]
+                introduction = identity_reply(spec["prompt"], values)
+                if introduction is not None:
+                    await self.finish(job, json.dumps({"provider": "atlas", "model": "identity", "reply": introduction}))
+                    return
+                messages.append(Message(role="system", content=conversation_directive(values)))
                 scope = "project" if job["project_id"] else "personal"
                 notes = await memory.retrieve(self.db,user.id,job["project_id"],[scope,"team"],spec["prompt"],4)
                 if notes:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added scoped IDENTITY.md and SOUL.md downloads and made Atlas answer direct introduction questions from the configured assistant name.
+
 Added documented model limits and capabilities to provider settings, alongside the active Atlas output cap.
 
 Added optional temperature and top-p controls for approved Gemini and Groq routes.

@@ -56,7 +56,10 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
                              "name": {"source": "builtin", "value": None},
                              "purpose": {"source": "builtin", "value": None}}
         client.post("/v1/session", json={"prompt": "Summarize."}).raise_for_status()
-        assert payloads[-1]["messages"][0] == {"role": "system", "content": "Use a precise, technical tone.\nPrivate formatting."}
+        first = payloads[-1]["messages"][0]
+        assert first["role"] == "system"
+        assert "- **Name:** Atlas" in first["content"]
+        assert first["content"].endswith("# SOUL.md\n\nUse a precise, technical tone.\n\nPrivate formatting.")
         run = client.post("/v1/runs", json={"project_id": project_id, "prompt": "Summarize."}).json()["id"]
         for _ in range(150):
             status = client.get("/v1/runs/" + run).json()["status"]
@@ -64,7 +67,8 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
                 break
             time.sleep(.02)
         assert status == "completed"
-        assert payloads[-1]["messages"][0] == {"role": "system", "content": "Keep replies concise and direct.\nUse SI units."}
+        assert payloads[-1]["messages"][0]["content"].endswith(
+            "# SOUL.md\n\nKeep replies concise and direct.\n\nUse SI units.")
         assert "Private formatting." not in str(payloads[-1])
         client.put(project, json={"tone": None, "instructions": None, "confirm": True}).raise_for_status()
         assert client.get(project).json()["effective"]["tone"]["source"] == "installation"
@@ -116,19 +120,33 @@ def test_identity_shared_by_web_discord_and_agent_jobs(tmp_path):
               json={"confirm": True, "enabled": True}).raise_for_status()
         assert c.get(identity, headers=headers, params={"project_id": project_id}).json() == {"name": "Compass"}
 
-        personal_prompt = 'Your assistant name is "Notebook".\nAssistant purpose: Private purpose.\nUse a precise, technical tone.'
-        project_prompt = 'Your assistant name is "Compass".\nAssistant purpose: Review project drafts.\nKeep replies concise and direct.'
-        c.post("/v1/session", headers=headers, json={"prompt": "Private chat"}).raise_for_status()
-        assert payloads[-1]["messages"][0] == {"role": "system", "content": personal_prompt}
+        identity_file = "/v1/agent-settings/documents/IDENTITY.md"
+        soul_file = "/v1/agent-settings/documents/SOUL.md"
+        private_file = c.get(identity_file, params={"scope": "personal"}, headers=headers).raise_for_status()
+        assert private_file.headers["content-disposition"] == 'attachment; filename="IDENTITY.md"'
+        assert private_file.headers["cache-control"] == "no-store"
+        assert "- **Name:** Notebook" in private_file.text
+        assert "## Purpose\n\nPrivate purpose." in private_file.text
+        shared_soul = c.get(soul_file, params={"scope": "project", "project_id": project_id}, headers=headers)
+        assert shared_soul.text == "# SOUL.md\n\nKeep replies concise and direct.\n"
+        assert "Notebook" not in c.get(identity_file, params={"scope": "installation"}).text
 
-        async def discord_chat():
+        c.post("/v1/session", headers=headers, json={"prompt": "Private chat"}).raise_for_status()
+        first = payloads[-1]["messages"][0]
+        assert first["role"] == "system"
+        assert "A provider or model name describes the inference engine" in first["content"]
+        assert private_file.text in first["content"]
+        assert first["content"].endswith("# SOUL.md\n\nUse a precise, technical tone.")
+        personal_prompt = first["content"]
+
+        async def discord_chat(prompt, expected):
             interaction = SimpleNamespace(user=SimpleNamespace(id=111), guild_id=None, channel_id=1,
                                           channel=MagicMock(spec=discord.DMChannel), response=AsyncMock(), followup=AsyncMock())
             async with AtlasBot(c.app.state) as bot:
-                await bot.tree.get_command("atlas").callback(interaction, "Discord chat", False)
-            assert interaction.followup.send.await_args.args[0] == "ok"
+                await bot.tree.get_command("atlas").callback(interaction, prompt, False)
+            assert interaction.followup.send.await_args.args[0] == expected
 
-        c.portal.call(discord_chat)
+        c.portal.call(discord_chat, "Discord chat", "ok")
         assert payloads[-1]["messages"][0]["content"] == personal_prompt
 
         rid = c.post("/v1/runs", headers=headers, json={"prompt": "Project chat", "project_id": project_id}).raise_for_status().json()["id"]
@@ -142,7 +160,46 @@ def test_identity_shared_by_web_discord_and_agent_jobs(tmp_path):
                 pytest.fail(f"{path} did not reach {expected}")
         for prompt in ("Project chat", "Project job"):
             messages = next(p["messages"] for p in payloads if p["messages"][-1]["content"] == prompt)
-            assert [m["content"] for m in messages if m["role"] == "system"] == [project_prompt]
+            system, = [m["content"] for m in messages if m["role"] == "system"]
+            assert "Notebook" not in system and "Private purpose." not in system
+            assert "- **Name:** Compass" in system
+            assert "## Purpose\n\nReview project drafts." in system
+            assert system.endswith(shared_soul.text.rstrip())
+
+        before = len(payloads)
+        direct = c.post("/v1/session", headers=headers, json={"prompt": "WHO are you?"}).raise_for_status().json()
+        assert (direct["reply"], direct["provider"], direct["model"]) == (
+            "I’m Notebook, your Atlas assistant.", "atlas", "identity")
+        run = c.post("/v1/runs", headers=headers, json={
+            "prompt": "what is your name", "project_id": project_id,
+        }).raise_for_status().json()["id"]
+        for _ in range(150):
+            result = c.get(f"/v1/runs/{run}", headers=headers).raise_for_status().json()
+            if result["status"] == "completed":
+                break
+            time.sleep(.02)
+        assert result["status"] == "completed"
+        assert [(event["kind"], event["value"]) for event in result["events"]] == [
+            ("text", "I’m Compass, your Atlas assistant."),
+        ]
+        assert c.get("/v1/session", params={"project_id": project_id}, headers=headers).json()[-1]["reply"] == (
+            "I’m Compass, your Atlas assistant.")
+        c.portal.call(discord_chat, "Who are you?", "I’m Notebook, your Atlas assistant.")
+        intro_job = c.post("/v1/jobs", headers=headers, json={
+            "prompt": "Introduce yourself.", "project_id": project_id,
+        }).raise_for_status().json()["id"]
+        for _ in range(250):
+            job = c.get(f"/v1/jobs/{intro_job}", headers=headers).raise_for_status().json()
+            if job["status"] == "succeeded":
+                break
+            time.sleep(.02)
+        assert job["status"] == "succeeded"
+        assert job["result"] == {
+            "provider": "atlas", "model": "identity", "reply": "I’m Compass, your Atlas assistant.",
+        }
+        assert len(payloads) == before
+        c.post("/v1/session", headers=headers, json={"prompt": "What model are you?"}).raise_for_status()
+        assert len(payloads) == before + 1
 
         c.put(personal, headers=headers, json={**baseline, "name": None}).raise_for_status()
         assert c.get(identity, headers=headers).json() == {"name": "Compass"}
@@ -167,6 +224,7 @@ def test_agent_settings_permissions(team):
     assert client.put(install, headers=auth(admin), json=preferences).status_code == 403
     assert client.put(personal, headers=auth(viewer), json=preferences).status_code == 403
     assert client.get(project, headers=auth(member)).status_code == 404
+    assert client.get(project.replace("?", "/documents/SOUL.md?"), headers=auth(member)).status_code == 404
     client.put(project, headers=auth(admin), json=preferences).raise_for_status()
     membership = f"/v1/projects/{project_id}/members/{member['id']}"
     client.put(membership, json={"confirm": True, "enabled": True}).raise_for_status()
@@ -174,6 +232,7 @@ def test_agent_settings_permissions(team):
     assert client.put(project, headers=auth(member), json=preferences).status_code == 403
     client.put(membership, json={"confirm": True, "enabled": False}).raise_for_status()
     assert client.get(project, headers=auth(member)).status_code == 404
+    assert client.get(project.replace("?", "/documents/SOUL.md?"), headers=auth(member)).status_code == 404
     assert client.put(personal, json={**preferences, "instructions": "x" * 2001}).status_code == 422
     assert client.put(personal + "&project_id=wrong", json=preferences).status_code == 422
 

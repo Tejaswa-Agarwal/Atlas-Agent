@@ -90,6 +90,7 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
     <ResourceStatus resource={settings}/>
     {value && effective && <div className="agent-layout">
       <section className="policy-panel"><h2>Identity &amp; Persona</h2>
+        <p className="muted">Atlas uses these settings to introduce the assistant and guide its replies.</p>
         {value.can_edit ? <ActionForm action="Save preferences" onSubmit={async data => {
           setNotice('');
           await api(path, 'PUT', {
@@ -101,10 +102,12 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
           });
           settings.reload(); setNotice('Preferences saved.');
         }}>
+          <h3 className="mono">IDENTITY.md</h3>
           <Field name="Assistant name"><input name="name" maxLength={60} placeholder="Inherit name"
             defaultValue={value.overrides.name ?? ''}/></Field>
           <Field name="Purpose"><textarea aria-label="Assistant purpose" name="purpose" maxLength={400} rows={3} placeholder="Inherit purpose"
             defaultValue={value.overrides.purpose ?? ''}/></Field>
+          <h3 className="mono">SOUL.md</h3>
           <fieldset className="tone-options"><legend>Personality tone &amp; cadence</legend>
             <label className="inherit-tone"><input type="radio" name="tone" value="" defaultChecked={!value.overrides.tone}/> Inherit tone</label>
             <div>{(Object.keys(tones) as Tone[]).map(id => <label className="tone-option" key={id}>
@@ -113,7 +116,7 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
             </label>)}</div>
           </fieldset>
           <Field name="System directives"><textarea name="instructions" rows={7} maxLength={2000}
-            placeholder="Leave blank to inherit instructions" defaultValue={value.overrides.instructions ?? ''}/></Field>
+            placeholder="Write persona guidance in Markdown or leave blank to inherit" defaultValue={value.overrides.instructions ?? ''}/></Field>
         </ActionForm> : <p className="muted">You have read-only access to these preferences.</p>}
         {notice && <p role="status">{notice}</p>}
       </section>
@@ -128,7 +131,11 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
           <dt>System directives <small>{sources[effective.instructions.source]}</small></dt>
           <dd>{effective.instructions.value || 'No additional instructions'}</dd>
         </dl>
-        <button className="button" onClick={approvals}>Review approvals</button>
+        <div className="command-row">
+          {['IDENTITY.md', 'SOUL.md'].map(name => <a key={name}
+            href={'/v1/agent-settings/documents/' + name + settingsQuery}>Download {name}</a>)}
+        </div>
+        <button className="button mt-3" onClick={approvals}>Review approvals</button>
       </aside>
       <ExecutionLimits api={api} settingsQuery={settingsQuery} limits={value.limits} editable={value.can_edit} reload={settings.reload}/>
       <ToolRestrictions api={api} settingsQuery={settingsQuery} scope={scope} policy={value.tools} editable={value.can_edit} reload={settings.reload}/>

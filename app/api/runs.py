@@ -224,7 +224,10 @@ async def produce(state, rid, actor, data):
 
         return await state.router.chat(history, request_id, definitions, providers=providers, complete=complete)
 
-    async def generate(messages, _):
+    async def generate(messages, _, *, introduction=None):
+        if introduction is not None:
+            await event("text", introduction)
+            return ChatResponse.introduction(rid, introduction)
         proposals = []
         grants = state.settings.tool_permissions if data.use_tools else frozenset()
         tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
@@ -239,7 +242,7 @@ async def produce(state, rid, actor, data):
     started = monotonic()
     answer = None
     try:
-        answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid)
+        answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None)
         status = "completed"
     except asyncio.CancelledError:
         status = "cancelled"

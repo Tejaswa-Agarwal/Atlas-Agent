@@ -26,7 +26,9 @@ Owners and admins can set or reset temperature and top-p on the approved Gemini 
 
 ## Scoped assistant identity
 
-Agents supports assistant name, purpose, tone and directives with independent inheritance. The chat display uses the current name. One scoped directive is used across web chat, Discord, API sessions and new agent jobs. Resumed jobs retain their saved context. Stateless chat remains caller-controlled. The production build, 117 Python tests and all seven Chromium viewport checks passed. Nine opt-in tests were skipped. Eighteen targeted tests passed on SQLite 3.37.2. Browser checks verified saving and applying names on desktop and mobile. Discord and provider payloads used fixtures.
+Agents renders and exports `IDENTITY.md` from the effective name and purpose and `SOUL.md` from the effective tone and Markdown directives. Web chat, Discord, scoped API sessions and new agent jobs answer common standalone introductions with the saved assistant name, without provider inference. Other scoped provider requests include the two documents in system context. The browser shows the same scoped name. Earlier replies and resumed job checkpoints are retained. Stateless chat remains caller-controlled.
+
+The production build, 117 Python tests, 36 targeted SQLite 3.37.2 tests, all seven Chromium viewports, and focused desktop and mobile chat and approval checks passed. The 390px and 1440px checks verified Markdown downloads, the local reply and persistence after reload. Nine opt-in live tests were skipped. Direct introductions are deterministic for the supported standalone phrases. Other answers depend on the provider following the instruction. Live hosted inference and Discord were outside this verification run.
 
 ## Chat interface refinement
 

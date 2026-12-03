@@ -57,9 +57,10 @@ def test_interrupted_stream_fallback_replay_and_files(team):
     history = c.get("/v1/session",params={"conversation_id":cid}).json()
     assert [t["reply"] for t in history]==["final"]
     assert c.get("/v1/conversations?q=inspect").json()[0]["id"]==cid
-    url = "/v1/runs/"+c.post("/v1/runs",json={**args,"prompt":"edit","source_turn":history[0]["id"]}).json()["id"]
+    url = "/v1/runs/"+c.post("/v1/runs",json={**args,"prompt":"Who are you?","source_turn":history[0]["id"]}).json()["id"]
     wait(c,url,lambda x:x["status"]=="completed")
-    assert len(payloads[-1]["messages"])==1
+    assert [message["role"] for message in payloads[-1]["messages"]] == ["system", "user"]
+    assert payloads[-1]["messages"][-1]["content"].startswith("Who are you?\n\nAttached file ")
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT count(*) FROM session_turns").fetchone()==(2,)
 

@@ -154,7 +154,9 @@ def test_interrupted_running_job_resumes_from_saved_tool_result(setup):
         c.put(settings, json={**baseline, "name": "Renamed"}).raise_for_status()
     def after(req):
         messages = json.loads(req.content)["messages"]
-        assert messages[0] == {"role": "system", "content": 'Your assistant name is "Compass".'}
+        assert messages[0]["role"] == "system"
+        assert "- **Name:** Compass" in messages[0]["content"]
+        assert "Renamed" not in messages[0]["content"]
         assert sum(message["role"] == "system" for message in messages) == 1
         last = messages[-1]
         assert last["role"]=="tool" and last["tool_call_id"]=="x"

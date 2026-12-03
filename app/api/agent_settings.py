@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field
 
 from app.api.team import Actor, Approval
-from app.core.agent_settings import DEFAULT_NAME, resolve
+from app.core.agent_settings import assistant_name, identity_document, resolve, soul_document
 from app.core.execution_limits import INTERACTIVE, resolve_limits
 from app.core.team import row
 from app.core.tool_policy import tool_policy
@@ -87,7 +87,23 @@ async def identity(request: Request, response: Response, actor: Actor, project_i
     values = (await resolve(state.db, actor.id, project_id))["effective"]
     await state.team.access(actor.id, project_id)
     response.headers["Cache-Control"] = "no-store"
-    return {"name": values["name"]["value"] or DEFAULT_NAME}
+    return {"name": assistant_name(values)}
+
+
+@routes.get("/documents/{name}")
+async def get_document(name: Literal["IDENTITY.md", "SOUL.md"], request: Request, actor: Actor,
+                       scope: Scope, project_id: str | None = None):
+    team = request.app.state.team
+    await permissions(team.db, actor, scope, project_id)
+    settings = await resolve(team.db, actor.id if scope == "personal" else None, project_id)
+    if project_id is not None:
+        await team.access(actor.id, project_id)
+    render = identity_document if name == "IDENTITY.md" else soul_document
+    return Response(render(settings["effective"]), media_type="text/markdown", headers={
+        "Content-Disposition": f'attachment; filename="{name}"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 @routes.get("")

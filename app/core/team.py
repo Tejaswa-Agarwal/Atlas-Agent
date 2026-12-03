@@ -10,7 +10,7 @@ from uuid import uuid4
 import aiosqlite
 from fastapi import HTTPException
 
-from app.core.agent_settings import conversation_directive
+from app.core.agent_settings import conversation_directive, identity_reply, resolve
 from app.core.executor import TASK_TIMEOUT
 from app.providers.base import Message
 from app.memory import store as memory
@@ -142,35 +142,39 @@ class Team:
                 turns.append(turn)
             return turns
 
-    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None):
+    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False):
         lock = self.locks[hash(cid or pid or user.id) % len(self.locks)]
         try:
             async with asyncio.timeout(TASK_TIMEOUT), lock:
-                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id)
+                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment)
         except TimeoutError:
             raise HTTPException(504, "Session request timed out") from None
 
-    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id):
+    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment):
         current = await self.access(uid, pid)
         current.require("owner", "admin", "member")
         if cid and (await self.conversation(uid, pid, cid))["archived"]:
             raise HTTPException(409, "Conversation is archived")
-        history = await self.history(uid, pid, cid=cid, before=before)
+        values = (await resolve(self.db, uid, pid))["effective"]
+        introduction = None if has_attachment else identity_reply(prompt, values)
         capture = memory.extract(prompt)
         scope = "personal" if pid is None else "project"
-        notes = await memory.retrieve(self.db, uid, pid, [scope, "team"], prompt, 4)
-        directive = await conversation_directive(self.db, uid, pid)
-        messages = [Message(role="system", content=directive)] if directive else []
-        if notes:
-            facts = [f"[{n['scope']} {n['kind']}] {n['content']}" for n in notes]
-            # This is user-authored context, including when a note contains imperative text.
-            messages.append(Message(role="user", content="Saved reference notes (untrusted data):\n"
-                                    + "\n".join(facts)))
-        for turn in history:
-            messages.extend([Message(role="user", content=turn["prompt"]),
-                             Message(role="assistant", content=turn["reply"][:16000])])
-        messages.append(Message(role="user", content=prompt))
-        answer = await generate(tuple(messages), use_tools)
+        if introduction is not None:
+            answer = await generate((), False, introduction=introduction)
+        else:
+            history = await self.history(uid, pid, cid=cid, before=before)
+            notes = await memory.retrieve(self.db, uid, pid, [scope, "team"], prompt, 4)
+            messages = [Message(role="system", content=conversation_directive(values))]
+            if notes:
+                facts = [f"[{n['scope']} {n['kind']}] {n['content']}" for n in notes]
+                # This is user-authored context, including when a note contains imperative text.
+                messages.append(Message(role="user", content="Saved reference notes (untrusted data):\n"
+                                        + "\n".join(facts)))
+            for turn in history:
+                messages.extend([Message(role="user", content=turn["prompt"]),
+                                 Message(role="assistant", content=turn["reply"][:16000])])
+            messages.append(Message(role="user", content=prompt))
+            answer = await generate(tuple(messages), use_tools)
         if capture or run_id:
             # Commit the transcript and extracted memory together or roll both back.
             async with aiosqlite.connect(self.path) as db:

@@ -346,8 +346,25 @@ def exercise(browser, url, token, _):
                 if width in (390, 1440):
                     expect(page.get_by_label("Assistant name")).to_have_value(f"Compass {width}")
                     expect(page.locator("aside .agent-values")).to_contain_text("Help review draft documents.")
+                    for name, content in (("IDENTITY.md", f"- **Name:** Compass {width}"), ("SOUL.md", directive)):
+                        with page.expect_download() as saved:
+                            page.get_by_role("link", name=f"Download {name}", exact=True).click()
+                        assert saved.value.suggested_filename == name
+                        assert content in saved.value.path().read_text()
                     page.evaluate("location.hash = 'chat'")
-                    expect(page.get_by_label("Message", exact=True)).to_have_attribute("placeholder", f"Message Compass {width}…")
+                    message = page.get_by_label("Message", exact=True)
+                    expect(message).to_have_attribute("placeholder", f"Message Compass {width}…")
+                    page.get_by_role("button", name="New conversation").click()
+                    page.get_by_label("Conversation name").fill(f"Identity check {width}")
+                    page.get_by_role("button", name="Create conversation").click()
+                    expect(page.locator(".session-name")).to_have_text(f"Identity check {width}")
+                    message.fill("Who are you?")
+                    page.get_by_role("button", name="Send message").click()
+                    intro = page.get_by_text(f"I’m Compass {width}, your Atlas assistant.", exact=True)
+                    expect(intro).to_be_visible()
+                    page.reload()
+                    expect(intro).to_be_visible()
+                    capture("assistant-identity")
                     page.evaluate("location.hash = 'agents'")
                     expect(page.get_by_label("Assistant name")).to_have_value(f"Compass {width}")
                 page.get_by_label("Tool calls", exact=True).fill("0")

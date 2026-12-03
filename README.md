@@ -350,9 +350,11 @@ Atlas leaves sampling parameters unset for the OpenRouter free router, NVIDIA NI
 
 ## Configure conversation behavior
 
-Open **Agents** in the built dashboard, or choose **Agent preferences** in the chat execution inspector. Select **My private chats**, **Installation defaults** or a project. Set an assistant name (up to 60 characters), purpose (400 characters), tone and optional system directives (2,000 characters). **Effective settings** shows each value and where it came from. Clear a text field or select **Inherit tone** to restore inheritance.
+Open **Agents** in the built dashboard, or choose **Agent preferences** in the chat execution inspector. Select **My private chats**, **Installation defaults** or a project. Set the assistant name (up to 60 characters) and purpose (400 characters) under **IDENTITY.md**. Set a tone and optional Markdown directives (2,000 characters) under **SOUL.md**. **Effective settings** shows each value and where it came from. Clear a text field or select **Inherit tone** to restore inheritance.
 
-Personal overrides apply to your private conversations and agent jobs. Project overrides apply to that project's conversations and jobs. Individual fields inherit from installation defaults. Web chat shows the current scoped name, and web chat, Discord, scoped API sessions and new agent jobs use the same system directive. A resumed job keeps its saved context. The stateless `POST /v1/chat` API uses the messages supplied by its caller.
+Personal overrides apply to your private conversations and agent jobs. Project overrides apply to that project's conversations and jobs. Individual fields inherit from installation defaults. Web chat shows the current scoped name. Web chat, Discord, scoped API sessions and new agent jobs use these two documents in their system context whenever they call a provider. The **Download IDENTITY.md** and **Download SOUL.md** links export the current effective documents. Both are generated from the saved Atlas preferences and use the same scope permissions. Editing a downloaded copy on disk does not affect Atlas.
+
+Standalone prompts such as “Who are you?” or “What’s your name?” return the saved assistant name directly in Atlas. Questions about the inference provider, compound requests and chat messages with attachments still use normal inference. A resumed job keeps its saved context. The stateless `POST /v1/chat` API uses the messages supplied by its caller.
 
 The installation owner can set defaults. Writable accounts can configure their private chats. Project members can review shared settings, and the owner or creating administrator can edit them while a member. Treat installation and project directives as visible to everyone in their scope.
 

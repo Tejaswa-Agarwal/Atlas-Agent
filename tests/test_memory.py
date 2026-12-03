@@ -62,7 +62,9 @@ def test_context_beyond_history_and_no_cross_scope(team, monkeypatch):
     monkeypatch.setattr(team_api,"generate",inspect)
     def chat(who, prompt, project=None):
         client.post("/v1/session",headers=who,json={"prompt":prompt,"project_id":project}).raise_for_status()
-        return [m.content for m in calls[-1]]
+        assert calls[-1][0].role == "system"
+        assert "- **Name:** Atlas" in calls[-1][0].content
+        return [m.content for m in calls[-1][1:]]
 
     chat(alice,"Preference: Orchid prefers tea")
     chat(alice,"Decision: Orchid ships Friday",pid)
