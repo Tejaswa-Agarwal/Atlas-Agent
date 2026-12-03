@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added documented model limits and capabilities to provider settings, alongside the active Atlas output cap.
+
 Added optional temperature and top-p controls for approved Gemini and Groq routes.
 
 Added scoped assistant names and purposes shared by conversations and background jobs.

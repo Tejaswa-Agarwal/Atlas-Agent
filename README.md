@@ -338,6 +338,10 @@ Open `/dashboard/` for the ClawUI-based console. Existing `/dashboard/next/` lin
 
 In the redesigned console, open History to search private or project conversations. Use Next for older result pages. You can bookmark a named thread or approval review and reopen it with an authorized account.
 
+## Inspect model capabilities
+
+Open **Model Providers → Configure** to see the selected model’s documented limits and supported features. The panel shows the active Atlas output cap separately. With the OpenRouter free router, limits and feature support depend on the model selected for each request. **Discover models** can fill in catalog limits for individual OpenRouter free IDs. A model’s published limits are informational. Provider account quotas and Atlas tool permissions still apply.
+
 ## Tune model sampling
 
 In **Model Providers → Model sampling**, owners and admins can set temperature (0–2) or top-p (greater than 0, up to 1) for the approved Gemini Flash-Lite and Groq Llama routes. Clear a field and save to use the provider default for that parameter. The setting applies to new chat requests, streams, agent jobs and connection tests on that exact route. Each fallback route uses its own configuration.

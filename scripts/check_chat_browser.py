@@ -94,7 +94,8 @@ def serve(fd):
             return httpx.Response(200, json={"data": [
                 {"id": "openrouter/free"},
                 {"id": "example/vision:free", "architecture": {"input_modalities": ["text", "image"]},
-                 "supported_parameters": ["tools"]},
+                 "supported_parameters": ["tools"], "context_length": 32768,
+                 "top_provider": {"max_completion_tokens": 4096}},
                 {"id": "example/paid"},
             ]})
         body = json.loads(request.content)
@@ -136,7 +137,7 @@ def serve(fd):
 
     with tempfile.TemporaryDirectory() as directory:
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
-                            (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),),
+                            (ProviderConfig("openrouter","https://openrouter.ai/api/v1","openrouter/free",SecretStr("fixture")),),
                             search_url="https://searxng.fixture.invalid/search",
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),

@@ -189,22 +189,40 @@ export function Files({api,user}: Props) {
   </Screen>;
 }
 
-type Provider = {name:string; base_url:string; model:string; enabled:boolean; has_key:boolean};
+type Provider = {name:string; base_url:string; model:string; enabled:boolean; has_key:boolean; profile?: ModelProfile | null};
 type Capabilities = {images: boolean | null; tools: boolean | null; streaming: boolean | null};
-type ModelDiscovery = {models: string[]; capabilities: Record<string, Capabilities>};
+type TokenLimits = {context_tokens?: number; input_tokens?: number; output_tokens?: number};
+type ModelProfile = Partial<Capabilities> & TokenLimits & {source: string; dynamic?: boolean};
+type ModelDiscovery = {models: string[]; capabilities: Record<string, Capabilities>; limits?: Record<string, TokenLimits>};
 const capabilityLabels = {images: 'Image input', tools: 'Tool calling', streaming: 'Streaming'} as const;
+const tokenLabels = {context_tokens: 'Context window', input_tokens: 'Model input limit', output_tokens: 'Model output limit'} as const;
 
-function ModelCapabilities({model, discovery}: {model: string; discovery?: ModelDiscovery}) {
-  const capabilities = discovery?.capabilities[model];
-  return <section className="policy-panel"><h2>Model capabilities</h2>
-    <p className="muted">{discovery ? 'Reported by the provider catalog.' : 'Discover models to load provider catalog data.'}</p>
-    {model === 'openrouter/free' && <p className="muted">The free router can choose a different model for each request.</p>}
-    <dl className="agent-values mt-3">
-      {(Object.keys(capabilityLabels) as (keyof Capabilities)[]).map(key => <div key={key}>
-        <dt>{capabilityLabels[key]}</dt>
-        <dd>{capabilities?.[key] === true ? 'Listed' : capabilities?.[key] === false ? 'Not listed' : 'Unknown'}</dd>
-      </div>)}
+function ModelCapabilities({model, profile, discovery, atlasLimit}: {
+  model: string; profile?: ModelProfile | null; discovery?: ModelDiscovery; atlasLimit?: number;
+}) {
+  const catalog = discovery?.capabilities[model];
+  const limits: TokenLimits = {...discovery?.limits?.[model], ...profile};
+  return <section className="policy-panel" aria-label="Model capabilities"><h2>Model capabilities</h2>
+    {profile?.dynamic && <p className="muted">The free router chooses a model per request. Limits and available features can vary.</p>}
+    {!profile && <p className="muted">{catalog ? 'Reported by the provider catalog.' : 'Discover models to check for provider catalog data.'}</p>}
+    <dl className="model-capability-values">
+      {(Object.keys(tokenLabels) as (keyof TokenLimits)[]).map(key => {
+        const limit = limits[key];
+        if (limit === undefined && !(profile?.dynamic && key !== 'input_tokens')) return null;
+        return <div key={key}><dt>{tokenLabels[key]}</dt>
+          <dd>{limit === undefined ? 'Varies by model' : limit.toLocaleString() + ' tokens'}</dd></div>;
+      })}
+      {atlasLimit !== undefined && <div><dt>Atlas output cap</dt><dd>{atlasLimit.toLocaleString()} tokens</dd></div>}
+      {(Object.keys(capabilityLabels) as (keyof Capabilities)[]).map(key => {
+        const documented = profile?.[key];
+        let status = 'Unknown';
+        if (profile?.dynamic && key !== 'streaming') status = 'Varies by model';
+        else if (typeof documented === 'boolean') status = documented ? 'Supported' : 'Unsupported';
+        else if (typeof catalog?.[key] === 'boolean') status = catalog[key] ? 'Listed' : 'Not listed';
+        return <div key={key}><dt>{capabilityLabels[key]}</dt><dd>{status}</dd></div>;
+      })}
     </dl>
+    {profile?.source && <a href={profile.source} target="_blank" rel="noreferrer">Provider documentation</a>}
   </section>;
 }
 
@@ -263,7 +281,7 @@ function OpenRouterQuota({api, hasKey}: {api: Api; hasKey: boolean}) {
 }
 
 export function Providers({api}: Props) {
-  const providers = useResource<Provider[]>(api,'provider-setup');
+  const providers = useResource<Provider[]>(api,'provider-setup?include_capabilities=true');
   const overview = useResource<Overview>(api,'admin/overview');
   const [editing,setEditing] = useState<Provider>();
   const [limitRevision, setLimitRevision] = useState(0);
@@ -376,7 +394,9 @@ export function Providers({api}: Props) {
         <p className="mono muted">{editing.base_url}</p>
         <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom || local || hostedOptIn ? undefined : "provider-models"} readOnly={custom || local || hostedOptIn} maxLength={160}/></Field>
         <datalist id="provider-models">{discovery?.models.map(model => <option key={model} value={model}/>)}</datalist>
-        <ModelCapabilities model={model.trim()} discovery={discovery}/>
+        <ModelCapabilities model={model.trim()} discovery={discovery}
+          profile={editing.model === model.trim() ? editing.profile : undefined}
+          atlasLimit={overview.value?.providers.find(route => route.name === editing.name && route.model === model.trim())?.max_tokens}/>
         {local ? <p className="muted">This local route uses an installed Ollama model and needs no API key.</p> :
           <Field name="Replace API key"><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>}
         <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>

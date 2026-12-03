@@ -12,6 +12,7 @@ from app.api.team import Actor, Approval
 from app.config import DEFAULTS, ProviderConfig
 from app.core.team import row
 from app.providers.base import ProviderError
+from app.providers.capabilities import model_profile
 from app.providers.compatible import CompatibleProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.gemini import GeminiProvider
@@ -56,7 +57,7 @@ async def current(state,name):
 
 
 @routes.get("")
-async def catalog(request:Request,actor:Actor):
+async def catalog(request:Request,actor:Actor,include_capabilities:bool=False):
     actor.require("owner","admin")
     result=[]
     settings = request.app.state.settings
@@ -65,7 +66,10 @@ async def catalog(request:Request,actor:Actor):
         names += ("ollama",)
     for name in names:
         base,model,key,enabled=await current(request.app.state,name)
-        result.append({"name":name,"base_url":base,"model":model,"has_key":bool(key),"enabled":enabled})
+        item = {"name":name,"base_url":base,"model":model,"has_key":bool(key),"enabled":enabled}
+        if include_capabilities:
+            item["profile"] = model_profile(name, base, model)
+        result.append(item)
     return result
 
 
@@ -230,6 +234,16 @@ def model_capabilities(entry):
     }
 
 
+def catalog_token_limits(entry):
+    top_provider = entry.get("top_provider")
+    output = top_provider.get("max_completion_tokens") if isinstance(top_provider, dict) else None
+    return {
+        field: value
+        for field, value in (("context_tokens", entry.get("context_length")), ("output_tokens", output))
+        if type(value) is int and 0 < value <= 2**53 - 1
+    }
+
+
 @routes.get("/{name}/models")
 async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=False):
     actor.require("owner","admin")
@@ -273,15 +287,21 @@ async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=
         if not isinstance(entries, list):
             raise ValueError
         discovered = {}
+        limits = {}
         for entry in entries:
             model = entry.get("id") if isinstance(entry, dict) else None
             if isinstance(model, str) and len(model) <= 160 and (
                 eligible(name, model) if name in DEFAULTS else model == state.settings.credential_routes[name][1]
             ):
                 discovered[model] = model_capabilities(entry)
+                if include_capabilities and name == "openrouter" and model != DEFAULTS["openrouter"][1]:
+                    if model_limits := catalog_token_limits(entry):
+                        limits[model] = model_limits
     except Exception:
         raise HTTPException(502,"Model discovery unavailable. Enter an approved model ID manually.") from None
     result = {"models": sorted(discovered)}
     if include_capabilities:
         result["capabilities"] = discovered
+        if limits:
+            result["limits"] = limits
     return result

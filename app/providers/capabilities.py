@@ -14,6 +14,34 @@ def accepts_images(provider, model):
     return IMAGE_SUPPORT.get((provider, model))
 
 
+# Limits describe the published model or endpoint, independently of Atlas's output budget.
+MODEL_PROFILES = {
+    ("gemini", *GEMINI_ROUTE): {
+        "input_tokens": 1_048_576, "output_tokens": 65_536,
+        "images": True, "tools": True, "streaming": True,
+        "source": "https://ai.google.dev/gemini-api/docs/models/gemini-2.5-flash-lite",
+    },
+    ("groq", *GROQ_ROUTE): {
+        "context_tokens": 131_072, "output_tokens": 131_072,
+        "images": False, "tools": True, "streaming": True,
+        "source": "https://console.groq.com/docs/model/llama-3.1-8b-instant",
+    },
+    ("nvidia", *DEFAULTS["nvidia"]): {
+        "context_tokens": 1_048_576,
+        "images": False, "tools": True, "streaming": True,
+        "source": "https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/modelcard",
+    },
+    ("openrouter", *DEFAULTS["openrouter"]): {
+        "dynamic": True, "streaming": True,
+        "source": "https://openrouter.ai/openrouter/free",
+    },
+}
+
+
+def model_profile(name: str, base_url: str, model: str) -> dict | None:
+    return MODEL_PROFILES.get((name, base_url, model))
+
+
 SAMPLING_ROUTES = {
     ("gemini", *GEMINI_ROUTE),
     ("groq", *GROQ_ROUTE),

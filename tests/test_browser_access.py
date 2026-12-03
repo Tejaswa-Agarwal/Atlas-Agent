@@ -18,10 +18,12 @@ def provider(request):
     assert request.headers["authorization"] == "Bearer " + KEY
     if request.url.path.endswith("/models"):
         return httpx.Response(200, json={"data": [
-            {"id": "openrouter/free", "architecture": "malformed", "supported_parameters": ["tools", None]},
+            {"id": "openrouter/free", "architecture": "malformed", "supported_parameters": ["tools", None], "context_length": 100},
             {"id": "test/one:free", "architecture": {"input_modalities": ["text", "image"]},
-             "supported_parameters": ["tools", "stream"], "private_field": KEY},
-            {"id": "paid"}, {"id": None},
+             "supported_parameters": ["tools", "stream"], "private_field": KEY,
+             "context_length": 32768, "top_provider": {"max_completion_tokens": 4096}},
+            {"id": "paid", "context_length": 100}, {"id": None},
+            {"id": "test/invalid:free", "context_length": True, "top_provider": {"max_completion_tokens": -5}},
         ]})
     assert json.loads(request.content)["model"]=="openrouter/free"
     return httpx.Response(200,json={"choices":[{"message":{"content":"Ready"}}]})
@@ -58,12 +60,21 @@ def test_claim_invite_provider_restart_and_session_scope(tmp_path):
         assert c.put(path,json={**cfg,"model":"paid"}).status_code==422
         assert c.put(path,json={**cfg,"base_url":"https://other.test"}).status_code==422
         assert c.put(path,json=cfg).status_code==200
-        assert KEY not in c.get("/v1/provider-setup").text
-        assert c.get(path+"/models").json()["models"]==["openrouter/free","test/one:free"]
+        setup = c.get("/v1/provider-setup")
+        assert KEY not in setup.text and all("profile" not in route for route in setup.json())
+        profiles = {route["name"]: route["profile"] for route in
+                    c.get("/v1/provider-setup?include_capabilities=true").raise_for_status().json()}
+        assert profiles["openrouter"]["dynamic"] and "context_tokens" not in profiles["openrouter"]
+        assert profiles["nvidia"]["context_tokens"] == 1_048_576
+        assert c.get(path+"/models").json()["models"]==["openrouter/free","test/invalid:free","test/one:free"]
         catalog = c.get(path + "/models", params={"include_capabilities": True})
         assert catalog.json()["capabilities"] == {
             "openrouter/free": {"images": None, "tools": None, "streaming": None},
+            "test/invalid:free": {"images": None, "tools": None, "streaming": None},
             "test/one:free": {"images": True, "tools": True, "streaming": True},
+        }
+        assert catalog.json()["limits"] == {
+            "test/one:free": {"context_tokens": 32768, "output_tokens": 4096},
         }
         assert KEY not in catalog.text
         assert c.post(path+"/test").json()["ok"]
@@ -75,6 +86,7 @@ def test_claim_invite_provider_restart_and_session_scope(tmp_path):
         assert c.post("/v1/browser/accept",json={"login":"another","password":"correct horse battery","code":invitation["code"]}).status_code==403
         assert c.get("/v1/session").json()==[]
         assert c.get("/v1/provider-setup").status_code==403
+        assert c.get("/v1/provider-setup?include_capabilities=true").status_code == 403
         assert c.get(path + "/models?include_capabilities=true").status_code == 403
         assert c.post("/v1/session",json={"prompt":"hello"}).json()["reply"]=="Ready"
     with open_client(config) as c:

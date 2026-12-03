@@ -96,7 +96,7 @@ Chat selection now lives in the hash route. Project, thread and approval paramet
 
 ## Provider routing and observability
 
-Provider discovery can return a capability projection for approved free model IDs. It reads the provider catalog on demand and exposes only normalized image input, tool calling and streaming fields. Missing metadata stays unknown. The projection is advisory and does not change routing, tool grants or attachment validation.
+The owner/admin provider setup list accepts `include_capabilities=true` and returns documented profiles keyed by the exact provider, endpoint and configured model. The dashboard shows model specifications alongside the active Atlas output cap from the existing routing overview. OpenRouter's automatic free route varies by selected model. On-demand model discovery exposes normalized image input, tool calling and streaming fields, plus available positive token limits from the OpenRouter catalog for eligible fixed free IDs. Missing or malformed metadata stays unknown. Both projections are advisory. Routing, tool grants, attachment validation and token budgets continue to use their existing enforcement paths.
 
 The router keeps the latest rate-limit observation per enabled provider in memory. The admin-only /v1/admin/provider-limits endpoint projects the model, observation time, remaining positive Retry-After delay and current provider-wide Atlas cooldown. Provider reconfiguration resets the observation and prevents earlier attempts from repopulating it. The endpoint makes no upstream calls and stores no response bodies or arbitrary headers.
 
