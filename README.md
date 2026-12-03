@@ -129,7 +129,12 @@ Install the optional gateway dependency on the controller and set `DISCORD_BOT_T
 .venv/bin/python -m pip install -r requirements-discord.txt
 ```
 
-Create a bot application in the Discord Developer Portal and install it in your server with the bot and application-command scopes. Enable direct messages where needed. Atlas uses slash commands and requires no message-content intent. Atlas registers `/atlas` when the configured bot connects. The command defers its response while processing. A bot DM uses the mapped user's private session. Running the command in a bound guild channel uses the shared Atlas project history and sends the answer ephemerally to the caller. Other project members can retrieve the shared history with their own credentials. Unmapped users and unbound guild channels are denied. `GET /health` includes Discord gateway status when enabled.
+Create a bot application in the Discord Developer Portal and install it in your server with the bot and application-command scopes. Enable direct messages where needed. Slash commands are the default and remain available in every message mode. Atlas does not require Discord’s privileged Message Content intent. Atlas registers `/atlas` when the configured bot connects. The command defers its response while processing. A bot DM uses the mapped user's private session. Running the command in a bound guild channel uses the shared Atlas project history and sends the answer ephemerally to the caller. Other project members can retrieve the shared history with their own credentials. Unmapped users and unbound guild channels are denied. `GET /health` includes Discord gateway status when enabled.
+
+In **Integrations → Discord → Configure Discord**, select **Slash commands and direct messages** to accept ordinary text DMs from mapped members. Select **Direct messages and linked-channel mentions** to also accept an explicit bot mention in a linked project text channel. The author must have Atlas access to that project. Atlas sends those answers privately by DM. If Discord blocks the DM, use `/atlas` in the linked channel for an ephemeral response.
+
+For ordinary messages, Atlas uses the same private or project history as `/atlas`, displays typing while processing, and splits long replies at line or word boundaries where possible. Use text in ordinary messages. Tools and job submission remain available through slash commands. The bot ignores other bots, webhooks, group DMs and unsolicited guild messages. Unknown DM users are directed to an Atlas administrator for account linking.
+
 
 ## Background jobs and schedules
 

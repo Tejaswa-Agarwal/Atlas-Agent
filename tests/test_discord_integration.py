@@ -68,7 +68,7 @@ def test_discord_browser_configuration_lifecycle(tmp_path, monkeypatch, caplog):
         raise AssertionError(response.json())
 
     with open_client() as c:
-        assert wait(c, "ready").json()["source"] == "environment"
+        assert wait(c, "ready").json()["message_mode"] == "slash"
         member = c.post("/v1/users", json={"name": "Member", "confirm": True}).raise_for_status().json()
         member_auth = {"Authorization": "Bearer " + member["token"]}
         assert c.get(PATH, headers=member_auth).status_code == 403
@@ -81,7 +81,7 @@ def test_discord_browser_configuration_lifecycle(tmp_path, monkeypatch, caplog):
         assert "Replace the Discord bot token" in failed.json()["error"]
         assert "[invalid_token]" in caplog.text
         assert "rejected-fixture" not in failed.text + caplog.text
-        c.put(PATH, json={"enabled": True, "token": "managed-fixture", "confirm": True}).raise_for_status()
+        c.put(PATH, json={"enabled": True, "token": "managed-fixture", "message_mode": "mentions", "confirm": True}).raise_for_status()
         assert wait(c, "ready").json()["enabled"]
         c.post(PATH + "/reconnect", json={"confirm": True}).raise_for_status()
         assert wait(c, "ready").json()["status"] == "ready"
@@ -96,11 +96,12 @@ def test_discord_browser_configuration_lifecycle(tmp_path, monkeypatch, caplog):
             assert b"managed-fixture" not in db.execute("SELECT encrypted_token FROM discord_integration").fetchone()[0]
 
     with open_client() as c:
-        assert wait(c, "disabled").json()["source"] == "saved"
+        assert wait(c, "disabled").json()["message_mode"] == "mentions"
         c.put(PATH, json={"enabled": True, "confirm": True}).raise_for_status()
         assert wait(c, "ready").json()["source"] == "saved"
         c.request("DELETE", PATH, json={"confirm": True}).raise_for_status()
         assert wait(c, "ready").json()["source"] == "environment"
+        assert c.get(PATH).json()["message_mode"] == "slash"
         assert c.get("/health").json()["discord"] == "ready"
 
 

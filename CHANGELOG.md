@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added opt-in Discord text DMs and linked project channel mentions with private replies.
+
 Fixed chat-run defaults on Ubuntu 22.04 SQLite and added a data-preserving schema 16 upgrade with startup checks.
 
 Added a systemd installer and staged updater with a pre-update state backup and documented rollback.

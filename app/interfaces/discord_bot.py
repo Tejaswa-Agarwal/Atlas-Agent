@@ -1,5 +1,6 @@
-"""Discord slash command adapter. Guild replies are visible only to the caller."""
+"""Discord commands and opt-in text conversations with private replies."""
 import logging
+import re
 from functools import partial
 
 import discord
@@ -27,6 +28,10 @@ async def scope(state, discord_id, channel_id, in_guild):
 
 async def ask(state, discord_id, channel_id, in_guild, prompt, tools):
     user, pid = await scope(state,discord_id,channel_id,in_guild)
+    return await ask_scoped(state, user, pid, prompt, tools)
+
+
+async def ask_scoped(state, user, pid, prompt, tools):
     if not prompt.strip() or len(prompt) > 16000:
         raise HTTPException(422, "Enter a prompt of 1 to 16,000 characters.")
     answer = await state.team.converse(user, pid, prompt.strip(), tools, partial(generate, state, user=user, pid=pid))
@@ -35,10 +40,36 @@ async def ask(state, discord_id, channel_id, in_guild, prompt, tools):
     return answer.reply
 
 
+def reply_chunks(reply):
+    # Count UTF-16 units while keeping whole Unicode characters.
+    while reply:
+        end = 0
+        size = 0
+        while end < len(reply):
+            size += 2 if ord(reply[end]) > 0xFFFF else 1
+            if size > 1900:
+                break
+            end += 1
+        if end < len(reply):
+            line_break = reply.rfind("\n", 950, end)
+            word_break = reply.rfind(" ", 950, end)
+            if line_break >= 0:
+                end = line_break + 1
+            elif word_break >= 0:
+                end = word_break + 1
+        yield reply[:end]
+        reply = reply[end:]
+
+
 class AtlasBot(discord.Client):
     def __init__(self, state):
-        super().__init__(intents=discord.Intents.none(), allowed_mentions=discord.AllowedMentions.none())
         self.connection = state.discord
+        self.atlas_state = state
+        self.message_mode = self.connection.message_mode
+        intents = discord.Intents.none()
+        intents.dm_messages = self.message_mode != "slash"
+        intents.guilds = intents.guild_messages = self.message_mode == "mentions"
+        super().__init__(intents=intents, allowed_mentions=discord.AllowedMentions.none())
         self.tree = app_commands.CommandTree(self)
 
         @self.tree.command(name="atlas", description="Ask Atlas privately or in a linked project channel")
@@ -57,8 +88,8 @@ class AtlasBot(discord.Client):
             except Exception:
                 logger.error("Discord command failed")
                 reply = "Atlas could not complete this request."
-            for start in range(0, len(reply), 1900):
-                await interaction.followup.send(reply[start:start+1900], ephemeral=private_reply,
+            for chunk in reply_chunks(reply):
+                await interaction.followup.send(chunk, ephemeral=private_reply,
                                                suppress_embeds=True)
 
         @self.tree.command(name="atlas_job", description="Queue a background task and DM me its status")
@@ -78,6 +109,71 @@ class AtlasBot(discord.Client):
             except HTTPException as exc:
                 reply = str(exc.detail)
             await interaction.followup.send(reply,ephemeral=guild)
+
+    async def on_message(self, message):
+        if self.message_mode == "slash" or message.author.bot or message.webhook_id or message.is_system():
+            return
+        in_guild = message.guild is not None
+        prompt = message.content.strip()
+        if in_guild:
+            if (self.message_mode != "mentions" or not isinstance(message.channel, discord.TextChannel)
+                    or self.user is None or all(user.id != self.user.id for user in message.mentions)):
+                return
+            prompt = re.sub(rf"<@!?{self.user.id}>", "", prompt).strip()
+        elif not isinstance(message.channel, discord.DMChannel):
+            return
+
+        author_id = message.author.id
+        if not self.connection.begin_message(message.id, author_id):
+            return
+        try:
+            await self.respond_to_message(message, prompt, in_guild)
+        except discord.Forbidden:
+            # A closed DM channel must never cause a public fallback.
+            logger.info("Discord message reply unavailable")
+        except discord.HTTPException:
+            logger.warning("Discord message delivery failed")
+        finally:
+            self.connection.message_tasks.pop(author_id, None)
+
+    async def respond_to_message(self, message, prompt, in_guild):
+        state = self.atlas_state
+        author_id = message.author.id
+        channel_id = message.channel.id
+        try:
+            user, pid = await scope(state, author_id, channel_id, in_guild)
+            current = await state.team.access(user.id, pid)
+            current.require("owner", "admin", "member")
+        except HTTPException:
+            if not in_guild:
+                await message.channel.send("Ask your Atlas administrator to link your Discord account and verify your access.")
+            return
+
+        destination = await message.author.create_dm() if in_guild else message.channel
+        if not prompt or len(prompt) > 16000:
+            await destination.send("Send a text prompt of 1 to 16,000 characters.")
+            return
+
+        try:
+            async with destination.typing():
+                reply = await ask_scoped(state, user, pid, prompt, False)
+        except HTTPException as error:
+            reply = str(error.detail)
+        except Exception:
+            logger.warning("Discord message inference failed")
+            reply = "Atlas could not complete this request."
+
+        for chunk in reply_chunks(reply):
+            # Mapping, project binding and membership may change during inference or delivery.
+            try:
+                mapped, current_project = await scope(state, author_id, channel_id, in_guild)
+                if mapped.id != user.id or current_project != pid:
+                    return
+                current = await state.team.access(user.id, pid)
+                current.require("owner", "admin", "member")
+            except HTTPException:
+                return
+            await destination.send(chunk, suppress_embeds=True)
 
     async def setup_hook(self):
         self.connection.status = "synchronizing"

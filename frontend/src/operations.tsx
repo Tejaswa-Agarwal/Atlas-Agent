@@ -297,8 +297,10 @@ export function Infrastructure({api,user}: Props) {
 type DiscordStatus = {
   enabled: boolean; has_token: boolean; overridden: boolean; source: 'environment' | 'saved' | 'none';
   status: 'not_configured' | 'disabled' | 'authenticating' | 'synchronizing' | 'connecting' | 'ready' | 'reconnecting' | 'failed' | 'dependency_missing';
-  error: string | null; install_command: string | null;
+  error: string | null; install_command: string | null; message_mode: 'slash' | 'dm' | 'mentions';
 };
+const discordMessageModes = {slash: 'Slash commands only', dm: 'Slash commands and direct messages',
+  mentions: 'Direct messages and linked-channel mentions'} as const;
 const discordStatusLabels: Record<DiscordStatus['status'], string> = {
   not_configured: 'Not configured', disabled: 'Disabled', connecting: 'Connecting', ready: 'Connected',
   authenticating: 'Authenticating', synchronizing: 'Synchronizing commands', reconnecting: 'Reconnecting',
@@ -387,6 +389,7 @@ export function Integrations({api,user}: Props) {
         <p className="mono" role="status">{discordStatusLabels[discord.status]}</p>
         <p className="muted">{discord.source === 'saved' ? 'Using a saved bot token.' :
           discord.source === 'environment' ? 'Using the deployment bot token.' : 'No bot token configured.'}</p>
+        <p className="muted">{discordMessageModes[discord.message_mode]}</p>
         {discord.error && <p>{discord.error}</p>}
         {discord.install_command && <p><code className="break-all">{discord.install_command}</code></p>}
         <div className="command-row mt-3">
@@ -402,11 +405,15 @@ export function Integrations({api,user}: Props) {
     </section>
     {discord && mode === 'configure' && <Modal title="Configure Discord" close={() => setMode(undefined)}>
       <ActionForm action="Save Discord settings" onSubmit={async data => {
-        await api('integrations/discord', 'PUT', {enabled: data.has('enabled'), token: data.get('token') || null, confirm: true});
+        await api('integrations/discord', 'PUT', {enabled: data.has('enabled'), token: data.get('token') || null, message_mode: data.get('message_mode'), confirm: true});
         config.reload(); setError(''); setMode(undefined);
       }}>
         <Field name="Discord bot token"><input name="token" type="password" autoComplete="off" maxLength={1024}
           placeholder={discord.has_token ? 'Leave blank to retain current token' : undefined}/></Field>
+        <Field name="Message mode"><select name="message_mode" defaultValue={discord.message_mode}>
+          {Object.entries(discordMessageModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></Field>
+        <p className="muted">Guild mentions work in linked project channels. Atlas sends the answer by direct message.</p>
         <label><input name="enabled" type="checkbox" defaultChecked={discord.enabled}/> Enable Discord</label>
       </ActionForm>
     </Modal>}
@@ -414,7 +421,7 @@ export function Integrations({api,user}: Props) {
       <ActionForm action="Restore settings" onSubmit={async () => {
         await api('integrations/discord', 'DELETE', {confirm: true});
         config.reload(); setError(''); setMode(undefined);
-      }}><p>Clear the saved bot token and use the controller’s deployment settings.</p></ActionForm>
+      }}><p>Clear the saved bot token and restore slash-command mode.</p></ActionForm>
     </Modal>}
   </Screen>;
 }
