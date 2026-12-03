@@ -10,7 +10,7 @@ from app.workers.queue import Queue
 from app.api.jobs import routes as job_routes, internal as worker_routes
 from app.core.web_identity import initialize
 from app.api import admin, browser, conversations, provider_setup, runs, workspace
-from app.api import agent_settings, redesign
+from app.api import agent_settings, integrations, redesign
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api.writes import routes as write_routes
@@ -18,6 +18,7 @@ from app.api.chat import routes
 from app.api.memory import routes as memory_routes
 from app.api.team import routes as team_routes
 from app.core.team import Team
+from app.core.discord_connection import DiscordConnection, configuration as discord_configuration
 from app.config import Settings
 from app.database.store import open_database
 from app.providers.router import Router
@@ -46,9 +47,9 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             app.state.team = Team(db, config.database)
             async with AsyncExitStack() as stack:
                 await stack.enter_async_context(runs.running(app.state))
-                if config.discord_token:
-                    from app.interfaces.discord_bot import connected
-                    await stack.enter_async_context(connected(app.state, config.discord_token))
+                app.state.discord = DiscordConnection(app.state)
+                stack.push_async_callback(app.state.discord.close)
+                await app.state.discord.reload(await discord_configuration(app.state))
                 app.state.jobs = Queue(app.state)
                 await stack.enter_async_context(app.state.jobs.running())
                 yield
@@ -65,6 +66,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     app.include_router(workspace.routes)
     app.include_router(provider_setup.routes)
     app.include_router(agent_settings.routes)
+    app.include_router(integrations.routes)
     app.include_router(redesign.routes)
     app.include_router(admin.assets)
     app.include_router(admin.routes)
@@ -83,8 +85,9 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         except sqlite3.Error:
             raise HTTPException(503, "Database unavailable") from None
         status = {"status": "ok"}
-        if request.app.state.settings.discord_token:
-            status["discord"] = "ready" if request.app.state.discord_bot.is_ready() else "disconnected"
+        discord = request.app.state.discord.snapshot()
+        if discord["enabled"]:
+            status["discord"] = "ready" if discord["status"] == "ready" else "disconnected"
         return status
 
     return app

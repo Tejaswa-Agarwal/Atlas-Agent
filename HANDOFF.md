@@ -2,13 +2,19 @@
 
 ## Current dashboard entry point
 
-On the redesign branch, FastAPI serves the compiled Stitch UI at /dashboard/. Existing preview links use /dashboard/next/. Source-only installs use the legacy dashboard until the frontend is built. Its direct link is /dashboard/legacy/. The production controller needs Python and the built files. SQLite schema 14 and the Atlas v0.9.4 API stay compatible.
+On the redesign branch, FastAPI serves the compiled Stitch UI at /dashboard/. Existing preview links use /dashboard/next/. Source-only installs use the legacy dashboard until the frontend is built. Its direct link is /dashboard/legacy/. The production controller needs Python and the built files. SQLite schema 15 and the Atlas v0.9.4 API stay compatible.
 
 A clean checkout passed the TypeScript/Vite build, 73 offline tests, seven Chromium widths, the approval checks at 390/1280 and the legacy console checks at 390/1280. Eight optional live tests were skipped. The browser fixtures used mock inference. See README for build commands and the checkpoint history below for browser commands. The scoped settings checkpoint below supersedes that verification baseline.
 
-Start from `stitch-redesign` for the redesign in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.3, SQLite schema 14. Milestone 3 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
+Start from `stitch-redesign` for the redesign in the existing [private Atlas Agent repository](https://github.com/Tejaswa-Agarwal/Atlas-Agent). The current application version is v0.9.3, SQLite schema 15. Milestone 4 is in progress. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md) and the [README](README.md). The local app and its database belong to the developer's machine. A Cloud checkout starts with source and needs its own disposable installation for tests.
 
-## Latest milestone 3 checkpoint
+## Latest milestone 4 checkpoint
+
+Discord browser administration is implemented. Schema 15 adds discord_integration. See app/core/discord_connection.py, app/api/integrations.py, app/interfaces/discord_bot.py and frontend/src/operations.tsx. The service starts without blocking FastAPI on an external gateway. A saved override can disable or replace the environment token. Reset clears the override. Existing notification jobs use the currently ready bot.
+
+Run .venv/bin/python -m pytest -q, npm run build --prefix frontend, and python scripts/check_stitch_browser.py --screenshots /tmp/atlas-discord-browser. The build and 108 offline tests passed, nine hosted checks were skipped, and Chromium passed all seven widths plus approval and legacy flows. The first sweep raced a project membership removal. Waiting for the successful API response fixed the test. Discord uses a fake gateway in fixtures. Next implement the GitHub connector controls for the existing public metadata tool.
+
+## Previous milestone 3 checkpoint
 
 Image-aware routing uses exact documented route capabilities in app/providers/capabilities.py. See app/api/runs.py, app/api/conversations.py and frontend/src/chat.tsx. Requests with images skip known text-only models and prefer known capable options. Missing capability data stays unknown. Pinned routes stay pinned. No schema change was required.
 
@@ -117,7 +123,7 @@ The latest UI revision places session actions in a single phone header and moves
 - Hosted SSE, image capability, and load and retention on a 1 GB VPS remain unverified. The Files view supports flat UTF-8 text workspaces only. Existing free provider endpoints and credential scope remain enforced.
 - HTTPS previews may terminate TLS before sending requests to Atlas. An earlier preview login failed because Atlas saw the upstream scheme as HTTP. For a reverse proxy, forward the canonical HTTPS scheme through trusted ingress and keep the browser origin and CSRF checks enabled.
 
-**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue milestone 4 with browser management for the existing Discord integration.
+**Recommended next task:** With explicit opt-in, qualify hosted text streaming and the configured free OpenRouter vision model. Continue milestone 4 with browser management for the existing GitHub metadata integration.
 
 Run `python scripts/check_chat_browser.py` with Playwright, system Chromium, and the project virtual environment installed. It starts a disposable controller and mock provider.
 

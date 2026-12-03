@@ -39,7 +39,7 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
 
     # Reopen the installation with the exact schema that predates tool restrictions.
     with sqlite3.connect(config.database) as db:
-        db.executescript("DROP TABLE execution_limits; DROP TABLE tool_restrictions; PRAGMA user_version=12;")
+        db.executescript("DROP TABLE discord_integration; DROP TABLE execution_limits; DROP TABLE tool_restrictions; PRAGMA user_version=12;")
     with start() as client:
         assert client.get(personal).json()["tools"]["clock.read"] == []
         effective = client.get(project).json()["effective"]
@@ -124,7 +124,7 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (14,)
+        assert db.execute("PRAGMA user_version").fetchone() == (15,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
 

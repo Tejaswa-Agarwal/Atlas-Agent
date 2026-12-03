@@ -4,7 +4,7 @@ import json
 import secrets
 import sqlite3
 import time
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
@@ -167,6 +167,7 @@ def test_budget_and_opt_in_delivery(setup):
             db.execute("UPDATE users SET discord_id='123' WHERE id='owner'")
             db.execute("UPDATE jobs SET spec=json_set(spec,'$.notify_discord',1) WHERE id=?",(jid,))
         bot = AsyncMock()
+        bot.is_ready = Mock(return_value=True)
         c.app.state.discord_bot = bot
         c.portal.call(c.app.state.jobs.notify)
         bot.fetch_user.assert_awaited_once_with(123)

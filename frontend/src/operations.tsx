@@ -294,10 +294,63 @@ export function Infrastructure({api,user}: Props) {
   </Screen>;
 }
 
+type DiscordStatus = {
+  enabled: boolean; has_token: boolean; overridden: boolean; source: 'environment' | 'saved' | 'none';
+  status: 'disabled' | 'connecting' | 'ready' | 'disconnected' | 'failed' | 'dependency_missing';
+};
+const discordStatusLabels: Record<DiscordStatus['status'], string> = {
+  disabled: 'Disabled', connecting: 'Connecting', ready: 'Connected', disconnected: 'Waiting for Discord gateway',
+  failed: 'Connection failed', dependency_missing: 'Discord dependency missing',
+};
+
 export function Integrations({api,user}: Props) {
-  const health=useResource<Overview>(api,admin(user)?'admin/overview':'');
-  return <Screen title="Integrations & Connectors" description="Inspect connections available to this workspace.">
-    {admin(user) && <><ResourceStatus resource={health}/>{health.value && <div className="note-row"><strong>Discord</strong><span className="mono">{health.value.discord}</span></div>}</>}
-    <p className="muted">Connector setup and credential management are unavailable in the browser.</p>
+  const canManage = admin(user);
+  const config = useResource<DiscordStatus>(api, canManage ? 'integrations/discord' : '');
+  const [mode, setMode] = useState<'configure' | 'reset'>();
+  const [reconnecting, setReconnecting] = useState(false);
+  const [error, setError] = useState('');
+  const discord = config.value;
+  async function reconnect() {
+    setError(''); setReconnecting(true);
+    try { await api('integrations/discord/reconnect', 'POST', {confirm: true}); config.reload(); }
+    catch (failure) { setError(errorText(failure)); }
+    finally { setReconnecting(false); }
+  }
+  return <Screen title="Integrations & Connectors" description="Manage workspace connections.">
+    <section className="policy-panel" aria-label="Discord">
+      <h2>Discord</h2>
+      {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}
+      {discord && <>
+        <p className="mono" role="status">{discordStatusLabels[discord.status]}</p>
+        <p className="muted">{discord.source === 'saved' ? 'Using a saved bot token.' :
+          discord.source === 'environment' ? 'Using the deployment bot token.' : 'No bot token configured.'}</p>
+        {discord.status === 'dependency_missing' && <p className="muted">Install the optional Discord dependencies on the controller.</p>}
+        <div className="command-row mt-3">
+          <Button onClick={() => setMode('configure')}>Configure Discord</Button>
+          <Button onClick={config.reload}>Refresh status</Button>
+          {discord.enabled && <Button disabled={reconnecting} onClick={() => void reconnect()}>
+            {reconnecting ? 'Reconnecting…' : 'Reconnect Discord'}
+          </Button>}
+          {discord.overridden && <Button onClick={() => setMode('reset')}>Restore deployment settings</Button>}
+        </div>
+        <ErrorNotice message={error}/>
+      </>}
+    </section>
+    {discord && mode === 'configure' && <Modal title="Configure Discord" close={() => setMode(undefined)}>
+      <ActionForm action="Save Discord settings" onSubmit={async data => {
+        await api('integrations/discord', 'PUT', {enabled: data.has('enabled'), token: data.get('token') || null, confirm: true});
+        config.reload(); setError(''); setMode(undefined);
+      }}>
+        <Field name="Discord bot token"><input name="token" type="password" autoComplete="off" maxLength={1024}
+          placeholder={discord.has_token ? 'Leave blank to retain current token' : undefined}/></Field>
+        <label><input name="enabled" type="checkbox" defaultChecked={discord.enabled}/> Enable Discord</label>
+      </ActionForm>
+    </Modal>}
+    {mode === 'reset' && <Modal title="Restore deployment settings" close={() => setMode(undefined)}>
+      <ActionForm action="Restore settings" onSubmit={async () => {
+        await api('integrations/discord', 'DELETE', {confirm: true});
+        config.reload(); setError(''); setMode(undefined);
+      }}><p>Clear the saved bot token and use the controller’s deployment settings.</p></ActionForm>
+    </Modal>}
   </Screen>;
 }

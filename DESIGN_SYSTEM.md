@@ -95,3 +95,5 @@ The Gemini route appears in Model Providers after deployment opt-in. Its Configu
 The Groq route appears in Model Providers after deployment opt-in. The dashboard shares the pinned hosted provider controls with Gemini.
 
 The chat composer shows a status message when the selected model is known to reject images. The existing attachment and draft controls allow recovery after choosing another route.
+
+The Integrations route shows the observed Discord connection state to administrators, with a consistent Configure modal and confirmation for restoring deployment settings.

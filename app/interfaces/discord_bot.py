@@ -1,7 +1,5 @@
 """Discord slash command adapter. Guild replies are visible only to the caller."""
-import asyncio
 import logging
-from contextlib import asynccontextmanager
 from functools import partial
 
 import discord
@@ -81,23 +79,3 @@ class AtlasBot(discord.Client):
 
     async def setup_hook(self):
         await self.tree.sync()
-
-
-@asynccontextmanager
-async def connected(state, token):
-    async with AtlasBot(state) as bot:
-        await bot.login(token.get_secret_value())
-        async def gateway():
-            try:
-                await bot.connect(reconnect=True)
-            except Exception:
-                logger.error("Discord gateway stopped. Check credentials and restart the controller.")
-
-        task = asyncio.create_task(gateway())
-        state.discord_bot = bot
-        try:
-            yield
-        finally:
-            await bot.close()
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)

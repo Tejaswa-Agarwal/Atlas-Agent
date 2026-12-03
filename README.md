@@ -119,13 +119,15 @@ SQLite FTS5 ranks lexical matches. Each session prompt can retrieve up to four n
 
 ## Discord
 
+Install the optional Discord dependencies. In **Settings → Integrations → Configure Discord**, enter the bot token and enable Discord. The token is encrypted at rest. Leaving the token field blank retains the existing credential. **Reconnect Discord** restarts the local gateway client and **Refresh status** shows the observed state. **Restore deployment settings** clears the saved override and returns to DISCORD_BOT_TOKEN if configured.
+
 Install the optional gateway dependency on the controller and set `DISCORD_BOT_TOKEN` in the service environment or local `.env`. Development dependencies already include it for adapter tests.
 
 ```sh
 .venv/bin/python -m pip install -r requirements-discord.txt
 ```
 
-Create a bot application in the Discord Developer Portal and install it in your server with the bot and application-command scopes. Enable direct messages where needed. Atlas uses slash commands and requires no message-content intent. Restart Atlas to register `/atlas`. The command defers its response while processing. A bot DM uses the mapped user's private session. Running the command in a bound guild channel uses the shared Atlas project history and sends the answer ephemerally to the caller. Other project members can retrieve the shared history with their own credentials. Unmapped users and unbound guild channels are denied. `GET /health` includes Discord gateway status when enabled.
+Create a bot application in the Discord Developer Portal and install it in your server with the bot and application-command scopes. Enable direct messages where needed. Atlas uses slash commands and requires no message-content intent. Atlas registers `/atlas` when the configured bot connects. The command defers its response while processing. A bot DM uses the mapped user's private session. Running the command in a bound guild channel uses the shared Atlas project history and sends the answer ephemerally to the caller. Other project members can retrieve the shared history with their own credentials. Unmapped users and unbound guild channels are denied. `GET /health` includes Discord gateway status when enabled.
 
 ## Background jobs and schedules
 

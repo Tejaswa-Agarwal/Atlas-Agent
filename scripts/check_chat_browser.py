@@ -92,6 +92,29 @@ def serve(fd):
             content = "Image route verified"
         return httpx.Response(200, stream=Tokens(content))
 
+    from contextlib import asynccontextmanager
+    from app.core import discord_connection
+
+    class FixtureDiscord:
+        ready = False
+
+        async def login(self, token):
+            assert token == "discord-fixture-token"
+
+        async def connect(self, *, reconnect):
+            assert reconnect
+            self.ready = True
+            await asyncio.Event().wait()
+
+        def is_ready(self):
+            return self.ready
+
+    @asynccontextmanager
+    async def fixture_discord(_):
+        yield FixtureDiscord()
+
+    discord_connection.open_bot = fixture_discord
+
     with tempfile.TemporaryDirectory() as directory:
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
                             (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),),

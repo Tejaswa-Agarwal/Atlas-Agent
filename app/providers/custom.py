@@ -29,6 +29,9 @@ async def reserved_custom_keys(db, vault, config):
         WHERE name IN ('nvidia','openrouter') AND encrypted_key IS NOT NULL""") as cursor:
         for encrypted, in await cursor.fetchall():
             keys.append(SecretStr(vault.decrypt(encrypted).decode()))
+    async with db.execute("SELECT encrypted_token FROM discord_integration WHERE encrypted_token IS NOT NULL") as cursor:
+        for encrypted, in await cursor.fetchall():
+            keys.append(SecretStr(vault.decrypt(encrypted).decode()))
     return keys
 
 

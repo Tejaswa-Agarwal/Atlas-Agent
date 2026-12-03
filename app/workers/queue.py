@@ -77,7 +77,8 @@ class Queue:
             if job:
                 self.active_id = job["id"]
                 self.task = asyncio.create_task(self.agent(job))
-        if getattr(self.state, "discord_bot", None) and (self.delivery is None or self.delivery.done()):
+        bot = getattr(self.state, "discord_bot", None)
+        if bot and bot.is_ready() and (self.delivery is None or self.delivery.done()):
             self.delivery = asyncio.create_task(self.notify())
 
     async def claim(self, kind):
@@ -190,7 +191,11 @@ class Queue:
             return
         try:
             bot = self.state.discord_bot
+            if not bot:
+                return
             recipient = await bot.fetch_user(int(job["discord_id"]))
+            if self.state.discord_bot is not bot:
+                return
             if job["status"] == "waiting_approval":
                 await recipient.send(f"Atlas job {job['id']} needs your review of file proposal {job['waiting_for']}.")
                 await self.db.execute("UPDATE jobs SET notified_proposal=?,notify_after=0,notify_attempts=0 WHERE id=? AND status='waiting_approval'",

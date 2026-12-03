@@ -2,7 +2,7 @@
 
 **Dashboard delivery on the redesign branch.** The built React client is the default web entry point. Source-only deployments fall back to the original console. A clean checkout passed the build, all seven responsive browser widths, approval/legacy browser checks and 73 offline Python tests. Eight hosted tests were skipped.
 
-Atlas v0.9.3 uses SQLite schema 14 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 15 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Atlas v0.9.3 uses SQLite schema 14 and delivers the first Milestone 3 features o
 | Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Bundled endpoints are pinned. Deployment-approved custom endpoints are supported. | Additional native adapters and gateway-specific telemetry. |
 | Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants, scoped tool restrictions and execution ceilings, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Tool/skill policy and history screens, authorized custom capabilities. |
 | Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
-| Integrations | Optional Discord bot, public GitHub repository metadata and configurable SearXNG integration. | Browser connector management and operational status, Telegram, MCP servers and external API integrations. |
+| Integrations | Browser-managed Discord configuration, public GitHub repository metadata and configurable SearXNG integration. | Live Discord qualification, Telegram, MCP servers and broader connector management. |
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Browser scheduling, cron/timezones, heartbeat, notification settings, result inspection, cancellation/retry and approval decisions. Worker liveness requires actual heartbeat telemetry. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
@@ -99,3 +99,5 @@ Native Gemini Flash-Lite is implemented for deployments that opt in and supply a
 Groq Llama 3.1 8B Instant is implemented behind deployment opt-in for a dedicated Free Plan key. Mock transport verifies model discovery, streamed chat, rate-limit fallback, redirect handling and credential removal. The build passed, 106 offline tests passed, and Chromium passed seven widths plus approval and legacy checks. Nine hosted tests were skipped. Live Groq inference and billing status remain unverified.
 
 Image-capable automatic routing uses documented support for pinned model IDs. Mock tests check text-only filtering, known-before-unknown fallback, pinned scope, and preservation of text requests. The build and 107 offline tests passed. Nine hosted tests were skipped. Chromium exercised all seven widths, route recovery on mobile, and approval and legacy flows. Hosted image inference remains unverified.
+
+Discord administration is implemented with encrypted setup, rotation, reconnect, enable/disable and deployment reset. The offline fixture covers invalid-token recovery, authorization, redaction and restart. The build and 108 offline tests passed, nine hosted checks were skipped, and Chromium passed all seven widths plus approval and legacy flows. Live Discord gateway delivery remains unverified.

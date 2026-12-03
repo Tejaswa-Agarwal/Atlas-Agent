@@ -168,10 +168,11 @@ async def overview(request: Request):
     providers = [{"name":p.name,"model":p.model,"max_tokens":p.config.max_tokens,
                   "cooldown_seconds":max(0,math.ceil(state.router.cooldowns.get(p.name,0)-now))}
                  for p in state.router.providers]
+    discord = state.discord.snapshot()
     return {"activity":days,**counts,"providers":providers,"db_mode":journal["journal_mode"],
             "routing_policy":{key:getattr(state.router,key) for key in ("timeout_seconds","retries","cooldown_seconds")},
             "version":request.app.version,"uptime_seconds":int(now-state.started),
-            "discord":("ready" if state.discord_bot.is_ready() else "disconnected") if state.settings.discord_token else "disabled",
+            "discord":("ready" if discord["status"] == "ready" else "disconnected") if discord["enabled"] else "disabled",
             "worker_access":"configured" if state.settings.worker_token else "disabled"}
 
 

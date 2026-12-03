@@ -2,6 +2,8 @@
 
 ## Unreleased — Stitch console
 
+Added browser-managed Discord setup, encrypted token rotation, reconnect and deployment reset.
+
 Added image-aware route selection and actionable feedback for incompatible pinned models.
 
 Added opt-in Groq Llama 3.1 8B Instant with discovery, connection tests, encrypted credentials and streamed chat.
