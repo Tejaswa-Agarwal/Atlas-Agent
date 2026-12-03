@@ -7,7 +7,34 @@ type Props = {api: Api; user: User};
 const timestamp = (value: number) => new Date(value * 1000).toLocaleString();
 const admin = (user: User) => user.role === 'admin' || user.role === 'owner';
 
-type MemoryNote = {id:number; owner_id:string; kind:string; content:string};
+type MemoryNote = {id:number; owner_id:string; kind:string; content:string;
+  category?:string; source_turn?:number | null; active?:boolean; updated_at?:number; expires_at?:number};
+type MemoryPolicy = {enabled:boolean; frequency:number; context_tokens:number; max_memories:number; retention_days:number};
+
+function MemorySettings({api, close}: {api: Api; close: () => void}) {
+  const settings = useResource<MemoryPolicy>(api, 'memories/settings');
+  const fields = [
+    ['frequency', 'Capture every N completed turns', 1, 20],
+    ['context_tokens', 'Context budget (estimated tokens)', 2048, 64000],
+    ['max_memories', 'Maximum recalled memories', 0, 20],
+    ['retention_days', 'Automatic memory retention (days)', 1, 365],
+  ] as const;
+  const value = settings.value;
+  return <Modal title="Memory settings" close={close}>
+    <ResourceStatus resource={settings}/>
+    {value && <ActionForm action="Save memory settings" onSubmit={async data => {
+      await api('memories/settings', 'PUT', {confirm:true, enabled:data.has('enabled'),
+        ...Object.fromEntries(fields.map(([name]) => [name, Number(data.get(name))]))});
+      close();
+    }}>
+      <label><input type="checkbox" name="enabled" defaultChecked={value.enabled}/> Capture durable statements automatically</label>
+      <p className="muted">Project statements can become visible to project members. Capture runs locally.</p>
+      {fields.map(([name, label, min, max]) => <Field key={name} name={label}>
+        <input type="number" name={name} min={min} max={max} defaultValue={value[name]} required/>
+      </Field>)}
+    </ActionForm>}
+  </Modal>;
+}
 export function Memory({api,user}: Props) {
   const projects = useResource<Project[]>(api,'projects');
   const [scope,setScope] = useState('personal');
@@ -15,25 +42,37 @@ export function Memory({api,user}: Props) {
   const [offset,setOffset] = useState(0);
   const [selected,setSelected] = useState<MemoryNote | 'new' | 'import'>();
   const [deleting,setDeleting] = useState(false);
+  const [memoryError,setMemoryError] = useState('');
+  const [showSettings,setShowSettings] = useState(false);
   const project = !['personal','team'].includes(scope);
   const values = {scope:project ? 'project' : scope,project_id:project ? scope : ''};
   const suffix = query(values);
   const notes = useResource<MemoryNote[]>(api,'memories'+query({...values,q:search,offset:String(offset)}));
   const writable = user.role !== 'viewer' && (scope !== 'team' || admin(user));
   return <Screen title="Memory & Knowledge" description="Search and maintain memory in your current scope."
-    action={writable && <Button className="primary" onClick={() => setSelected('new')}>New memory</Button>}>
+    action={<div className="command-row">
+      {user.role !== 'viewer' && <Button onClick={() => setShowSettings(true)}>Memory settings</Button>}
+      {writable && <Button className="primary" onClick={() => setSelected('new')}>New memory</Button>}
+    </div>}>
+    {showSettings && <MemorySettings api={api} close={() => setShowSettings(false)}/>}
     <div className="command-row"><Field name="Scope"><select value={scope} onChange={event => {setScope(event.target.value);setOffset(0);}}>
       <option value="personal">Personal</option><option value="team">Team</option>{projects.value?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
       <Field name="Search memory"><input type="search" value={search} maxLength={512} onChange={event => {setSearch(event.target.value);setOffset(0);}}/></Field>
       <a className="button" href={'/v1/memories/export'+suffix}>Export JSON</a>{writable && <Button onClick={() => setSelected('import')}>Import JSON</Button>}</div>
     <ResourceStatus resource={notes}/>
     <div className="data-panel">{notes.value?.map(note => <article className="note-row" key={note.id}>
-      <div><span className="mono muted">{note.kind}</span><p>{note.content}</p></div>
-      {writable && note.owner_id===user.id && <Button onClick={() => {setDeleting(false);setSelected(note);}}>Edit</Button>}
+      <div><span className="mono muted">{note.category ? note.category + ' · automatic' : note.kind}</span>
+        <p>{note.content}</p>
+        {note.updated_at && <small className="muted">{note.active ? 'Active' : 'Paused'} · {timestamp(note.updated_at)}
+          {note.source_turn ? ' · Source turn ' + note.source_turn : ''}{note.expires_at ? ' · Expires ' + timestamp(note.expires_at) : ''}
+        </small>}
+      </div>
+      {writable && note.owner_id===user.id && <Button onClick={() => {setMemoryError('');setDeleting(false);setSelected(note);}}>Edit</Button>}
     </article>)}{notes.value?.length===0 && <p className="resource-empty">No matching memories.</p>}</div>
     <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-20)}>Previous</Button>
       <Button disabled={notes.value?.length!==20} onClick={() => setOffset(offset+20)}>Next</Button></div>
     {selected && <Modal title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'New memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
+      <ErrorNotice message={memoryError}/>
       <ActionForm action={deleting ? 'Confirm deletion' : selected==='import' ? 'Import' : 'Save memory'} onSubmit={async data => {
         if (selected==='import') {
           const file=data.get('file');
@@ -49,7 +88,13 @@ export function Memory({api,user}: Props) {
             <Field name="Kind"><select name="kind" defaultValue={typeof selected==='object' ? selected.kind : 'fact'}>
               {['fact','preference','decision','result','summary'].map(kind => <option key={kind}>{kind}</option>)}</select></Field>
             <Field name="Memory text"><textarea name="content" maxLength={2000} rows={7} required defaultValue={typeof selected==='object' ? selected.content : ''}/></Field>
-            {typeof selected==='object' && <Button onClick={() => setDeleting(true)}>Delete</Button>}
+            {typeof selected==='object' && <div className="command-row">
+              {selected.category && <Button onClick={() => void (async () => {
+                await api('memories/'+selected.id+'/activity', 'PUT', {active: !selected.active, confirm:true});
+                notes.reload();setSelected(undefined);
+              })().catch(failure => setMemoryError(errorText(failure)))}>{selected.active ? 'Pause recall' : 'Enable recall'}</Button>}
+              <Button onClick={() => setDeleting(true)}>Delete</Button>
+            </div>}
           </>}
       </ActionForm>
     </Modal>}

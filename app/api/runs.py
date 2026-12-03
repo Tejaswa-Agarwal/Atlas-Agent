@@ -7,6 +7,7 @@ from app.api.provider_setup import eligible
 from app.providers.compatible import CompatibleProvider
 from app.providers.capabilities import accepts_images
 from app.core import attachments
+from app.memory.context import route_budget
 from pydantic import Field
 from contextlib import aclosing, asynccontextmanager
 from time import monotonic
@@ -289,7 +290,9 @@ async def produce(state, rid, actor, data):
     started = monotonic()
     answer = None
     try:
-        answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None,finalize=finalize)
+        configs = await select_providers(state, data.conversation_id)
+        answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None,finalize=finalize,
+                                           model_limit=route_budget(provider.config for provider in configs))
         status = "completed"
     except asyncio.CancelledError:
         status = "cancelled"

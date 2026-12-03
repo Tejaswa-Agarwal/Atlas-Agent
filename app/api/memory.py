@@ -5,8 +5,8 @@ import aiosqlite
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import Field, ValidationError
 
-from app.api.team import Actor, Input
-from app.memory import store
+from app.api.team import Actor, Approval, Input
+from app.memory import automatic, store
 
 routes = APIRouter(prefix="/v1/memories", tags=["Memory"])
 
@@ -30,6 +30,47 @@ async def check_scope(request, actor, scope, project_id):
         raise HTTPException(422, "Supply project_id only for project memory")
     if project_id is not None:
         await request.app.state.team.access(actor.id, project_id)
+
+
+class Preferences(Approval):
+    enabled: bool
+    frequency: int = Field(ge=1, le=20)
+    context_tokens: int = Field(ge=2048, le=64000)
+    max_memories: int = Field(ge=0, le=20)
+    retention_days: int = Field(ge=1, le=365)
+
+
+class Status(Approval):
+    active: bool
+
+
+@routes.get("/settings")
+async def preferences(request: Request, response: Response, actor: Actor):
+    response.headers["Cache-Control"] = "no-store"
+    return await automatic.settings(request.app.state.db, actor.id)
+
+
+@routes.put("/settings")
+async def save_preferences(data: Preferences, request: Request, actor: Actor):
+    team = request.app.state.team
+    async with team.change(actor, "memory_preferences", actor.id, ("owner", "admin", "member")) as db:
+        await db.execute("""INSERT INTO memory_preferences(user_id,enabled,frequency,context_tokens,max_memories,retention_days)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,
+            frequency=excluded.frequency, context_tokens=excluded.context_tokens,
+            max_memories=excluded.max_memories, retention_days=excluded.retention_days,
+            turns=CASE WHEN enabled != excluded.enabled OR frequency != excluded.frequency THEN 0 ELSE turns END""",
+            (actor.id, data.enabled, data.frequency, data.context_tokens, data.max_memories, data.retention_days))
+        await db.execute("""UPDATE memory_automatic SET expires_at=updated_at+? WHERE memory_id IN
+                          (SELECT id FROM memories WHERE owner_id=?)""", (data.retention_days * 86400, actor.id))
+    return {"saved": True}
+
+
+@routes.put("/{item_id}/activity")
+async def activity(item_id: int, data: Status, request: Request, actor: Actor):
+    team = request.app.state.team
+    async with team.change(actor, "memory_activity", str(item_id), ("owner", "admin", "member")) as db:
+        await store.set_active(db, actor.id, item_id, data.active)
+    return {"updated": True}
 
 
 @routes.post("")

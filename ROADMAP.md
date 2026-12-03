@@ -27,6 +27,11 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 - Owners can manage protected installation Markdown files and activate custom context. Chat supports first-message uploads and generated text, data and Word downloads. Conversation uploads support originals up to 50 MB. Remaining document work includes richer input formats and reading beyond the excerpt used for large text files.
 - **Acceptance:** Change a setting, observe its effect on a real request, reload and restart to confirm persistence. Test a disabled provider and an unavailable primary. Verify member revocation during a file operation and reject imports that would cross scope or elevate permissions.
 
+### Automatic memory and document context
+
+- First checkpoint implements local opt-in capture, review and recall controls, scoped FTS5 ranking, retention and extractive context compaction. Extend semantic consolidation and longer-lived summaries after qualification.
+- Add authorized section tools, rich format extraction, image preparation, persistent document indexing, and bounded incremental artifact generation. Test provenance and permission revocation throughout.
+
 ## 4. Integrations, tools and skills
 
 In progress. Discord setup, token rotation, enablement, reconnect and status are available in the browser. Public GitHub metadata and deployment-configured SearXNG search have owner-managed installation toggles and owner/admin connection tests. Live Discord gateway and delivery qualification remain open.

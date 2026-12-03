@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.chat import authenticate, generate, ChatResponse
 from app.core.team import User
 from app.core import discord_identity
+from app.memory.context import route_budget
 
 routes = APIRouter(prefix="/v1")
 Actor = Annotated[User, Depends(authenticate)]
@@ -124,7 +125,8 @@ async def history(request: Request, actor: Actor, project_id: str | None = None,
 @routes.post("/session", response_model=ChatResponse)
 async def session(data: Prompt, request: Request, actor: Actor):
     state = request.app.state
-    return await state.team.converse(actor, data.project_id, data.prompt, data.use_tools, partial(generate, state, user=actor, pid=data.project_id), cid=data.conversation_id)
+    return await state.team.converse(actor, data.project_id, data.prompt, data.use_tools, partial(generate, state, user=actor, pid=data.project_id), cid=data.conversation_id,
+                                     model_limit=route_budget(provider.config for provider in state.router.providers))
 
 
 @routes.get("/team/audit")

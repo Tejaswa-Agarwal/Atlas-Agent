@@ -348,6 +348,14 @@ In **Model Providers → Model sampling**, owners and admins can set temperature
 
 Atlas leaves sampling parameters unset for the OpenRouter free router, NVIDIA NIM, Ollama and custom endpoints in this release. Sampling does not change route order, credentials or free-tier eligibility. [Gemini generation settings](https://ai.google.dev/api/generate-content) · [Groq chat completion API](https://console.groq.com/docs/api-reference)
 
+## Automatic memory and context
+
+In **Workspace → Memory → Memory settings**, enable automatic capture for your account. Atlas looks for explicit, durable statements in completed user turns, including preferences, core facts, project decisions, recent completions and open tasks. Capture runs locally. The frequency setting samples every Nth eligible turn. Notes matching a named fact or preference can update in place. Ordinary conversation, temporary statements and recognizable credentials are skipped. Automatic project notes are visible to that project's members.
+
+The Memory list shows the category, source turn, last observation and expiry. Edit or delete a note as before, or pause its recall from the edit dialog. Editing fixes the wording against later automatic replacement. The retention period applies to automatic notes. Default retention is 90 days, and expired notes are skipped for inference and removed in bounded batches. Automatic capture starts disabled. Manual memories retain their existing behavior.
+
+The context budget limits supplemental documents, recalled notes and recent history using a conservative byte-based estimate. Atlas uses a lower documented route limit when available. If recent history is too large, Atlas keeps complete recent turns and may include a short, untrusted extract of older decisions or tasks. The original transcript remains accessible. Model-specific token accounting and full semantic extraction are pending.
+
 ## Manage agent documents and chat files
 
 Owners can open **Assistant → Agent Documents** to read and edit the installation’s Markdown files. The required files are `IDENTITY.md`, `SOUL.md`, `AGENTS.md`, `TOOLS.md`, `USER.md` and `MEMORY.md`. Identity and soul edit through the installation’s Assistant Settings form. The other four have built-in defaults and can be edited in the library. Required files are protected from deletion. Add a custom Markdown file by typing or loading a UTF-8 file, then choose whether to include it in agent context. The library holds up to eight custom files of 4,000 characters each. Active content applies across the installation and may be sent to inference providers, so keep secrets and private notes out of these documents. Personal and project identity preferences still follow their own inheritance rules.

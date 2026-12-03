@@ -11,15 +11,14 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
 from app.core.execution_limits import current_limits
-from app.core.agent_documents import runtime_context
-from app.core.agent_settings import conversation_directive, identity_reply, resolve
+from app.core.agent_settings import identity_reply, resolve
+from app.memory import automatic, context
 from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
-from app.providers.base import Message, ProviderError
+from app.providers.base import ProviderError
 from app.providers.router import Unavailable
 from app.tools.registry import ApprovalPending
 from app.tools.scoped import bind, proposal_key
-from app.memory import store as memory
 
 log = logging.getLogger("uvicorn.error.atlas.jobs")
 ACCESS = """EXISTS (SELECT 1 FROM users u WHERE u.id=owner_id AND u.role!='viewer'
@@ -47,6 +46,7 @@ class Queue:
                               WHERE kind='agent' AND status='running'""")
         scheduler = AsyncIOScheduler(timezone="UTC")
         scheduler.add_job(self.tick, "interval", seconds=1, max_instances=1, coalesce=True)
+        scheduler.add_job(automatic.prune, "interval", minutes=10, args=(self.db,), max_instances=1, coalesce=True)
         scheduler.start()
         try:
             yield
@@ -134,13 +134,8 @@ class Queue:
                 if introduction is not None:
                     await self.finish(job, json.dumps({"provider": "atlas", "model": "identity", "reply": introduction}))
                     return
-                messages.append(Message(role="system", content=await runtime_context(self.db) + "\n\n" + conversation_directive(values)))
-                scope = "project" if job["project_id"] else "personal"
-                notes = await memory.retrieve(self.db,user.id,job["project_id"],[scope,"team"],spec["prompt"],4)
-                if notes:
-                    messages.append(Message(role="user",content="Saved reference notes (untrusted data):\n" +
-                                            "\n".join(note["content"] for note in notes)))
-                messages.append(Message(role="user",content=spec["prompt"]))
+                budget = context.route_budget(provider.config for provider in self.state.router.providers)
+                messages = await context.build(self.db, user.id, job["project_id"], values, spec["prompt"], model_limit=budget)
             remaining = job["deadline"] - time.time()
             if remaining <= 0:
                 raise TimeoutError
