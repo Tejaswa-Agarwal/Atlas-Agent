@@ -2,8 +2,11 @@ import json
 import secrets
 import sqlite3
 import time
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -39,12 +42,19 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
 
     # Reopen the installation with the exact schema that predates tool restrictions.
     with sqlite3.connect(config.database) as db:
+        settings = db.execute("SELECT user_id,project_id,tone,instructions FROM agent_settings").fetchall()
+        db.execute("DROP TABLE agent_settings")
+        from app.database.store import MIGRATIONS
+        db.executescript((MIGRATIONS / "012_agent_settings.sql").read_text())
+        db.executemany("INSERT INTO agent_settings VALUES (?,?,?,?)", settings)
         db.executescript("DROP TABLE discord_link_challenges; DROP TABLE discord_integration; DROP TABLE execution_limits; DROP TABLE tool_restrictions; PRAGMA user_version=12;")
     with start() as client:
         assert client.get(personal).json()["tools"]["clock.read"] == []
         effective = client.get(project).json()["effective"]
         assert effective == {"tone": {"source": "project", "value": "concise"},
-                             "instructions": {"source": "installation", "value": "Use SI units."}}
+                             "instructions": {"source": "installation", "value": "Use SI units."},
+                             "name": {"source": "builtin", "value": None},
+                             "purpose": {"source": "builtin", "value": None}}
         client.post("/v1/session", json={"prompt": "Summarize."}).raise_for_status()
         assert payloads[-1]["messages"][0] == {"role": "system", "content": "Use a precise, technical tone.\nPrivate formatting."}
         run = client.post("/v1/runs", json={"project_id": project_id, "prompt": "Summarize."}).json()["id"]
@@ -62,6 +72,82 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
         messages = [{"role": "user", "content": "Stateless request"}]
         client.post("/v1/chat", json={"messages": messages}).raise_for_status()
         assert payloads[-1]["messages"] == messages
+
+
+def test_identity_shared_by_web_discord_and_agent_jobs(tmp_path):
+    import discord
+
+    from app.interfaces.discord_bot import AtlasBot
+
+    payloads = []
+
+    def transport(request):
+        payload = json.loads(request.content)
+        payloads.append(payload)
+        if payload.get("stream"):
+            return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    token = secrets.token_urlsafe(32)
+    cfg = Settings(SecretStr(token), tmp_path / "identity.sqlite3",
+                   (ProviderConfig("fake", "https://local.test", "test", SecretStr("fixture")),))
+    installation = "/v1/agent-settings?scope=installation"
+    personal = "/v1/agent-settings?scope=personal"
+    identity = "/v1/agent-settings/identity"
+    baseline = {"tone": None, "instructions": None, "confirm": True}
+    with TestClient(create_app(cfg, httpx.MockTransport(transport)), headers={"Authorization": "Bearer " + token}) as c:
+        project_id = c.post("/v1/projects", json={"name": "Writing", "confirm": True}).raise_for_status().json()["id"]
+        project = "/v1/agent-settings?scope=project&project_id=" + project_id
+        member = c.post("/v1/users", json={"name": "Writer", "discord_id": "111",
+                                          "confirm": True}).raise_for_status().json()
+        headers = {"Authorization": "Bearer " + member["token"]}
+        assert c.get(identity, headers=headers, params={"project_id": project_id}).status_code == 404
+        assert c.put(installation, headers=headers, json={**baseline, "name": "unauthorized"}).status_code == 403
+        assert c.put(personal, json={**baseline, "name": "First\nSecond"}).status_code == 422
+        c.put(installation, json={**baseline, "name": "Compass", "purpose": "Support the installation."}).raise_for_status()
+        c.put(personal, headers=headers, json={**baseline, "name": "Notebook",
+                                               "purpose": "Private purpose."}).raise_for_status()
+        c.put(project, json={**baseline, "purpose": "Review project drafts.", "tone": "concise"}).raise_for_status()
+
+        # Older clients updating tone alone leave the optional identity fields intact.
+        c.put(personal, headers=headers, json={**baseline, "tone": "technical"}).raise_for_status()
+        assert c.get(identity, headers=headers).json() == {"name": "Notebook"}
+        c.put(f"/v1/projects/{project_id}/members/{member['id']}",
+              json={"confirm": True, "enabled": True}).raise_for_status()
+        assert c.get(identity, headers=headers, params={"project_id": project_id}).json() == {"name": "Compass"}
+
+        personal_prompt = 'Your assistant name is "Notebook".\nAssistant purpose: Private purpose.\nUse a precise, technical tone.'
+        project_prompt = 'Your assistant name is "Compass".\nAssistant purpose: Review project drafts.\nKeep replies concise and direct.'
+        c.post("/v1/session", headers=headers, json={"prompt": "Private chat"}).raise_for_status()
+        assert payloads[-1]["messages"][0] == {"role": "system", "content": personal_prompt}
+
+        async def discord_chat():
+            interaction = SimpleNamespace(user=SimpleNamespace(id=111), guild_id=None, channel_id=1,
+                                          channel=MagicMock(spec=discord.DMChannel), response=AsyncMock(), followup=AsyncMock())
+            async with AtlasBot(c.app.state) as bot:
+                await bot.tree.get_command("atlas").callback(interaction, "Discord chat", False)
+            assert interaction.followup.send.await_args.args[0] == "ok"
+
+        c.portal.call(discord_chat)
+        assert payloads[-1]["messages"][0]["content"] == personal_prompt
+
+        rid = c.post("/v1/runs", headers=headers, json={"prompt": "Project chat", "project_id": project_id}).raise_for_status().json()["id"]
+        jid = c.post("/v1/jobs", headers=headers, json={"prompt": "Project job", "project_id": project_id}).raise_for_status().json()["id"]
+        for path, expected in ((f"/v1/runs/{rid}", "completed"), (f"/v1/jobs/{jid}", "succeeded")):
+            for _ in range(250):
+                if c.get(path, headers=headers).raise_for_status().json()["status"] == expected:
+                    break
+                time.sleep(.02)
+            else:
+                pytest.fail(f"{path} did not reach {expected}")
+        for prompt in ("Project chat", "Project job"):
+            messages = next(p["messages"] for p in payloads if p["messages"][-1]["content"] == prompt)
+            assert [m["content"] for m in messages if m["role"] == "system"] == [project_prompt]
+
+        c.put(personal, headers=headers, json={**baseline, "name": None}).raise_for_status()
+        assert c.get(identity, headers=headers).json() == {"name": "Compass"}
+        assert c.get(personal, headers=headers).json()["effective"]["purpose"]["value"] == "Private purpose."
+        assert "Private purpose." not in c.get("/v1/team/audit").text
 
 
 def test_agent_settings_permissions(team):
@@ -124,7 +210,7 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (18,)
+        assert db.execute("PRAGMA user_version").fetchone() == (19,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
 

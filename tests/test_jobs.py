@@ -140,16 +140,23 @@ def test_interrupted_running_job_resumes_from_saved_tool_result(setup):
     _, factory, _ = setup
     import threading
     seen = threading.Event()
+    settings = "/v1/agent-settings?scope=installation"
+    baseline = {"confirm": True, "tone": None, "instructions": None}
     async def before(req):
         if json.loads(req.content)["messages"][-1]["role"]=="tool":
             seen.set()
             await asyncio.sleep(60)
         return call_tool("utc_now",{})
     with factory(before) as c:
+        c.put(settings, json={**baseline, "name": "Compass"}).raise_for_status()
         jid = submit(c,use_tools=True)
         assert seen.wait(10)
+        c.put(settings, json={**baseline, "name": "Renamed"}).raise_for_status()
     def after(req):
-        last = json.loads(req.content)["messages"][-1]
+        messages = json.loads(req.content)["messages"]
+        assert messages[0] == {"role": "system", "content": 'Your assistant name is "Compass".'}
+        assert sum(message["role"] == "system" for message in messages) == 1
+        last = messages[-1]
         assert last["role"]=="tool" and last["tool_call_id"]=="x"
         return reply("recovered")
     with factory(after) as c:

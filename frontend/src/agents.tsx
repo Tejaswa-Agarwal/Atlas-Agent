@@ -17,8 +17,8 @@ type Limits = {
 };
 type Preferences = {
   limits: Limits;
-  overrides: {tone: Tone | null; instructions: string | null};
-  effective: {tone: Value<Tone>; instructions: Value<string>};
+  overrides: {tone: Tone | null; instructions: string | null; name: string | null; purpose: string | null};
+  effective: {tone: Value<Tone>; instructions: Value<string>; name: Value<string>; purpose: Value<string>};
   tools: Record<string, string[]>;
   can_edit: boolean;
 };
@@ -92,9 +92,19 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
       <section className="policy-panel"><h2>Identity &amp; Persona</h2>
         {value.can_edit ? <ActionForm action="Save preferences" onSubmit={async data => {
           setNotice('');
-          await api(path, 'PUT', {tone: data.get('tone') || null, instructions: String(data.get('instructions')).trim() || null, confirm: true});
+          await api(path, 'PUT', {
+            name: String(data.get('name')).trim() || null,
+            purpose: String(data.get('purpose')).trim() || null,
+            tone: data.get('tone') || null,
+            instructions: String(data.get('instructions')).trim() || null,
+            confirm: true,
+          });
           settings.reload(); setNotice('Preferences saved.');
         }}>
+          <Field name="Assistant name"><input name="name" maxLength={60} placeholder="Inherit name"
+            defaultValue={value.overrides.name ?? ''}/></Field>
+          <Field name="Purpose"><textarea aria-label="Assistant purpose" name="purpose" maxLength={400} rows={3} placeholder="Inherit purpose"
+            defaultValue={value.overrides.purpose ?? ''}/></Field>
           <fieldset className="tone-options"><legend>Personality tone &amp; cadence</legend>
             <label className="inherit-tone"><input type="radio" name="tone" value="" defaultChecked={!value.overrides.tone}/> Inherit tone</label>
             <div>{(Object.keys(tones) as Tone[]).map(id => <label className="tone-option" key={id}>
@@ -109,6 +119,10 @@ function PreferenceEditor({api, settingsQuery, scope, approvals}: {api: Api; set
       </section>
       <aside className="policy-panel"><h2>Effective settings</h2>
         <dl className="agent-values">
+          <dt>Assistant name <small>{sources[effective.name.source]}</small></dt>
+          <dd>{effective.name.value || 'Atlas'}</dd>
+          <dt>Purpose <small>{sources[effective.purpose.source]}</small></dt>
+          <dd>{effective.purpose.value || 'No additional purpose'}</dd>
           <dt>Personality tone <small>{sources[effective.tone.source]}</small></dt>
           <dd>{effective.tone.value ? tones[effective.tone.value] : 'Default tone'}</dd>
           <dt>System directives <small>{sources[effective.instructions.source]}</small></dt>
@@ -127,7 +141,7 @@ export function Agents({api, initialProject, approvals}: {api: Api; initialProje
   const [selection, setSelection] = useState(initialProject || 'personal');
   const scope = selection === 'installation' || selection === 'personal' ? selection : 'project';
   const settingsQuery = query({scope, project_id: scope === 'project' ? selection : ''});
-  return <Screen title="Agent Configuration" description="Set the tone and instructions Atlas uses for new conversation turns.">
+  return <Screen title="Agent Configuration" description="Set the assistant identity and instructions for chat and agent jobs.">
     <Field name="Settings scope"><select value={selection} onChange={event => setSelection(event.target.value)}>
       <option value="personal">My private chats</option><option value="installation">Installation defaults</option>
       {projects.value?.map(project => <option key={project.id} value={project.id}>Project · {project.name}</option>)}

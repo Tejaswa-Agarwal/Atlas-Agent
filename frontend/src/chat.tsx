@@ -42,6 +42,8 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const suffix = query(scope);
   const managementQuery = query({project_id: project});
   const approvalScope = {project, thread};
+  const identity = useResource<{name: string}>(api, 'agent-settings/identity' + managementQuery);
+  const assistantName = identity.value?.name ?? 'Atlas';
   const writable = user.role !== 'viewer' && !detail?.archived;
   const active = run?.status === 'running';
 
@@ -165,7 +167,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     ([name, model]) => name === routes.preferred[0] && model === routes.preferred[1],
   )?.[2];
   const composer = writable && <form className="composer chat-compose" onSubmit={event => {event.preventDefault(); void send();}}>
-    <div className="chat-compose__field"><textarea aria-label="Message" placeholder="Message Atlas…" ref={input} value={draft}
+    <div className="chat-compose__field"><textarea aria-label="Message" placeholder={`Message ${assistantName}…`} ref={input} value={draft}
       onChange={event => setDraft(event.target.value)} maxLength={16000}
       onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/></div>
     <div className="composer-actions chat-compose__actions">
@@ -215,14 +217,14 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
                 </div>{writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
                     <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}>Regenerate</Button></div>}
                 </div></div>,
-                <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">Atlas</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
+                <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
                 <div className="assistant-message chat-group assistant">
-                  <div className="chat-group-messages"><span className="speaker">Atlas</span><div className="chat-bubble streaming"><MessageMarkdown>{output || 'Running…'}</MessageMarkdown></div></div>
+                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming"><MessageMarkdown>{output || 'Running…'}</MessageMarkdown></div></div>
                 </div></>}
             </div>
             <div className="pinned-composer">{composer}</div>

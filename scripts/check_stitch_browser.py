@@ -311,6 +311,9 @@ def exercise(browser, url, token, _):
             expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
             expect(page.get_by_text(evidence, exact=True).first).to_be_visible()
             if route == "agents":
+                if width in (390, 1440):
+                    page.get_by_label("Assistant name").fill(f"Compass {width}")
+                    page.get_by_role("textbox", name="Assistant purpose", exact=True).fill("Help review draft documents.")
                 page.get_by_role("radio", name="Concise Collaborator", exact=False).check()
                 directive = f"Use examples for viewport {width}."
                 page.get_by_label("System directives").fill(directive)
@@ -319,6 +322,13 @@ def exercise(browser, url, token, _):
                 page.reload()
                 expect(page.get_by_label("System directives")).to_have_value(directive)
                 expect(page.locator("aside .agent-values")).to_contain_text("Personal")
+                if width in (390, 1440):
+                    expect(page.get_by_label("Assistant name")).to_have_value(f"Compass {width}")
+                    expect(page.locator("aside .agent-values")).to_contain_text("Help review draft documents.")
+                    page.evaluate("location.hash = 'chat'")
+                    expect(page.get_by_label("Message", exact=True)).to_have_attribute("placeholder", f"Message Compass {width}…")
+                    page.evaluate("location.hash = 'agents'")
+                    expect(page.get_by_label("Assistant name")).to_have_value(f"Compass {width}")
                 page.get_by_label("Tool calls", exact=True).fill("0")
                 page.get_by_role("button", name="Save limits").click()
                 expect(page.get_by_text("Chat 0 (Personal)", exact=False)).to_be_visible()

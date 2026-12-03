@@ -340,7 +340,9 @@ In the redesigned console, open History to search private or project conversatio
 
 ## Configure conversation behavior
 
-Open **Agents** in the built dashboard, or choose **Agent preferences** in the chat execution inspector. Select **My private chats**, **Installation defaults** or a project. Choose a tone, enter optional system directives (up to 2,000 characters) and save. **Effective settings** shows the value and source of each field. Select **Inherit tone** or clear the directives to restore the inherited value. The next conversation turn uses the saved changes.
+Open **Agents** in the built dashboard, or choose **Agent preferences** in the chat execution inspector. Select **My private chats**, **Installation defaults** or a project. Set an assistant name (up to 60 characters), purpose (400 characters), tone and optional system directives (2,000 characters). **Effective settings** shows each value and where it came from. Clear a text field or select **Inherit tone** to restore inheritance.
+
+Personal overrides apply to your private conversations and agent jobs. Project overrides apply to that project's conversations and jobs. Individual fields inherit from installation defaults. Web chat shows the current scoped name, and web chat, Discord, scoped API sessions and new agent jobs use the same system directive. A resumed job keeps its saved context. The stateless `POST /v1/chat` API uses the messages supplied by its caller.
 
 The installation owner can set defaults. Writable accounts can configure their private chats. Project members can review shared settings, and the owner or creating administrator can edit them while a member. Treat installation and project directives as visible to everyone in their scope.
 

@@ -11,6 +11,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
 from app.core.execution_limits import current_limits
+from app.core.agent_settings import conversation_directive
 from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
 from app.providers.base import Message, ProviderError
@@ -124,13 +125,18 @@ class Queue:
                 if not updated:
                     raise ExecutionLimit
 
+            saved_history = json.loads(job["checkpoint"]) if job["checkpoint"] else None
             messages = []
-            scope = "project" if job["project_id"] else "personal"
-            notes = await memory.retrieve(self.db,user.id,job["project_id"],[scope,"team"],spec["prompt"],4)
-            if notes:
-                messages.append(Message(role="user",content="Saved reference notes (untrusted data):\n" +
-                                        "\n".join(note["content"] for note in notes)))
-            messages.append(Message(role="user",content=spec["prompt"]))
+            if saved_history is None:
+                directive = await conversation_directive(self.db, user.id, job["project_id"])
+                if directive:
+                    messages.append(Message(role="system", content=directive))
+                scope = "project" if job["project_id"] else "personal"
+                notes = await memory.retrieve(self.db,user.id,job["project_id"],[scope,"team"],spec["prompt"],4)
+                if notes:
+                    messages.append(Message(role="user",content="Saved reference notes (untrusted data):\n" +
+                                            "\n".join(note["content"] for note in notes)))
+                messages.append(Message(role="user",content=spec["prompt"]))
             remaining = job["deadline"] - time.time()
             if remaining <= 0:
                 raise TimeoutError
@@ -140,7 +146,7 @@ class Queue:
                 timeout=remaining, progress=progress, checkpoint=checkpoint,
                 current_grants=lambda: current_grants(self.state, user, job["project_id"]),
                 current_limits=lambda: current_limits(self.db, user.id, job["project_id"], (cfg.job_turns, cfg.job_calls)),
-                saved_history=json.loads(job["checkpoint"]) if job["checkpoint"] else None)
+                saved_history=saved_history)
             await self.finish(job, json.dumps({"provider":provider.name,"model":provider.model,"reply":result}))
         except ApprovalPending as wait:
             await self.db.execute("""UPDATE jobs SET status='waiting_approval',progress='Awaiting file review',

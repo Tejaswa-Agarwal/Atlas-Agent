@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field
 
 from app.api.team import Actor, Approval
-from app.core.agent_settings import resolve
+from app.core.agent_settings import DEFAULT_NAME, resolve
 from app.core.execution_limits import INTERACTIVE, resolve_limits
 from app.core.team import row
 from app.core.tool_policy import tool_policy
@@ -17,6 +17,8 @@ Scope = Literal["installation", "personal", "project"]
 class Preferences(Approval):
     tone: Literal["technical", "concise", "socratic"] | None
     instructions: str | None = Field(max_length=2000)
+    name: str | None = Field(default=None, min_length=1, max_length=60, pattern=r"^[^\x00-\x1f\x7f]+$")
+    purpose: str | None = Field(default=None, min_length=1, max_length=400)
 
 
 async def permissions(db, actor, scope, pid):
@@ -79,6 +81,15 @@ async def save_limits(data: Limits, request: Request, actor: Actor, scope: Scope
     return {"saved": True}
 
 
+@routes.get("/identity")
+async def identity(request: Request, response: Response, actor: Actor, project_id: str | None = None):
+    state = request.app.state
+    values = (await resolve(state.db, actor.id, project_id))["effective"]
+    await state.team.access(actor.id, project_id)
+    response.headers["Cache-Control"] = "no-store"
+    return {"name": values["name"]["value"] or DEFAULT_NAME}
+
+
 @routes.get("")
 async def get_settings(request: Request, response: Response, actor: Actor, scope: Scope, project_id: str | None = None):
     db = request.app.state.db
@@ -103,8 +114,16 @@ async def save_settings(data: Preferences, request: Request, actor: Actor, scope
     async with team.change(actor, "agent_settings", project_id or uid or "installation", EDIT_ROLES[scope]) as db:
         if not await permissions(db, actor, scope, project_id):
             raise HTTPException(403, "Settings are read-only")
+        current = await row(db, "SELECT name,purpose FROM agent_settings WHERE user_id IS ? AND project_id IS ?",
+                            (uid, project_id))
+        name, purpose = current or (None, None)
+        if "name" in data.model_fields_set:
+            name = data.name
+        if "purpose" in data.model_fields_set:
+            purpose = data.purpose
+        values = (data.tone, data.instructions or None, name, purpose)
         await db.execute("DELETE FROM agent_settings WHERE user_id IS ? AND project_id IS ?", (uid, project_id))
-        if data.tone or data.instructions:
-            await db.execute("INSERT INTO agent_settings(user_id,project_id,tone,instructions) VALUES(?,?,?,?)",
-                             (uid, project_id, data.tone, data.instructions or None))
+        if any(values):
+            await db.execute("""INSERT INTO agent_settings(user_id,project_id,tone,instructions,name,purpose)
+                VALUES(?,?,?,?,?,?)""", (uid, project_id, *values))
     return {"saved": True}
