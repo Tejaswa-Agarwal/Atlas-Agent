@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 23 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 24 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -20,13 +20,17 @@ Atlas v0.9.3 uses SQLite schema 23 and delivers the first Milestone 4 integratio
 
 The first checkpoint adds local opt-in extraction, named updates and deduplication, source and retention metadata, review and recall controls, and scoped FTS5 ranking. Session chats, browser runs and new agent jobs share a context builder. The builder uses a conservative budget and compacts recent history into an extractive digest when space is limited. It retains the original transcript and job checkpoints. Free-form semantic extraction, persistent summaries beyond the recent window and exact per-model token counts remain pending. The backend regression suite and 13 focused memory tests passed, as did the production build and Chromium at 390px and 1440px. Nine opt-in live tests were skipped.
 
+## Attachment sections and streamed artifacts
+
+Atlas can search and read authorized text and source-code uploads beyond the initial excerpt. Schema 24 stores completed generated files in chunks. Tool execution can append TXT and Markdown, copy authorized text, and ZIP completed artifacts under configurable reply and installation limits. Optional libraries support local image preparation and PDF, XLSX and PPTX output. Existing download authorization and cancellation apply. The backend suite passed 126 tests with nine live and two optional checks skipped. The optional suite exercised library-generated files and image derivatives. A fixture verified a 50 MB attachment-to-artifact copy. Rich input extraction and persistent document search remain pending.
+
 ## Large uploads and assistant navigation
 
 Schema 22 stores new uploads in bounded chunks and streams full downloads. The chat composer distinguishes saving an original from sending it to a model. The dashboard groups Assistant Settings and Agent Documents together, places Memory in Workspace, and moves Automations and Approvals to Workflows. Assistant Settings has separate Behavior and Tools & limits sections. The production build, 121 Python tests, 12 targeted SQLite 3.37.2 tests, all seven Chromium widths, and the focused chat and approvals checks passed. Nine opt-in live tests were skipped. A loopback HTTP round trip through Uvicorn returned all 50,000,000 bytes with a matching SHA-256 digest. Production proxy limits remain unverified.
 
 ## Agent documents and generated chat files
 
-Agent Documents is an owner-only library for six protected Markdown files and optional custom context. Chat accepts text, CSV, JSON, PNG and JPEG uploads up to 50 MB, including the first attachment in a conversation. With tools and the effective file grant enabled, browser runs can attach TXT, Markdown, CSV, JSON and DOCX files. The files are saved with the reply and access is checked again on download. Schema 21 adds two tables. PDF generation, PDF and Word input parsing, and document delivery to messaging channels remain pending. The production build, 119 Python tests, 18 targeted SQLite 3.37.2 tests, and all seven Chromium widths passed. The focused browser checks covered chat and approvals at 390px and 1280px, and the new library and Word download at 390px and 1440px. Nine opt-in live tests were skipped.
+Agent Documents is an owner-only library for six protected Markdown files and optional custom context. Chat accepts text, source code, CSV, JSON, PNG and JPEG uploads up to 50 MB, including the first attachment in a conversation. With tools and the effective file grant enabled, browser runs can attach TXT, Markdown, CSV, JSON and DOCX files. The files are saved with the reply and access is checked again on download. Schema 21 adds two tables. PDF and Word input parsing and document delivery to messaging channels remain pending. The production build, 119 Python tests, 18 targeted SQLite 3.37.2 tests, and all seven Chromium widths passed. The focused browser checks covered chat and approvals at 390px and 1280px, and the new library and Word download at 390px and 1440px. Nine opt-in live tests were skipped.
 
 ## Provider model capabilities
 

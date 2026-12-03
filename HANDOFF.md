@@ -2,6 +2,9 @@
 
 ## Current checkpoint
 
+Schema 24 adds bounded text attachment inspection, optional image derivatives and rich formats, and streamed artifacts. See `app/tools/document_sections.py`, `app/tools/artifact_batch.py`, `app/tools/rich_output.py` and `app/core/image_preview.py`. The default controller has no new mandatory dependencies. Optional PDF/XLSX/PPTX output and image resizing use `requirements-documents.txt`. The generated-file size and storage quotas are deployment settings, and aborting a run leaves no partial attachment. The backend suite passed 126 tests and skipped nine live and two optional tests. The optional suite passed rich output and image derivative checks. Next, implement bounded rich input extraction and index searchable sections with provenance.
+
+
 Schema 23 adds automatic memory. See `app/memory/automatic.py` for conservative local capture, `app/memory/context.py` for scoped context budgeting and extractive compaction, and `/v1/memories/settings` for persisted policy. The Memory dashboard exposes capture, frequency, budget, recall count, retention and note activity. Capture starts disabled and is applied only to completed current turns. Keep manual notes, original transcripts and saved job tool checkpoints intact. Next, add permission-scoped file section tools, then richer extraction and incremental generation. Use the README build and test commands. The production build, focused memory suite and Chromium at 390px and 1440px passed. Nine opt-in provider tests were skipped.
 
 

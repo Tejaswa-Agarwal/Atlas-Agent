@@ -48,4 +48,4 @@ def test_legacy_run_default_upgrade(team, tmp_path, monkeypatch):
             current = db.execute("SELECT created_at FROM chat_runs WHERE id=?", (run_id,)).fetchone()[0]
             assert abs(current - time.time()) < 30
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-            assert db.execute("PRAGMA user_version").fetchone() == (23,)
+            assert db.execute("PRAGMA user_version").fetchone() == (24,)

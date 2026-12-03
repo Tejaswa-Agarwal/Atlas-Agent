@@ -124,7 +124,10 @@ def test_streamed_tools_approvals_and_route_policy(team):
     assert c.get(url).json()["events"][-1]["value"]=="declined"
 
 
-def test_project_image_attachment_limits_and_membership(team):
+def test_project_image_attachment_limits_and_membership(team, monkeypatch):
+    from app.core import image_preview
+
+    monkeypatch.setattr(image_preview, "available", lambda: False)
     c,_ = team
     payloads=[]
     def transport(request):

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added scoped attachment section tools, optional image preparation and rich output, and streamed incremental artifact generation.
+
 Added opt-in local automatic memory, scoped recall controls, expiry and bounded extractive context compaction.
 
 Raised conversation uploads to 50 MB with bounded storage and inference input. Simplified Assistant navigation and separated behavior from tools and limits.

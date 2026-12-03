@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.provider_setup import eligible
 from app.config import DEFAULTS
-from app.core import attachments
+from app.core import attachments, image_preview
 from app.core.team import row
 from app.providers.capabilities import accepts_images
 from pydantic import Field
@@ -55,6 +55,11 @@ async def create(data: NewConversation, request: Request, actor: Actor):
         if not cur.rowcount:
             raise HTTPException(404, "Project not found")
     return {"id": cid, "name": data.name}
+
+
+@routes.get("/attachment-capabilities")
+async def attachment_capabilities(actor: Actor):
+    return {"image_resize": image_preview.available()}
 
 
 @routes.get("/{cid}")
@@ -140,8 +145,11 @@ async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min
     actor.require("member", "admin", "owner")
     if detail["archived"]:
         raise HTTPException(409, "Conversation is archived")
-    if not re.fullmatch(r"[\w .-]+\.(txt|md|csv|json|png|jpg|jpeg)", name, re.I):
-        raise HTTPException(422, "Choose a text, Markdown, CSV, JSON, PNG or JPEG file")
+    suffix = name.rsplit(".", 1)[-1].lower()
+    if not re.fullmatch(r"[\w .-]+\.[a-z]+", name, re.I) or (
+        suffix not in attachments.TEXT_SUFFIXES and not attachments.image_mime(name)
+    ):
+        raise HTTPException(422, "Choose a supported text, source code, PNG or JPEG file")
     declared = request.headers.get("content-length")
     if declared:
         try:

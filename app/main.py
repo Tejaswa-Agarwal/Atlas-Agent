@@ -42,6 +42,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             app.state.router = Router([])
             app.state.started = time.monotonic()
             app.state.routing_lock = asyncio.Lock()
+            app.state.image_preparation = asyncio.Lock()
             await initialize(app.state)
             await admin.load_preferences(app.state)
             app.state.team = Team(db, config.database)

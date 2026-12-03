@@ -49,6 +49,8 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const approvalScope = {project, thread};
   const identity = useResource<{name: string}>(api, 'agent-settings/identity' + managementQuery);
   const assistantName = identity.value?.name ?? 'Atlas';
+  const capabilities = useResource<{image_resize: boolean}>(api, 'conversations/attachment-capabilities');
+  const canResizeImages = capabilities.value?.image_resize === true;
   const writable = user.role !== 'viewer' && !detail?.archived;
   const active = run?.status === 'running';
 
@@ -149,7 +151,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   async function send(prompt = draft, sourceTurn = source, existing = stored, upload: File | null | undefined = file) {
     if (!prompt.trim() || sending || active || loading) return;
     const attachment = upload ?? files.find(item => item.id === existing);
-    if (attachment && isImage(attachment.name) && attachment.size > MODEL_IMAGE_BYTES) return;
+    if (attachment && isImage(attachment.name) && attachment.size > MODEL_IMAGE_BYTES && !canResizeImages) return;
     setSending(true); setError(''); setAttachmentNotice('');
     try {
       let fileId = existing;
@@ -199,7 +201,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const attachmentName = selectedAttachment?.name;
   const imageAttached = Boolean(attachmentName && isImage(attachmentName));
   const largeAttachment = (selectedAttachment?.size ?? 0) > MODEL_IMAGE_BYTES;
-  const oversizedImage = imageAttached && largeAttachment;
+  const oversizedImage = imageAttached && largeAttachment && !canResizeImages;
   const selectedImageSupport = routes?.image_support?.find(
     ([name, model]) => name === routes.preferred[0] && model === routes.preferred[1],
   )?.[2];
@@ -224,7 +226,9 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || !draft.trim() || oversizedImage}><ArrowUp size={17}/></IconButton>}
     </div>
     {oversizedImage && <p className="muted" role="status">Save this image for download. Model analysis accepts images up to 1 MiB.</p>}
-    {!imageAttached && largeAttachment && <p className="muted" role="status">The model reads the first 64 KiB. The full file stays available for download.</p>}
+    {imageAttached && largeAttachment && canResizeImages &&
+      <p className="muted" role="status">Atlas prepares a smaller image for the model and keeps the original.</p>}
+    {!imageAttached && largeAttachment && <p className="muted" role="status">The initial model input includes the first 64 KiB. Enable Tools to search or read more from a text file.</p>}
     {sending && file && <p className="muted" role="status">Uploading attachment…</p>}
     {attachmentNotice && <p className="muted" role="status">{attachmentNotice}</p>}
     {imageAttached && !oversizedImage && selectedImageSupport === false && !error &&
@@ -286,7 +290,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
         <p className="muted">Upload a text document or a PNG or JPEG up to 50 MB. Use Save to chat to keep a file without sending it to a model.</p>
-        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.json,.png,.jpeg,.jpg" onChange={event=>{
+        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
           if (!upload) return;
           if (upload.size > MAX_ATTACHMENT_BYTES) {
@@ -299,7 +303,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         {!files.length && <p className="muted">No saved attachments in this conversation.</p>}
         {files.map(item=><div className="command-row" key={item.id}>
           <a href={'/v1/conversations/'+thread+'/files/'+item.id+managementQuery}>{item.name}</a>
-          {isImage(item.name) && item.size > MODEL_IMAGE_BYTES ?
+          {isImage(item.name) && item.size > MODEL_IMAGE_BYTES && !canResizeImages ?
             <span className="muted">Download only</span> :
             <Button aria-label={'Use '+item.name} onClick={()=>{setFile(undefined);setStored(item.id);setDialog(undefined);}}>Use</Button>}
         </div>)}

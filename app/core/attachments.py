@@ -1,4 +1,5 @@
 """Bounded storage and provider input for conversation attachments."""
+import asyncio
 import codecs
 from tempfile import TemporaryFile
 
@@ -6,10 +7,16 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from app.core.team import row
+from app.core import image_preview
 from app.providers.capabilities import IMAGE_MIME
 
 MAX_UPLOAD = 50_000_000
 PART_SIZE = 256 * 1024
+TEXT_SUFFIXES = {
+    "txt", "md", "csv", "json", "py", "js", "ts", "jsx", "tsx", "go", "rs", "java",
+    "sql", "yaml", "yml", "toml", "html", "css", "sh", "c", "cpp", "h",
+}
+
 TEXT_CONTEXT = 64 * 1024
 IMAGE_CONTEXT = 1024 * 1024
 FILE_SIZE = "coalesce(size,length(content))"
@@ -64,14 +71,33 @@ async def parts(db, fid, size):
         yield found[0]
 
 
-async def model_input(db, fid, cid):
+async def prepare_preview(db, fid, size, directory, gate):
+    if not image_preview.available():
+        raise image_preview.ImagePreparationError("Install the optional document dependencies to analyze larger images")
+    async with gate:
+        with temporary_file(directory) as source:
+            async for block in parts(db, fid, size):
+                await run_in_threadpool(source.write, block)
+            await run_in_threadpool(source.seek, 0)
+            task = asyncio.create_task(run_in_threadpool(image_preview.prepare, source, IMAGE_CONTEXT))
+            try:
+                return await asyncio.shield(task)
+            except asyncio.CancelledError:
+                # Keep the file and the only decode slot alive until the thread closes the image.
+                await asyncio.gather(task, return_exceptions=True)
+                raise
+
+
+async def model_input(db, fid, cid, *, directory=None, gate=None):
     item = await row(db, f"SELECT name,size,{FILE_SIZE} FROM chat_files WHERE id=? AND conversation_id=?", (fid, cid))
     if item is None:
         raise HTTPException(404, "Attachment not found")
     name, stored_size, size = item
     mime = image_mime(name)
     if mime and size > IMAGE_CONTEXT:
-        raise HTTPException(422, "Use an image up to 1 MiB for model analysis")
+        if directory is None or gate is None or stored_size is None:
+            raise HTTPException(422, "Use an image up to 1 MiB for model analysis")
+        return name, "image/jpeg", await prepare_preview(db, fid, size, directory, gate)
     limit = IMAGE_CONTEXT if mime or size <= IMAGE_CONTEXT else TEXT_CONTEXT
     if stored_size is None:
         data, = await row(db, "SELECT substr(content,1,?) FROM chat_files WHERE id=?", (limit, fid))

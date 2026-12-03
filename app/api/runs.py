@@ -6,7 +6,7 @@ from app.config import DEFAULTS
 from app.api.provider_setup import eligible
 from app.providers.compatible import CompatibleProvider
 from app.providers.capabilities import accepts_images
-from app.core import attachments
+from app.core import attachments, image_preview
 from app.memory.context import route_budget
 from pydantic import Field
 from contextlib import aclosing, asynccontextmanager
@@ -15,6 +15,7 @@ from uuid import uuid4
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 
 from app.api.chat import ChatResponse
 from app.api.team import Actor, Prompt
@@ -23,8 +24,8 @@ from app.providers.router import Unavailable
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import current_grants, tool_policy
 from app.core.team import row
-from app.tools import artifacts
-from app.tools.registry import Tool
+from app.tools import artifact_batch
+from app.tools.document_sections import bind_documents
 from app.core.executor import execute, ExecutionLimit
 from app.tools.scoped import bind
 
@@ -88,15 +89,25 @@ async def events(rid: str, request: Request, actor: Actor, after: int = Query(0,
 async def download_artifact(rid: str, artifact_id: str, request: Request, actor: Actor):
     state = request.app.state
     await record(state, actor, rid)
-    item = await row(state.db, """SELECT a.name,a.content FROM chat_artifacts a
+    item = await row(state.db, """SELECT a.name,a.size FROM chat_artifacts a
         JOIN chat_runs r ON r.id=a.run_id AND r.status='completed' WHERE a.run_id=? AND a.id=?""", (rid, artifact_id))
     if not item:
         raise HTTPException(404, "Generated file not found")
-    await record(state, actor, rid)
-    return Response(item[1], media_type="application/octet-stream", headers={
-        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(item[0]),
+    name, size = item
+    headers = {
+        "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name),
         "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
-    })
+    }
+    if size is None:
+        legacy = await row(state.db, "SELECT content FROM chat_artifacts WHERE id=? AND run_id=?", (artifact_id, rid))
+        if legacy is None:
+            raise HTTPException(404, "Generated file not found")
+        await record(state, actor, rid)
+        return Response(legacy[0], media_type="application/octet-stream", headers=headers)
+    await record(state, actor, rid)
+    headers["Content-Length"] = str(size)
+    return StreamingResponse(artifact_batch.stream(state.db, artifact_id, size, lambda: record(state, actor, rid)),
+                             media_type="application/octet-stream", headers=headers)
 
 
 @routes.delete("/{rid}")
@@ -175,7 +186,7 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
         if not attachment:
             raise HTTPException(404, "Attachment not found")
         if attachments.image_mime(attachment[0]):
-            if attachment[1] > attachments.IMAGE_CONTEXT:
+            if attachment[1] > attachments.IMAGE_CONTEXT and not image_preview.available():
                 raise HTTPException(422, "Use an image up to 1 MiB for model analysis")
             try:
                 await select_providers(state, data.conversation_id, image=True)
@@ -196,38 +207,31 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
 
 
 async def produce(state, rid, actor, data):
-    staged = {}
-
-    async def create_file(draft):
-        key = draft.name.lower()
-        if key in staged:
-            return "That filename is already staged. Choose another name."
-        if len(staged) >= 4:
-            return "The limit is four generated files per reply."
-        try:
-            content = artifacts.render(draft)
-        except (ValueError, RecursionError):
-            return "Invalid file content. Correct the content and try again."
-        if len(content) > 65536:
-            return "The generated file exceeds 64 KiB. Shorten the content and try again."
-        staged[key] = (uuid4().hex, rid, draft.name, content)
-        return f"Staged {draft.name}. Atlas attaches it to the reply when generation completes."
+    staged = artifact_batch.Batch(state.settings.database.parent, state.settings.artifact_limit_bytes)
 
     async def finalize(db):
-        if not staged:
+        if not staged.files:
             return
         role, = await row(db, "SELECT role FROM users WHERE id=?", (actor.id,))
         policy = await tool_policy(db, state.settings, role, actor.id, data.project_id)
         if not policy["files.propose"]:
-            await db.executemany("INSERT INTO chat_artifacts(id,run_id,name,content) VALUES(?,?,?,?)", staged.values())
+            await staged.persist(db, rid, state.settings.artifact_storage_bytes)
 
     async def event(kind, value):
         await state.db.execute("INSERT INTO chat_events(run_id,kind,value) VALUES(?,?,?)", (rid,kind,value))
 
+    prepared = None
+
     async def route(history, request_id, definitions):
+        nonlocal prepared
         mime = None
         if data.file_id:
-            name, mime, content = await attachments.model_input(state.db, data.file_id, data.conversation_id)
+            if prepared is None:
+                prepared = await attachments.model_input(
+                    state.db, data.file_id, data.conversation_id, directory=state.settings.database.parent,
+                    gate=state.image_preparation,
+                )
+            name, mime, content = prepared
             history = [dict(item) for item in history]
             last = next(item for item in reversed(history) if item["role"] == "user")
             if mime is None:
@@ -273,12 +277,13 @@ async def produce(state, rid, actor, data):
         proposals = []
         grants = state.settings.tool_permissions if data.use_tools else frozenset()
         tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
+        if "files.read" in grants and data.conversation_id:
+            tools.update(bind_documents(state, actor, data.project_id, data.conversation_id, data.file_id))
         if "files.propose" in grants:
-            tools["create_chat_file"] = Tool(
-                "create_chat_file", "Attach a new .txt, .md, .csv, .json or .docx download to this reply. "
-                "Pass plain text for .docx. Atlas displays downloads automatically. Never use it to edit workspaces.",
-                artifacts.Draft, "files.propose", create_file,
-            )
+            tools.update(staged.tools())
+            if "files.read" in grants and data.conversation_id:
+                copy = staged.copy_tool(state, actor, data.project_id, data.conversation_id)
+                tools[copy.name] = copy
         async def tool_event(name, outcome):
             await event("tool", name + " · " + outcome)
         provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event,
@@ -298,11 +303,14 @@ async def produce(state, rid, actor, data):
         status = "cancelled"
     except ExecutionLimit:
         await event("limit", "Execution limit reached.")
-    except ImageRouteUnavailable as exc:
+    except artifact_batch.StorageLimit:
+        await event("limit", "Generated-file storage quota reached. Remove unneeded conversation files before retrying.")
+    except (ImageRouteUnavailable, image_preview.ImagePreparationError) as exc:
         await event("image_route", str(exc))
     except (ProviderError, HTTPException, Unavailable):
         pass
     finally:
+        staged.close()
         await state.db.execute("UPDATE chat_runs SET status=? WHERE id=? AND status='running'", (status,rid))
         await state.db.execute("INSERT INTO chat_requests(id,outcome,provider,model,duration_ms) VALUES(?,?,?,?,?)",
             (rid,"success" if answer else "unavailable",answer.provider if answer else None,
@@ -313,7 +321,6 @@ async def produce(state, rid, actor, data):
 async def subscribe(rid: str, request: Request, actor: Actor, after: int = Query(0, ge=0, le=2**63-1)):
     """A browser reconnects with Last-Event-ID. Each page revalidates the session and scope."""
     import json
-    from fastapi.responses import StreamingResponse
     from app.api.chat import authenticate, bearer
 
     try:

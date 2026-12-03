@@ -8,9 +8,10 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from pydantic import Field
 
+from app.tools import rich_output
 from app.tools.registry import NoArguments
 
-NAME = r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}\.(?:txt|md|csv|json|docx)"
+NAME = r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}\.(?:txt|md|csv|json|docx|pdf|xlsx|pptx)"
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 PACKAGE_NS = "http://schemas.openxmlformats.org/package/2006"
 OFFICE_NS = "http://schemas.openxmlformats.org/officeDocument/2006"
@@ -46,6 +47,12 @@ def render(draft):
         raise ValueError("Unsupported control characters")
     if draft.name.endswith(".docx"):
         return word_document(draft.content)
+    if draft.name.endswith(".pdf"):
+        return rich_output.pdf(draft.content)
+    if draft.name.endswith(".xlsx"):
+        return rich_output.spreadsheet(draft.content)
+    if draft.name.endswith(".pptx"):
+        return rich_output.slides(draft.content)
     if draft.name.endswith(".csv"):
         output = StringIO(newline="")
         writer = csv.writer(output)

@@ -108,6 +108,8 @@ class Settings:
     ollama_route: tuple[str, str] | None = None
     gemini_free_tier: bool = False
     groq_free_plan: bool = False
+    artifact_limit_bytes: int = 50_000_000
+    artifact_storage_bytes: int = 500_000_000
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -179,4 +181,6 @@ class Settings:
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
                    bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64),
-                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama, gemini_tier == "1", groq_plan == "1")
+                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama, gemini_tier == "1", groq_plan == "1",
+                   bound("ATLAS_ARTIFACT_LIMIT_BYTES", 50_000_000, 100_000_000),
+                   bound("ATLAS_ARTIFACT_STORAGE_BYTES", 500_000_000, 10_000_000_000))

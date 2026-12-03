@@ -196,7 +196,7 @@ def test_upgrade_v1(tmp_path):
             pass
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (23,)
+        assert db.execute("PRAGMA user_version").fetchone() == (24,)
         assert db.execute("SELECT id FROM chat_requests").fetchone() == ("old",)
         assert db.execute("SELECT role FROM users").fetchone() == ("owner",)
 
