@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Fixed chat-run defaults on Ubuntu 22.04 SQLite and added a data-preserving schema 16 upgrade with startup checks.
+
+Added a systemd installer and staged updater with a pre-update state backup and documented rollback.
+
+Added sanitized Discord connection diagnostics, optional dependency guidance and bounded reconnect attempts.
+
+Added responsive Markdown tables and copy for whole assistant responses.
+
 Added dashboard controls and a connection test for deployment-configured SearXNG search.
 
 Added owner controls for the public GitHub metadata tool and an owner/admin connection test.

@@ -48,3 +48,7 @@ In progress. Discord setup, token rotation, enablement, reconnect and status are
 A feature is ready when its UI drives real authorized APIs, persists supported changes and displays observed progress, results or errors. Test the intended role, a denied role and cross-user/project boundaries. Include a migration and upgrade test when state changes, a desktop/mobile browser check for changed flows, and deployment notes for the operator. Record evidence and remaining gaps in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 The ClawUI cutover replaces the previous browser shell and legacy static console. Keep the seven viewport checks, live SSE replay test with mock inference, approval review and source-only error behavior in release acceptance. Live hosted SSE, image inference and Discord delivery still need qualification. Next, show each tool’s effective availability and restriction reasons in the Tools & Approvals view.
+
+## Production stabilization follow-up
+
+SQLite compatibility, staged systemd deployment and Discord connection diagnostics are implemented. Qualify the installer, backup and rollback on Ubuntu 22.04 and exercise real Discord connection failures. Next, deliver opt-in Discord direct messages and mentions with the existing account and project checks, then add verified identity linking. Continue with assistant identity, provider tuning, chat formatting and execution visibility. Keep the targeted security review and low-memory measurement as release qualification.

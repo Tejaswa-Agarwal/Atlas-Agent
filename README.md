@@ -121,7 +121,7 @@ SQLite FTS5 ranks lexical matches. Each session prompt can retrieve up to four n
 
 ## Discord
 
-Install the optional Discord dependencies. In **Settings → Integrations → Configure Discord**, enter the bot token and enable Discord. The token is encrypted at rest. Leaving the token field blank retains the existing credential. **Reconnect Discord** restarts the local gateway client and **Refresh status** shows the observed state. **Restore deployment settings** clears the saved override and returns to DISCORD_BOT_TOKEN if configured.
+Install Discord dependencies with the Atlas service’s Python and restart the service. If the running controller is missing those packages, **Integrations → Discord** shows the exact interpreter and requirements path for that installation. During connection attempts the dashboard reports authentication, command synchronization and gateway state. A reconnect request starts an asynchronous connection attempt. Wait for **Connected** and use the displayed diagnostics or `journalctl -u atlas` if it fails. In **Settings → Integrations → Configure Discord**, enter the bot token and enable Discord. The token is encrypted at rest. Leaving the token field blank retains the existing credential. **Reconnect Discord** restarts the local gateway client and **Refresh status** shows the observed state. **Restore deployment settings** clears the saved override and returns to DISCORD_BOT_TOKEN if configured.
 
 Install the optional gateway dependency on the controller and set `DISCORD_BOT_TOKEN` in the service environment or local `.env`. Development dependencies already include it for adapter tests.
 
@@ -228,23 +228,59 @@ The ordinary suite uses the real application lifecycle, temporary SQLite files a
 
 Use one Uvicorn process on the controller. HTTPX shares a bounded connection pool across requests. SQLite uses one connection and one background thread. Inference runs on the providers. Disk consumption scales with request count. The systemd unit binds to loopback and caps concurrent connections/tasks at 32. Use an SSH tunnel for remote access or configure a TLS reverse proxy with request-body and rate limits before exposing the API.
 
-With Python 3.12+ installed, run the following from the repo after local configuration. These commands install a fresh service under `/opt/atlas`.
+### Fresh systemd installation
+
+Use a reviewed checkout of the intended branch. Install Python 3.12 with venv, Node 20.19+ or 22.12+, Git, curl and systemd. The installer reports the linked SQLite version and available resources. The service uses one Uvicorn process and installation claim setup.
 
 ```sh
-sudo install -d /opt/atlas
-sudo cp -r app migrations requirements.txt requirements-discord.txt /opt/atlas/
-sudo python3.12 -m venv /opt/atlas/.venv
-sudo /opt/atlas/.venv/bin/python -m pip install -r /opt/atlas/requirements.txt
-if [ -f .env ]; then sudo install -m 600 .env /etc/atlas.env; else sudo install -m 600 /dev/null /etc/atlas.env; fi
-sudo sed -i '/^ATLAS_DB_PATH=/d' /etc/atlas.env
-echo 'ATLAS_DB_PATH=/var/lib/atlas/atlas.sqlite3' | sudo tee -a /etc/atlas.env >/dev/null
-sudo install -m 644 scripts/atlas.service /etc/systemd/system/atlas.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now atlas
+./scripts/deploy.sh check
+sudo ./scripts/deploy.sh install --discord
 curl -fsS http://127.0.0.1:8000/health
 ```
 
-systemd provides the dynamic service user and writable state directory. Inspect service logs with `journalctl -u atlas`.
+Omit `--discord` for API-only use. Add `--worker` to install optional worker dependencies. The worker is a separate service with its own configuration. The installer keeps releases under `/opt/atlas-managed`, writes a mode-0600 `/etc/atlas.env`, and stores Atlas state under `/var/lib/atlas`. Set any additional configuration in `/etc/atlas.env` and restart `atlas.service`.
+
+### Update an installer-managed service
+
+From the tracked checkout, review the commits and fast-forward the branch before updating.
+
+```sh
+./scripts/deploy.sh check-updates
+git merge --ff-only '@{upstream}'
+sudo ./scripts/deploy.sh update
+```
+
+The updater prepares the new dependencies and frontend before the maintenance window. It stops Atlas, archives the state directory and saves the unit and environment in a root-only directory printed by the script. After switching releases, the service applies migrations at startup and the updater checks both health and the dashboard. It retains prior releases and backups. Keep adequate space for both builds and the state archive.
+
+If startup fails, use `sudo journalctl -u atlas -n 80`. To roll back an installer-managed update, identify the exact pre-update backup printed by the installer and run the following in a root shell. This restores the pre-update state. The post-update state is moved aside for recovery.
+
+```sh
+backup=/opt/atlas-managed/backup-REPLACE_ME
+systemctl stop atlas
+state_dir=$(realpath /var/lib/atlas)
+previous=$(cat "$backup/previous-release")
+test -f "$backup/state.tar.gz" && test -x "$previous/.venv/bin/uvicorn" || exit 1
+saved_state=$(mktemp -d "$(dirname "$state_dir")/atlas-post-update-XXXXXXXX")
+mv "$state_dir" "$saved_state/state"
+install -d -m 0700 "$state_dir"
+tar -xzf "$backup/state.tar.gz" -C "$state_dir"
+install -m 0600 "$backup/atlas.env" /etc/atlas.env
+install -m 0644 "$backup/atlas.service" /etc/systemd/system/atlas.service
+ln -sfn "$previous" /opt/atlas-managed/current
+systemctl daemon-reload
+systemctl start atlas
+curl -fsS http://127.0.0.1:8000/health
+```
+
+### Upgrade an existing VPS with the SQLite launcher workaround
+
+1. In the source checkout run `git switch atlas-clawui`, `git pull --ff-only origin atlas-clawui`, `npm ci --prefix frontend` and `npm run build --prefix frontend`. Build before stopping the running service. Use the original service's working directory, Python environment, and port in the next steps. Inspect the unit and any overrides with `sudo systemctl cat atlas` in a private terminal.
+2. Run `sudo systemctl stop atlas`. Save the deployed app, the active unit and its overrides, and the environment file to a root-only backup directory. Back up the entire Atlas state directory containing the actual `ATLAS_DB_PATH`, its companion `.key`, SQLite sidecars and `workspaces/`. With a dynamic systemd user, use `realpath /var/lib/atlas` to locate its storage. Keep any data under the working directory intact.
+3. Deploy the new `app/` (including built `app/dashboard/next/`) and all of `migrations/` using your current layout. Install backend requirements in the service's venv. With that venv, run `python -c 'import asyncio; from app.database.store import check_sqlite; asyncio.run(check_sqlite())'` from the application directory.
+4. Replace the temporary `start_atlas.py` command in the active unit or override with `/opt/atlas/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 32`, adjusting the path and port to the existing service. Keep the existing environment, database path and reverse proxy. Run `sudo systemctl daemon-reload` and `sudo systemctl start atlas`. Check `/health`, open the dashboard, and create a test chat run. Schema 16 upgrades existing runs and events in a single transaction. Once confirmed, the temporary launcher and `pysqlite3-binary` can be removed from this deployment.
+5. If rollback is needed, stop Atlas and preserve the current state separately. Restore the previous deployed application, unit and **matching pre-upgrade state backup**, then reload systemd and restart the previous release. Older Atlas builds reject schema 16.
+
+Atlas checks for SQLite 3.35+, JSON, FTS5 and writable WAL storage at startup. These are the capabilities of the SQLite library imported by the service’s Python, which can differ from the `sqlite3` command on the machine.
 
 ## Files and dependencies
 

@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 15 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 16 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -16,6 +16,12 @@ Atlas v0.9.3 uses SQLite schema 15 and delivers the first Milestone 4 integratio
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
 
+## Production stabilization
+
+Schema 16 upgrades legacy chat run defaults. The installation and update script targets systemd with one loopback controller and keeps a root-only pre-update backup. The Discord dashboard reports dependency and connection failures with bounded automatic retries. The full API suite passed with 112 tests and nine live tests skipped, on standard Python 3.12 and with a Python 3.13 runtime linked against SQLite 3.37.2 with JSON1 and FTS5. The targeted suite passed with SQLite 3.51.1. A legacy database written on 3.51.1 migrated and accepted a chat run on 3.37.2. An isolated Cloud run became healthy in 0.91 seconds and used about 55 MiB RSS after two idle seconds. VPS measurements, live systemd cutover, Discord gateway qualification and a full security audit remain open.
+
+The frontend type check and clean Vite build passed. Chromium passed all seven viewport sizes, including the Markdown table, clipboard and raw HTML checks, and the focused desktop and mobile chat and approval suites passed. The build still warns that the primary JavaScript chunk exceeds 500 KiB before gzip. The installer preflight and build commands passed in Cloud; the container does not run systemd.
+
 ## SearXNG integration verification
 
 The production build passed. The Python suite reported 110 passed and nine opt-in tests skipped. The new coverage verifies role checks, tool withdrawal and restoration, missing configuration, rate limits and malformed upstream responses. A loopback HTTP fixture verified the real request path. Chromium passed all seven viewports, with SearXNG test, disable, reload and restore at 390px and 1440px. A live SearXNG deployment remains unverified.
@@ -28,7 +34,7 @@ The production build passed. The Python suite reported 109 passed and nine skipp
 
 The TypeScript/Vite build and all 108 offline tests passed. Nine hosted-provider tests require explicit opt-in and were skipped. Chromium passed at 360, 390, 430, 768, 1024, 1440 and 1920 pixels with the real Atlas HTTP APIs and fixture inference. The sweep covered owner setup, invitations, role-gated settings, provider and routing controls, Discord management, conversation and attachment controls, workspace files, memory, schedules and runtime records. It tracked browser console errors and unexpected HTTP failures. Screenshots were captured for access, conversations, and management views. The desktop and mobile focused suites verified appearance persistence, navigation, recovered SSE cursors, edit and resend, regeneration, stop, archive and deletion. A separate desktop/mobile approval suite verified approval, rejection and cross-account denial.
 
-The build works with one FastAPI process and SQLite. The total emitted static directory is approximately 768 KiB, including multiple language font subsets. Live Discord delivery, real hosted streaming and vision, detailed telemetry, independently provisioned agents and configurable worker heartbeats remain outside this cutover.
+The build works with one FastAPI process and SQLite. The original ClawUI build emitted approximately 768 KiB, including multiple language font subsets. Live Discord delivery, real hosted streaming and vision, detailed telemetry, independently provisioned agents and configurable worker heartbeats remain outside this cutover.
 
 ## Verification baseline
 
