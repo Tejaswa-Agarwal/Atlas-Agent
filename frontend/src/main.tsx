@@ -17,6 +17,7 @@ const Agents = lazy(() => import('./agents').then(module => ({default: module.Ag
 const Approvals = lazy(() => import('./operations').then(module => ({default: module.Approvals})));
 const Automations = lazy(() => import('./operations').then(module => ({default: module.Automations})));
 const Infrastructure = lazy(() => import('./operations').then(module => ({default: module.Infrastructure})));
+const DiscordAccountLink = lazy(() => import('./operations').then(module => ({default: module.DiscordAccountLink})));
 const Integrations = lazy(() => import('./operations').then(module => ({default: module.Integrations})));
 const Memory = lazy(() => import('./operations').then(module => ({default: module.Memory})));
 const Team = lazy(() => import('./operations').then(module => ({default: module.Team})));
@@ -124,6 +125,7 @@ function App() {
                 <div><strong>Current operator</strong><p className="mono muted">{user.id}</p></div>
                 <span className="mono account-role">{user.role}</span>
               </div>
+              <DiscordAccountLink api={api} user={user}/>
               <section className="policy-panel"><h2>CLI &amp; Personal Access Tokens</h2>
                 <p className="muted">Personal token management is unavailable.</p></section>
               <section className="policy-panel"><h2>Hardware Security Keys &amp; WebAuthn</h2>

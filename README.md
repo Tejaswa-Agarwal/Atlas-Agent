@@ -133,7 +133,17 @@ Create a bot application in the Discord Developer Portal and install it in your 
 
 In **Integrations → Discord → Configure Discord**, select **Slash commands and direct messages** to accept ordinary text DMs from mapped members. Select **Direct messages and linked-channel mentions** to also accept an explicit bot mention in a linked project text channel. The author must have Atlas access to that project. Atlas sends those answers privately by DM. If Discord blocks the DM, use `/atlas` in the linked channel for an ephemeral response.
 
-For ordinary messages, Atlas uses the same private or project history as `/atlas`, displays typing while processing, and splits long replies at line or word boundaries where possible. Use text in ordinary messages. Tools and job submission remain available through slash commands. The bot ignores other bots, webhooks, group DMs and unsolicited guild messages. Unknown DM users are directed to an Atlas administrator for account linking.
+For ordinary messages, Atlas uses the same private or project history as `/atlas`, displays typing while processing, and splits long replies at line or word boundaries where possible. Use text in ordinary messages. Tools and job submission remain available through slash commands. The bot ignores other bots, webhooks, group DMs and unsolicited guild messages. Unknown DM users get account-linking guidance.
+
+
+### Link or revoke a Discord account
+
+1. Sign in to Atlas and open **Account settings → Discord account**.
+2. In Discord, enable Developer Mode under **Settings → Advanced**, open your profile and choose **Copy User ID**. Enter that ID in Atlas and generate a code.
+3. Within 10 minutes, open a direct message with the Atlas bot and run `/atlas_link` with the code. Refresh the link status in Atlas after the bot confirms.
+4. Use **Disconnect Discord** in account settings to revoke your link or **Cancel link code** to cancel an outstanding request. Owners and administrators can revoke eligible links from **Team**. Only owners can revoke another administrator’s link.
+
+The code is single-use and is bound to the Discord ID entered when it was created. Atlas stores only its hash. Linking keeps your Atlas identity, role, project access and existing history. Existing operator-provisioned Discord mappings remain valid. The web dashboard now directs existing users through the verified linking flow.
 
 
 ## Background jobs and schedules

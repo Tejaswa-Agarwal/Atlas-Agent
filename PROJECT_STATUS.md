@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 17 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 18 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -16,9 +16,13 @@ Atlas v0.9.3 uses SQLite schema 17 and delivers the first Milestone 4 integratio
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
 
+## Discord account linking
+
+Existing accounts can link a Discord ID using a 10-minute, single-use code redeemed from that ID with `/atlas_link` in a bot DM. Atlas stores the code hash and keeps previous mappings. Account holders can disconnect and authorized operators can revoke links. Live Discord gateway and command delivery remain unverified. The production build, 116 Python tests and the seven-viewport Chromium sweep passed. Nine opt-in provider tests were skipped. Three targeted link and migration tests also passed on SQLite 3.37.2.
+
 ## Discord message modes
 
-Discord can accept ordinary text DMs and mentions in linked project channels when an owner or administrator enables them. Mapped roles and project access still apply. Guild answers are delivered by DM. Natural messages support text, and tools and jobs remain slash-command features. Live Discord delivery and verified self-service account linking are pending. The production build passed, along with 114 Python tests and all seven Chromium viewports. Nine opt-in provider tests were skipped. Eleven targeted tests also passed on SQLite 3.37.2. Mode selection and reset were exercised at 390px and 1280px against a Discord fixture.
+Discord can accept ordinary text DMs and mentions in linked project channels when an owner or administrator enables them. Mapped roles and project access still apply. Guild answers are delivered by DM. Natural messages support text, and tools and jobs remain slash-command features. Live Discord delivery is pending. The production build passed, along with 114 Python tests and all seven Chromium viewports. Nine opt-in provider tests were skipped. Eleven targeted tests also passed on SQLite 3.37.2. Mode selection and reset were exercised at 390px and 1280px against a Discord fixture.
 
 ## Production stabilization
 

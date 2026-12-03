@@ -182,7 +182,7 @@ class Queue:
     async def notify(self):
         # Only an explicit request enables a DM. Contents remain behind authenticated job access.
         now = int(time.time())
-        job = await one(self.db, """SELECT j.id,j.status,j.waiting_for,u.discord_id FROM jobs j JOIN users u ON u.id=j.owner_id
+        job = await one(self.db, """SELECT j.id,j.owner_id,j.status,j.waiting_for,u.discord_id FROM jobs j JOIN users u ON u.id=j.owner_id
             WHERE (j.finished_at IS NOT NULL OR (j.status='waiting_approval' AND j.notified_proposal IS NOT j.waiting_for))
             AND json_extract(j.spec,'$.notify_discord')=1
             AND u.discord_id IS NOT NULL AND notify_attempts<4 AND notify_after>=0 AND notify_after<=?
@@ -194,7 +194,8 @@ class Queue:
             if not bot:
                 return
             recipient = await bot.fetch_user(int(job["discord_id"]))
-            if self.state.discord_bot is not bot:
+            current = await one(self.db, "SELECT discord_id FROM users WHERE id=?", (job["owner_id"],))
+            if self.state.discord_bot is not bot or not current or current["discord_id"] != job["discord_id"]:
                 return
             if job["status"] == "waiting_approval":
                 await recipient.send(f"Atlas job {job['id']} needs your review of file proposal {job['waiting_for']}.")

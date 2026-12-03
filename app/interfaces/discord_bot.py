@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from app.api.chat import generate
 from app.api.jobs import Task, enqueue
 from app.core.team import principal, row
+from app.core.discord_identity import redeem
 from app.core.discord_connection import CommandSyncError
 
 logger = logging.getLogger("uvicorn.error.atlas.discord")
@@ -26,9 +27,16 @@ async def scope(state, discord_id, channel_id, in_guild):
     return user, pid
 
 
-async def ask(state, discord_id, channel_id, in_guild, prompt, tools):
-    user, pid = await scope(state,discord_id,channel_id,in_guild)
-    return await ask_scoped(state, user, pid, prompt, tools)
+async def may_deliver(state, discord_id, channel_id, in_guild, uid, pid):
+    try:
+        mapped, current_project = await scope(state, discord_id, channel_id, in_guild)
+        if mapped.id != uid or current_project != pid:
+            return False
+        current = await state.team.access(uid, pid)
+        current.require("owner", "admin", "member")
+        return True
+    except HTTPException:
+        return False
 
 
 async def ask_scoped(state, user, pid, prompt, tools):
@@ -80,17 +88,36 @@ class AtlasBot(discord.Client):
                 return
             private_reply = interaction.guild_id is not None
             await interaction.response.defer(ephemeral=private_reply, thinking=True)
+            identity = None
             try:
-                reply = await ask(state, interaction.user.id, interaction.channel_id, private_reply,
-                                  prompt, use_tools)
+                user, pid = await scope(state, interaction.user.id, interaction.channel_id, private_reply)
+                reply = await ask_scoped(state, user, pid, prompt, use_tools)
+                identity = (user.id, pid)
             except HTTPException as exc:
                 reply = str(exc.detail)
             except Exception:
                 logger.error("Discord command failed")
                 reply = "Atlas could not complete this request."
             for chunk in reply_chunks(reply):
+                if identity and not await may_deliver(state, interaction.user.id, interaction.channel_id,
+                                                      private_reply, *identity):
+                    return
                 await interaction.followup.send(chunk, ephemeral=private_reply,
                                                suppress_embeds=True)
+
+        @self.tree.command(name="atlas_link", description="Verify a Discord link code from your Atlas account")
+        @app_commands.allowed_contexts(guilds=False, dms=True, private_channels=False)
+        async def atlas_link(interaction: discord.Interaction, code: str):
+            if interaction.guild_id is not None or not isinstance(interaction.channel, discord.DMChannel):
+                await interaction.response.send_message("Use a direct message with the Atlas bot.", ephemeral=True)
+                return
+            await interaction.response.defer(thinking=True)
+            try:
+                await redeem(state.team, str(interaction.user.id), code.strip())
+            except HTTPException as error:
+                await interaction.followup.send(str(error.detail), suppress_embeds=True)
+                return
+            await interaction.followup.send("Discord linked. Return to Atlas and refresh your link status.", suppress_embeds=True)
 
         @self.tree.command(name="atlas_job", description="Queue a background task and DM me its status")
         @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=False)
@@ -165,13 +192,7 @@ class AtlasBot(discord.Client):
 
         for chunk in reply_chunks(reply):
             # Mapping, project binding and membership may change during inference or delivery.
-            try:
-                mapped, current_project = await scope(state, author_id, channel_id, in_guild)
-                if mapped.id != user.id or current_project != pid:
-                    return
-                current = await state.team.access(user.id, pid)
-                current.require("owner", "admin", "member")
-            except HTTPException:
+            if not await may_deliver(state, author_id, channel_id, in_guild, user.id, pid):
                 return
             await destination.send(chunk, suppress_embeds=True)
 

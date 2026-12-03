@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.chat import authenticate, generate, ChatResponse
 from app.core.team import User
+from app.core import discord_identity
 
 routes = APIRouter(prefix="/v1")
 Actor = Annotated[User, Depends(authenticate)]
@@ -20,6 +21,10 @@ class Input(BaseModel):
 
 class Approval(Input):
     confirm: Literal[True]
+
+
+class DiscordLink(Approval):
+    discord_id: Snowflake
 
 
 class Registration(Approval):
@@ -51,6 +56,31 @@ class Prompt(Input):
 @routes.get("/me")
 async def me(actor: Actor):
     return actor
+
+
+@routes.get("/me/discord")
+async def discord_link_status(request: Request, response: Response, actor: Actor):
+    response.headers["Cache-Control"] = "no-store"
+    return await discord_identity.link_status(request.app.state.team, actor.id)
+
+
+@routes.post("/me/discord", status_code=201)
+async def request_discord_link(data: DiscordLink, request: Request, response: Response, actor: Actor):
+    response.headers["Cache-Control"] = "no-store"
+    return await discord_identity.create_challenge(request.app.state.team, actor, data.discord_id)
+
+
+@routes.delete("/me/discord")
+async def disconnect_discord(data: Approval, request: Request, actor: Actor):
+    await discord_identity.unlink(request.app.state.team, actor, actor.id)
+    return {"updated": True}
+
+
+@routes.delete("/users/{uid}/discord")
+async def revoke_discord(uid: str, data: Approval, request: Request, actor: Actor):
+    actor.require("owner", "admin")
+    await discord_identity.unlink(request.app.state.team, actor, uid)
+    return {"updated": True}
 
 
 @routes.post("/users", status_code=201)

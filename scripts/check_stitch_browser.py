@@ -131,6 +131,18 @@ def exercise(browser, url, token, _):
             expect(history.get_by_role("button", name="Paging fixture 00")).to_be_visible()
         history.get_by_role("button", name="Close", exact=True).click()
         page.get_by_role("button", name="Account settings").click()
+        if width in (390, 1440):
+            link = page.get_by_role("region", name="Discord account")
+            link.get_by_label("Your Discord user ID").fill("123456789")
+            link.get_by_role("button", name="Generate Discord link code").click()
+            expect(link.get_by_label("Discord link code")).to_be_visible()
+            expect(link.get_by_role("button", name="Cancel link code")).to_be_visible()
+            page.reload()
+            expect(link.get_by_role("button", name="Cancel link code")).to_be_visible()
+            expect(link.get_by_label("Discord link code")).to_have_count(0)
+            link.get_by_role("button", name="Cancel link code").click()
+            page.get_by_role("dialog").get_by_role("button", name="Remove Discord access").click()
+            expect(link.get_by_role("button", name="Generate Discord link code")).to_be_visible()
         page.get_by_role("button", name="light", exact=True).click()
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         capture("account")
@@ -397,6 +409,14 @@ def exercise(browser, url, token, _):
             expect(guest.get_by_role("button", name="Account settings")).to_be_visible()
         page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
         expect(page.get_by_text(f"Member {width}", exact=True)).to_be_visible()
+        if width == 390:
+            linked = page.request.post(url + "/v1/users", headers={"Authorization": "Bearer " + token},
+                                       data={"name": "Discord member", "discord_id": "123456789", "confirm": True})
+            assert linked.ok
+            page.reload()
+            page.get_by_role("button", name="Revoke Discord access for Discord member").click()
+            page.get_by_role("dialog").get_by_role("button", name="Revoke Discord access").click()
+            expect(page.get_by_role("button", name="Revoke Discord access for Discord member")).to_have_count(0)
         capture("team")
         if width == 390:
             member_id = page.get_by_text("Member 390", exact=True).locator("..").locator("code").inner_text()

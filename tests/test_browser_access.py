@@ -49,6 +49,10 @@ def test_claim_invite_provider_restart_and_session_scope(tmp_path):
         assert c.post("/v1/browser/claim",json={"login":"other","password":"correct horse battery","code":proof}).status_code==409
         assert c.post("/v1/session",headers={"x-atlas-csrf":"wrong"},json={"prompt":"test"}).status_code==403
         assert c.post("/v1/session",headers={"origin":"https://other.test"},json={"prompt":"test"}).status_code==403
+        link = {"discord_id": "100", "confirm": True}
+        assert c.post("/v1/me/discord", headers={"x-atlas-csrf": "wrong"}, json=link).status_code == 403
+        assert c.post("/v1/me/discord", headers={"origin": "https://other.test"}, json=link).status_code == 403
+        assert c.get("/v1/me/discord").json()["expires_at"] is None
         cfg={"confirm":True,"enabled":True,"base_url":"https://openrouter.ai/api/v1","model":"openrouter/free","key":KEY}
         path="/v1/provider-setup/openrouter"
         assert c.put(path,json={**cfg,"model":"paid"}).status_code==422

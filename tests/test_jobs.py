@@ -169,6 +169,18 @@ def test_budget_and_opt_in_delivery(setup):
         bot = AsyncMock()
         bot.is_ready = Mock(return_value=True)
         c.app.state.discord_bot = bot
+        recipient = AsyncMock()
+
+        async def revoke_during_lookup(_):
+            await c.app.state.db.execute("UPDATE users SET discord_id=NULL WHERE id='owner'")
+            return recipient
+
+        bot.fetch_user.side_effect = revoke_during_lookup
+        c.portal.call(c.app.state.jobs.notify)
+        recipient.send.assert_not_awaited()
+        bot.fetch_user.reset_mock(side_effect=True)
+        with sqlite3.connect(config.database) as db:
+            db.execute("UPDATE users SET discord_id='123' WHERE id='owner'")
         c.portal.call(c.app.state.jobs.notify)
         bot.fetch_user.assert_awaited_once_with(123)
         bot.fetch_user.return_value.send.assert_awaited_once()

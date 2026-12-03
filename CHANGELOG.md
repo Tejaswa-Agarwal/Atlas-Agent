@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added verified Discord linking for existing accounts, self-service disconnect and administrative revocation.
+
 Added opt-in Discord text DMs and linked project channel mentions with private replies.
 
 Fixed chat-run defaults on Ubuntu 22.04 SQLite and added a data-preserving schema 16 upgrade with startup checks.

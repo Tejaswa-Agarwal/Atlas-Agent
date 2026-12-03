@@ -176,6 +176,47 @@ export function Automations({api,user}: Props) {
   </Screen>;
 }
 
+type DiscordLinkStatus = {discord_id: string | null; expires_at: number | null};
+
+export function DiscordAccountLink({api, user}: Props) {
+  const link = useResource<DiscordLinkStatus>(api, 'me/discord');
+  const [code, setCode] = useState('');
+  const [disconnect, setDisconnect] = useState(false);
+  const linked = link.value?.discord_id;
+  const pending = !!link.value?.expires_at;
+  return <section className="policy-panel" aria-label="Discord account">
+    <h2>Discord account</h2>
+    <ResourceStatus resource={link}/>
+    {linked && <p>Linked to Discord user <code>{linked}</code>.</p>}
+    {!linked && link.value && user.role !== 'viewer' && <>
+      <p className="muted">In Discord, enable Developer Mode in Settings → Advanced. Open your profile and choose Copy User ID.</p>
+      <ActionForm action={pending ? 'Replace link code' : 'Generate Discord link code'} onSubmit={async data => {
+        const result = await api<{code: string}>('me/discord','POST',{discord_id: data.get('discord_id'), confirm:true});
+        setCode(result.code);
+        link.reload();
+      }}>
+        <Field name="Your Discord user ID"><input name="discord_id" inputMode="numeric" pattern="[1-9][0-9]{0,19}" required/></Field>
+      </ActionForm>
+      {code && <div className="stack">
+        <p>Run <code>/atlas_link</code> with this code in a direct message to your Atlas bot within 10 minutes.</p>
+        <input aria-label="Discord link code" readOnly value={code} onFocus={event => event.currentTarget.select()}/>
+      </div>}
+    </>}
+    <div className="command-row mt-3">
+      <Button onClick={() => {setCode(''); link.reload();}}>Refresh Discord link</Button>
+      {(linked || pending) && <Button onClick={() => setDisconnect(true)}>{linked ? 'Disconnect Discord' : 'Cancel link code'}</Button>}
+    </div>
+    {disconnect && <Modal title="Remove Discord access" close={() => setDisconnect(false)}>
+      <ActionForm action="Remove Discord access" onSubmit={async () => {
+        await api('me/discord', 'DELETE', {confirm: true});
+        setCode('');
+        setDisconnect(false);
+        link.reload();
+      }}><p>This clears the Discord link and any outstanding link code for your Atlas account.</p></ActionForm>
+    </Modal>}
+  </section>;
+}
+
 type Member = User & {name:string; discord_id?:string};
 export function Team({api,user}: Props) {
   const [offset,setOffset] = useState(0);
@@ -183,6 +224,7 @@ export function Team({api,user}: Props) {
   const [mode,setMode]=useState<'invite'|'token'|Member>();
   const [invitation,setInvitation]=useState('');
   const [token,setToken]=useState('');
+  const [revokeDiscord, setRevokeDiscord] = useState<Member>();
   const roles=user.role==='owner' ? ['member','viewer','admin'] : ['member','viewer'];
   return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
     action={<div className="command-row"><Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
@@ -190,9 +232,20 @@ export function Team({api,user}: Props) {
     <ResourceStatus resource={members}/>
     <div className="data-panel">{members.value?.map(member => <div className="note-row" key={member.id}>
       <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p><code title="Member ID">{member.id}</code></div>
-      {user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}</div>)}</div>
+      <div className="command-row">
+        {user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}
+        {member.discord_id && (user.role==='owner' || ['member','viewer'].includes(member.role)) &&
+          <Button aria-label={'Revoke Discord access for ' + member.name} onClick={() => setRevokeDiscord(member)}>Revoke Discord access</Button>}
+      </div></div>)}</div>
     <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
       <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
+    {revokeDiscord && <Modal title="Revoke Discord access" close={() => setRevokeDiscord(undefined)}>
+      <ActionForm action="Revoke Discord access" onSubmit={async () => {
+        await api('users/' + revokeDiscord.id + '/discord', 'DELETE', {confirm: true});
+        setRevokeDiscord(undefined);
+        members.reload();
+      }}><p>Disconnect Discord for {revokeDiscord.name}?</p></ActionForm>
+    </Modal>}
     {mode && <Modal title={mode==='invite' ? 'Invite teammate' : mode==='token' ? 'Add bearer member' : 'Change role'} close={() => {setMode(undefined);setInvitation('');setToken('');}}>
       {invitation ? <><p>Share this single-use invitation privately.</p><input aria-label="Invitation link" value={invitation} readOnly onFocus={event => event.currentTarget.select()}/></> :
         token ? <><p>Share this bearer token privately. Atlas displays it once.</p>
@@ -203,14 +256,13 @@ export function Team({api,user}: Props) {
             const url=new URL('/dashboard/',location.origin);url.hash=new URLSearchParams({invite:code}).toString();setInvitation(url.href);
           } else if (mode==='token') {
             const result = await api<{token:string}>('users','POST',{
-              name:data.get('name'),role:data.get('role'),discord_id:data.get('discord') || null,confirm:true,
+              name:data.get('name'),role:data.get('role'),confirm:true,
             });
             setToken(result.token);
           } else {await api('users/'+mode.id+'/role','PUT',{role:data.get('role'),confirm:true});setMode(undefined);}
           members.reload();
         }}>
           {typeof mode==='string' && <Field name="Name"><input name="name" required maxLength={100}/></Field>}
-          {mode==='token' && <Field name="Discord user ID (optional)"><input name="discord" inputMode="numeric" pattern="[1-9][0-9]{0,19}"/></Field>}
           <Field name="Role"><select name="role" defaultValue={typeof mode==='string' ? 'member' : mode.role}>{roles.map(role => <option key={role}>{role}</option>)}</select></Field>
         </ActionForm>}
     </Modal>}
