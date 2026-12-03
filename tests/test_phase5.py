@@ -17,13 +17,16 @@ def scenario(tmp_path):
     token = SecretStr("test-controller")
     config = Settings(token, tmp_path/"atlas.db", (ProviderConfig("fake","https://model.test","test",token),),
                       search_url="https://search.test/search")
-    planned = SimpleNamespace(calls=[], definitions=[])
+    planned = SimpleNamespace(calls=[], definitions=[], github_calls=[], github_status=200)
     def upstream(request):
         if request.url.host == "search.test":
             assert request.url.params["q"] == "calendar reform"
             return httpx.Response(200,json={"results":[{"url":"https://example.org/calendar","title":"Calendar","content":"history"}]})
         if request.url.host == "api.github.com":
-            assert request.url.path == "/repos/example/atlas"
+            assert request.url.path in {"/repos/example/atlas", "/repos/github/docs"}
+            planned.github_calls.append(request.url.path)
+            if planned.github_status != 200:
+                return httpx.Response(planned.github_status, text="upstream diagnostic")
             assert "authorization" not in request.headers
             return httpx.Response(200,json={"full_name":"example/atlas","description":"Project","html_url":"https://github.com/example/atlas",
                                             "default_branch":"main","open_issues_count":3,"archived":False})
@@ -94,6 +97,41 @@ def test_integrations_and_diagnostics(scenario):
     assert outcome == {"outcome":"success","result":os.uname().machine}
     assert tool("terminal_diagnostic",{"operation":"arbitrary command"})[0]["outcome"] == "invalid"
     assert tool("file_read",{"name":"../notes.txt"})[0]["outcome"] == "invalid"
+
+
+def test_github_connector_honors_installation_policy(scenario):
+    client, tool, planned, _ = scenario
+    check = "/v1/integrations/github/test"
+    policy = "/v1/agent-settings/tools/github.read?scope=installation"
+    approved = {"confirm": True}
+    member = client.post("/v1/users", json={**approved, "name": "Member"}).json()
+    admin = client.post("/v1/users", json={**approved, "name": "Admin", "role": "admin"}).json()
+
+    def headers(user):
+        return {"Authorization": "Bearer " + user["token"]}
+
+    assert client.post(check, json=approved, headers=headers(member)).status_code == 403
+    assert client.put(policy, json={**approved, "restricted": True}, headers=headers(admin)).status_code == 403
+    assert planned.github_calls == []
+    assert client.post(check, json=approved, headers=headers(admin)).json() == {"reachable": True}
+    assert planned.github_calls == ["/repos/github/docs"]
+
+    client.put(policy, json={**approved, "restricted": True}).raise_for_status()
+    assert client.post(check, json=approved).status_code == 409
+    args = {"owner": "example", "repo": "atlas"}
+    assert tool("github_repository", args, headers(member))[0]["outcome"] == "denied"
+    assert "github_repository" not in planned.definitions
+    assert planned.github_calls == ["/repos/github/docs"]
+
+    client.put(policy, json={**approved, "restricted": False}).raise_for_status()
+    assert tool("github_repository", args, headers(member))[0]["outcome"] == "success"
+    assert "github_repository" in planned.definitions
+    planned.github_status = 429
+    assert client.post(check, json=approved).status_code == 429
+    planned.github_status = 503
+    failed = client.post(check, json=approved)
+    assert failed.status_code == 502
+    assert "upstream diagnostic" not in failed.text
 
 
 def test_filesystem_boundaries(tmp_path):

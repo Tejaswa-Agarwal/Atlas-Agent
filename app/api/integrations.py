@@ -1,10 +1,15 @@
+import asyncio
+
+import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
 from app.api.team import Actor, Approval
 from app.core.discord_connection import configuration
+from app.core.tool_policy import tool_policy
+from app.tools.integrations import Repository, repository
 
-routes = APIRouter(prefix="/v1/integrations/discord", tags=["Integrations"])
+routes = APIRouter(prefix="/v1/integrations", tags=["Integrations"])
 ROLES = ("owner", "admin")
 
 
@@ -13,14 +18,14 @@ class DiscordSettings(Approval):
     token: SecretStr | None = Field(default=None, min_length=1, max_length=1024)
 
 
-@routes.get("")
+@routes.get("/discord")
 async def status(request: Request, response: Response, actor: Actor):
     actor.require(*ROLES)
     response.headers["Cache-Control"] = "no-store"
     return request.app.state.discord.snapshot()
 
 
-@routes.put("")
+@routes.put("/discord")
 async def save(data: DiscordSettings, request: Request, actor: Actor):
     actor.require(*ROLES)
     state = request.app.state
@@ -45,7 +50,7 @@ async def save(data: DiscordSettings, request: Request, actor: Actor):
     return state.discord.snapshot()
 
 
-@routes.post("/reconnect")
+@routes.post("/discord/reconnect")
 async def reconnect(data: Approval, request: Request, actor: Actor):
     actor.require(*ROLES)
     state = request.app.state
@@ -59,7 +64,7 @@ async def reconnect(data: Approval, request: Request, actor: Actor):
     return state.discord.snapshot()
 
 
-@routes.delete("")
+@routes.delete("/discord")
 async def reset(data: Approval, request: Request, actor: Actor):
     actor.require(*ROLES)
     state = request.app.state
@@ -68,3 +73,25 @@ async def reset(data: Approval, request: Request, actor: Actor):
             await db.execute("DELETE FROM discord_integration WHERE id=1")
         await state.discord.reload(await configuration(state))
     return state.discord.snapshot()
+
+
+@routes.post("/github/test")
+async def test_github(data: Approval, request: Request, response: Response, actor: Actor):
+    actor.require(*ROLES)
+    state = request.app.state
+    policy = await tool_policy(state.db, state.settings, actor.role)
+    if policy["github.read"]:
+        raise HTTPException(409, "GitHub metadata is blocked by installation policy")
+    try:
+        async with asyncio.timeout(10):
+            await repository(state.tool_client, Repository(owner="github", repo="docs"))
+    except httpx.HTTPStatusError as error:
+        if error.response.status_code == 429 or (
+            error.response.status_code == 403 and error.response.headers.get("x-ratelimit-remaining") == "0"
+        ):
+            raise HTTPException(429, "GitHub public API rate limit reached") from None
+        raise HTTPException(502, "GitHub public metadata check failed") from None
+    except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):
+        raise HTTPException(502, "GitHub public metadata check failed") from None
+    response.headers["Cache-Control"] = "no-store"
+    return {"reachable": True}

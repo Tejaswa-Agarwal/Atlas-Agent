@@ -115,3 +115,6 @@ Image routing uses an exact provider/model capability table. Automatic routes om
 ## Integration configuration
 
 Schema 15 adds a singleton encrypted Discord configuration. A browser override can disable an environment-configured bot, retain or replace its token, or restore the deployment state. The optional Discord task starts independently of FastAPI. A failed login or missing optional library leaves the controller available. Admin-only integration endpoints show sanitized health and audit changes. Jobs use the current active connection.
+
+
+GitHub metadata shares the existing `github.read` permission. The Integrations page reads the installation tool policy and uses the owner-only restriction API. The executor checks effective policy when advertising tools and dispatching calls. The owner/admin connection test performs a bounded anonymous lookup of `github/docs` on the pinned public GitHub API and returns a status without repository details. There are no new credentials or schema changes.

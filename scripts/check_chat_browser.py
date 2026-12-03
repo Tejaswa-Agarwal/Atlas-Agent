@@ -35,6 +35,12 @@ def serve(fd):
             yield b"data: [DONE]\n\n"
 
     def transport(request):
+        if request.url.host == "api.github.com":
+            assert request.url.path == "/repos/github/docs"
+            assert "authorization" not in request.headers
+            return httpx.Response(200, json={"full_name": "github/docs", "description": "Documentation",
+                                            "html_url": "https://github.com/github/docs", "default_branch": "main",
+                                            "open_issues_count": 0, "archived": False})
         if request.url.host == "api.groq.com":
             assert request.headers["authorization"] == "Bearer groq-fixture-key"
             if request.method == "GET":
