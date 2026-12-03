@@ -315,15 +315,17 @@ def exercise(browser, url, token, _):
                 expect(restriction).to_be_enabled()
                 expect(restriction).not_to_be_checked()
             if route == "integrations" and width in (390, 1440):
-                github = page.get_by_role("region", name="GitHub")
-                github.get_by_role("button", name="Test GitHub connection").click()
-                expect(github.get_by_text("GitHub public metadata lookup succeeded.")).to_be_visible()
-                github.get_by_role("button", name="Disable GitHub").click()
-                expect(github.get_by_role("button", name="Enable GitHub")).to_be_visible()
-                page.reload()
-                expect(github.get_by_role("button", name="Test GitHub connection")).to_be_disabled()
-                github.get_by_role("button", name="Enable GitHub").click()
-                expect(github.get_by_role("button", name="Test GitHub connection")).to_be_enabled()
+                for name, success in (("GitHub", "GitHub public metadata lookup succeeded."),
+                                      ("SearXNG", "SearXNG search succeeded.")):
+                    connector = page.get_by_role("region", name=name)
+                    connector.get_by_role("button", name=f"Test {name} connection").click()
+                    expect(connector.get_by_text(success)).to_be_visible()
+                    connector.get_by_role("button", name=f"Disable {name}").click()
+                    expect(connector.get_by_role("button", name=f"Enable {name}")).to_be_visible()
+                    page.reload()
+                    expect(connector.get_by_role("button", name=f"Test {name} connection")).to_be_disabled()
+                    connector.get_by_role("button", name=f"Enable {name}").click()
+                    expect(connector.get_by_role("button", name=f"Test {name} connection")).to_be_enabled()
             if route == "integrations" and width == 390:
                 connection = page.get_by_role("region", name="Discord")
                 connection.get_by_role("button", name="Configure Discord").click()

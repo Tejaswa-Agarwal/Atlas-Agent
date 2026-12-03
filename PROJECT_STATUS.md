@@ -11,10 +11,14 @@ Atlas v0.9.3 uses SQLite schema 15 and delivers the first Milestone 4 integratio
 | Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Bundled endpoints are pinned. Deployment-approved custom endpoints are supported. | Additional native adapters and gateway-specific telemetry. |
 | Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants, scoped tool restrictions and execution ceilings, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Tool/skill policy and history screens, authorized custom capabilities. |
 | Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
-| Integrations | Browser-managed Discord configuration, installation controls and connection testing for public GitHub metadata, and deployment-configured SearXNG. | Live Discord qualification, Telegram, MCP servers and broader connector management. |
+| Integrations | Browser-managed Discord configuration, installation controls and connection testing for public GitHub metadata and deployment-configured SearXNG. | Live Discord qualification, Telegram, MCP servers and broader connector management. |
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Cron and timezones, worker heartbeat telemetry, notification settings and richer job results. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
+
+## SearXNG integration verification
+
+The production build passed. The Python suite reported 110 passed and nine opt-in tests skipped. The new coverage verifies role checks, tool withdrawal and restoration, missing configuration, rate limits and malformed upstream responses. A loopback HTTP fixture verified the real request path. Chromium passed all seven viewports, with SearXNG test, disable, reload and restore at 390px and 1440px. A live SearXNG deployment remains unverified.
 
 ## GitHub integration verification
 

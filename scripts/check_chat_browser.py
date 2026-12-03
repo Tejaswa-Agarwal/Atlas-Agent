@@ -35,6 +35,10 @@ def serve(fd):
             yield b"data: [DONE]\n\n"
 
     def transport(request):
+        if request.url.host == "searxng.fixture.invalid":
+            assert request.url.path == "/search"
+            assert request.url.params["q"] == "weather"
+            return httpx.Response(200, json={"results": []})
         if request.url.host == "api.github.com":
             assert request.url.path == "/repos/github/docs"
             assert "authorization" not in request.headers
@@ -124,6 +128,7 @@ def serve(fd):
     with tempfile.TemporaryDirectory() as directory:
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
                             (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),),
+                            search_url="https://searxng.fixture.invalid/search",
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
                             gemini_free_tier=True, groq_free_plan=True)

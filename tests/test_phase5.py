@@ -1,3 +1,4 @@
+from dataclasses import replace
 import json
 import os
 from types import SimpleNamespace
@@ -17,10 +18,17 @@ def scenario(tmp_path):
     token = SecretStr("test-controller")
     config = Settings(token, tmp_path/"atlas.db", (ProviderConfig("fake","https://model.test","test",token),),
                       search_url="https://search.test/search")
-    planned = SimpleNamespace(calls=[], definitions=[], github_calls=[], github_status=200)
+    planned = SimpleNamespace(calls=[], definitions=[], github_calls=[], github_status=200, search_calls=[], search_status=200, malformed_search=False)
     def upstream(request):
         if request.url.host == "search.test":
-            assert request.url.params["q"] == "calendar reform"
+            assert request.url.path == "/search"
+            assert request.url.params["format"] == "json"
+            assert request.url.params["q"] in {"calendar reform", "weather"}
+            planned.search_calls.append(request.url.params["q"])
+            if planned.search_status != 200:
+                return httpx.Response(planned.search_status, text="upstream diagnostic")
+            if planned.malformed_search:
+                return httpx.Response(200, json={"results": {}})
             return httpx.Response(200,json={"results":[{"url":"https://example.org/calendar","title":"Calendar","content":"history"}]})
         if request.url.host == "api.github.com":
             assert request.url.path in {"/repos/example/atlas", "/repos/github/docs"}
@@ -132,6 +140,50 @@ def test_github_connector_honors_installation_policy(scenario):
     failed = client.post(check, json=approved)
     assert failed.status_code == 502
     assert "upstream diagnostic" not in failed.text
+
+
+def test_searxng_connector_honors_installation_policy(scenario):
+    client, tool, planned, config = scenario
+    check = "/v1/integrations/searxng/test"
+    policy = "/v1/agent-settings/tools/web.search?scope=installation"
+    approved = {"confirm": True}
+    member = client.post("/v1/users", json={**approved, "name": "Member"}).json()
+    admin = client.post("/v1/users", json={**approved, "name": "Admin", "role": "admin"}).json()
+
+    def headers(user):
+        return {"Authorization": "Bearer " + user["token"]}
+
+    assert client.post(check, json=approved, headers=headers(member)).status_code == 403
+    assert client.put(policy, json={**approved, "restricted": True}, headers=headers(admin)).status_code == 403
+    assert client.post(check, json={**approved, "query": "private input"}).status_code == 422
+    assert planned.search_calls == []
+    assert client.post(check, json=approved, headers=headers(admin)).json() == {"reachable": True}
+
+    client.put(policy, json={**approved, "restricted": True}).raise_for_status()
+    assert client.post(check, json=approved).status_code == 409
+    args = {"query": "calendar reform"}
+    assert tool("web_search", args, headers(member))[0]["outcome"] == "denied"
+    assert "web_search" not in planned.definitions
+    assert planned.search_calls == ["weather"]
+
+    client.put(policy, json={**approved, "restricted": False}).raise_for_status()
+    assert tool("web_search", args, headers(member))[0]["outcome"] == "success"
+    assert "web_search" in planned.definitions
+    planned.search_status = 429
+    assert client.post(check, json=approved).status_code == 429
+    planned.search_status = 403
+    failed = client.post(check, json=approved)
+    assert failed.status_code == 502
+    assert "upstream diagnostic" not in failed.text
+    planned.search_status = 200
+    planned.malformed_search = True
+    assert client.post(check, json=approved).status_code == 502
+
+    unconfigured = replace(config, database=config.database.with_name("unconfigured.db"), search_url=None)
+    with TestClient(create_app(unconfigured), headers=client.headers) as empty:
+        assert empty.post(check, json=approved).status_code == 409
+        installation = empty.get("/v1/agent-settings?scope=installation").json()
+        assert installation["tools"]["web.search"] == ["search configuration"]
 
 
 def test_filesystem_boundaries(tmp_path):

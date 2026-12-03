@@ -44,8 +44,11 @@ async def repository(client, args):
 
 async def search(client, endpoint, args):
     obj = await get_json(client, endpoint, {"q": args.query, "format": "json", "categories": "general"})
+    hits = obj["results"]
+    if not isinstance(hits, list) or any(not isinstance(hit, dict) for hit in hits):
+        raise ValueError("Invalid search results")
     results = []
-    for hit in obj["results"]:
+    for hit in hits:
         url = hit.get("url", "")
         if urlsplit(url).scheme in {"https", "http"}:
             results.append({"title": str(hit.get("title", ""))[:200], "url": url[:1024],

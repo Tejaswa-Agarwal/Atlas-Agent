@@ -303,41 +303,53 @@ const discordStatusLabels: Record<DiscordStatus['status'], string> = {
   failed: 'Connection failed', dependency_missing: 'Discord dependency missing',
 };
 
-function GitHubIntegration({api, user}: Props) {
-  const canTest = admin(user);
-  const policy = useResource<{tools: Record<string, string[]>; can_edit: boolean}>(api,
-    canTest ? 'agent-settings?scope=installation' : '');
+type InstallationPolicy = {tools: Record<string, string[]>; can_edit: boolean};
+const toolConnectors = [
+  {name: 'GitHub', endpoint: 'github', permission: 'github.read',
+    description: 'Read public repository metadata. No GitHub credentials are required.',
+    success: 'GitHub public metadata lookup succeeded.'},
+  {name: 'SearXNG', endpoint: 'searxng', permission: 'web.search',
+    description: 'Search the web using the endpoint configured on this controller.',
+    success: 'SearXNG search succeeded.'},
+];
+
+function ToolIntegration({api, canTest, policy, connector}: {
+  api: Api; canTest: boolean; policy: ReturnType<typeof useResource<InstallationPolicy>>; connector: typeof toolConnectors[number];
+}) {
+  const {name, endpoint, permission, description, success} = connector;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState('');
-  const reasons = policy.value?.tools['github.read'];
+  const reasons = policy.value?.tools[permission];
   const restricted = reasons?.includes('installation');
   const enabled = reasons?.length === 0;
+  const needsEndpoint = reasons?.includes('search configuration');
+  const serverBlocked = reasons?.includes('server');
 
   async function change(restrict?: boolean) {
     setBusy(true); setError(''); setResult('');
     try {
       if (restrict === undefined) {
-        await api('integrations/github/test', 'POST', {confirm: true});
-        setResult('GitHub public metadata lookup succeeded.');
+        await api('integrations/' + endpoint + '/test', 'POST', {confirm: true});
+        setResult(success);
       } else {
-        await api('agent-settings/tools/github.read?scope=installation', 'PUT', {restricted: restrict, confirm: true});
+        await api('agent-settings/tools/' + permission + '?scope=installation', 'PUT', {restricted: restrict, confirm: true});
         policy.reload();
       }
     } catch (failure) {setError(errorText(failure));}
     finally {setBusy(false);}
   }
 
-  return <section className="policy-panel" aria-label="GitHub">
-    <h2>GitHub</h2>
-    <p className="muted">Read public repository metadata. No GitHub credentials are required.</p>
+  return <section className="policy-panel" aria-label={name}>
+    <h2>{name}</h2>
+    <p className="muted">{description}</p>
     {canTest ? <ResourceStatus resource={policy}/> : <p className="muted">The installation owner manages access.</p>}
     {reasons && <>
-      <p className="mono" role="status">{enabled ? 'Enabled' : reasons.includes('server') ? 'Blocked by server configuration' : 'Disabled'}</p>
+      <p className="mono" role="status">{enabled ? 'Enabled' : needsEndpoint ? 'Configure ATLAS_SEARCH_URL on the controller' : serverBlocked ? 'Blocked by server configuration' : 'Disabled'}</p>
       <div className="command-row mt-3">
-        {policy.value?.can_edit && (restricted || enabled) &&
-          <Button disabled={busy} onClick={() => void change(!restricted)}>{restricted ? 'Enable GitHub' : 'Disable GitHub'}</Button>}
-        <Button disabled={busy || !enabled} onClick={() => void change()}>Test GitHub connection</Button>
+        {policy.value?.can_edit && !needsEndpoint && !serverBlocked &&
+          <Button disabled={busy} onClick={() => void change(!restricted)}>{restricted ? 'Enable ' + name : 'Disable ' + name}</Button>}
+        <Button disabled={busy || !enabled} onClick={() => void change()}>Test {name} connection</Button>
       </div>
       {result && <p role="status">{result}</p>}
       <ErrorNotice message={error}/>
@@ -347,6 +359,7 @@ function GitHubIntegration({api, user}: Props) {
 
 export function Integrations({api,user}: Props) {
   const canManage = admin(user);
+  const policy = useResource<InstallationPolicy>(api, canManage ? 'agent-settings?scope=installation' : '');
   const config = useResource<DiscordStatus>(api, canManage ? 'integrations/discord' : '');
   const [mode, setMode] = useState<'configure' | 'reset'>();
   const [reconnecting, setReconnecting] = useState(false);
@@ -359,7 +372,7 @@ export function Integrations({api,user}: Props) {
     finally { setReconnecting(false); }
   }
   return <Screen title="Integrations & Connectors" description="Manage workspace connections.">
-    <GitHubIntegration api={api} user={user}/>
+    {toolConnectors.map(connector => <ToolIntegration key={connector.endpoint} api={api} canTest={canManage} policy={policy} connector={connector}/>)}
     <section className="policy-panel" aria-label="Discord">
       <h2>Discord</h2>
       {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}

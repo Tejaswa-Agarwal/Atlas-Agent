@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added dashboard controls and a connection test for deployment-configured SearXNG search.
+
 Added owner controls for the public GitHub metadata tool and an owner/admin connection test.
 
 Adopted the ClawUI-based Atlas shell, palette and mode preferences, sign-in layout and chat styling. Atlas API-backed views now share one navigation system, with on-demand code loading for secondary views.

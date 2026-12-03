@@ -118,3 +118,5 @@ Schema 15 adds a singleton encrypted Discord configuration. A browser override c
 
 
 GitHub metadata shares the existing `github.read` permission. The Integrations page reads the installation tool policy and uses the owner-only restriction API. The executor checks effective policy when advertising tools and dispatching calls. The owner/admin connection test performs a bounded anonymous lookup of `github/docs` on the pinned public GitHub API and returns a status without repository details. There are no new credentials or schema changes.
+
+SearXNG uses the same installation policy controls for `web.search`. The controller reads the search endpoint from `ATLAS_SEARCH_URL`. An owner or administrator can run a bounded search with a fixed query through the existing adapter. Rate limits and malformed or failed upstream responses produce sanitized errors. The browser receives the outcome and never receives the endpoint or search results from the check. The integration reuses the current schema and deployment configuration.

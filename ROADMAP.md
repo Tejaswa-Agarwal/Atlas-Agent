@@ -28,7 +28,7 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 
 ## 4. Integrations, tools and skills
 
-In progress. Discord setup, token rotation, enablement, reconnect and status are available in the browser. Public GitHub metadata has an owner-managed installation toggle and an owner/admin connection test. Live Discord gateway and delivery qualification remain open.
+In progress. Discord setup, token rotation, enablement, reconnect and status are available in the browser. Public GitHub metadata and deployment-configured SearXNG search have owner-managed installation toggles and owner/admin connection tests. Live Discord gateway and delivery qualification remain open.
 
 - Manage Discord, Telegram, GitHub, MCP and external API integrations in the panel. Add enable/disable, key rotation, connectivity status and failure feedback. Expose tool/skill registration, grants, approval policy, custom tool authorization and execution history.
 - **Acceptance:** An admin configures and tests an integration from the browser. Disabling it removes its capabilities from subsequent runs. A member can request and track an approved tool action but cannot register a privileged tool or widen grants.
@@ -47,4 +47,4 @@ In progress. Discord setup, token rotation, enablement, reconnect and status are
 
 A feature is ready when its UI drives real authorized APIs, persists supported changes and displays observed progress, results or errors. Test the intended role, a denied role and cross-user/project boundaries. Include a migration and upgrade test when state changes, a desktop/mobile browser check for changed flows, and deployment notes for the operator. Record evidence and remaining gaps in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-The ClawUI cutover replaces the previous browser shell and legacy static console. Keep the seven viewport checks, live SSE replay test with mock inference, approval review and source-only error behavior in release acceptance. Live hosted SSE, image inference and Discord delivery still need qualification. Next, add browser controls for deployment-approved SearXNG search and apply the existing tool policy.
+The ClawUI cutover replaces the previous browser shell and legacy static console. Keep the seven viewport checks, live SSE replay test with mock inference, approval review and source-only error behavior in release acceptance. Live hosted SSE, image inference and Discord delivery still need qualification. Next, show each tool’s effective availability and restriction reasons in the Tools & Approvals view.
