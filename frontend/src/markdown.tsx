@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import highlight from 'highlight.js/lib/core';
 import bash from 'highlight.js/lib/languages/bash';
 import javascript from 'highlight.js/lib/languages/javascript';
@@ -13,20 +14,25 @@ for (const [name, language] of Object.entries({bash,javascript,json,python,sql,t
   highlight.registerLanguage(name, language);
 }
 
-function CodeBlock({language, text}: {language: string; text: string}) {
+export function CopyText({text, label = 'Copy'}: {text: string; label?: string}) {
   const [status, setStatus] = useState('');
+  return <Button onClick={async () => {
+    try {await navigator.clipboard.writeText(text);setStatus('Copied');}
+    catch {setStatus('Copy unavailable');}
+  }}>{status || label}</Button>;
+}
+
+function CodeBlock({language, text}: {language: string; text: string}) {
   const html = highlight.getLanguage(language) ? highlight.highlight(text, {language, ignoreIllegals:true}).value : undefined;
   return <pre className="code-block">
-    <span className="code-bar"><span>{language || 'Code'}</span><Button onClick={async () => {
-      try {await navigator.clipboard.writeText(text);setStatus('Copied');}
-      catch {setStatus('Copy unavailable');}
-    }}>{status || 'Copy'}</Button></span>
+    <span className="code-bar"><span>{language || 'Code'}</span><CopyText text={text}/></span>
     {html === undefined ? <code>{text}</code> : <code dangerouslySetInnerHTML={{__html: html}}/>}
   </pre>;
 }
 
 export function MessageMarkdown({children}: {children: string}) {
-  return <div className="markdown"><Markdown components={{
+  return <div className="markdown"><Markdown skipHtml remarkPlugins={[remarkGfm]} components={{
+    table: ({children}) => <div className="markdown-table"><table>{children}</table></div>,
     img: ({alt}) => <span>{alt}</span>,
     pre: ({node, children}) => {
       const code = node?.children[0];

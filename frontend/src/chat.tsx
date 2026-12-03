@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUp, ArrowUpRight, Bot, History, Paperclip, Plus, Settings2, Square, Workflow, X } from 'lucide-react';
-import { MessageMarkdown } from './markdown';
+import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { ActionForm, useResource } from './management';
@@ -222,6 +222,7 @@ export function Chat({api, user, status, initialProject, initialThread}: {api: A
                     <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}>Regenerate</Button></div>}
                 </div></div></div>,
                 <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><span className="chat-avatar assistant" aria-hidden="true"><Bot/></span><div className="chat-group-messages"><span className="speaker">Atlas</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
+                  <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
               {active && <>

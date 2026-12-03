@@ -50,7 +50,10 @@ def exercise(browser, url, token, _):
         page.get_by_label("Conversation name").fill(f"Verification {width}")
         page.get_by_role("button", name="Create conversation").click()
         expect(page.locator(".session-name")).to_have_text(f"Verification {width}")
-        page.get_by_label("Message", exact=True).fill("Confirm the preview works.\n\n```python\ndef check():\n    return True\n```")
+        formatted_prompt = ("Confirm the preview works.\n\n```python\ndef check():\n    return True\n```"
+                            "\n\n| Check | Result |\n| --- | --- |\n| Atlas | Ready |"
+                            "\n\n<script>throw new Error('unsafe markup')</script>")
+        page.get_by_label("Message", exact=True).fill(formatted_prompt)
         page.get_by_role("button", name="Send message").click()
         expect(page.locator(".markdown strong")).to_have_text("Received")
         expect(page.get_by_role("button", name="Stop generation")).to_have_count(0)
@@ -63,6 +66,12 @@ def exercise(browser, url, token, _):
             page.get_by_role("button", name="Copy", exact=True).click()
             expect(page.get_by_role("button", name="Copied", exact=True)).to_be_visible()
             assert page.evaluate("navigator.clipboard.readText()") == "def check():\n    return True"
+            expect(page.locator(".markdown table").get_by_role("cell", name="Ready")).to_be_visible()
+            expect(page.locator(".markdown script")).to_have_count(0)
+            response_actions = page.locator(".assistant-message .message-actions").last
+            response_actions.get_by_role("button", name="Copy response").click()
+            expect(response_actions.get_by_role("button", name="Copied")).to_be_visible()
+            assert page.evaluate("navigator.clipboard.readText()") == "**Received** " + formatted_prompt
         capture("chat-active")
         if width == 390:
             page.get_by_label("Inference route").select_option(label="openrouter/free")
