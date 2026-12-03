@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
@@ -296,10 +296,12 @@ export function Infrastructure({api,user}: Props) {
 
 type DiscordStatus = {
   enabled: boolean; has_token: boolean; overridden: boolean; source: 'environment' | 'saved' | 'none';
-  status: 'disabled' | 'connecting' | 'ready' | 'disconnected' | 'failed' | 'dependency_missing';
+  status: 'not_configured' | 'disabled' | 'authenticating' | 'synchronizing' | 'connecting' | 'ready' | 'reconnecting' | 'failed' | 'dependency_missing';
+  error: string | null; install_command: string | null;
 };
 const discordStatusLabels: Record<DiscordStatus['status'], string> = {
-  disabled: 'Disabled', connecting: 'Connecting', ready: 'Connected', disconnected: 'Waiting for Discord gateway',
+  not_configured: 'Not configured', disabled: 'Disabled', connecting: 'Connecting', ready: 'Connected',
+  authenticating: 'Authenticating', synchronizing: 'Synchronizing commands', reconnecting: 'Reconnecting',
   failed: 'Connection failed', dependency_missing: 'Discord dependency missing',
 };
 
@@ -365,6 +367,11 @@ export function Integrations({api,user}: Props) {
   const [reconnecting, setReconnecting] = useState(false);
   const [error, setError] = useState('');
   const discord = config.value;
+  useEffect(() => {
+    if (!discord || !['authenticating', 'synchronizing', 'connecting', 'reconnecting'].includes(discord.status)) return;
+    const timer = window.setTimeout(config.reload, 2000);
+    return () => window.clearTimeout(timer);
+  }, [discord, config.reload]);
   async function reconnect() {
     setError(''); setReconnecting(true);
     try { await api('integrations/discord/reconnect', 'POST', {confirm: true}); config.reload(); }
@@ -380,12 +387,13 @@ export function Integrations({api,user}: Props) {
         <p className="mono" role="status">{discordStatusLabels[discord.status]}</p>
         <p className="muted">{discord.source === 'saved' ? 'Using a saved bot token.' :
           discord.source === 'environment' ? 'Using the deployment bot token.' : 'No bot token configured.'}</p>
-        {discord.status === 'dependency_missing' && <p className="muted">Install the optional Discord dependencies on the controller.</p>}
+        {discord.error && <p>{discord.error}</p>}
+        {discord.install_command && <p><code className="break-all">{discord.install_command}</code></p>}
         <div className="command-row mt-3">
           <Button onClick={() => setMode('configure')}>Configure Discord</Button>
           <Button onClick={config.reload}>Refresh status</Button>
           {discord.enabled && <Button disabled={reconnecting} onClick={() => void reconnect()}>
-            {reconnecting ? 'Reconnecting…' : 'Reconnect Discord'}
+            {reconnecting ? 'Requesting reconnect…' : 'Reconnect Discord'}
           </Button>}
           {discord.overridden && <Button onClick={() => setMode('reset')}>Restore deployment settings</Button>}
         </div>

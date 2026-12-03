@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from app.api.chat import generate
 from app.api.jobs import Task, enqueue
 from app.core.team import principal, row
+from app.core.discord_connection import CommandSyncError
 
 logger = logging.getLogger("uvicorn.error.atlas.discord")
 
@@ -37,6 +38,7 @@ async def ask(state, discord_id, channel_id, in_guild, prompt, tools):
 class AtlasBot(discord.Client):
     def __init__(self, state):
         super().__init__(intents=discord.Intents.none(), allowed_mentions=discord.AllowedMentions.none())
+        self.connection = state.discord
         self.tree = app_commands.CommandTree(self)
 
         @self.tree.command(name="atlas", description="Ask Atlas privately or in a linked project channel")
@@ -78,4 +80,8 @@ class AtlasBot(discord.Client):
             await interaction.followup.send(reply,ephemeral=guild)
 
     async def setup_hook(self):
-        await self.tree.sync()
+        self.connection.status = "synchronizing"
+        try:
+            await self.tree.sync()
+        except Exception as error:
+            raise CommandSyncError from error

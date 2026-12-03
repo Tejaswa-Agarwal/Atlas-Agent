@@ -112,9 +112,13 @@ def serve(fd):
             assert token == "discord-fixture-token"
 
         async def connect(self, *, reconnect):
-            assert reconnect
+            assert not reconnect
             self.ready = True
             await asyncio.Event().wait()
+
+        async def wait_until_ready(self):
+            while not self.ready:
+                await asyncio.sleep(.01)
 
         def is_ready(self):
             return self.ready

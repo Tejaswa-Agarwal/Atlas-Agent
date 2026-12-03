@@ -1,5 +1,7 @@
 import asyncio
 import sqlite3
+import socket
+import sys
 import time
 from contextlib import asynccontextmanager
 
@@ -15,6 +17,8 @@ AUTH = {"Authorization": "Bearer owner-fixture"}
 
 
 def test_discord_browser_configuration_lifecycle(tmp_path, monkeypatch, caplog):
+    import discord
+
     calls = []
     closed = []
 
@@ -26,12 +30,16 @@ def test_discord_browser_configuration_lifecycle(tmp_path, monkeypatch, caplog):
             self.token = token
             calls.append(token)
             if token == "rejected-fixture":
-                raise RuntimeError(token)
+                raise discord.LoginFailure(token)
 
         async def connect(self, *, reconnect):
-            assert reconnect
+            assert not reconnect
             self.ready = True
             await asyncio.Event().wait()
+
+        async def wait_until_ready(self):
+            while not self.ready:
+                await asyncio.sleep(.01)
 
         def is_ready(self):
             return self.ready
@@ -70,6 +78,8 @@ def test_discord_browser_configuration_lifecycle(tmp_path, monkeypatch, caplog):
         failed = wait(c, "failed")
         assert failed.json()["source"] == "saved" and failed.headers["cache-control"] == "no-store"
         assert c.get("/health").json() == {"status": "ok", "discord": "disconnected"}
+        assert "Replace the Discord bot token" in failed.json()["error"]
+        assert "[invalid_token]" in caplog.text
         assert "rejected-fixture" not in failed.text + caplog.text
         c.put(PATH, json={"enabled": True, "token": "managed-fixture", "confirm": True}).raise_for_status()
         assert wait(c, "ready").json()["enabled"]
@@ -92,3 +102,42 @@ def test_discord_browser_configuration_lifecycle(tmp_path, monkeypatch, caplog):
         c.request("DELETE", PATH, json={"confirm": True}).raise_for_status()
         assert wait(c, "ready").json()["source"] == "environment"
         assert c.get("/health").json()["discord"] == "ready"
+
+
+def test_discord_retries_dns_and_reports_missing_dependencies(tmp_path, monkeypatch, caplog):
+    attempts = []
+
+    @asynccontextmanager
+    async def unavailable(_):
+        attempts.append(1)
+        raise socket.gaierror("private diagnostic")
+        yield
+
+    monkeypatch.setattr(discord_connection, "open_bot", unavailable)
+    monkeypatch.setattr(discord_connection.random, "uniform", lambda *_: 0)
+    config = Settings(SecretStr("owner-fixture"), tmp_path / "atlas.sqlite3", (),
+                      discord_token=SecretStr("deployment-fixture"))
+
+    def wait(client, expected):
+        for _ in range(100):
+            status = client.get(PATH).raise_for_status().json()
+            if status["status"] == expected:
+                return status
+            time.sleep(.02)
+        raise AssertionError(status)
+
+    with TestClient(create_app(config), headers=AUTH) as client:
+        assert "DNS lookup" in wait(client, "failed")["error"]
+        assert len(attempts) == 4
+        assert "private diagnostic" not in caplog.text
+
+        @asynccontextmanager
+        async def missing(_):
+            raise ImportError("optional dependency")
+            yield
+
+        monkeypatch.setattr(discord_connection, "open_bot", missing)
+        client.post(PATH + "/reconnect", json={"confirm": True}).raise_for_status()
+        status = wait(client, "dependency_missing")
+        assert sys.executable in status["install_command"]
+        assert "requirements-discord.txt" in status["install_command"]
