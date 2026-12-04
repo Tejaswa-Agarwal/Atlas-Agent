@@ -107,6 +107,27 @@ def exercise(browser, url, token, _):
                 expect(page.get_by_text("supported text indexed", exact=True)).to_be_visible()
                 capture("indexed-document")
                 page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
+        if width in (390, 1440):
+            headers = {"Authorization": "Bearer " + token}
+            title = f"Long-history summary {width}"
+            created = page.request.post(url + "/v1/conversations", headers=headers, data={"name": title})
+            assert created.ok
+            thread = created.json()["id"]
+            prompts = ["We decided to stage the blue release.", *(f"Summary fixture turn {i}" for i in range(16))]
+            for prompt in prompts:
+                response = page.request.post(url + "/v1/session", headers=headers,
+                                             data={"conversation_id": thread, "prompt": prompt})
+                assert response.ok
+            page.evaluate("(id) => location.hash = 'chat?thread=' + id", thread)
+            expect(page.locator(".session-name")).to_have_text(title)
+            page.get_by_label("Message", exact=True).fill("Recall the old release decision")
+            page.get_by_role("button", name="Send message").click()
+            expect(page.get_by_text("The old decision was to stage the blue release.", exact=False)).to_be_visible()
+            page.reload()
+            expect(page.get_by_text("The old decision was to stage the blue release.", exact=False)).to_be_visible()
+            page.get_by_role("button", name="Load earlier messages").click()
+            expect(page.get_by_text("We decided to stage the blue release.", exact=True)).to_be_visible()
+            capture("conversation-summary")
         page.get_by_role("button", name="New conversation").click()
         page.get_by_label("Conversation name").fill(f"Verification {width}")
         page.get_by_role("button", name="Create conversation").click()

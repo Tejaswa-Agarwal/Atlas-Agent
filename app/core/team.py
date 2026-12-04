@@ -12,7 +12,7 @@ import aiosqlite
 from fastapi import HTTPException
 
 from app.core.agent_settings import identity_reply, resolve
-from app.memory import automatic, context
+from app.memory import automatic, context, conversation_summary
 from app.core.executor import TASK_TIMEOUT
 from app.memory import store as memory
 
@@ -121,7 +121,7 @@ class Team:
             raise HTTPException(404, "Conversation not found")
         return {"id": cid, "name": found[0], "creator": found[1], "archived": bool(found[2])}
 
-    async def history(self, uid, pid, limit=15, cid=None, before=None, include_ids=False):
+    async def history(self, uid, pid, limit=context.RECENT_TURNS, cid=None, before=None, include_ids=False):
         if cid is not None:
             await self.conversation(uid, pid, cid)
         await self.access(uid, pid)
@@ -165,17 +165,21 @@ class Team:
         introduction = None if has_attachment else identity_reply(prompt, values)
         capture = memory.extract(prompt)
         scope = "personal" if pid is None else "project"
+        earlier = None
         if introduction is not None:
             answer = await generate((), False, introduction=introduction)
         else:
             history = await self.history(uid, pid, cid=cid, before=before)
+            if cid is not None and len(history) == context.RECENT_TURNS:
+                earlier = await conversation_summary.prepare(self.db, uid, pid, cid, history[0]["id"],
+                                                            revision=before is not None)
             messages = await context.build(self.db, uid, pid, values, prompt, history, model_limit,
-                                           document_access=document_access)
+                                           document_access=document_access, earlier=earlier.entries if earlier else ())
             answer = await generate(tuple(messages), use_tools)
         policy = await automatic.settings(self.db, uid)
         auto_capture = policy["enabled"] and before is None and capture is None
-        if capture or run_id or auto_capture:
-            # Commit the transcript and extracted memory together or roll both back.
+        if capture or run_id or auto_capture or (earlier and earlier.advance):
+            # Publish context updates only when the transcript commits.
             async with aiosqlite.connect(self.path) as db:
                 await db.execute("PRAGMA foreign_keys=ON")
                 await db.execute("BEGIN IMMEDIATE")
@@ -184,6 +188,7 @@ class Team:
                     await memory.save(db, uid, scope, pid, *capture)
                 if auto_capture:
                     await automatic.capture(db, uid, turn_id)
+                await conversation_summary.persist(db, cid, earlier)
                 if run_id:
                     if finalize:
                         await finalize(db)

@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 25 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 26 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -18,7 +18,11 @@ Atlas v0.9.3 uses SQLite schema 25 and delivers the first Milestone 4 integratio
 
 ## Automatic memory and context
 
-The first checkpoint adds local opt-in extraction, named updates and deduplication, source and retention metadata, review and recall controls, and scoped FTS5 ranking. Session chats, browser runs and new agent jobs share a context builder. The builder uses a conservative budget and compacts recent history into an extractive digest when space is limited. It retains the original transcript and job checkpoints. Eligible turns now queue in a restart-safe batch. Free-form semantic extraction, persistent summaries beyond the recent window, preservation of raw tool outputs and exact per-model token counts remain pending. The backend regression suite and 13 focused memory tests passed, as did the production build and Chromium at 390px and 1440px. Nine opt-in live tests were skipped.
+The first checkpoint adds local opt-in extraction, named updates and deduplication, source and retention metadata, review and recall controls, and scoped FTS5 ranking. Session chats, browser runs and new agent jobs share a context builder. The builder uses a conservative budget and compacts recent history into an extractive digest when space is limited. It retains the original transcript and job checkpoints. Eligible turns now queue in a restart-safe batch. Free-form semantic extraction, preservation of raw tool outputs and exact per-model token counts remain pending. The backend regression suite and 13 focused memory tests passed, as did the production build and Chromium at 390px and 1440px. Nine opt-in live tests were skipped.
+
+## Durable conversation summaries
+
+Named chats carry bounded extracts of important older turns across reloads and restarts. Schema 26 stores the source turn IDs, tool outcome labels and a cursor for incremental backfill. Summaries commit with successful replies. Edit and regenerate use a read-only earlier context and leave the current checkpoint intact. Raw tool output and persistent summaries for unnamed histories remain pending. The production build, 133 offline tests, 11 SQLite 3.37.2 checks, 15 focused checks with optional libraries, and all seven Chromium widths passed. The base suite skipped nine live provider tests and three optional-library checks. The browser cases at 390px and 1440px exercised older-decision recall and verified that the original turn remained accessible.
 
 ## Attachment sections and streamed artifacts
 

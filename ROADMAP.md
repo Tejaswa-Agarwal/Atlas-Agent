@@ -29,7 +29,7 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 
 ### Automatic memory and document context
 
-- First checkpoint implements local opt-in capture, review and recall controls, scoped FTS5 ranking, retention and extractive context compaction. Extend semantic consolidation and longer-lived summaries after qualification.
+- First checkpoint implements local opt-in capture, review and recall controls, scoped FTS5 ranking, retention and extractive context compaction. Named conversations now carry durable, source-linked summaries across restarts. Extend semantic consolidation and preservation of tool-result details after qualification.
 - Scoped text section tools, optional image preparation and incremental artifact generation are implemented. Rich PDF, Office and ZIP text extraction and persistent indexing are implemented with bounded workloads. Remaining work includes hosted format qualification, OCR and higher-fidelity conversion. Test provenance and permission revocation throughout.
 
 ## 4. Integrations, tools and skills

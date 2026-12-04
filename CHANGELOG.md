@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added durable, source-linked conversation summaries and revision-safe recall for named chats.
+
 Added persistent PDF, Office and ZIP text indexes, scoped document context retrieval and restart-safe memory extraction batches.
 
 Added scoped attachment section tools, optional image preparation and rich output, and streamed incremental artifact generation.

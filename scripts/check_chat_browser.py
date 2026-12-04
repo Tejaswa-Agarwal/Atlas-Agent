@@ -99,8 +99,16 @@ def serve(fd):
                 {"id": "example/paid"},
             ]})
         body = json.loads(request.content)
+        content = body["messages"][-1]["content"]
+        if not body["stream"] and content.startswith(("We decided to stage the blue release.", "Summary fixture turn ")):
+            return httpx.Response(200, json={"choices": [{"message": {"content": "Seeded."}}]})
         assert body["stream"]
-        if body["messages"][-1]["content"] == "Trigger fixture rate limit":
+        if content == "Recall the old release decision":
+            assert any(message["content"].startswith("Earlier conversation summary") and
+                       "stage the blue release" in message["content"] for message in body["messages"])
+            assert not any(message["content"] == "We decided to stage the blue release." for message in body["messages"])
+            return httpx.Response(200, stream=Tokens("The old decision was to stage the blue release."))
+        if content == "Trigger fixture rate limit":
             return httpx.Response(429, headers={"Retry-After": "45"})
         content = body["messages"][-1]["content"]
         if isinstance(content, str) and content.startswith("Index the browser archive"):

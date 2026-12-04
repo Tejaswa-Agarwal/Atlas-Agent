@@ -362,7 +362,9 @@ In **Workspace → Memory → Memory settings**, enable automatic capture for yo
 
 The Memory list shows the category, source turn, last observation and expiry. Edit or delete a note as before, or pause its recall from the edit dialog. Editing fixes the wording against later automatic replacement. The retention period applies to automatic notes. Default retention is 90 days, and expired notes are skipped for inference and removed in bounded batches. Automatic capture starts disabled. Manual memories retain their existing behavior.
 
-The context budget limits supplemental documents, recalled notes and recent history using a conservative byte-based estimate. Atlas uses a lower documented route limit when available. If recent history is too large, Atlas keeps complete recent turns and may include a short, untrusted extract of older decisions or tasks. The original transcript remains accessible. Model-specific token accounting and full semantic extraction are pending.
+The context budget limits supplemental documents, recalled notes and recent history using a conservative byte-based estimate. Atlas uses a lower documented route limit when available. Named conversations keep a rolling summary of older decisions, constraints, unfinished tasks and recorded tool outcomes. Atlas learns these excerpts from the existing transcript in bounded batches after successful replies. A new deployment builds summaries gradually when older conversations are used. Summaries stay inside their conversation, follow its deletion lifecycle and are independent of automatic memory notes.
+
+Editing or regenerating a message uses only evidence from before that message. Use **Load earlier messages** to see the original transcript. The summary is extractive, so wording and outcomes are captured selectively. Raw tool payloads and exact per-model token counts remain pending.
 
 ## Manage agent documents and chat files
 

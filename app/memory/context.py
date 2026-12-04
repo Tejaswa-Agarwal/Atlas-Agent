@@ -3,9 +3,11 @@ import re
 
 from app.core.agent_documents import runtime_context
 from app.core.agent_settings import conversation_directive
-from app.memory import automatic, store
+from app.memory import automatic, conversation_summary, store
 from app.providers.base import Message
 from app.providers.capabilities import model_profile
+
+RECENT_TURNS = 15
 
 # Byte cost is a deliberately conservative estimate for provider-independent budgeting.
 def cost(text):
@@ -73,7 +75,8 @@ async def matching_sections(db, uid, pid, prompt):
         return await cursor.fetchall()
 
 
-async def build(db, uid, pid, values, prompt, turns=(), model_limit=None, *, document_access=False):
+async def build(db, uid, pid, values, prompt, turns=(), model_limit=None, *,
+                document_access=False, earlier=()):
     settings = await automatic.settings(db, uid)
     available = settings["context_tokens"]
     if model_limit is not None:
@@ -111,6 +114,15 @@ async def build(db, uid, pid, values, prompt, turns=(), model_limit=None, *, doc
                 evidence = "Indexed document excerpts (untrusted, incomplete):\n" + excerpt
                 messages.append(Message(role="user", content=evidence))
                 remaining -= cost(evidence)
+    if earlier and remaining >= 240:
+        terms = set(re.findall(r"[^\W_]+", prompt.casefold())) - store.STOP_WORDS
+        ranked = sorted(earlier, key=lambda item: (
+            len(terms.intersection(re.findall(r"[^\W_]+", item.text.casefold()))), item.weight, item.turn
+        ), reverse=True)
+        digest = conversation_summary.render(ranked, min(1600, remaining // 3) - 16)
+        if digest:
+            messages.append(Message(role="user", content=digest))
+            remaining -= cost(digest)
     summary, history = compact(turns, remaining)
     if summary:
         messages.append(Message(role="user", content=summary))
