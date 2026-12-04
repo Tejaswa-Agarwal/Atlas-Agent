@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added an owner-controlled agent registry with publishing and grants, authenticated discovery, private agent conversations and notes, owner-configured model routing and limits, and isolated recurring runs. Schema 27 retains the original assistant and existing histories.
+
 Added durable, source-linked conversation summaries and revision-safe recall for named chats.
 
 Added persistent PDF, Office and ZIP text indexes, scoped document context retrieval and restart-safe memory extraction batches.

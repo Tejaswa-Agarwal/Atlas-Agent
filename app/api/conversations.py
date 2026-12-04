@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.provider_setup import eligible
 from app.config import DEFAULTS
-from app.core import attachments, image_preview, office_extract
+from app.core import agents, attachments, image_preview, office_extract
 from app.core.team import row
 from app.providers.capabilities import accepts_images
 from pydantic import Field
@@ -19,6 +19,7 @@ routes = APIRouter(prefix="/v1/conversations", tags=["Conversations"])
 class NewConversation(Input):
     name: Name
     project_id: str | None = None
+    agent_id: str | None = Field(default=None, max_length=64)
 
 
 class ConversationSettings(Approval):
@@ -32,26 +33,36 @@ async def conversations(request: Request, actor: Actor, project_id: str | None =
                         offset: int = Query(0, ge=0)):
     team = request.app.state.team
     await team.access(actor.id, project_id)
-    async with team.db.execute("""
-        SELECT id,name FROM conversations WHERE project_id IS ? AND archived=?
-        AND (instr(lower(name), lower(?)) > 0 OR EXISTS (SELECT 1 FROM session_turns t WHERE t.conversation_id=conversations.id AND (instr(lower(t.prompt),lower(?))>0 OR instr(lower(t.reply),lower(?))>0)))
-        AND ((project_id IS NULL AND creator=?) OR EXISTS
-             (SELECT 1 FROM project_members WHERE project_id=conversations.project_id AND user_id=?))
-        ORDER BY name COLLATE NOCASE,id LIMIT 50 OFFSET ?
-    """, (project_id, archived, q, q, q, actor.id, actor.id, offset)) as cur:
-        return [{"id": cid, "name": name} for cid, name in await cur.fetchall()]
+    async with team.db.execute(f"""
+        SELECT c.id,c.name,a.name FROM conversations c LEFT JOIN agents a ON a.id=c.agent_id
+        WHERE c.project_id IS :project AND c.archived=:archived
+        AND (c.agent_id IS NULL OR {agents.VISIBLE})
+        AND (instr(lower(c.name),lower(:q)) > 0 OR EXISTS (
+            SELECT 1 FROM session_turns t WHERE t.conversation_id=c.id
+            AND (instr(lower(t.prompt),lower(:q))>0 OR instr(lower(t.reply),lower(:q))>0)))
+        AND ((c.project_id IS NULL AND c.creator=:actor) OR EXISTS
+             (SELECT 1 FROM project_members WHERE project_id=c.project_id AND user_id=:actor))
+        ORDER BY c.name COLLATE NOCASE,c.id LIMIT 50 OFFSET :offset
+    """, {"project": project_id, "archived": archived, "q": q, "actor": actor.id, "offset": offset}) as cur:
+        return [{"id": cid, "name": name, **({"agent_name": agent} if agent else {})}
+                for cid, name, agent in await cur.fetchall()]
 
 
 @routes.post("", status_code=201)
 async def create(data: NewConversation, request: Request, actor: Actor):
     cid = uuid4().hex
     team = request.app.state.team
+    agent_id = data.agent_id if data.agent_id != agents.LEGACY else None
     async with team.change(actor, "create_conversation", cid, ("owner","admin","member")) as db:
+        if agent_id is not None:
+            if data.project_id is not None:
+                raise HTTPException(422, "Managed agents currently use private conversations")
+            await agents.lookup(db, agent_id, actor.id, available=True)
         cur = await db.execute("""
-            INSERT INTO conversations(id,creator,project_id,name)
-            SELECT ?,?,?,? WHERE ? IS NULL OR EXISTS
+            INSERT INTO conversations(id,creator,project_id,name,agent_id)
+            SELECT ?,?,?,?,? WHERE ? IS NULL OR EXISTS
             (SELECT 1 FROM project_members WHERE user_id=? AND project_id=?)
-        """, (cid, actor.id, data.project_id, data.name, data.project_id, actor.id, data.project_id))
+        """, (cid, actor.id, data.project_id, data.name, agent_id, data.project_id, actor.id, data.project_id))
         if not cur.rowcount:
             raise HTTPException(404, "Project not found")
     return {"id": cid, "name": data.name}
@@ -109,7 +120,9 @@ class RoutePreference(Input):
 async def choices(cid: str, request: Request, actor: Actor, project_id: str | None = None,
                   include_capabilities: bool = False):
     state = request.app.state
-    await state.team.conversation(actor.id, project_id, cid)
+    detail = await state.team.conversation(actor.id, project_id, cid)
+    if detail.get("agent"):
+        return {"preferred": [None, None], "choices": [], "managed": True}
     async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
         preferred = await cur.fetchone()
     available = [[provider.name, provider.model] for provider in state.router.providers]
@@ -123,6 +136,8 @@ async def choices(cid: str, request: Request, actor: Actor, project_id: str | No
 async def preference(cid: str, data: RoutePreference, request: Request, actor: Actor, project_id: str | None = None):
     state = request.app.state
     available = await choices(cid, request, actor, project_id)
+    if available.get("managed"):
+        raise HTTPException(403, "The owner manages this agent's provider chain")
     enabled = {name for name,_ in available["choices"]}
     custom = data.provider in enabled and data.provider in DEFAULTS and eligible(data.provider,data.model)
     if (data.provider or data.model) and not custom and [data.provider,data.model] not in available["choices"]:
@@ -164,6 +179,7 @@ async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min
     with attachments.temporary_file(team.path.parent) as file:
         size = await attachments.stage(request, file, attachments.image_mime(name), document=document, maximum=limit)
         async with team.change(actor, "attach_file", cid, ("owner", "admin", "member")) as db:
+            await agents.conversation_agent(db, cid, actor.id)
             used, = await row(db, f"SELECT coalesce(sum({attachments.FILE_SIZE}),0) FROM chat_files")
             if used + size > request.app.state.settings.attachment_storage_bytes:
                 raise HTTPException(413, "Attachment storage quota reached")

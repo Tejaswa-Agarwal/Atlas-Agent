@@ -6,7 +6,7 @@ from app.config import DEFAULTS
 from app.api.provider_setup import eligible
 from app.providers.compatible import CompatibleProvider
 from app.providers.capabilities import accepts_images
-from app.core import attachments, image_preview
+from app.core import agents, attachments, image_preview
 from app.memory.context import route_budget
 from pydantic import Field
 from contextlib import aclosing, asynccontextmanager
@@ -28,6 +28,7 @@ from app.tools import artifact_batch
 from app.tools.document_sections import bind_documents
 from app.core.executor import execute, ExecutionLimit
 from app.tools.scoped import bind
+from app.tools.registry import TOOLS
 
 routes = APIRouter(prefix="/v1/runs", tags=["Conversation runs"])
 
@@ -133,10 +134,14 @@ class ImageRouteUnavailable(Exception):
     pass
 
 
-async def select_providers(state, cid, *, image=False):
-    providers = state.router.providers
+class AgentBudgetExceeded(Exception):
+    pass
+
+
+async def select_providers(state, cid, *, image=False, agent=None):
+    providers = agents.providers_for(state.router, agent) if agent else state.router.providers
     preferred = None
-    if cid:
+    if cid and not agent:
         async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
             preferred = await cur.fetchone()
     selected = preferred and preferred[0]
@@ -158,6 +163,8 @@ async def select_providers(state, cid, *, image=False):
         elif support is None:
             unknown.append(provider)
     if capable or unknown:
+        if agent:
+            return [provider for provider in providers if accepts_images(provider.name, provider.model) is not False]
         return capable + unknown
     if selected:
         if providers:
@@ -173,6 +180,8 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
     detail = await access(state, actor, data.project_id, data.conversation_id)
     if detail and detail["archived"]:
         raise HTTPException(409, "Conversation is archived")
+    agent = await agents.conversation_agent(state.db, data.conversation_id, actor.id, available=True)
+    agent_id = agent["id"] if agent else None
     if data.source_turn:
         async with state.db.execute("""SELECT 1 FROM session_turns WHERE id=? AND author=?
                 AND project_id IS ? AND conversation_id IS ?""",
@@ -189,15 +198,20 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
             if attachment[1] > attachments.IMAGE_CONTEXT and not image_preview.available():
                 raise HTTPException(422, "Use an image up to 1 MiB for model analysis")
             try:
-                await select_providers(state, data.conversation_id, image=True)
+                await select_providers(state, data.conversation_id, image=True, agent=agent)
             except ImageRouteUnavailable as exc:
                 raise HTTPException(422, str(exc)) from None
     rid = uuid4().hex
     inserted = await state.db.execute("""INSERT INTO chat_runs(id,author,project_id,conversation_id,prompt,source_turn,file_id)
-        SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM chat_runs WHERE status='running') < 16
+        SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM chat_runs WHERE status='running') +
+        (SELECT count(*) FROM jobs WHERE agent_id IS NOT NULL AND status='running') < 16
         AND NOT EXISTS (SELECT 1 FROM chat_runs WHERE status='running' AND project_id IS ?
-        AND conversation_id IS ? AND (project_id IS NOT NULL OR author=?))""",
-        (rid,actor.id,data.project_id,data.conversation_id,data.prompt,data.source_turn,data.file_id,data.project_id,data.conversation_id,actor.id))
+        AND conversation_id IS ? AND (project_id IS NOT NULL OR author=?))
+        AND (? IS NULL OR (SELECT count(*) FROM chat_runs r JOIN conversations c ON c.id=r.conversation_id
+            WHERE c.agent_id=? AND r.status='running') +
+        (SELECT count(*) FROM jobs WHERE agent_id=? AND status='running') <
+        (SELECT concurrency FROM agents WHERE id=?))""",
+        (rid,actor.id,data.project_id,data.conversation_id,data.prompt,data.source_turn,data.file_id,data.project_id,data.conversation_id,actor.id,agent_id,agent_id,agent_id,agent_id))
     if not inserted.rowcount:
         raise HTTPException(409, "A generation is already active or the controller is busy")
     task = asyncio.create_task(produce(state, rid, actor, data))
@@ -208,6 +222,20 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
 
 async def produce(state, rid, actor, data):
     staged = artifact_batch.Batch(state.settings.database.parent, state.settings.artifact_limit_bytes)
+    agent = None
+
+    async def effective_grants():
+        live = await current_grants(state, actor, data.project_id)
+        if agent:
+            fresh = await agents.lookup(state.db, agent["id"], actor.id, available=True)
+            return live.intersection(fresh["grants"])
+        return live
+
+    async def effective_limits():
+        if agent:
+            fresh = await agents.lookup(state.db, agent["id"], actor.id, available=True)
+            return await current_limits(state.db, actor.id, data.project_id, (fresh["turns"], fresh["calls"]))
+        return await current_limits(state.db, actor.id, data.project_id)
 
     async def finalize(db):
         if not staged.files:
@@ -240,10 +268,14 @@ async def produce(state, rid, actor, data):
                 url = "data:" + mime + ";base64," + base64.b64encode(content).decode("ascii")
                 last["content"] = [{"type": "text", "text": last["content"]},
                                    {"type": "image_url", "image_url": {"url": url}}]
-        providers = await select_providers(state, data.conversation_id, image=mime is not None)
+        providers = await select_providers(state, data.conversation_id, image=mime is not None, agent=agent)
 
         async def complete(provider):
             (await state.team.access(actor.id, data.project_id)).require("owner", "admin", "member")
+            if agent:
+                await agents.lookup(state.db, agent["id"], actor.id, available=True)
+                if not await agents.reserve(state.db, agent["id"], provider.config.max_tokens):
+                    raise AgentBudgetExceeded
             await event("attempt", provider.name + " / " + provider.model)
             parts = []
             size = 0
@@ -275,8 +307,11 @@ async def produce(state, rid, actor, data):
             await event("text", introduction)
             return ChatResponse.introduction(rid, introduction)
         proposals = []
-        grants = state.settings.tool_permissions if data.use_tools else frozenset()
-        tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
+        grants = (await effective_grants() if agent else state.settings.tool_permissions) if data.use_tools else frozenset()
+        if agent:
+            tools = {name: tool for name, tool in TOOLS.items() if tool.permission in grants}
+        else:
+            tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
         if "files.read" in grants and data.conversation_id:
             tools.update(bind_documents(state, actor, data.project_id, data.conversation_id, data.file_id))
         if "files.propose" in grants:
@@ -289,24 +324,28 @@ async def produce(state, rid, actor, data):
         async def tool_event(name, outcome):
             await event("tool", name + " · " + outcome)
         provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event,
-                                        current_grants=lambda: current_grants(state, actor, data.project_id),
-                                        current_limits=lambda: current_limits(state.db, actor.id, data.project_id))
+                                        current_grants=effective_grants, current_limits=effective_limits,
+                                        max_turns=agent["turns"] if agent else None,
+                                        max_calls=agent["calls"] if agent else None)
         return ChatResponse(request_id=rid,provider=provider.name,model=provider.model,reply=reply,write_proposals=proposals)
 
     status = "failed"
     started = monotonic()
     answer = None
     try:
-        configs = await select_providers(state, data.conversation_id)
-        document_access = data.use_tools and "files.read" in await current_grants(state, actor, data.project_id)
+        agent = await agents.conversation_agent(state.db, data.conversation_id, actor.id, available=True)
+        configs = await select_providers(state, data.conversation_id, agent=agent)
+        document_access = not agent and data.use_tools and "files.read" in await effective_grants()
         answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None,finalize=finalize,
                                            model_limit=route_budget(provider.config for provider in configs),
-                                           document_access=document_access)
+                                           document_access=document_access, managed_agent=agent["id"] if agent else None)
         status = "completed"
     except asyncio.CancelledError:
         status = "cancelled"
     except ExecutionLimit:
         await event("limit", "Execution limit reached.")
+    except AgentBudgetExceeded:
+        await event("limit", "This agent's daily output-token budget has been reached.")
     except artifact_batch.StorageLimit:
         await event("limit", "Generated-file storage quota reached. Remove unneeded conversation files before retrying.")
     except (ImageRouteUnavailable, image_preview.ImagePreparationError) as exc:

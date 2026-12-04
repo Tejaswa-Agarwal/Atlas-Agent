@@ -183,7 +183,7 @@ def test_schema_eight_preserves_existing_installation(tmp_path):
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
         assert before=={t:db.execute("SELECT * FROM "+t).fetchall() for t in tables}
-        assert db.execute("SELECT * FROM conversations").fetchone()==("c","reader","p","Legacy",0,None,None)
+        assert db.execute("SELECT * FROM conversations").fetchone()==("c","reader","p","Legacy",0,None,None,None)
         assert db.execute("PRAGMA foreign_key_check").fetchall()==[]
 
 

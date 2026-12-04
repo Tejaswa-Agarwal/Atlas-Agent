@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 26 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 27 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -15,6 +15,14 @@ Atlas v0.9.3 uses SQLite schema 26 and delivers the first Milestone 4 integratio
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Cron and timezones, worker heartbeat telemetry, notification settings and richer job results. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
+
+## Owner-controlled agents
+
+The owner can create, edit, duplicate, pause, resume, archive, restore, delete and publish managed agents. The directory enforces private, restricted and authenticated public visibility. The browser uses the published platform default for new private chats while existing conversations and legacy clients retain the original assistant. An agent has independent identity and shared knowledge, provider fallback, context and execution budgets, optional private notes, authorized attachment tools and a text-only recurring schedule. Activity shows running work, recent scheduled job status and output-token reservations. Existing database records are preserved by schema 27.
+
+Validation passed with the production build, 141 backend tests with optional document libraries loaded, 16 focused checks on SQLite 3.37.2, and Chromium at 360, 390, 430, 768, 1024, 1440 and 1920 px. Managed-agent browser workflows ran at 390 and 1440 px. Focused chat and approval checks passed at 390 and 1280 px. Nine opt-in hosted checks were skipped. Vite still reports the existing main bundle size warning.
+
+Managed chat currently uses private named threads. Event-driven and continuous autonomy, separate process sandboxing, agent workspaces and connectors, custom skills, and dollar spending limits remain open. Existing Atlas viewer permissions continue to allow discovery without chat. Hosted provider and VPS checks remain pending.
 
 ## Automatic memory and context
 

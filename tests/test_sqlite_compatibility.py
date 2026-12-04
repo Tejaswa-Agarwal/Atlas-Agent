@@ -27,10 +27,12 @@ def test_legacy_run_default_upgrade(team, tmp_path, monkeypatch):
     with monkeypatch.context() as scope:
         scope.setattr(store, "MIGRATIONS", old_migrations)
         scope.setattr("app.main.discord_configuration", legacy_discord_configuration)
-        with TestClient(create_app(old_config), headers=client.headers) as legacy:
-            conversation = legacy.post("/v1/conversations", json={"name": "Existing"}).raise_for_status().json()["id"]
+        with TestClient(create_app(old_config), headers=client.headers):
+            pass
+        conversation = "legacy-conversation"
         with sqlite3.connect(old_path) as db:
             owner = db.execute("SELECT id FROM users WHERE role='owner'").fetchone()[0]
+            db.execute("INSERT INTO conversations(id,creator,name) VALUES(?,?,'Existing')", (conversation, owner))
             db.execute("""INSERT INTO chat_runs(id,author,conversation_id,prompt,status,created_at)
                         VALUES('existing',?,?,'Previous prompt','completed',123)""", (owner, conversation))
             db.execute("INSERT INTO discord_integration(id,enabled) VALUES(1,0)")
@@ -48,4 +50,4 @@ def test_legacy_run_default_upgrade(team, tmp_path, monkeypatch):
             current = db.execute("SELECT created_at FROM chat_runs WHERE id=?", (run_id,)).fetchone()[0]
             assert abs(current - time.time()) < 30
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-            assert db.execute("PRAGMA user_version").fetchone() == (26,)
+            assert db.execute("PRAGMA user_version").fetchone() == (27,)

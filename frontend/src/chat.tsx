@@ -4,8 +4,9 @@ import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { ActionForm, useResource } from './management';
+import type {AgentProfile, Directory} from './managed-agents';
 
-type RouteOptions = {preferred: [string | null, string | null]; choices: [string, string][]; image_support?: [string, string, boolean | null][]};
+type RouteOptions = {managed?: boolean; preferred: [string | null, string | null]; choices: [string, string][]; image_support?: [string, string, boolean | null][]};
 type Attachment = {id: string; name: string; size: number; processing_state?: string};
 const MAX_ATTACHMENT_BYTES = 50_000_000;
 const MODEL_IMAGE_BYTES = 1024 * 1024;
@@ -22,7 +23,7 @@ const fileActivity: Record<string, string> = {
   zip_chat_files: 'Packaging files…',
 };
 type JobEvent = {id:number; job:string; description:string};
-type Detail = Thread & {creator: string; archived: boolean};
+type Detail = Thread & {creator: string; archived: boolean; agent?: AgentProfile};
 export function Chat({api, user, initialProject, initialThread}: {api: Api; user: User; initialProject: string; initialThread: string}) {
   const project = initialProject;
   const thread = initialThread;
@@ -59,7 +60,11 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const managementQuery = query({project_id: project});
   const approvalScope = {project, thread};
   const identity = useResource<{name: string}>(api, 'agent-settings/identity' + managementQuery);
-  const assistantName = identity.value?.name ?? 'Atlas';
+  const directory = useResource<Directory>(api, !project && (!thread || dialog === 'new') ? 'agents' : '');
+  const platformAgent = directory.value?.default ?? 'atlas';
+  const landingAgent = !project && !thread && !turns.length
+    ? directory.value?.agents.find(agent => agent.id === platformAgent && agent.id !== 'atlas') : undefined;
+  const assistantName = detail?.agent?.name ?? landingAgent?.name ?? identity.value?.name ?? 'Atlas';
   const capabilities = useResource<{image_resize: boolean; upload_limit_bytes: number}>(api, 'conversations/attachment-capabilities');
   const canResizeImages = capabilities.value?.image_resize === true;
   const uploadLimit = capabilities.value?.upload_limit_bytes ?? MAX_ATTACHMENT_BYTES;
@@ -137,18 +142,23 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   }
   async function newThread(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const name = new FormData(event.currentTarget).get('name');
-    try { const created = await api<Thread>('conversations','POST',{name, project_id: project || null}); select(created.id); }
+    const fields = new FormData(event.currentTarget);
+    const name = fields.get('name');
+    const agent_id = fields.get('agent_id') || null;
+    try { const created = await api<Thread>('conversations','POST',{name, project_id: project || null, agent_id}); select(created.id); }
     catch (failure) { setError(errorText(failure)); }
+  }
+  async function startThread(title: string) {
+    const created = await api<Thread>('conversations', 'POST', {
+      name: title.trim().replace(/\s+/g, ' ').slice(0, 80) || 'New conversation',
+      project_id: project || null, agent_id: project ? null : platformAgent,
+    });
+    uploadThread.current = created.id;
+    return created.id;
   }
   async function uploadFile(upload: File, title: string) {
     let target = thread || uploadThread.current;
-    if (!target) {
-      const created = await api<Thread>('conversations', 'POST', {
-        name: title.trim().replace(/\s+/g, ' ').slice(0, 80), project_id: project || null,
-      });
-      uploadThread.current = target = created.id;
-    }
+    if (!target) target = await startThread(title);
     const saved = await api<Attachment>('conversations/' + target + '/files' +
       query({project_id: project, name: upload.name}), 'POST', upload);
     setFiles(current => [...current, saved]);
@@ -166,7 +176,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     finally {setSending(false);}
   }
   async function send(prompt = draft, sourceTurn = source, existing = stored, upload: File | null | undefined = file) {
-    if (!prompt.trim() || sending || active || loading) return;
+    if (!prompt.trim() || sending || active || loading || (!project && !thread && !directory.value && !directory.error)) return;
     const attachment = upload ?? files.find(item => item.id === existing);
     if (attachment && isImage(attachment.name) && attachment.size > MODEL_IMAGE_BYTES && !canResizeImages) return;
     setSending(true); setError(''); setAttachmentNotice('');
@@ -178,6 +188,8 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         target = result.target;
         fileId = result.saved.id;
         setStored(fileId);
+      } else if (!target && !project && platformAgent !== 'atlas') {
+        target = await startThread(prompt);
       }
       const started = await api<{id: string}>('runs','POST',{
         prompt: prompt.trim(), project_id: project || null, conversation_id: target || null,
@@ -227,9 +239,10 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       onChange={event => setDraft(event.target.value)} maxLength={16000}
       onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/></div>
     <div className="composer-actions chat-compose__actions">
-      <IconButton label="Attachments" disabled={loading || sending} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
-      <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>
-      {routes ? <select aria-label="Inference route" disabled={!writable || detail?.creator !== user.id}
+      <IconButton label="Attachments" disabled={loading || sending || (!project && !thread && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
+      {(!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools')) &&
+        <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>}
+      {routes?.managed || landingAgent ? <span className="route-label">Agent-managed route</span> : routes ? <select aria-label="Inference route" disabled={!writable || detail?.creator !== user.id}
         value={JSON.stringify(routes.preferred[0] ? routes.preferred : ['',''])} onChange={event => void routeChange(event.target.value)}>
         <option value={'["",""]'}>Automatic route</option>
         {routes.preferred[0] && !routes.choices.some(pair=>pair[0]===routes.preferred[0]&&pair[1]===routes.preferred[1]) &&
@@ -240,13 +253,14 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         : <span className="route-label">Automatic route</span>}
       {active ? <IconButton label="Stop generation" className="primary ml-auto chat-send-btn" disabled={!canStop}
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
-        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || !draft.trim() || oversizedImage}><ArrowUp size={17}/></IconButton>}
+        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || !draft.trim() || oversizedImage || detail?.agent?.paused || (!project && !thread && !directory.value && !directory.error)}><ArrowUp size={17}/></IconButton>}
     </div>
     {oversizedImage && <p className="muted" role="status">Save this image for download. Model analysis accepts images up to 1 MiB.</p>}
     {imageAttached && largeAttachment && canResizeImages &&
       <p className="muted" role="status">Atlas prepares a smaller image for the model and keeps the original.</p>}
     {attachmentName && /\.(docx|xlsx|pptx|zip|pdf)$/i.test(attachmentName) &&
-      <p className="muted" role="status">The original is retained. Enable Tools and ask Atlas to index and read the document.</p>}
+      <p className="muted" role="status">{(detail?.agent ?? landingAgent) && !(detail?.agent ?? landingAgent)?.capabilities.includes('tools') ? 'This agent stores the original for download.' :
+        'The original is retained. Enable Tools and ask Atlas to index and read the document.'}</p>}
     {!imageAttached && largeAttachment && attachmentName && !/\.(docx|xlsx|pptx|zip|pdf)$/i.test(attachmentName) && <p className="muted" role="status">The initial model input includes the first 64 KiB. Enable Tools to search or read more from a text file.</p>}
     {sending && file && <p className="muted" role="status">Uploading attachment…</p>}
     {attachmentNotice && <p className="muted" role="status">{attachmentNotice}</p>}
@@ -354,7 +368,15 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       }}><p>Permanently delete {detail.name} and its conversation history?</p></ActionForm></Modal>}
     {dialog === 'new' && <Modal title="New conversation" close={() => setDialog(undefined)}>
       <form className="stack" onSubmit={newThread}><Field name="Conversation name"><input name="name" maxLength={100} required autoFocus/></Field>
-        <ErrorNotice message={error}/><Button className="primary" type="submit">Create conversation</Button></form>
+        {!project && directory.value && <Field name="Agent"><select name="agent_id"
+          defaultValue={directory.value.agents.some(agent => agent.id === directory.value?.default && agent.available !== false)
+            ? directory.value.default : 'atlas'}>
+          {directory.value.agents.map(agent => <option value={agent.id} key={agent.id}
+            disabled={agent.paused || agent.available === false}>{agent.name}</option>)}
+        </select></Field>}
+        {!project && <ErrorNotice message={directory.error}/>}
+        <ErrorNotice message={error}/><Button className="primary" type="submit"
+          disabled={!project && !directory.value && !directory.error}>Create conversation</Button></form>
     </Modal>}
   </div>;
 }

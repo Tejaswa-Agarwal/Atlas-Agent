@@ -47,7 +47,11 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
         from app.database.store import MIGRATIONS
         db.executescript((MIGRATIONS / "012_agent_settings.sql").read_text())
         db.executemany("INSERT INTO agent_settings VALUES (?,?,?,?)", settings)
-        db.executescript("DROP TABLE conversation_summaries; DROP TABLE memory_pending; DROP TABLE chat_document_sections; DROP TABLE chat_document_search; DROP TABLE chat_document_index; DROP TABLE chat_artifact_parts; ALTER TABLE chat_artifacts DROP COLUMN size; DROP TABLE memory_automatic; DROP TABLE memory_preferences; DROP TABLE chat_file_parts; ALTER TABLE chat_files DROP COLUMN size; DROP TABLE agent_documents; DROP TABLE chat_artifacts; DROP TABLE provider_sampling; DROP TABLE discord_link_challenges; DROP TABLE discord_integration; DROP TABLE execution_limits; DROP TABLE tool_restrictions; PRAGMA user_version=12;")
+        db.executescript("DROP TRIGGER enqueue_scheduled_run; DROP INDEX schedule_managed_agent; DROP INDEX jobs_managed_agent; ALTER TABLE job_schedules DROP COLUMN agent_id; ALTER TABLE jobs DROP COLUMN agent_id; DROP TABLE agent_memories; DROP INDEX conversations_agent; ALTER TABLE conversations DROP COLUMN agent_id; DROP TABLE agent_daily_usage; DROP TABLE agent_default; DROP TABLE agent_access; DROP TABLE agents; DROP TABLE conversation_summaries; DROP TABLE memory_pending; DROP TABLE chat_document_sections; DROP TABLE chat_document_search; DROP TABLE chat_document_index; DROP TABLE chat_artifact_parts; ALTER TABLE chat_artifacts DROP COLUMN size; DROP TABLE memory_automatic; DROP TABLE memory_preferences; DROP TABLE chat_file_parts; ALTER TABLE chat_files DROP COLUMN size; DROP TABLE agent_documents; DROP TABLE chat_artifacts; DROP TABLE provider_sampling; DROP TABLE discord_link_challenges; DROP TABLE discord_integration; DROP TABLE execution_limits; DROP TABLE tool_restrictions; PRAGMA user_version=12;")
+        jobs_schema = (MIGRATIONS / "005_jobs.sql").read_text()
+        start_trigger = jobs_schema.index("CREATE TRIGGER enqueue_scheduled_run")
+        end_trigger = jobs_schema.index("CREATE TABLE job_tool_calls")
+        db.executescript(jobs_schema[start_trigger:end_trigger])
     with start() as client:
         assert client.get(personal).json()["tools"]["clock.read"] == []
         effective = client.get(project).json()["effective"]
@@ -243,9 +247,13 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     path = tmp_path / "upgrade.sqlite3"
     tables = ("users", "projects", "project_members", "conversations", "session_turns", "memories", "managed_providers")
+    columns = "id,creator,project_id,name,archived,preferred_provider,preferred_model"
 
     def snapshot(db):
-        return {name: db.execute(f"SELECT * FROM {name} ORDER BY rowid").fetchall() for name in tables}
+        return {
+            name: db.execute(f"SELECT {columns if name == 'conversations' else '*'} FROM {name} ORDER BY rowid").fetchall()
+            for name in tables
+        }
 
     with sqlite3.connect(path) as db:
         for migration in sorted(MIGRATIONS.glob("*.sql"))[:11]:
@@ -269,7 +277,7 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (26,)
+        assert db.execute("PRAGMA user_version").fetchone() == (27,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
 

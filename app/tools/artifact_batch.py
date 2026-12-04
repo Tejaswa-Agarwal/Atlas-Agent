@@ -122,7 +122,7 @@ class Batch:
             target = args.conversation_id or conversation
 
             async def allowed():
-                await state.team.conversation(actor.id, project, target)
+                await state.team.tool_conversation(actor.id, project, conversation, target)
                 return {"files.read", "files.propose"} <= await current_grants(state, actor, project)
 
             if not await allowed():
@@ -172,7 +172,7 @@ class Batch:
     def export_tool(self, state, actor, project, conversation):
         async def export(args):
             target = args.conversation_id or conversation
-            await state.team.conversation(actor.id, project, target)
+            await state.team.tool_conversation(actor.id, project, conversation, target)
             if not {"files.read", "files.propose"} <= await current_grants(state, actor, project):
                 return "Attachment and generated-file permissions are required."
             key = args.name.casefold()
@@ -194,7 +194,7 @@ class Batch:
                         if remaining < 0:
                             return "The export would exceed the configured generated-file limit."
                         await run_in_threadpool(preview.write, chunk)
-                await state.team.conversation(actor.id, project, target)
+                await state.team.tool_conversation(actor.id, project, conversation, target)
                 if not {"files.read", "files.propose"} <= await current_grants(state, actor, project):
                     return "Attachment access changed before the export was staged."
                 item = self.add(args.name)

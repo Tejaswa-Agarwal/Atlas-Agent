@@ -11,6 +11,7 @@ from uuid import uuid4
 import aiosqlite
 from fastapi import HTTPException
 
+from app.core import agents
 from app.core.agent_settings import identity_reply, resolve
 from app.memory import automatic, context, conversation_summary
 from app.core.executor import TASK_TIMEOUT
@@ -113,13 +114,24 @@ class Team:
 
     async def conversation(self, uid, pid, cid):
         found = await row(self.db, """
-            SELECT name,creator,archived FROM conversations WHERE id=? AND project_id IS ?
+            SELECT name,creator,archived,agent_id FROM conversations WHERE id=? AND project_id IS ?
             AND ((project_id IS NULL AND creator=?) OR EXISTS
                  (SELECT 1 FROM project_members WHERE project_id=conversations.project_id AND user_id=?))
         """, (cid, pid, uid, uid))
         if not found:
             raise HTTPException(404, "Conversation not found")
-        return {"id": cid, "name": found[0], "creator": found[1], "archived": bool(found[2])}
+        detail = {"id": cid, "name": found[0], "creator": found[1], "archived": bool(found[2])}
+        if found[3] is not None:
+            detail["agent"] = agents.profile(await agents.lookup(self.db, found[3], uid))
+        return detail
+
+    async def tool_conversation(self, uid, pid, source, target):
+        stored = await self.conversation(uid, pid, target)
+        if target != source:
+            origin = await self.conversation(uid, pid, source)
+            if origin.get("agent", {}).get("id") != stored.get("agent", {}).get("id"):
+                raise HTTPException(404, "Conversation not found")
+        return stored
 
     async def history(self, uid, pid, limit=context.RECENT_TURNS, cid=None, before=None, include_ids=False):
         if cid is not None:
@@ -148,22 +160,32 @@ class Team:
                 turns.append(turn)
             return turns
 
-    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False, finalize=None, model_limit=None, document_access=False):
+    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False, finalize=None, model_limit=None, document_access=False, managed_agent=None):
         lock = self.locks[hash(cid or pid or user.id) % len(self.locks)]
         try:
             async with asyncio.timeout(TASK_TIMEOUT), lock:
-                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit, document_access)
+                return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit, document_access, managed_agent)
         except TimeoutError:
             raise HTTPException(504, "Session request timed out") from None
 
-    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit, document_access):
+    async def _turn(self, uid, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit, document_access, managed_agent):
         current = await self.access(uid, pid)
         current.require("owner", "admin", "member")
-        if cid and (await self.conversation(uid, pid, cid))["archived"]:
+        detail = await self.conversation(uid, pid, cid) if cid else None
+        if detail and detail["archived"]:
             raise HTTPException(409, "Conversation is archived")
-        values = (await resolve(self.db, uid, pid))["effective"]
+        agent = None
+        if detail and detail.get("agent"):
+            agent_id = detail["agent"]["id"]
+            if managed_agent != agent_id:
+                raise HTTPException(409, "Use conversation runs to chat with this managed agent")
+            agent = await agents.lookup(self.db, agent_id, uid, available=True)
+        custom_system = agents.directive(agent) if agent else None
+        values = (await resolve(self.db, uid, pid))["effective"] if not agent else {
+            "name": {"value": agent["name"]}
+        }
         introduction = None if has_attachment else identity_reply(prompt, values)
-        capture = memory.extract(prompt)
+        capture = memory.extract(prompt) if not agent else None
         scope = "personal" if pid is None else "project"
         earlier = None
         if introduction is not None:
@@ -173,17 +195,26 @@ class Team:
             if cid is not None and len(history) == context.RECENT_TURNS:
                 earlier = await conversation_summary.prepare(self.db, uid, pid, cid, history[0]["id"],
                                                             revision=before is not None)
+            private_notes = await agents.relevant_memory(self.db, agent["id"], uid, prompt) if (
+                agent and agent["memory_enabled"]) else ()
             messages = await context.build(self.db, uid, pid, values, prompt, history, model_limit,
-                                           document_access=document_access, earlier=earlier.entries if earlier else ())
+                                           document_access=document_access, earlier=earlier.entries if earlier else (),
+                                           custom_system=custom_system,
+                                           custom_budget=agent["context_tokens"] if agent else None,
+                                           private_notes=private_notes)
             answer = await generate(tuple(messages), use_tools)
         policy = await automatic.settings(self.db, uid)
-        auto_capture = policy["enabled"] and before is None and capture is None
-        if capture or run_id or auto_capture or (earlier and earlier.advance):
+        auto_capture = not agent and policy["enabled"] and before is None and capture is None
+        if agent or capture or run_id or auto_capture or (earlier and earlier.advance):
             # Publish context updates only when the transcript commits.
             async with aiosqlite.connect(self.path) as db:
                 await db.execute("PRAGMA foreign_keys=ON")
                 await db.execute("BEGIN IMMEDIATE")
+                if agent:
+                    live = await agents.lookup(db, agent["id"], uid, available=True)
                 turn_id = await self._save_turn(db, uid, pid, prompt, answer.reply, cid)
+                if agent and live["memory_enabled"] and before is None:
+                    await agents.remember(db, agent["id"], uid, prompt)
                 if capture:
                     await memory.save(db, uid, scope, pid, *capture)
                 if auto_capture:

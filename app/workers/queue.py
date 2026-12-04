@@ -10,6 +10,7 @@ from uuid import uuid4
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
+from app.core import agents
 from app.core.execution_limits import current_limits
 from app.core.agent_settings import identity_reply, resolve
 from app.memory import automatic, context
@@ -68,7 +69,8 @@ class Queue:
             WHERE status='waiting_approval' AND EXISTS(SELECT 1 FROM write_proposals p WHERE
             p.id=waiting_for AND (p.status!='pending' OR p.expires<=?))""",(now,))
         await self.db.execute("""UPDATE job_schedules SET next_run=next_run+
-            ((?-next_run)/interval_seconds+1)*interval_seconds WHERE enabled=1 AND next_run<=?""", (now,now))
+            ((?-next_run)/interval_seconds+1)*interval_seconds WHERE enabled=1 AND next_run<=? AND (agent_id IS NULL OR EXISTS(
+            SELECT 1 FROM agents WHERE id=agent_id AND paused=0 AND archived=0 AND deleted=0))""", (now,now))
         await self.db.execute("""UPDATE jobs SET status='failed',error='Job deadline or retry limit reached',
             progress='Failed',finished_at=? WHERE status IN ('queued','running','waiting_approval') AND
             (deadline<=? OR (kind='text_stats' AND lease_until<=? AND attempts>=3))""", (now,now,now))
@@ -90,7 +92,11 @@ class Queue:
             WHERE id=(SELECT id FROM jobs WHERE kind=? AND run_at<=? AND
             (deadline IS NULL OR deadline>?) AND {ACCESS} AND (status='queued' OR
             (kind='text_stats' AND status='running' AND lease_until<=? AND attempts<3))
-            ORDER BY run_at,rowid LIMIT 1) RETURNING *""",
+            AND (agent_id IS NULL OR (
+                NOT EXISTS (SELECT 1 FROM chat_runs WHERE status='running')
+                AND EXISTS (SELECT 1 FROM agents a WHERE a.id=jobs.agent_id AND a.paused=0
+                            AND a.archived=0 AND a.deleted=0)
+            )) ORDER BY agent_id IS NOT NULL,run_at,rowid LIMIT 1) RETURNING *""",
             (now+self.state.settings.job_timeout,uuid4().hex,now+30,kind,now,now,now))
 
     async def finish(self, job, result=None, error=None):
@@ -106,6 +112,16 @@ class Queue:
         cfg = self.state.settings
         try:
             user = await self.state.team.access(job["owner_id"],job["project_id"])
+            if job["agent_id"] is not None:
+                user.require("owner")
+                managed = await agents.lookup(self.db, job["agent_id"], user.id, available=True)
+                provider, turn = await agents.complete_scheduled(
+                    self.state, managed, jid, spec["prompt"], job["deadline"] - time.time())
+                if not turn.content or turn.tool_calls:
+                    raise ExecutionLimit
+                await self.finish(job, json.dumps({"provider": provider.name, "model": provider.model,
+                                                   "reply": turn.content}))
+                return
             user.require("owner","admin","member")
             permissions = cfg.tool_permissions if spec["use_tools"] else frozenset()
             tools = bind(self.state, user, job["project_id"], jid, [], durable=True) if permissions else {}

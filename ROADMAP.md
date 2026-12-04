@@ -32,6 +32,12 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 - First checkpoint implements local opt-in capture, review and recall controls, scoped FTS5 ranking, retention and extractive context compaction. Named conversations now carry durable, source-linked summaries across restarts. Extend semantic consolidation and preservation of tool-result details after qualification.
 - Scoped text section tools, optional image preparation and incremental artifact generation are implemented. Rich PDF, Office and ZIP text extraction and persistent indexing are implemented with bounded workloads. Remaining work includes hosted format qualification, OCR and higher-fidelity conversion. Test provenance and permission revocation throughout.
 
+### Managed agents
+
+- Schema 27 delivers the owner-only registry, publishing and grants, role-aware discovery, private named chat, per-agent provider order and execution budgets, scoped private notes and attachments, and owner-only interval jobs. Original Atlas sessions, credentials, project permissions and histories remain intact.
+- Next, carry agent IDs through workspace storage and approval records, then qualify agent-scoped tool and connector permissions before exposing writes or event triggers. Add audited billed-token usage and monetary limits when provider usage data is available.
+- **Acceptance:** An owner can publish and revoke access without granting an administrator management rights. Two members using the same agent retain separate contexts. A member using multiple agents cannot leak notes or attachments across agents. An experimental schedule cannot read any user's private context. Future proactive and continuous modes require authorized triggers, isolated state, reliable stop controls and resource tests before exposure.
+
 ## 4. Integrations, tools and skills
 
 In progress. Discord setup, token rotation, enablement, reconnect and status are available in the browser. Public GitHub metadata and deployment-configured SearXNG search have owner-managed installation toggles and owner/admin connection tests. Live Discord gateway and delivery qualification remain open.

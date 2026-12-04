@@ -43,6 +43,16 @@ Project members can read shared conversations. Members with a writable role can 
 
 API clients create and list named conversations at `/v1/conversations`. Pass `conversation_id` to the existing `GET` or `POST /v1/session` endpoints, together with `project_id` for shared conversations. History returns the latest 15 turns. For earlier turns, pass the oldest returned turn ID as `before`.
 
+## Manage Atlas agents
+
+Open **Assistant → Manage Agents** as the platform owner. Create a private agent and set its name, avatar, purpose, identity, persona and shared knowledge. Choose a primary and fallback from enabled routes, or inherit installation ordering. Set the execution and output-token limits under **Tools and limits**. An agent may use clock, calendar and authorized attachment tools only within the caller’s existing grants.
+
+Use **Visibility and publishing** to publish publicly to signed-in users or restrict to explicitly granted user IDs from **Team**. You can select a published public agent as the default for new browser chats. Users with chat permission can open an available agent from **Agent Directory** or the new conversation dialog. Existing histories stay assigned to the original assistant. When agent memory is enabled, users can save explicit `Remember:` notes and delete them in **Private memory**. Notes belong to the author and agent.
+
+Use **Scheduled runs** to configure one recurring text prompt per agent. Read outputs in **Automations → Job queue**. A scheduled run sees the prompt and agent’s shared documents, with no user context or tools. Pause and stop the agent to cancel current work. Disable the schedule to stop background executions while keeping chat enabled. Experimental agents stay private. Event triggers, continuous autonomy, separate process sandboxes, custom skills and agent-scoped connector credentials are pending.
+
+Schema 27 upgrades in place on startup. Use the usual single-worker deployment and keep the existing database and encryption key. No new environment variables are required.
+
 ## Agent requests
 
 Send the following JSON to the same authenticated `POST /v1/chat` endpoint. Plain chat remains the default.

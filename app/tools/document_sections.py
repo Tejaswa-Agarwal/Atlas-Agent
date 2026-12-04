@@ -47,7 +47,7 @@ async def read_bytes(db, fid, legacy, start, end):
 
 def bind_documents(state, actor, project, conversation, selected):
     async def authorize(target):
-        await state.team.conversation(actor.id, project, target)
+        await state.team.tool_conversation(actor.id, project, conversation, target)
         (await state.team.access(actor.id, project)).require("owner", "admin", "member")
 
     async def metadata(file_id, target):
