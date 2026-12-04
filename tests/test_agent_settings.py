@@ -47,7 +47,8 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
         from app.database.store import MIGRATIONS
         db.executescript((MIGRATIONS / "012_agent_settings.sql").read_text())
         db.executemany("INSERT INTO agent_settings VALUES (?,?,?,?)", settings)
-        db.executescript("""DROP TABLE cognitive_write_proposals; DROP TABLE cognitive_workspace_files; DROP TABLE cognitive_profiles; DROP TABLE cognitive_usage; DROP TABLE cognitive_activity; DROP TABLE cognitive_evidence;
+        db.executescript("""DROP TABLE cognitive_lessons; DROP TABLE cognitive_discoveries; DROP TABLE cognitive_research_usage; DROP TABLE cognitive_topics;
+            DROP TABLE cognitive_write_proposals; DROP TABLE cognitive_workspace_files; DROP TABLE cognitive_profiles; DROP TABLE cognitive_usage; DROP TABLE cognitive_activity; DROP TABLE cognitive_evidence;
             DROP TABLE cognitive_goals; DROP TABLE cognitive_policies;""")
         db.executescript("DROP TRIGGER enqueue_scheduled_run; DROP INDEX schedule_managed_agent; DROP INDEX jobs_managed_agent; ALTER TABLE job_schedules DROP COLUMN agent_id; ALTER TABLE jobs DROP COLUMN agent_id; DROP TABLE agent_memories; DROP INDEX conversations_agent; ALTER TABLE conversations DROP COLUMN agent_id; DROP TABLE agent_daily_usage; DROP TABLE agent_default; DROP TABLE agent_access; DROP TABLE agents; DROP TABLE conversation_summaries; DROP TABLE memory_pending; DROP TABLE chat_document_sections; DROP TABLE chat_document_search; DROP TABLE chat_document_index; DROP TABLE chat_artifact_parts; ALTER TABLE chat_artifacts DROP COLUMN size; DROP TABLE memory_automatic; DROP TABLE memory_preferences; DROP TABLE chat_file_parts; ALTER TABLE chat_files DROP COLUMN size; DROP TABLE agent_documents; DROP TABLE chat_artifacts; DROP TABLE provider_sampling; DROP TABLE discord_link_challenges; DROP TABLE discord_integration; DROP TABLE execution_limits; DROP TABLE tool_restrictions; PRAGMA user_version=12;")
         jobs_schema = (MIGRATIONS / "005_jobs.sql").read_text()
@@ -279,7 +280,7 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (29,)
+        assert db.execute("PRAGMA user_version").fetchone() == (30,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
 

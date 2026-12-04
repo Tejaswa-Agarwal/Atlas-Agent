@@ -63,7 +63,15 @@ As owner, open **Assistant → Cognition** and select a managed agent. Authorize
 
 Under **Settings**, choose model preferences and attempt limits, set the continuation interval and motivation values, and optionally observe terminal managed-job status. For completion notices, link the owner’s Discord account and enable Discord. Use **Edit learned profile** to curate interests and guidance for future cognition. The original agent identity and permissions are still configured in **Manage Agents**. Review model assessments and verified observations separately in the dashboard.
 
-Use **Pause cognition** to retain checkpoints. **Disable cognition** discards pending decisions. **Emergency stop** also pauses active goals until the owner resumes them individually. The service requires no new environment settings and uses the existing single-controller deployment. On startup, schema 29 upgrades the existing installation and the worker resumes eligible goals.
+Use **Pause cognition** to retain checkpoints. **Disable cognition** discards pending decisions. **Emergency stop** pauses active goals and cancels the in-flight step. Resume paused goals individually. The service uses the existing single-controller deployment. On startup, schema 30 upgrades the existing installation and the worker resumes eligible goals.
+
+### Self-directed experimental agents
+
+Create a private experimental agent in **Manage Agents**. Open **Cognition → Settings**, supply up to eight short approved public topics, and enable **Generate primary goals from approved topics**. Enable **Search approved public topics through SearXNG** if the installation has a search connector, and **Read and write private journal and research notes** to permit data-only files in the agent’s workspace. Enable evidence-linked lessons to carry inferred observations into later exploration. Then enable cognition. The worker can operate with the dashboard closed.
+
+Atlas chooses a new approved topic when no higher-priority goal is runnable. Search uses the exact approved topic. The agent may write one research document and one journal per goal and read or revise those documents in its own SQLite workspace. The owner can inspect documents, search sources, inferred lessons and self-generated goals in Cognition, then revise, pause or abandon goals. Existing review-only workspace proposals remain available for owner-assigned filenames.
+
+Provider errors schedule retries and daily resource exhaustion waits for the next UTC allowance. The activity feed distinguishes retries, configuration problems and loss of progress. External study material stays untrusted. Search returns snippets and sources through SearXNG. Atlas does not independently load or modify third-party pages.
 
 ### Tune cognitive inference
 

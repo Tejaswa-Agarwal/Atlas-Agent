@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added private experimental goal selection, approved-topic research, independent workspace notes, evidence-linked lessons, stagnation handling and durable failure recovery.
+
 Show online chat workers, queued jobs and queue ETA for active AI Horde models in chat and provider settings.
 
 Kept the encrypted AI Horde key when switching models on the official endpoint. Added a separate queue deadline, retryable status polling and specific chat failure messages.

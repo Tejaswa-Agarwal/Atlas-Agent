@@ -2,6 +2,14 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3 runs schema 30. The private experimental worker may choose one goal per approved topic, search the configured SearXNG endpoint, commit its own research and journal documents and carry forward separately labeled inferred lessons. See `app/core/self_directed.py`, `app/workers/cognition.py`, the cognition API and dashboard, and `tests/test_self_directed_cognition.py`. Independent capabilities are opt-in. Current policy and file revisions are checked before committed writes. Search snippets remain untrusted and only owner-approved terms reach the connector. Existing review proposals remain separate. Source URL sanitization strips query and fragment values while storing public provenance.
+
+The previous worker stopped scheduling after three failures and let reflections repeat without new evidence. Schema 30 wakes stranded active goals and adds capped retries, slower configuration recovery, a reflection watermark and evidence-based replans. The controller remains one process. Direct page retrieval, arbitrary autonomous filesystem actions and nonapproved primary topics are outside the current scope.
+
+The production build, 170 backend tests, 24 focused SQLite 3.37.2 tests and Chromium at all seven widths passed. The model and search fixture drove a background lifecycle with no browser session. Browser automation verified the experimental controls and search provenance. Nine opt-in live tests were skipped. The older schema rollback fixture initially left schema 30 tables in place. Removing those tables before replay restored a faithful upgrade test.
+
+Next, back up and upgrade the deployed Atlas controller, then qualify the experimental lifecycle with an explicitly authorized provider and configured SearXNG connector. Enable the independent settings through **Cognition → Settings**. Run `npm run build --prefix frontend`, `.venv/bin/python -m pytest -q` and `.venv/bin/python scripts/check_stitch_browser.py`.
+
 Atlas v0.9.3 and schema 29 now expose worker counts, waiting jobs and queue ETA for AI Horde model browsing. `app/providers/ai_horde.py` validates public catalog counts and `app/providers/catalog.py` projects metadata for chat and provider setup. `frontend/src/model-availability.ts` formats the values for both controls. Zero-worker entries are excluded, missing queue metrics display as unknown, and saved inactive models remain configured. The chat snapshot expires after 15 seconds. A public catalog check returned 15 active models with both queue values. No migration or new setting is required.
 
 The production build, 165 backend tests, 25 focused SQLite 3.37.2 tests and Chromium at seven widths passed. The 390px browser case checked the worker count, queue and ETA in settings and chat. Nine hosted inference checks were skipped.

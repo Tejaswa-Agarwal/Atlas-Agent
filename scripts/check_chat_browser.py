@@ -40,6 +40,9 @@ def serve(fd):
     def transport(request):
         if request.url.host == "searxng.fixture.invalid":
             assert request.url.path == "/search"
+            if request.url.params["q"] == "History of sundials":
+                return httpx.Response(200, json={"results": [{"title": "Museum sundial exhibit",
+                    "url": "https://museum.example/sundials", "content": "Exhibit catalog."}]})
             assert request.url.params["q"] == "weather"
             return httpx.Response(200, json={"results": []})
         if request.url.host == "api.github.com":
@@ -129,7 +132,14 @@ def serve(fd):
         if not body["stream"] and content.startswith('{"objective":'):
             context = json.loads(content)
             assert not body.get("tools")
-            if context["objective"] == "Draft fixture release notes" and not context["evidence"]:
+            if "select_goal" in context["actions"]:
+                decision = json.dumps({"action": "select_goal", "summary": "Select the approved topic.",
+                    "topic": "History of sundials", "subgoal": "Research the history of sundials",
+                    "criterion": "Gather one museum source."})
+            elif context["objective"] == "Research the history of sundials":
+                decision = json.dumps({"action": "research", "summary": "Search the approved topic."}
+                    if "research" in context["actions"] else {"action": "finish", "summary": "Found a museum source."})
+            elif context["objective"] == "Draft fixture release notes" and not context["evidence"]:
                 assert context["workspace"]["name"] == "fixture-release.md"
                 assert body["max_tokens"] == 768 and "reasoning_budget" not in body
                 decision = json.dumps({"action": "propose_file", "summary": "Prepare notes for approval.",

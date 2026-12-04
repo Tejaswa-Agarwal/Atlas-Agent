@@ -22,6 +22,7 @@ ELIGIBLE = """g.status='active' AND (g.parent_id IS NULL OR EXISTS (
 )) AND (
     g.depends_on IS NULL OR EXISTS (SELECT 1 FROM cognitive_goals d WHERE d.id=g.depends_on AND d.status='complete')
 )"""
+SELF_DIRECTED = """a.experimental=1 AND a.published=0 AND json_extract(p.settings,'$.self_goals')=1"""
 
 
 class InferenceTier(BaseModel):
@@ -56,6 +57,20 @@ class Settings(BaseModel):
     workspace_writes: bool = False
     observe_jobs: bool = False
     notify_discord: bool = False
+    self_goals: bool = False
+    independent_notes: bool = False
+    autonomous_research: bool = False
+    learn_from_evidence: bool = False
+    research_topics: list[str] = Field(default_factory=list, max_length=8)
+    research_per_day: int = Field(default=3, ge=1, le=10)
+
+    @model_validator(mode="after")
+    def validate_topics(self):
+        self.research_topics = list(dict.fromkeys(topic.strip() for topic in self.research_topics if topic.strip()))
+        if any(len(topic) > 160 or SECRET.search(topic) or any(ord(char) < 32 for char in topic)
+               for topic in self.research_topics):
+            raise ValueError("Use short research topics without credentials")
+        return self
 
 
 class WorkspaceDraft(BaseModel):
@@ -65,21 +80,28 @@ class WorkspaceDraft(BaseModel):
 
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
-    action: Literal["wait", "finish", "reflect", "observe_time", "calculate_date", "delegate", "propose_file"]
+    action: Literal["wait", "finish", "reflect", "observe_time", "calculate_date", "delegate", "propose_file",
+                    "select_goal", "research", "write_note", "read_note"]
     summary: str = Field(min_length=1, max_length=500)
     start: str | None = None
     days: int | None = Field(default=None, ge=-3650, le=3650)
     subgoal: str | None = Field(default=None, min_length=1, max_length=300)
     criterion: str | None = Field(default=None, min_length=1, max_length=300)
     draft: WorkspaceDraft | None = None
+    topic: str | None = Field(default=None, min_length=1, max_length=160)
+    note: Literal["journal", "research"] | None = None
 
     @model_validator(mode="after")
     def validate_action(self):
-        if (self.action == "propose_file") != (self.draft is not None):
-            raise ValueError("Only a file proposal accepts a draft")
+        if (self.action in ("propose_file", "write_note")) != (self.draft is not None):
+            raise ValueError("Unexpected draft")
+        if (self.action in ("write_note", "read_note")) != (self.note is not None):
+            raise ValueError("Unexpected note type")
+        if (self.action == "select_goal") != (self.topic is not None):
+            raise ValueError("An independent goal needs an approved topic")
         if self.draft and SECRET.search(self.draft.content):
             raise ValueError("Draft appears to contain sensitive data")
-        if any(SECRET.search(value) for value in (self.summary, self.subgoal or "", self.criterion or "")):
+        if any(SECRET.search(value) for value in (self.summary, self.subgoal or "", self.criterion or "", self.topic or "")):
             raise ValueError("Decision appears to contain sensitive data")
         if self.action == "calculate_date":
             if self.start is None or len(self.start) != 10 or self.days is None:
@@ -87,7 +109,7 @@ class Decision(BaseModel):
             date.fromisoformat(self.start)
         elif self.start is not None or self.days is not None:
             raise ValueError("Unexpected calendar arguments")
-        if self.action == "delegate":
+        if self.action in ("delegate", "select_goal"):
             if not self.subgoal or not self.criterion:
                 raise ValueError("A subgoal needs a completion criterion")
         elif self.subgoal is not None or self.criterion is not None:
@@ -159,11 +181,13 @@ def motivations(settings, history, goal):
 async def current(db, goal):
     return await one(db, f"""SELECT g.*,p.settings FROM cognitive_goals g
         JOIN cognitive_policies p ON p.agent_id=g.agent_id JOIN agents a ON a.id=g.agent_id
-        WHERE g.id=? AND g.lease=? AND {ACTIVE} AND {ELIGIBLE}""", (goal["id"], goal["lease"]))
+        WHERE g.id=? AND g.lease=? AND {ACTIVE} AND {ELIGIBLE}
+          AND (g.origin='owner' OR ({SELF_DIRECTED}))""", (goal["id"], goal["lease"]))
 
 
 async def wake(db, gid):
-    await db.execute("""UPDATE cognitive_goals SET next_run=?,pending=NULL,lease=NULL,failures=0,updated_at=?
+    await db.execute("""UPDATE cognitive_goals SET next_run=?,pending=NULL,lease=NULL,failures=0,updated_at=?,
+        recovery=NULL,no_progress=0,last_action=NULL
         WHERE id=? AND status='active' AND used_steps<?""", (now(), now(), gid, MAX_STEPS))
 
 

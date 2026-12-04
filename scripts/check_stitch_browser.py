@@ -837,6 +837,24 @@ def exercise(browser, url, token, _):
             page.get_by_role("button", name="Emergency stop", exact=True).click()
             dialog.get_by_role("button", name="Stop autonomous activity").click()
             expect(page.get_by_text("Disabled", exact=True)).to_be_visible()
+            if width == 390:
+                experimental = page.request.post(url + "/v1/agents/manage", headers={"Authorization": "Bearer " + token},
+                    data={"name": "Experimental sundial researcher", "experimental": True, "confirm": True})
+                assert experimental.ok
+                page.reload()
+                selector.select_option(label="Experimental sundial researcher")
+                page.get_by_role("main").get_by_role("button", name="Settings", exact=True).click()
+                dialog.get_by_label("Generate primary goals from approved topics").check()
+                dialog.get_by_label("Read and write private journal and research notes").check()
+                dialog.get_by_label("Search approved public topics through SearXNG").check()
+                dialog.get_by_label("Carry evidence-linked lessons into future decisions").check()
+                dialog.get_by_label("Approved research topics (one per line)").fill("History of sundials")
+                dialog.get_by_role("button", name="Save cognitive settings").click()
+                expect(dialog).to_have_count(0)
+                page.get_by_role("button", name="Enable cognition").click()
+                expect(page.get_by_role("heading", name="Research the history of sundials")).to_be_visible(timeout=12000)
+                expect(page.get_by_text("Museum sundial exhibit", exact=True)).to_be_visible(timeout=12000)
+                capture("cognition-independent")
         if width == max(WIDTHS):
             page.evaluate("location.hash = 'chat'")
             page.get_by_label("Message", exact=True).fill("Trigger fixture rate limit")

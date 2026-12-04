@@ -9,6 +9,8 @@ type Goal = {
   id: string; parent_id: string | null; depends_on: string | null; objective: string; criterion: string;
   priority: number; status: Status; progress: string; used_steps: number; failures: number;
   next_run: number | null; running: number; checkpoint: number; workspace_target: string | null;
+  origin: 'owner' | 'autonomous'; topic: string | null; no_progress: number; replans: number;
+  recovery: string | null;
 };
 const controls = [
   ['curiosity', 'Curiosity', 0, 100], ['initiative', 'Initiative', 0, 100],
@@ -64,12 +66,18 @@ function TierFields({tier, limits}: {tier: Tier; limits: InferenceLimits}) {
 
 type Settings = Record<typeof controls[number][0], number> & Record<Tier, InferenceLimits> & {
   workspace_writes: boolean; observe_jobs: boolean; notify_discord: boolean; light_route: string[]; advanced_route: string[];
+  self_goals: boolean; independent_notes: boolean; autonomous_research: boolean; learn_from_evidence: boolean;
+  research_topics: string[]; research_per_day: number;
 };
 type Proposal = {id: string; goal_id: string; name: string; status: string; expires_at: number};
 type WorkspaceFile = {name: string; revision: string; updated_at: number};
 type Overview = {
   proposals: Proposal[]; files: WorkspaceFile[];
   profile: {interests: string; learned_guidance: string}; mode: Mode; agent_paused: boolean; goals: Goal[]; settings: Settings; routes: string[][];
+  experimental: boolean; research_requests: number;
+  exploration: {progress: string; next_run: number | null; running: number; recovery: string | null} | null;
+  discoveries: {goal_id: string; topic: string; sources: {title: string; url: string; snippet: string}[]; created_at: number}[];
+  lessons: {goal_id: string; insight: string; created_at: number}[];
   motivations: Record<string, number>; usage: {attempts: number; reserved_tokens: number; reported_attempts: number; input_tokens: number; output_tokens: number};
   timeline: {id: number; goal_id: string | null; phase: string; summary: string; provider: string | null; model: string | null; created_at: number}[];
   evidence: {id: number; goal_id: string; kind: 'observed' | 'inferred' | 'owner' | 'job'; content: string; created_at: number}[];
@@ -101,6 +109,11 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
   const [dialog, setDialog] = useState<'settings' | 'profile' | 'goal' | 'signal' | 'stop'>();
   const [target, setTarget] = useState<Goal>();
   const {value, reload} = overview;
+  const running = value?.goals.find(goal => goal.running);
+  const earliest = value?.goals
+    .filter(goal => goal.status === 'active' && goal.next_run !== null && (!goal.depends_on ||
+      value.goals.some(dependency => dependency.id === goal.depends_on && dependency.status === 'complete')))
+    .reduce<number | null>((first, goal) => first === null ? goal.next_run : Math.min(first, goal.next_run!), null);
   useEffect(() => {
     if (value?.mode !== 'active') return;
     const timer = window.setTimeout(reload, 3500);
@@ -121,7 +134,12 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
       <section className="policy-panel">
         <h2>Controller</h2>
         <p role="status">{value.agent_paused ? 'Agent paused' : value.mode === 'off' ? 'Disabled' : value.mode === 'paused' ? 'Paused' :
-          value.goals.some(goal => goal.running) ? 'Processing a goal' : 'Waiting for eligible work'}</p>
+          running ? 'Working on ' + running.objective : value.exploration?.running ? 'Choosing an independent goal' : 'Waiting for eligible work'}</p>
+        {value.mode === 'active' && !value.agent_paused && <>
+          {earliest != null && <p className="muted">Next eligible goal cycle · {time(earliest)}</p>}
+          {earliest == null && value.exploration?.next_run && <p className="muted">Next exploration cycle · {time(value.exploration.next_run)}</p>}
+          {value.exploration?.progress && <p className="muted">{value.exploration.progress}</p>}
+        </>}
         <div className="command-row mt-3">
           {value.mode === 'active' ? action('/mode', 'Pause cognition', {mode:'paused'})
             : !value.agent_paused && action('/mode', value.mode === 'off' ? 'Enable cognition' : 'Resume cognition', {mode:'active'})}
@@ -140,6 +158,7 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
             const ended = goal.status === 'complete' || goal.status === 'abandoned';
             return <article className="policy-panel" key={goal.id}>
               <h3>{goal.objective}</h3>
+              {goal.origin === 'autonomous' && <p className="muted">Self-generated · {goal.topic}</p>}
               <p className="muted">Completion criterion · {goal.criterion}</p>
               {goal.workspace_target && <p className="muted">Workspace target · {goal.workspace_target}</p>}
               <p>{goal.running ? 'Running' : goal.checkpoint ? 'Decision checkpointed' : goal.status === 'complete' ? 'Completed by agent assessment' : goal.status}
@@ -147,6 +166,14 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
                 {!ended && dependency && dependency.status !== 'complete' ? ' · Waiting for ' + dependency.objective : ''}
                 {!ended && goal.next_run ? ' · Eligible ' + time(goal.next_run) : ''}</p>
               {goal.progress && <p>{goal.progress}</p>}
+              {(goal.no_progress > 0 || goal.replans > 0) && <p className="muted">
+                {goal.no_progress} recent actions without verified progress · {goal.replans} replans
+              </p>}
+              {goal.recovery && <p className="muted">{goal.recovery === 'configuration'
+                ? 'Provider configuration requires attention. A later retry is scheduled.'
+                : goal.recovery === 'decision' ? 'Waiting to retry an invalid or incomplete decision.'
+                : goal.recovery === 'budget' ? 'Waiting for the daily allowance to reset.'
+                : 'Waiting to retry provider activity.'}</p>}
               {!ended ? <div className="command-row">
                 <Button onClick={() => go('goal', goal)}>Revise</Button>
                 <Button onClick={() => go('signal', goal)}>Add evidence</Button>
@@ -167,6 +194,8 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
             </div>)}
             <div><dt>Provider attempts today (UTC)</dt><dd>{value.usage.attempts} / {value.settings.attempts_per_day}</dd></div>
             <div><dt>Reserved output tokens today (UTC)</dt><dd>{value.usage.reserved_tokens.toLocaleString()}</dd></div>
+            {value.settings.autonomous_research && <div><dt>Autonomous searches today (UTC)</dt>
+              <dd>{value.research_requests} / {value.settings.research_per_day}</dd></div>}
           </dl>
           {value.usage.reported_attempts > 0 && <p>Provider-reported tokens for {value.usage.reported_attempts} of {value.usage.attempts} attempts
             {' · '}{value.usage.input_tokens.toLocaleString()} input and {value.usage.output_tokens.toLocaleString()} output.</p>}
@@ -174,6 +203,20 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
         </section>
         <WorkspaceReview api={api} path={path} proposals={value.proposals} files={value.files}
           active={value.mode === 'active' && !value.agent_paused} reload={reload}/>
+        {value.experimental && <section className="policy-panel">
+          <h2>Research and learned interests</h2>
+          {value.discoveries.length === 0 && <p className="muted">No autonomous searches recorded.</p>}
+          {value.discoveries.map(item => <article key={item.goal_id}>
+            <h3>{item.topic}</h3><p className="muted">{time(item.created_at)}</p>
+            {item.sources.length ? <ul>{item.sources.map((source, index) => <li key={index}>
+              <strong>{source.title || 'Public search result'}</strong>
+              <p className="muted break-all">{source.url}</p>
+            </li>)}</ul> : <p className="muted">No usable sources returned.</p>}
+          </article>)}
+          {value.lessons.map(lesson => <div className="note-row" key={lesson.goal_id}>
+            <div><strong>Inferred lesson</strong><p>{lesson.insight}</p><small>{time(lesson.created_at)}</small></div>
+          </div>)}
+        </section>}
         <section className="policy-panel">
           <h2>Activity timeline</h2>
           {value.timeline.length === 0 && <p className="muted">No activity recorded.</p>}
@@ -255,6 +298,10 @@ function SettingsDialog({api, path, done}: {api: Api; path: string; done: () => 
         ...inferenceSettings(data),
         light_route: JSON.parse(String(data.get('light_route'))), advanced_route: JSON.parse(String(data.get('advanced_route'))),
         workspace_writes: data.has('workspace_writes'), observe_jobs: data.has('observe_jobs'), notify_discord: data.has('notify_discord'), confirm:true,
+        self_goals: data.has('self_goals'), independent_notes: data.has('independent_notes'),
+        autonomous_research: data.has('autonomous_research'), learn_from_evidence: data.has('learn_from_evidence'),
+        research_topics: String(data.get('research_topics') ?? '').split('\n').map(topic => topic.trim()).filter(Boolean),
+        research_per_day: Number(data.get('research_per_day') ?? value.settings.research_per_day),
       });
       done();
     }}>
@@ -272,6 +319,17 @@ function SettingsDialog({api, path, done}: {api: Api; path: string; done: () => 
       <label><input type="checkbox" name="workspace_writes" defaultChecked={value.settings.workspace_writes}/> Allow workspace proposals for review</label>
       <label><input type="checkbox" name="observe_jobs" defaultChecked={value.settings.observe_jobs}/> Observe managed job status</label>
       <label><input type="checkbox" name="notify_discord" defaultChecked={value.settings.notify_discord}/> Notify linked owner on Discord when a goal completes</label>
+      {value.experimental && <fieldset className="stack">
+        <legend>Independent activity</legend>
+        <label><input type="checkbox" name="self_goals" defaultChecked={value.settings.self_goals}/> Generate primary goals from approved topics</label>
+        <label><input type="checkbox" name="independent_notes" defaultChecked={value.settings.independent_notes}/> Read and write private journal and research notes</label>
+        <label><input type="checkbox" name="autonomous_research" defaultChecked={value.settings.autonomous_research}/> Search approved public topics through SearXNG</label>
+        <label><input type="checkbox" name="learn_from_evidence" defaultChecked={value.settings.learn_from_evidence}/> Carry evidence-linked lessons into future decisions</label>
+        <Field name="Approved research topics (one per line)"><textarea name="research_topics" rows={4}
+          defaultValue={value.settings.research_topics.join('\n')}/></Field>
+        <Field name="Search requests per day"><input name="research_per_day" type="number" min={1} max={10}
+          defaultValue={value.settings.research_per_day} required/></Field>
+      </fieldset>}
     </ActionForm>}
   </Modal>;
 }

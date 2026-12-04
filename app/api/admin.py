@@ -42,6 +42,7 @@ async def apply_sampling(db, config: ProviderConfig) -> ProviderConfig:
 
 
 async def load_preferences(state):
+    previous_routes = [provider.config for provider in state.router.providers]
     policy = await rows(state.db,"SELECT timeout_seconds,retries,cooldown_seconds FROM routing_policy WHERE id=1")
     if policy:
         state.router.timeout_seconds = policy[0]["timeout_seconds"]
@@ -95,6 +96,9 @@ async def load_preferences(state):
         )
         for config in ordered
     ]
+    worker = getattr(state, "cognition", None)
+    if worker and previous_routes != [provider.config for provider in state.router.providers]:
+        await worker.routes_changed()
 
 
 class ProviderSetting(Input):

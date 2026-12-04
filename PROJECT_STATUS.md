@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 29 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 30 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ The automatic selector passed the production build, 164 backend tests and Chromi
 
 ## Cognitive inference controls
 
-Owners can configure total output, thinking, reasoning tokens, attempt timeouts and the overall deadline for each tier and agent. NVIDIA Nemotron 3.5 Lightning’s documented maximum and default appear alongside Atlas’s actual route limit. The worker records sanitized failure reasons per attempt so a successful fallback does not hide the earlier failure. Schema 29 remains current. The settings use the existing per-agent JSON, with the provider caps, daily reservations and interactive preemption kept in effect.
+Owners can configure total output, thinking, reasoning tokens, attempt timeouts and the overall deadline for each tier and agent. NVIDIA Nemotron 3.5 Lightning’s documented maximum and default appear alongside Atlas’s actual route limit. The worker records sanitized failure reasons per attempt so a successful fallback does not hide the earlier failure. The settings use the existing per-agent JSON, with the provider caps, daily reservations and interactive preemption kept in effect.
 
 The production build, 159 backend tests, 24 focused checks on SQLite 3.37.2, and Chromium at seven widths passed. The 390px and 1440px cases verified saved tier settings and their application to a cognitive draft request. Nine opt-in hosted checks were skipped. NVIDIA 32,768-token and Gemini reasoning requests were verified with mocked provider transport.
 
@@ -52,7 +52,9 @@ Owners can authorize an objective with a completion criterion, choose priority a
 
 The production build, 146 backend tests, 21 focused SQLite 3.37.2 checks, and desktop and mobile chat and approval checks passed. Chromium exercised the console at all seven widths and the cognitive workflow at 390 and 1440 px. Nine opt-in hosted checks were skipped. Vite retains its existing main bundle warning.
 
-Current scope excludes autonomous filesystem writes, external browsing, arbitrary tools, arbitrary integration events and privileged connectors. Memory consolidation uses bounded deduplication and relevance ranking. Learned profile changes require owner review. Monetary estimates, token counts from adapters without usage reporting, formal verification of model assessments and target-VPS measurements remain open.
+Private experimental agents can select primary goals from approved topics, search those topics through SearXNG, and create or edit their own journal and research notes. SQLite evidence, action receipts and explicit inference labels distinguish recorded outcomes from model assessments. The dashboard shows planned wakeups, blocked providers, replans, source provenance and learned lessons. Core identity and owner-edited guidance remain under owner control. Direct page fetching, arbitrary external tools and writes, broader environmental events, monetary estimates and target-VPS measurements remain open.
+
+The production build, 170 backend tests, 24 focused SQLite 3.37.2 tests and Chromium at seven widths passed. Provider and search fixtures exercised the independent worker without a browser, including goal selection, research, notes, reflection, a second objective, resource limits, restart recovery and cancellation. Nine live inference checks were skipped.
 
 ## Owner-controlled agents
 
