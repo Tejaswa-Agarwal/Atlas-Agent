@@ -7,7 +7,7 @@ from pydantic import Field, SecretStr
 from app.api.team import Actor, Approval
 from app.core.discord_connection import MessageMode, configuration
 from app.core.tool_policy import tool_policy
-from app.tools.integrations import Repository, Search, repository, search
+from app.tools.integrations import Repository, Search, SearchUnavailable, repository, search
 
 routes = APIRouter(prefix="/v1/integrations", tags=["Integrations"])
 ROLES = ("owner", "admin")
@@ -110,13 +110,8 @@ async def test_searxng(data: Approval, request: Request, response: Response, act
     if policy["web.search"]:
         raise HTTPException(409, "Web search is blocked by installation policy")
     try:
-        async with asyncio.timeout(10):
-            await search(state.tool_client, endpoint, Search(query="weather"))
-    except httpx.HTTPStatusError as error:
-        if error.response.status_code == 429:
-            raise HTTPException(429, "SearXNG rate limit reached") from None
-        raise HTTPException(502, "SearXNG search check failed. Check the endpoint and JSON output settings.") from None
-    except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError, AttributeError):
-        raise HTTPException(502, "SearXNG search check failed. Check the endpoint and JSON output settings.") from None
+        await search(state.tool_client, endpoint, Search(query="weather"))
+    except SearchUnavailable as error:
+        raise HTTPException(error.status, str(error)) from None
     response.headers["Cache-Control"] = "no-store"
     return {"reachable": True}

@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from app.memory import automatic, store
 
 LEGACY = "atlas"
-SAFE_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read"})
+SAFE_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "web.search"})
 VISIBLE = """(a.deleted=0 AND (:actor='owner' OR (a.archived=0 AND a.published=1 AND a.experimental=0 AND
     (a.visibility='public' OR (a.visibility='restricted' AND EXISTS (
         SELECT 1 FROM agent_access g WHERE g.agent_id=a.id AND g.user_id=:actor))))))"""

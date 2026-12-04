@@ -172,12 +172,16 @@ class Settings:
         ).split(",") if s.strip())
         if grants - TOOL_GRANTS:
             raise ValueError("Unknown ATLAS_TOOL_PERMISSIONS entry")
-        search_url = env.get("ATLAS_SEARCH_URL") or None
+        search_url = (env.get("ATLAS_SEARCH_URL") or "").strip() or None
         if search_url:
             url = urlsplit(search_url)
-            if (not url.hostname or url.username or url.query or url.fragment or
+            if (not url.hostname or url.username is not None or url.password is not None or url.query or url.fragment or
                     (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost","127.0.0.1","::1"}))):
                 raise ValueError("ATLAS_SEARCH_URL requires HTTPS or loopback HTTP")
+            if not url.path.strip("/"):
+                search_url = url._replace(path="/search").geturl()
+            elif url.path.endswith("/search/"):
+                search_url = url._replace(path=url.path.rstrip("/")).geturl()
         worker = env.get("ATLAS_WORKER_TOKEN") or None
         if worker and (worker == token or len(worker) < 32 or not all(33 <= ord(c) <= 126 for c in worker)):
             raise ValueError("Use a distinct ATLAS_WORKER_TOKEN of at least 32 printable ASCII characters")

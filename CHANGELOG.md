@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Fixed SearXNG availability in tool-enabled managed chats and improved connection, output and engine failure messages.
+
 Show the running Atlas version in the navigation footer.
 
 Added private experimental goal selection, approved-topic research, independent workspace notes, evidence-linked lessons, stagnation handling and durable failure recovery.

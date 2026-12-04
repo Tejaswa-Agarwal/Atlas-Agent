@@ -48,7 +48,7 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 
 ## 4. Integrations, tools and skills
 
-In progress. Discord setup, token rotation, enablement, reconnect and status are available in the browser. Public GitHub metadata and deployment-configured SearXNG search have owner-managed installation toggles and owner/admin connection tests. Live Discord gateway and delivery qualification remain open.
+In progress. Discord setup, token rotation, enablement, reconnect and status are available in the browser. Public GitHub metadata and deployment-configured SearXNG search have owner-managed installation toggles and owner/admin connection tests. Managed agents can receive an explicit SearXNG chat grant. Live Discord gateway, delivery and SearXNG deployment qualification remain open.
 
 - Manage Discord, Telegram, GitHub, MCP and external API integrations in the panel. Add enable/disable, key rotation, connectivity status and failure feedback. Expose tool/skill registration, grants, approval policy, custom tool authorization and execution history.
 - **Acceptance:** An admin configures and tests an integration from the browser. Disabling it removes its capabilities from subsequent runs. A member can request and track an approved tool action but cannot register a privileged tool or widen grants.

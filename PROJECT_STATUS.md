@@ -122,6 +122,8 @@ The frontend type check and clean Vite build passed. Chromium passed all seven v
 
 ## SearXNG integration verification
 
+Managed chats now offer SearXNG search when the owner grants it and the installation permits it. The connector accepts a bare origin, skips malformed search hits, and reports actionable failures to the integration test, the chat tool, and cognitive activity. The production build, 174 Python tests, 22 SQLite 3.37.2 tests and Chromium at seven viewport widths passed. Browser checks at 390px and 1440px used search fixtures. Nine opt-in hosted inference tests were skipped. Production connector qualification remains pending.
+
 The production build passed. The Python suite reported 110 passed and nine opt-in tests skipped. The new coverage verifies role checks, tool withdrawal and restoration, missing configuration, rate limits and malformed upstream responses. A loopback HTTP fixture verified the real request path. Chromium passed all seven viewports, with SearXNG test, disable, reload and restore at 390px and 1440px. A live SearXNG deployment remains unverified.
 
 ## GitHub integration verification

@@ -23,6 +23,7 @@ from app.core.tool_policy import current_grants, tool_policy
 from app.core.team import row
 from app.tools import artifact_batch
 from app.tools.document_sections import bind_documents
+from app.tools.integrations import search_tool
 from app.core.executor import execute, ExecutionLimit
 from app.tools.scoped import bind
 from app.tools.registry import TOOLS
@@ -322,6 +323,8 @@ async def produce(state, rid, actor, data):
         grants = (await effective_grants() if agent else state.settings.tool_permissions) if data.use_tools else frozenset()
         if agent:
             tools = {name: tool for name, tool in TOOLS.items() if tool.permission in grants}
+            if "web.search" in grants and (search := search_tool(state)):
+                tools[search.name] = search
         else:
             tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
         if "files.read" in grants and data.conversation_id:

@@ -2,6 +2,12 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3 and schema 30 now support owner-granted SearXNG in managed chat. Previously that path only registered static tools, so Atlas never offered search to the model. The shared adapter normalizes diagnostics for chat, cognition and connection checks, skips bad hits, and bounds each request. See `app/tools/integrations.py`, `app/api/runs.py`, `frontend/src/managed-agents.tsx` and `tests/test_phase5.py`. The configured connector and installation restrictions still apply. No schema migration or dependency was added.
+
+The production build, 174 backend tests, 22 SQLite 3.37.2 tests and Chromium at seven widths passed. The browser verified the owner grant and a managed chat’s use of a search result on mobile and desktop. The first denial fixture tried to emit a tool call with no advertised tools. It now verifies that the search tool is withheld and no request reaches SearXNG. Nine live inference checks were skipped.
+
+Next, deploy the updated app, verify **Integrations → SearXNG → Test SearXNG connection**, grant the search tool to Blaze, and try a tool-enabled chat. The production endpoint was outside this test run. For local checks use `npm run build --prefix frontend`, `.venv/bin/python -m pytest -q` and `.venv/bin/python scripts/check_stitch_browser.py`.
+
 The sidebar footer displays the Atlas version through the existing authenticated browser session responses. See `app/api/browser.py`, `app/core/web_identity.py` and `frontend/src/clawui/shell.ts`. The frontend and backend should deploy together. No database migration or environment variable is required for the footer.
 
 The production build, 170 backend tests and Chromium at seven viewport widths passed. Browser assertions compared the footer with the server’s version and checked the mobile drawer and collapsed sidebar. Nine opt-in live inference checks were skipped.

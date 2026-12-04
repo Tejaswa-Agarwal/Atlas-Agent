@@ -40,7 +40,7 @@ def serve(fd):
     def transport(request):
         if request.url.host == "searxng.fixture.invalid":
             assert request.url.path == "/search"
-            if request.url.params["q"] == "History of sundials":
+            if request.url.params["q"] in {"History of sundials", "sundial exhibit"}:
                 return httpx.Response(200, json={"results": [{"title": "Museum sundial exhibit",
                     "url": "https://museum.example/sundials", "content": "Exhibit catalog."}]})
             assert request.url.params["q"] == "weather"
@@ -159,6 +159,14 @@ def serve(fd):
             return httpx.Response(200, stream=Tokens("The old decision was to stage the blue release."))
         if content == "Trigger fixture rate limit":
             return httpx.Response(429, headers={"Retry-After": "45"})
+        if content == "Search the web for the fixture sundial exhibit":
+            assert "web_search" in [tool["function"]["name"] for tool in body["tools"]]
+            call = {"index": 0, "id": "search", "function": {"name": "web_search",
+                    "arguments": json.dumps({"query": "sundial exhibit"})}}
+            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and "Museum sundial exhibit" in content:
+            return httpx.Response(200, stream=Tokens("Found the Museum sundial exhibit."))
         content = body["messages"][-1]["content"]
         if isinstance(content, str) and content.startswith("Index the browser archive"):
             assert "index_chat_document" in [tool["function"]["name"] for tool in body["tools"]]

@@ -54,6 +54,10 @@ class ApprovalPending(Exception):
         self.proposal_id = proposal_id
 
 
+class ToolFailure(Exception):
+    """An error carrying a controlled message safe for the tool caller."""
+
+
 class Dispatcher:
     """One instance per task. Cache terminal outcomes, including ambiguous failures."""
 
@@ -81,6 +85,8 @@ class Dispatcher:
             outcome = ("success", result)
         except ApprovalPending:
             raise
+        except ToolFailure as exc:
+            outcome = ("failed", str(exc))
         except TimeoutError:
             outcome = ("timeout", "Tool timed out.")
         except Exception:

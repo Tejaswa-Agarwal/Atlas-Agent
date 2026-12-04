@@ -53,9 +53,8 @@ def bind(state, user, pid, request_id, proposals, *, durable=False):
              Tool("file_write", "Propose text for a file. To edit an existing file set replace_existing=true. Human approval is required.", workspace.FileWrite, "files.propose", propose),
              Tool("github_repository", "Read public GitHub repository metadata.", integrations.Repository, "github.read",
                   partial(integrations.repository, state.tool_client))]
-    if state.settings.search_url:
-        tools.append(Tool("web_search", "Return up to five web search results.", integrations.Search, "web.search",
-                          partial(integrations.search, state.tool_client, state.settings.search_url)))
+    if search := integrations.search_tool(state):
+        tools.append(search)
     if user.role in {"owner", "admin"}:
         tools.extend([Tool("system_info", "Get OS family, architecture and Python version.", NoArguments, "system.read", integrations.system_info),
                       Tool("terminal_diagnostic", "Get architecture or uptime in seconds in a restricted Linux process.",

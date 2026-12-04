@@ -130,7 +130,7 @@ function SettingsForm({api, item, routes, done}: {
     </details>
     <details><summary>Tools and limits</summary>
       <div className="stack mt-3">
-        {([['clock.read','Current time'],['calendar.calculate','Calendar calculations'],['files.read','Read authorized agent attachments']] as const).map(([grant, label]) => <label key={grant}>
+        {([['clock.read','Current time'],['calendar.calculate','Calendar calculations'],['files.read','Read authorized agent attachments'],['web.search','Search the web through SearXNG']] as const).map(([grant, label]) => <label key={grant}>
           <input type="checkbox" name="grants" value={grant} defaultChecked={item?.grants.includes(grant)}/>
           {' ' + label}
         </label>)}

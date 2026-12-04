@@ -11,6 +11,8 @@ from pydantic import SecretStr
 from app.config import ProviderConfig, Settings
 from app.main import create_app
 from app.tools import workspace
+from test_chat_runs import wait
+from test_managed_agents import create
 
 
 @pytest.fixture
@@ -29,7 +31,8 @@ def scenario(tmp_path):
                 return httpx.Response(planned.search_status, text="upstream diagnostic")
             if planned.malformed_search:
                 return httpx.Response(200, json={"results": {}})
-            return httpx.Response(200,json={"results":[{"url":"https://example.org/calendar","title":"Calendar","content":"history"}]})
+            return httpx.Response(200,json={"results":[None, {"url":"http://[invalid"},
+                {"url":"https://example.org/calendar","title":"Calendar","content":"history"}]})
         if request.url.host == "api.github.com":
             assert request.url.path in {"/repos/example/atlas", "/repos/github/docs"}
             planned.github_calls.append(request.url.path)
@@ -45,6 +48,14 @@ def scenario(tmp_path):
         else:
             tool, args = planned.calls.pop()
             msg = {"tool_calls":[{"id":"a","type":"function","function":{"name":tool,"arguments":json.dumps(args)}}]}
+        if body.get("stream"):
+            if "tool_calls" in msg and tool not in planned.definitions:
+                msg = {"content": "Web search is unavailable."}
+            if "tool_calls" in msg:
+                msg["tool_calls"][0]["index"] = 0
+            finish = "tool_calls" if "tool_calls" in msg else "stop"
+            frame = {"choices": [{"delta": msg, "finish_reason": finish}]}
+            return httpx.Response(200, text="data: " + json.dumps(frame) + "\n\n")
         return httpx.Response(200,json={"choices":[{"message":msg}]})
     with TestClient(create_app(config,httpx.MockTransport(upstream)),headers={"Authorization":"Bearer test-controller"}) as client:
         def invoke(tool, args, headers=None, pid=None):
@@ -175,6 +186,9 @@ def test_searxng_connector_honors_installation_policy(scenario):
     failed = client.post(check, json=approved)
     assert failed.status_code == 502
     assert "upstream diagnostic" not in failed.text
+    assert "json format" in failed.json()["detail"]
+    denied, _ = tool("web_search", args, headers(member))
+    assert denied["outcome"] == "failed" and "json format" in denied["result"]
     planned.search_status = 200
     planned.malformed_search = True
     assert client.post(check, json=approved).status_code == 502
@@ -184,6 +198,39 @@ def test_searxng_connector_honors_installation_policy(scenario):
         assert empty.post(check, json=approved).status_code == 409
         installation = empty.get("/v1/agent-settings?scope=installation").json()
         assert installation["tools"]["web.search"] == ["search configuration"]
+
+
+def test_managed_chat_search_requires_agent_and_installation_permission(scenario):
+    client, _, planned, _ = scenario
+    policy = "/v1/agent-settings/tools/web.search?scope=installation"
+    for enabled, restricted, expected in ((False, False, "denied"), (True, False, "success"),
+                                           (True, True, "denied")):
+        client.put(policy, json={"confirm": True, "restricted": restricted}).raise_for_status()
+        agent = create(client, grants=["web.search"] if enabled else [])
+        thread = client.post("/v1/conversations", json={"name": "Agent search", "agent_id": agent}).raise_for_status().json()
+        planned.calls.append(("web_search", {"query": "calendar reform"}))
+        response = client.post("/v1/runs", json={"prompt": "Search calendars", "use_tools": True,
+                                                  "conversation_id": thread["id"]})
+        rid = response.raise_for_status().json()["id"]
+        finished = wait(client, "/v1/runs/" + rid, lambda state: state["status"] == "completed")
+        values = [event["value"] for event in finished["events"]]
+        if expected == "success":
+            assert "web_search · success" in values
+        else:
+            assert "Web search is unavailable." in values
+            assert not any(event["kind"] == "tool" for event in finished["events"])
+    assert planned.search_calls == ["calendar reform"]
+
+
+@pytest.mark.parametrize(("value", "expected"), [
+    (" https://search.test/ ", "https://search.test/search"),
+    ("http://127.0.0.1:8888", "http://127.0.0.1:8888/search"),
+    ("https://search.test/searx/search/", "https://search.test/searx/search"),
+])
+def test_searxng_search_url_normalizes_common_inputs(tmp_path, monkeypatch, value, expected):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("ATLAS_SEARCH_URL", value)
+    assert Settings.load().search_url == expected
 
 
 def test_filesystem_boundaries(tmp_path):

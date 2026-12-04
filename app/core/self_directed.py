@@ -1,5 +1,4 @@
 """Private experimental goals, evidence and data-only workspace actions."""
-import asyncio
 import json
 import re
 from urllib.parse import urlsplit
@@ -94,9 +93,8 @@ async def research(state, goal, settings):
         if not budget.rowcount:
             raise brain.Deferred("Daily autonomous research allowance reached.", 86400 - brain.now() % 86400 + 2)
         await db.execute("DELETE FROM cognitive_research_usage WHERE day<?", (day - 30,))
-    async with asyncio.timeout(10):
-        results = json.loads(await integrations.search(state.tool_client, state.settings.search_url,
-                                                       integrations.Search(query=topic)))
+    results = json.loads(await integrations.search(state.tool_client, state.settings.search_url,
+                                                   integrations.Search(query=topic)))
     sources = []
     for result in results:
         parsed = urlsplit(result["url"])

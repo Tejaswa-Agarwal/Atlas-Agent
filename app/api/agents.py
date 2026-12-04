@@ -24,7 +24,7 @@ class AgentSettings(Approval):
     soul_md: str = Field(default="", max_length=4000)
     knowledge_md: str = Field(default="", max_length=4000)
     routes: list[list[str]] = Field(default_factory=list, max_length=6)
-    grants: list[str] = Field(default_factory=list, max_length=3)
+    grants: list[str] = Field(default_factory=list, max_length=len(agents.SAFE_GRANTS))
     experimental: bool = False
     memory_enabled: bool = False
     context_tokens: int = Field(default=8192, ge=2048, le=32000)

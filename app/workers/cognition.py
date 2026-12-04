@@ -19,6 +19,7 @@ from app.providers.base import ProviderError
 from app.providers.capabilities import model_profile
 from app.providers.router import Unavailable
 from app.tools.registry import NoArguments, Offset, offset_date, utc_now
+from app.tools.integrations import SearchUnavailable
 
 log = logging.getLogger("atlas.cognition")
 BUSY = """SELECT EXISTS(SELECT 1 FROM chat_runs WHERE status='running')
@@ -170,6 +171,8 @@ class Worker:
             self.ready.set()
         except brain.Deferred as exc:
             await self.defer(goal, exc.reason, exc.seconds)
+        except SearchUnavailable as exc:
+            await self.failure(goal, str(exc), kind=exc.kind)
         except TimeoutError:
             await self.failure(goal, "The overall cognitive inference deadline expired.")
         except InferenceFailed as exc:
