@@ -100,6 +100,12 @@ def serve(fd):
             ]})
         body = json.loads(request.content)
         content = body["messages"][-1]["content"]
+        if not body["stream"] and content.startswith('{"objective":'):
+            assert json.loads(content)["objective"] == "Review fixture release"
+            assert not body.get("tools")
+            decision = json.dumps({"action": "wait", "summary": "Waiting for a fixture release update."})
+            return httpx.Response(200, json={"choices": [{"message": {"content": decision}}],
+                                            "usage": {"prompt_tokens": 96, "completion_tokens": 15}})
         if not body["stream"] and content.startswith(("We decided to stage the blue release.", "Summary fixture turn ")):
             return httpx.Response(200, json={"choices": [{"message": {"content": "Seeded."}}]})
         assert body["stream"]

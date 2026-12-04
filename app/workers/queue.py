@@ -10,7 +10,7 @@ from uuid import uuid4
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
-from app.core import agents
+from app.core import agents, cognition
 from app.core.execution_limits import current_limits
 from app.core.agent_settings import identity_reply, resolve
 from app.memory import automatic, context
@@ -92,6 +92,7 @@ class Queue:
             WHERE id=(SELECT id FROM jobs WHERE kind=? AND run_at<=? AND
             (deadline IS NULL OR deadline>?) AND {ACCESS} AND (status='queued' OR
             (kind='text_stats' AND status='running' AND lease_until<=? AND attempts<3))
+            AND (kind!='agent' OR NOT EXISTS (SELECT 1 FROM cognitive_goals WHERE lease IS NOT NULL))
             AND (agent_id IS NULL OR (
                 NOT EXISTS (SELECT 1 FROM chat_runs WHERE status='running')
                 AND EXISTS (SELECT 1 FROM agents a WHERE a.id=jobs.agent_id AND a.paused=0
@@ -101,10 +102,19 @@ class Queue:
 
     async def finish(self, job, result=None, error=None):
         status = "failed" if error else "succeeded"
-        return await one(self.db, f"""UPDATE jobs SET status=?,progress=?,finished_at=?,result=?,error=?
+        sql = f"""UPDATE jobs SET status=?,progress=?,finished_at=?,result=?,error=?
             WHERE id=? AND lease=? AND status='running' AND {ACCESS} AND deadline>?
-            AND kind=? AND (kind='agent' OR lease_until>?) RETURNING status""", (status,status.capitalize(),int(time.time()),result,error,
-                                  job["id"],job["lease"],int(time.time()),job["kind"],int(time.time())))
+            AND kind=? AND (kind='agent' OR lease_until>?) RETURNING status"""
+        now = int(time.time())
+        args = (status, status.capitalize(), now, result, error, job["id"], job["lease"], now, job["kind"], now)
+        if not job.get("agent_id"):
+            return await one(self.db, sql, args)
+        async with cognition.transaction(self.state.settings.database) as db:
+            record = await one(db, sql, args)
+            if record:
+                await cognition.observe_job(db, job["agent_id"], job["id"], status)
+        self.state.cognition.ready.set()
+        return record
 
     async def agent(self, job):
         spec = json.loads(job["spec"])

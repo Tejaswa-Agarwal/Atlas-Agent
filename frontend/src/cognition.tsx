@@ -1,0 +1,211 @@
+import {useEffect, useState} from 'react';
+import type {Api} from './api';
+import {Button, Field, Modal} from './components';
+import {ActionForm, ResourceStatus, Screen, useResource} from './management';
+
+type Mode = 'off' | 'paused' | 'active';
+type Status = 'active' | 'paused' | 'complete' | 'abandoned';
+type Goal = {
+  id: string; parent_id: string | null; depends_on: string | null; objective: string; criterion: string;
+  priority: number; status: Status; progress: string; used_steps: number; failures: number;
+  next_run: number | null; running: number; checkpoint: number;
+};
+const controls = [
+  ['curiosity', 'Curiosity', 0, 100], ['initiative', 'Initiative', 0, 100],
+  ['task_motivation', 'Task motivation', 0, 100], ['reflection', 'Reflection', 0, 100],
+  ['confidence_prior', 'Initial knowledge confidence', 0, 100], ['idle_seconds', 'Minimum wait in seconds', 15, 3600],
+  ['attempts_per_day', 'Provider attempts per day', 1, 48],
+] as const;
+type Settings = Record<typeof controls[number][0], number> & {
+  observe_jobs: boolean; notify_discord: boolean; light_route: string[]; advanced_route: string[];
+};
+type Overview = {
+  profile: {interests: string; learned_guidance: string}; mode: Mode; agent_paused: boolean; goals: Goal[]; settings: Settings; routes: string[][];
+  motivations: Record<string, number>; usage: {attempts: number; reserved_tokens: number; reported_attempts: number; input_tokens: number; output_tokens: number};
+  timeline: {id: number; goal_id: string | null; phase: string; summary: string; provider: string | null; model: string | null; created_at: number}[];
+  evidence: {id: number; goal_id: string; kind: 'observed' | 'inferred' | 'owner' | 'job'; content: string; created_at: number}[];
+};
+type Agents = {agents: {id: string; name: string; archived: boolean}[]};
+const time = (seconds: number) => new Date(seconds * 1000).toLocaleString();
+const labels = {observed:'Verified observation', inferred:'Inference', owner:'Owner supplied', job:'Job status'};
+
+export default function Cognition({api}: {api: Api}) {
+  const agents = useResource<Agents>(api, 'agents/manage');
+  const [selected, setSelected] = useState('');
+  const listed = agents.value?.agents.filter(agent => !agent.archived) ?? [];
+  const aid = listed.find(agent => selected === agent.id)?.id ?? listed[0]?.id;
+  return <Screen title="Cognition" description="Authorize goals and review independent background activity.">
+    <ResourceStatus resource={agents}/>
+    {agents.value && !aid && <p className="resource-empty">Create a managed agent before enabling cognition.</p>}
+    {aid && <>
+      <Field name="Cognitive agent"><select aria-label="Cognitive agent" value={aid} onChange={event => setSelected(event.target.value)}>
+        {listed.map(agent => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+      </select></Field>
+      <AgentCognition key={aid} api={api} aid={aid}/>
+    </>}
+  </Screen>;
+}
+
+function AgentCognition({api, aid}: {api: Api; aid: string}) {
+  const path = 'agents/manage/' + aid + '/cognition';
+  const overview = useResource<Overview>(api, path);
+  const [dialog, setDialog] = useState<'settings' | 'profile' | 'goal' | 'signal' | 'stop'>();
+  const [target, setTarget] = useState<Goal>();
+  const {value, reload} = overview;
+  useEffect(() => {
+    if (value?.mode !== 'active') return;
+    const timer = window.setTimeout(reload, 3500);
+    return () => window.clearTimeout(timer);
+  }, [value, reload]);
+  const done = () => {setDialog(undefined); reload();};
+  function action(url: string, label: string, body = {}, method = 'PUT') {
+    return <ActionForm action={label} onSubmit={async () => {await api(path + url, method, {...body, confirm:true}); reload();}}>
+      {null}
+    </ActionForm>;
+  }
+  function go(next: typeof dialog, goal?: Goal) {
+    setTarget(goal); setDialog(next);
+  }
+  return <>
+    <ResourceStatus resource={overview}/>
+    {value && <>
+      <section className="policy-panel">
+        <h2>Controller</h2>
+        <p role="status">{value.agent_paused ? 'Agent paused' : value.mode === 'off' ? 'Disabled' : value.mode === 'paused' ? 'Paused' :
+          value.goals.some(goal => goal.running) ? 'Processing a goal' : 'Waiting for eligible work'}</p>
+        <div className="command-row mt-3">
+          {value.mode === 'active' ? action('/mode', 'Pause cognition', {mode:'paused'})
+            : !value.agent_paused && action('/mode', value.mode === 'off' ? 'Enable cognition' : 'Resume cognition', {mode:'active'})}
+          {value.mode !== 'off' && action('/mode', 'Disable cognition', {mode:'off'})}
+          <Button onClick={() => go('settings')}>Settings</Button>
+          <Button onClick={() => go('stop')}>Emergency stop</Button>
+          <Button onClick={reload}>Refresh activity</Button>
+        </div>
+      </section>
+      <div className="agent-layout">
+        <section className="policy-panel">
+          <header className="command-row"><h2>Goals</h2><Button className="primary" onClick={() => go('goal')}>Authorize goal</Button></header>
+          {value.goals.length === 0 && <p className="muted">No goals authorized.</p>}
+          {value.goals.map(goal => {
+            const dependency = value.goals.find(g => g.id === goal.depends_on);
+            const ended = goal.status === 'complete' || goal.status === 'abandoned';
+            return <article className="policy-panel" key={goal.id}>
+              <h3>{goal.objective}</h3>
+              <p className="muted">Completion criterion · {goal.criterion}</p>
+              <p>{goal.running ? 'Running' : goal.checkpoint ? 'Decision checkpointed' : goal.status === 'complete' ? 'Completed by agent assessment' : goal.status}
+                {' · '}{goal.used_steps} actions
+                {!ended && dependency && dependency.status !== 'complete' ? ' · Waiting for ' + dependency.objective : ''}
+                {!ended && goal.next_run ? ' · Eligible ' + time(goal.next_run) : ''}</p>
+              {goal.progress && <p>{goal.progress}</p>}
+              {!ended ? <div className="command-row">
+                <Button onClick={() => go('goal', goal)}>Revise</Button>
+                <Button onClick={() => go('signal', goal)}>Add evidence</Button>
+                {goal.status === 'active' ? action('/goals/' + goal.id + '/status', 'Pause goal', {status:'paused'})
+                  : action('/goals/' + goal.id + '/status', 'Resume goal', {status:'active'})}
+                {action('/goals/' + goal.id + '/status', 'Abandon', {status:'abandoned'})}
+              </div> : !value.goals.some(g => (g.status === 'active' || g.status === 'paused') &&
+                (g.depends_on === goal.id || g.parent_id === goal.id)) &&
+                action('/goals/' + goal.id, 'Delete goal', {}, 'DELETE')}
+            </article>;
+          })}
+        </section>
+        <section className="policy-panel">
+          <h2>Motivation and usage</h2>
+          <dl className="agent-values">
+            {Object.entries(value.motivations).map(([name, level]) => <div key={name}>
+              <dt>{name.replaceAll('_', ' ')}</dt><dd>{level} / 100</dd>
+            </div>)}
+            <div><dt>Provider attempts today (UTC)</dt><dd>{value.usage.attempts} / {value.settings.attempts_per_day}</dd></div>
+            <div><dt>Reserved output tokens today (UTC)</dt><dd>{value.usage.reserved_tokens.toLocaleString()}</dd></div>
+          </dl>
+          {value.usage.reported_attempts > 0 && <p>Provider-reported tokens for {value.usage.reported_attempts} of {value.usage.attempts} attempts
+            {' · '}{value.usage.input_tokens.toLocaleString()} input and {value.usage.output_tokens.toLocaleString()} output.</p>}
+          <p className="muted">Cost estimates are unavailable.</p>
+        </section>
+        <section className="policy-panel">
+          <h2>Activity timeline</h2>
+          {value.timeline.length === 0 && <p className="muted">No activity recorded.</p>}
+          <ol>{value.timeline.map(event => <li className="note-row" key={event.id}>
+            <div><strong>{event.phase}</strong><p>{event.summary}</p>
+              <small>{time(event.created_at)}{event.provider ? ' · ' + event.provider + ' / ' + event.model : ''}</small>
+            </div>
+          </li>)}</ol>
+        </section>
+        <section className="policy-panel">
+          <h2>Evidence and reflections</h2>
+          <Button onClick={() => go('profile')}>Edit learned profile</Button>
+          {value.profile.interests && <p>Interests · {value.profile.interests}</p>}
+          {value.profile.learned_guidance && <p>Guidance · {value.profile.learned_guidance}</p>}
+          {value.evidence.length === 0 && <p className="muted">No evidence recorded.</p>}
+          <ol>{value.evidence.map(entry => <li className="note-row" key={entry.id}>
+            <div><strong>{labels[entry.kind]}</strong><p>{entry.content}</p><small>{time(entry.created_at)}</small></div>
+          </li>)}</ol>
+        </section>
+      </div>
+      {dialog === 'settings' && <Modal title="Cognitive settings" close={done}>
+        <ActionForm action="Save cognitive settings" onSubmit={async data => {
+          await api(path + '/settings', 'PUT', {
+            ...Object.fromEntries(controls.map(([key]) => [key, Number(data.get(key))])),
+            light_route: JSON.parse(String(data.get('light_route'))), advanced_route: JSON.parse(String(data.get('advanced_route'))),
+            observe_jobs: data.has('observe_jobs'), notify_discord: data.has('notify_discord'), confirm:true,
+          });
+          done();
+        }}>
+          {controls.map(([key, title, min, max]) => <Field key={key} name={title}>
+            <input name={key} type="number" required min={min} max={max} defaultValue={value.settings[key]}/>
+          </Field>)}
+          {([['light_route','Lightweight route'], ['advanced_route','Advanced route']] as const).map(([key, title]) =>
+            <Field name={title} key={key}><select name={key} defaultValue={JSON.stringify(value.settings[key])}>
+              <option value="[]">Agent model chain</option>
+              {value.routes.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair.join(' / ')}</option>)}
+            </select></Field>)}
+          <label><input type="checkbox" name="observe_jobs" defaultChecked={value.settings.observe_jobs}/> Observe managed job status</label>
+          <label><input type="checkbox" name="notify_discord" defaultChecked={value.settings.notify_discord}/> Notify linked owner on Discord when a goal completes</label>
+        </ActionForm>
+      </Modal>}
+      {dialog === 'profile' && <Modal title="Learned profile" close={done}>
+        <p className="muted">Review evidence and choose which interests or lessons to carry into future decisions. Core identity and tool permissions remain in Manage Agents.</p>
+        <ActionForm action="Save learned profile" onSubmit={async data => {
+          await api(path + '/profile', 'PUT', {interests:data.get('interests'),
+            learned_guidance:data.get('learned_guidance'), confirm:true});
+          done();
+        }}>
+          <Field name="Interests"><textarea name="interests" maxLength={200} defaultValue={value.profile.interests}/></Field>
+          <Field name="Learned guidance"><textarea name="learned_guidance" maxLength={350} defaultValue={value.profile.learned_guidance}/></Field>
+        </ActionForm>
+      </Modal>}
+      {dialog === 'goal' && <Modal title={target ? 'Revise goal' : 'Authorize goal'} close={done}>
+        <ActionForm action={target ? 'Save revision' : 'Authorize'} onSubmit={async data => {
+          await api(path + '/goals' + (target ? '/' + target.id : ''), target ? 'PUT' : 'POST', {
+            objective: data.get('objective'), criterion: data.get('criterion'), priority: Number(data.get('priority')),
+            depends_on: data.get('dependency') || null, confirm:true,
+          });
+          done();
+        }}>
+          <Field name="Authorized objective"><textarea name="objective" required maxLength={360} defaultValue={target?.objective}/></Field>
+          <Field name="Completion criterion"><textarea name="criterion" required maxLength={360} defaultValue={target?.criterion}/></Field>
+          <Field name="Priority"><input name="priority" type="number" min={1} max={5} required defaultValue={target?.priority ?? 3}/></Field>
+          <Field name="Depends on"><select name="dependency" defaultValue={target?.depends_on ?? ''}>
+            <option value="">No dependency</option>
+            {value.goals.filter(g => g.id !== target?.id && (!target || g.parent_id !== target.id) && g.status !== 'abandoned').map(g =>
+              <option key={g.id} value={g.id}>{g.objective}</option>)}
+          </select></Field>
+        </ActionForm>
+      </Modal>}
+      {dialog === 'signal' && target && <Modal title="Add goal evidence" close={done}>
+        <ActionForm action="Submit evidence" onSubmit={async data => {
+          await api(path + '/goals/' + target.id + '/signal', 'POST', {evidence:data.get('evidence'),confirm:true});
+          done();
+        }}>
+          <Field name="Evidence"><textarea name="evidence" maxLength={500} required/></Field>
+        </ActionForm>
+      </Modal>}
+      {dialog === 'stop' && <Modal title="Emergency stop" close={done}>
+        <p>Disable cognition, pause active goals, and discard pending decisions for this agent.</p>
+        <ActionForm action="Stop autonomous activity" onSubmit={async () => {
+          await api(path + '/mode', 'PUT', {mode:'stop', confirm:true}); done();
+        }}>{null}</ActionForm>
+      </Modal>}
+    </>}
+  </>;
+}

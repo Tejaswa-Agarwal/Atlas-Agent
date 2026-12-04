@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 27 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 28 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -15,6 +15,14 @@ Atlas v0.9.3 uses SQLite schema 27 and delivers the first Milestone 4 integratio
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Cron and timezones, worker heartbeat telemetry, notification settings and richer job results. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
+
+## Persistent cognitive worker
+
+Owners can authorize an objective with a completion criterion, choose priority and dependencies, tune motivation and model routing, and activate cognition for an individual managed agent. The worker processes new owner evidence and optional scoped scheduled-job outcomes, checkpoints validated decisions, and returns to idle when it has no useful next action. It can create one subordinate goal, persist evidence, reflect, and call authorized clock and calendar tools. The dashboard shows real decisions, observations, model attempts, output-token reservations and reported input and output counts when available. Model assessments remain explicitly inferred. Owners can pause, resume, revise, disable and emergency-stop cognitive activity. An optional Discord notification sends a generic completion notice to the linked owner.
+
+The production build, 146 backend tests, 21 focused SQLite 3.37.2 checks, and desktop and mobile chat and approval checks passed. Chromium exercised the console at all seven widths and the cognitive workflow at 390 and 1440 px. Nine opt-in hosted checks were skipped. Vite retains its existing main bundle warning.
+
+Current scope excludes autonomous filesystem writes, external browsing, arbitrary tools, arbitrary integration events and privileged connectors. Memory consolidation uses bounded deduplication and relevance ranking. Learned profile changes require owner review. Monetary estimates, token counts from adapters without usage reporting, formal verification of model assessments and target-VPS measurements remain open.
 
 ## Owner-controlled agents
 

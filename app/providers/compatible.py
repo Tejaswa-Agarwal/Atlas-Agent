@@ -74,12 +74,18 @@ class CompatibleProvider:
             if "error" in data:
                 code = data["error"]["code"]
                 raise failure(code, delay) if isinstance(code, int) else ProviderError("protocol")
-            turn = AssistantTurn.model_validate(data["choices"][0]["message"])
+            message = data["choices"][0]["message"]
+            turn = AssistantTurn.model_validate({key: message[key] for key in ("content", "tool_calls") if key in message})
             if turn.tool_calls:
                 if not tools or len({call.id for call in turn.tool_calls}) != len(turn.tool_calls):
                     raise ValueError
             elif not turn.content or not turn.content.strip():
                 raise ValueError
+            usage = data.get("usage")
+            if isinstance(usage, dict):
+                counts = (usage.get("prompt_tokens"), usage.get("completion_tokens"))
+                if all(type(count) is int and 0 <= count <= 100000000 for count in counts):
+                    turn = turn.model_copy(update={"reported_tokens": counts})
             return turn
         except (KeyError, IndexError, TypeError, ValueError):
             raise ProviderError("protocol") from None

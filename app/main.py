@@ -6,11 +6,12 @@ import asyncio
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 
+from app.workers.cognition import Worker as CognitiveWorker
 from app.workers.queue import Queue
 from app.api.jobs import routes as job_routes, internal as worker_routes
 from app.core.web_identity import initialize
 from app.api import admin, browser, conversations, provider_setup, runs, workspace
-from app.api import agent_documents, agent_settings, agents, integrations, redesign
+from app.api import agent_documents, agent_settings, agents, cognition, integrations, redesign
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api.writes import routes as write_routes
@@ -53,6 +54,8 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 await app.state.discord.reload(await discord_configuration(app.state))
                 app.state.jobs = Queue(app.state)
                 await stack.enter_async_context(app.state.jobs.running())
+                app.state.cognition = CognitiveWorker(app.state)
+                await stack.enter_async_context(app.state.cognition.running())
                 yield
 
     app = FastAPI(title="Project Atlas", version="0.9.3", lifespan=lifespan)
@@ -69,6 +72,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     app.include_router(agent_settings.routes)
     app.include_router(agent_documents.routes)
     app.include_router(agents.routes)
+    app.include_router(cognition.routes)
     app.include_router(integrations.routes)
     app.include_router(redesign.routes)
     app.include_router(admin.routes)

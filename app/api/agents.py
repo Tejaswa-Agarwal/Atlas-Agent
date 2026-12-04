@@ -179,8 +179,10 @@ async def edit(aid: str, data: AgentSettings, request: Request, actor: Actor):
         if data.experimental and before["published"]:
             raise HTTPException(409, "Unpublish this agent before making it experimental")
         await db.execute(f"UPDATE agents SET {','.join(k+'=:'+k for k in values)} WHERE id=:id", {**values, "id": aid})
+        await db.execute("UPDATE cognitive_goals SET lease=NULL,pending=NULL WHERE agent_id=?", (aid,))
     await stop_runs(state, aid)
     await stop_jobs(state, aid)
+    await state.cognition.interrupt(aid)
     return {"saved": True}
 
 
@@ -262,12 +264,14 @@ async def change_state(aid: str, data: StateChange, request: Request, actor: Act
     async with state.team.change(actor, "agent_" + data.action, aid, ("owner",)) as db:
         await agents.lookup(db, aid, actor.id, management=True)
         if data.action == "archive":
+            await db.execute("UPDATE cognitive_policies SET mode='off' WHERE agent_id=?", (aid,))
             await db.execute("UPDATE job_schedules SET enabled=0 WHERE agent_id=?", (aid,))
             await db.execute("UPDATE agent_default SET agent_id=NULL WHERE agent_id=?", (aid,))
         await db.execute(f"UPDATE agents SET {changes[data.action]} WHERE id=?", (aid,))
     if data.action in ("pause", "stop", "archive"):
         await stop_runs(state, aid)
         await stop_jobs(state, aid)
+        await state.cognition.interrupt(aid)
     return {"saved": True}
 
 
@@ -291,7 +295,8 @@ async def delete(aid: str, data: Approval, request: Request, actor: Actor):
         await agents.lookup(db, aid, actor.id, management=True)
         await db.execute("UPDATE job_schedules SET enabled=0 WHERE agent_id=?", (aid,))
         if (await row(db, "SELECT 1 FROM conversations WHERE agent_id=? LIMIT 1", (aid,))
-                or await row(db, "SELECT 1 FROM jobs WHERE agent_id=? LIMIT 1", (aid,))):
+                or await row(db, "SELECT 1 FROM jobs WHERE agent_id=? LIMIT 1", (aid,))
+                or await row(db, "SELECT 1 FROM cognitive_policies WHERE agent_id=?", (aid,))):
             await db.execute("UPDATE agents SET deleted=1,archived=1,published=0 WHERE id=?", (aid,))
             await db.execute("UPDATE agent_default SET agent_id=NULL WHERE agent_id=?", (aid,))
             await db.execute("DELETE FROM agent_access WHERE agent_id=?", (aid,))
@@ -300,6 +305,7 @@ async def delete(aid: str, data: Approval, request: Request, actor: Actor):
             await db.execute("DELETE FROM agents WHERE id=?", (aid,))
     await stop_runs(state, aid)
     await stop_jobs(state, aid)
+    await state.cognition.interrupt(aid)
     return {"deleted": True}
 
 

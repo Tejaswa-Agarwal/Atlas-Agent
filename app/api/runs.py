@@ -214,6 +214,7 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
         (rid,actor.id,data.project_id,data.conversation_id,data.prompt,data.source_turn,data.file_id,data.project_id,data.conversation_id,actor.id,agent_id,agent_id,agent_id,agent_id))
     if not inserted.rowcount:
         raise HTTPException(409, "A generation is already active or the controller is busy")
+    state.cognition.prioritize_chat()
     task = asyncio.create_task(produce(state, rid, actor, data))
     state.run_tasks[rid] = task
     task.add_done_callback(lambda _: state.run_tasks.pop(rid, None))

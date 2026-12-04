@@ -38,6 +38,12 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 - Next, carry agent IDs through workspace storage and approval records, then qualify agent-scoped tool and connector permissions before exposing writes or event triggers. Add audited billed-token usage and monetary limits when provider usage data is available.
 - **Acceptance:** An owner can publish and revoke access without granting an administrator management rights. Two members using the same agent retain separate contexts. A member using multiple agents cannot leak notes or attachments across agents. An experimental schedule cannot read any user's private context. Future proactive and continuous modes require authorized triggers, isolated state, reliable stop controls and resource tests before exposure.
 
+### Persistent cognition
+
+- Schema 28 delivers an opt-in owner-controlled worker with durable goals, permission-checked typed decisions, verified local observations, reviewed learned profiles, scoped job-status events and idle behavior.
+- Next, add agent-scoped workspace and approval actions with durable side-effect receipts. Qualify each supported action across restarts, revocation and duplicate events before exposing broader connectors. Add verified usage accounting once provider adapters expose it.
+- **Acceptance:** A goal progresses with no browser session, idles when it lacks a meaningful trigger, and resumes a saved decision after restart. Unauthorized actors, goals from other agents and ordinary private conversation data remain out of scope. Emergency stop invalidates all pending work for the selected agent. Extend hosted and target-VPS qualification before enabling higher-impact execution.
+
 ## 4. Integrations, tools and skills
 
 In progress. Discord setup, token rotation, enablement, reconnect and status are available in the browser. Public GitHub metadata and deployment-configured SearXNG search have owner-managed installation toggles and owner/admin connection tests. Live Discord gateway and delivery qualification remain open.

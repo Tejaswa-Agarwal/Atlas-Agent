@@ -21,14 +21,14 @@ def test_legacy_run_default_upgrade(team, tmp_path, monkeypatch):
     run_schema = old_migrations / "009_chat_runs.sql"
     run_schema.write_text(run_schema.read_text().replace("CAST(strftime('%s','now') AS INTEGER)", "unixepoch()"))
 
-    async def legacy_discord_configuration(_):
-        return False, None, False, "none", "slash"
+    async def legacy_database():
+        async with store.open_database(old_path):
+            pass
 
     with monkeypatch.context() as scope:
         scope.setattr(store, "MIGRATIONS", old_migrations)
-        scope.setattr("app.main.discord_configuration", legacy_discord_configuration)
-        with TestClient(create_app(old_config), headers=client.headers):
-            pass
+        import asyncio
+        asyncio.run(legacy_database())
         conversation = "legacy-conversation"
         with sqlite3.connect(old_path) as db:
             owner = db.execute("SELECT id FROM users WHERE role='owner'").fetchone()[0]
@@ -50,4 +50,4 @@ def test_legacy_run_default_upgrade(team, tmp_path, monkeypatch):
             current = db.execute("SELECT created_at FROM chat_runs WHERE id=?", (run_id,)).fetchone()[0]
             assert abs(current - time.time()) < 30
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-            assert db.execute("PRAGMA user_version").fetchone() == (27,)
+            assert db.execute("PRAGMA user_version").fetchone() == (28,)

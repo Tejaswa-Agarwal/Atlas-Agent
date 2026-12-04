@@ -30,6 +30,7 @@ class ToolCall(BaseModel):
 class AssistantTurn(BaseModel):
     content: str | None = None
     tool_calls: list[ToolCall] = Field(default_factory=list, max_length=64)
+    reported_tokens: tuple[int, int] | None = Field(default=None, exclude=True)
 
 
 class Provider(Protocol):

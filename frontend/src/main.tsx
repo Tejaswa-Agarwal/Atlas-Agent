@@ -15,6 +15,7 @@ import './styles.css';
 
 const AgentDocuments = lazy(() => import('./agent-documents').then(module => ({default: module.AgentDocuments})));
 const AgentDirectory = lazy(() => import('./managed-agents').then(module => ({default: module.AgentDirectory})));
+const Cognition = lazy(() => import('./cognition'));
 const ManageAgents = lazy(() => import('./managed-agents').then(module => ({default: module.ManageAgents})));
 const Agents = lazy(() => import('./agents').then(module => ({default: module.Agents})));
 const Approvals = lazy(() => import('./operations').then(module => ({default: module.Approvals})));
@@ -27,14 +28,14 @@ const Team = lazy(() => import('./operations').then(module => ({default: module.
 
 const pages = [
   ['chat', 'Chat', MessageSquare], ['projects', 'Projects', Folder], ['files', 'Files', FolderOpen],
-  ['agent-directory', 'Agent Directory', Bot], ['manage-agents', 'Manage Agents', Bot], ['agents', 'Assistant Settings', Bot], ['agent-documents', 'Agent Documents', FolderOpen], ['automations', 'Automations', Network], ['providers', 'Model Providers', Server], ['memory', 'Memory', Brain],
+  ['agent-directory', 'Agent Directory', Bot], ['manage-agents', 'Manage Agents', Bot], ['cognition', 'Cognition', Brain], ['agents', 'Assistant Settings', Bot], ['agent-documents', 'Agent Documents', FolderOpen], ['automations', 'Automations', Network], ['providers', 'Model Providers', Server], ['memory', 'Memory', Brain],
   ['tools', 'Approvals', Shield], ['integrations', 'Integrations', Cable], ['team', 'Team', Users],
   ['infrastructure', 'Infrastructure', Activity], ['account', 'Settings', Settings],
 ] as const;
 
 const navigation: Record<string, Record<string, NavigationItem['icon']>> = {
   Workspace: {chat: 'messageSquare', projects: 'folder', files: 'fileText', memory: 'brain'},
-  Assistant: {'agent-directory': 'terminal', 'manage-agents': 'wrench', agents: 'settings', 'agent-documents': 'fileText'},
+  Assistant: {'agent-directory': 'terminal', 'manage-agents': 'wrench', cognition: 'brain', agents: 'settings', 'agent-documents': 'fileText'},
   Workflows: {automations: 'zap', tools: 'wrench'},
   Settings: {providers: 'radio', integrations: 'link', team: 'globe', infrastructure: 'barChart', account: 'settings'},
 };
@@ -94,7 +95,7 @@ function App() {
   const user = session.user;
   function navigate(target: string) {location.hash = target; setPage(target); setSearch(false); setCommand('');}
   const admin=['admin','owner'].includes(user.role);
-  const visiblePages=pages.filter(([id])=>id === 'agent-documents' || id === 'manage-agents' ? user.role === 'owner' :
+  const visiblePages=pages.filter(([id])=>['agent-documents', 'manage-agents', 'cognition'].includes(id) ? user.role === 'owner' :
     admin || !['providers','team','infrastructure'].includes(id));
   const params=new URLSearchParams(page.split('?')[1]);
   const screen=page.split('?')[0];
@@ -125,6 +126,7 @@ function App() {
        screen === 'team' && admin ? <Team api={api} user={user}/> :
        screen === 'infrastructure' && admin ? <Infrastructure api={api} user={user}/> :
        screen === 'agent-directory' ? <AgentDirectory api={api} user={user} open={thread => navigate('chat'+query({thread}))}/> :
+       screen === 'cognition' && user.role === 'owner' ? <Cognition api={api}/> :
        screen === 'manage-agents' && user.role === 'owner' ? <ManageAgents api={api}/> :
        screen === 'agent-documents' && user.role === 'owner' ? <AgentDocuments api={api}/> :
        screen === 'agents' ? <Agents key={page} api={api} initialProject={params.get('scope') === 'installation' ? 'installation' : params.get('project') ?? ''} approvals={() => navigate('tools')}/> : screen === 'account' ?

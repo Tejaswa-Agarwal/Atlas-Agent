@@ -53,6 +53,14 @@ Use **Scheduled runs** to configure one recurring text prompt per agent. Read ou
 
 Schema 27 upgrades in place on startup. Use the usual single-worker deployment and keep the existing database and encryption key. No new environment variables are required.
 
+## Run a cognitive agent
+
+As owner, open **Assistant → Cognition** and select a managed agent. Authorize a concrete goal with a completion criterion, choose a priority and optionally select a dependency. Enable cognition. The server continues when you close the browser. Add new evidence to wake an idle goal. A criterion should be something the agent can judge from owner evidence, an observed managed-job status, or the enabled UTC and calendar tools.
+
+Under **Settings**, choose model preferences and attempt limits, set the continuation interval and motivation values, and optionally observe terminal managed-job status. For completion notices, link the owner’s Discord account and enable Discord. Use **Edit learned profile** to curate interests and guidance for future cognition. The original agent identity and permissions are still configured in **Manage Agents**. Review model assessments and verified observations separately in the dashboard.
+
+Use **Pause cognition** to retain checkpoints. **Disable cognition** discards pending decisions. **Emergency stop** also pauses active goals until the owner resumes them individually. The service requires no new environment settings and uses the existing single-controller deployment. On startup, schema 28 upgrades the existing installation and the worker resumes eligible goals.
+
 ## Agent requests
 
 Send the following JSON to the same authenticated `POST /v1/chat` endpoint. Plain chat remains the default.
