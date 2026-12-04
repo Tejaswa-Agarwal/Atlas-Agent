@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import { errorText, type Api } from './api';
 import { Button, ErrorNotice, Field, Modal } from './components';
 import { ResourceStatus, useResource } from './management';
+import { hordeAvailability, type ModelAvailability } from './model-availability';
 
 export type ChatModel = {
   id: string;
@@ -11,6 +12,7 @@ export type ChatModel = {
   images: boolean | null;
   context_tokens?: number;
   output_tokens?: number;
+  availability?: ModelAvailability;
 };
 type ProviderModels = {provider: string; status: 'live' | 'unavailable'; models: ChatModel[]};
 const labels: Record<string, string> = {
@@ -30,7 +32,7 @@ export function ChatModelBrowser({api, path, selected, close, onSelect}: {
     const label = labels[group.provider] ?? group.provider;
     const models = group.models.filter(model => `${label} ${group.provider} ${model.id}`.toLowerCase().includes(term));
     return {...group, label, models};
-  }).filter(group => group.models.length);
+  }).filter(group => group.models.length || (!term && group.provider === 'aihorde'));
   async function choose(provider: string, model: ChatModel) {
     setBusy(true);
     setError('');
@@ -46,11 +48,13 @@ export function ChatModelBrowser({api, path, selected, close, onSelect}: {
       <ResourceStatus resource={catalog} waiting="Loading provider catalogs…"/>
       <ErrorNotice message={error}/>
       {groups?.length === 0 && <p className="resource-empty" role="status">
-        {term ? 'No matching models.' : 'No providers are enabled for this chat.'}
+        {term ? 'No matching models.' : 'No models available for this chat.'}
       </p>}
       {groups?.map(({provider, label, status, models}) => <section key={provider} className="chat-model-group">
         <h3>{label}</h3>
         {status === 'unavailable' && <p className="muted">Live catalog unavailable</p>}
+        {provider === 'aihorde' && status === 'live' && !models.length &&
+          <p className="muted">No approved models have active chat workers.</p>}
         {models.map(model => {
           const current = selected[0] === provider && selected[1] === model.id;
           const details = [
@@ -59,6 +63,7 @@ export function ChatModelBrowser({api, path, selected, close, onSelect}: {
             model.images ? 'Accepts images' : '',
             model.context_tokens ? `${model.context_tokens.toLocaleString()} context tokens` : '',
             model.output_tokens ? `${model.output_tokens.toLocaleString()} output tokens` : '',
+            model.availability ? hordeAvailability(model.availability) : '',
           ].filter(Boolean).join(' · ');
           return <Button key={model.id} className="chat-model-choice" disabled={busy} aria-pressed={current}
             onClick={() => void choose(provider, model)}>

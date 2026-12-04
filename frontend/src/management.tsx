@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server, Users } from 'lucide-react';
 import { errorText, query, type Api, type Project, type Thread, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
+import { hordeAvailability, type ModelAvailability } from './model-availability';
 
 type Props = {api: Api; user: User};
 type Resource<T> = {value?: T; error: string; reload: () => void};
@@ -193,7 +194,8 @@ type Provider = {model_locked?: boolean; name:string; base_url:string; model:str
 type Capabilities = {images: boolean | null; tools: boolean | null; streaming: boolean | null};
 type TokenLimits = {context_tokens?: number; input_tokens?: number; output_tokens?: number; default_output_tokens?: number};
 type ModelProfile = Partial<Capabilities> & TokenLimits & {source: string; dynamic?: boolean};
-type ModelDiscovery = {models: string[]; capabilities: Record<string, Capabilities>; limits?: Record<string, TokenLimits>};
+type ModelDiscovery = {models: string[]; capabilities: Record<string, Capabilities>; limits?: Record<string, TokenLimits>;
+  availability?: Record<string, ModelAvailability>};
 const capabilityLabels = {images: 'Image input', tools: 'Tool calling', streaming: 'Streaming'} as const;
 const tokenLabels = {context_tokens: 'Context window', input_tokens: 'Model input limit', output_tokens: 'Model output limit', default_output_tokens: 'Provider default output limit'} as const;
 
@@ -341,7 +343,11 @@ export function Providers({api}: Props) {
   const hostedOptIn = editing?.name === 'gemini' || editing?.name === 'groq';
   const custom = editing?.name.startsWith('custom-');
   const catalogModels = fixedModel ? [] : discovery?.models ?? [];
-  const modelChoices = [...new Set([editing?.model ?? '', model, ...catalogModels].filter(Boolean))];
+  const modelChoices = horde
+    ? (fixedModel ? (discovery?.models.includes(model) ? [model] : []) : catalogModels)
+    : [...new Set([editing?.model ?? '', model, ...catalogModels].filter(Boolean))];
+  const unavailableHordeModel = horde && Boolean(model) && !modelChoices.includes(model);
+  const selectedAvailability = horde ? discovery?.availability?.[model] : undefined;
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
     <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
     <div className="data-panel">
@@ -416,10 +422,16 @@ export function Providers({api}: Props) {
             ? <input name="model" value={model} onChange={event => setModel(event.target.value)} required maxLength={160}/>
             : <select name="model" value={model} onChange={event => setModel(event.target.value)} required>
               {!editing.model && <option value="" disabled>{inspecting === 'models' ? 'Loading models…' : 'Choose a model'}</option>}
-              {modelChoices.map(choice => <option key={choice} value={choice}>{choice}
-                {discovery && !discovery.models.includes(choice) && ' (outside live catalog)'}
-              </option>)}
+              {unavailableHordeModel && <option value={model} disabled>{discovery ? 'Current selection unavailable' : 'Current selection'}</option>}
+              {modelChoices.map(choice => {
+                const availability = discovery?.availability?.[choice];
+                const detail = availability ? ' · ' + hordeAvailability(availability)
+                  : discovery && !discovery.models.includes(choice) ? ' (outside live catalog)' : '';
+                return <option key={choice} value={choice}>{choice + detail}</option>;
+              })}
             </select>}</Field>
+          {selectedAvailability && <p className="muted">{hordeAvailability(selectedAvailability)}</p>}
+          {unavailableHordeModel && discovery && <p className="muted">{model} has no active chat workers.</p>}
           <div className="command-row">
             {!needsCatalogKey(editing) && <Button disabled={Boolean(inspecting)} onClick={() => void inspect(editing.name,'models')}>
               {inspecting === 'models' ? 'Loading models…' : 'Refresh models'}

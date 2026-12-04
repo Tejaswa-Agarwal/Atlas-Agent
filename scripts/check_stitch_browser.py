@@ -399,6 +399,7 @@ def exercise(browser, url, token, _):
             expect(horde_model).to_have_value("")
             expect(horde_model.get_by_role("option", name="koboldcpp/Offline-Chat", exact=True)).to_have_count(0)
             horde_model.select_option("koboldcpp/Another-Available-Chat")
+            expect(editor.get_by_text("2 workers · Queue: 4 jobs · Queue ETA: 1m 35s", exact=True)).to_be_visible()
             with page.expect_response("**/v1/provider-setup/aihorde/models?include_capabilities=true"):
                 editor.get_by_role("button", name="Refresh models").click()
             expect(horde_model).to_have_value("koboldcpp/Another-Available-Chat")
@@ -424,6 +425,13 @@ def exercise(browser, url, token, _):
             page.get_by_label("Conversation name").fill("AI Horde route check")
             page.get_by_role("button", name="Create conversation").click()
             expect(page.locator(".session-name")).to_have_text("AI Horde route check")
+            page.get_by_role("button", name="Browse models").click()
+            browser_catalog = page.get_by_role("dialog", name="Browse models")
+            browser_catalog.get_by_label("Search models").fill("AI Horde")
+            expect(browser_catalog.get_by_role("button", name="koboldcpp/Another-Available-Chat", exact=False)).to_contain_text(
+                "2 workers · Queue: 4 jobs · Queue ETA: 1m 35s")
+            expect(browser_catalog.get_by_role("button", name="koboldcpp/Offline-Chat", exact=False)).to_have_count(0)
+            browser_catalog.get_by_role("button", name="Close", exact=True).click()
             page.get_by_label("Inference route").select_option(label="koboldcpp/Another-Available-Chat")
             page.get_by_label("Message", exact=True).fill("Confirm queued chat")
             page.get_by_role("button", name="Send message").click()

@@ -2,6 +2,12 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3 and schema 29 now expose worker counts, waiting jobs and queue ETA for AI Horde model browsing. `app/providers/ai_horde.py` validates public catalog counts and `app/providers/catalog.py` projects metadata for chat and provider setup. `frontend/src/model-availability.ts` formats the values for both controls. Zero-worker entries are excluded, missing queue metrics display as unknown, and saved inactive models remain configured. The chat snapshot expires after 15 seconds. A public catalog check returned 15 active models with both queue values. No migration or new setting is required.
+
+The production build, 165 backend tests, 25 focused SQLite 3.37.2 tests and Chromium at seven widths passed. The 390px browser case checked the worker count, queue and ETA in settings and chat. Nine hosted inference checks were skipped.
+
+The public dashboard returned HTTP 200, but SSH to its host on port 22 was refused from this workspace. The live deployment needs an authorized host session. Next, follow the README’s Atlas upgrade procedure and verify both AI Horde model pickers against the production catalog. Run `npm run build --prefix frontend`, `.venv/bin/python -m pytest -q` and `.venv/bin/python scripts/check_stitch_browser.py` for local verification.
+
 Atlas v0.9.3 still uses schema 29. AI Horde model switches through `app/api/provider_setup.py` re-encrypt the saved credential for the newly selected model on the same official host. The native adapter in `app/providers/ai_horde.py` waits for queued requests under the separate `ATLAS_AI_HORDE_TIMEOUT_SECONDS` deadline, retries transient polls of the same job and cancels timed-out jobs. `app/api/runs.py` stores sanitized failures for the chat notice. Trusted workers, validated backends, deployment pins and exact-route protections still apply. No schema or dependency changes.
 
 The regression fixtures cover saving the alternate model with the credential field blank, polling through a temporary outage, waiting beyond the generic routing timeout, cancelling a stalled job, and exposing safe chat errors. Initial browser verification found that the new selection assertion matched the settings row and the routing summary. The assertion now targets the settings row’s model value.

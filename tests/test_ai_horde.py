@@ -55,7 +55,12 @@ def test_saved_horde_route_catalog_chat_and_fallback(tmp_path):
         if request.url.path.endswith("/status/models"):
             assert "apikey" not in request.headers
             assert request.url.params == httpx.QueryParams({"type": "text", "chat": "true"})
-            return httpx.Response(200, json=[{"name": MODEL, "chat": {"workers": 2, "features": ["tools"]}}])
+            return httpx.Response(200, json=[
+                {"name": MODEL, "jobs": 3.0, "queued": 1024, "eta": 42,
+                 "chat": {"workers": 2, "features": ["tools"]}},
+                {"name": "offline", "count": 5, "chat": {"workers": 0}},
+                {"name": "malformed", "chat": {"workers": True}},
+            ])
         if request.method == "POST":
             assert request.headers["apikey"] == KEY
             body = json.loads(request.content)
@@ -95,6 +100,7 @@ def test_saved_horde_route_catalog_chat_and_fallback(tmp_path):
         assert KEY not in client.get("/v1/provider-setup").text
         assert client.get(PATH + "/models?include_capabilities=true").json() == {
             "models": [MODEL], "capabilities": {MODEL: {"images": False, "streaming": False, "tools": True}},
+            "availability": {MODEL: {"workers": 2, "queued_jobs": 3, "eta_seconds": 42}},
         }
         assert client.post(PATH + "/test").json() == {"ok": True, "model": MODEL}
         thread = client.post("/v1/conversations", json={"name": "Horde"}).raise_for_status().json()["id"]

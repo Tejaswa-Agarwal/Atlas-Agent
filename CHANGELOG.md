@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Show online chat workers, queued jobs and queue ETA for active AI Horde models in chat and provider settings.
+
 Kept the encrypted AI Horde key when switching models on the official endpoint. Added a separate queue deadline, retryable status polling and specific chat failure messages.
 
 Replaced the provider setup model field with a dropdown that loads each supported provider’s live catalog on open and allows a manual refresh.

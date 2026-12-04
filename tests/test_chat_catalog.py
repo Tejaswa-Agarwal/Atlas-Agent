@@ -32,8 +32,9 @@ def test_live_chat_catalog_filters_and_routes_member_selections(tmp_path):
             if request.url.host == "aihorde.net":
                 assert "apikey" not in request.headers
                 return httpx.Response(200, json=[
-                    {"name": name, "chat": {"workers": workers}}
-                    for name, workers in ((HORDE, 1), (HORDE_ALTERNATE, 2), ("worker/offline", 0))
+                    {"name": HORDE, "jobs": 0.0, "eta": 0, "chat": {"workers": 1}},
+                    {"name": HORDE_ALTERNATE, "jobs": 1.5, "eta": "-1", "chat": {"workers": 2}},
+                    {"name": "worker/offline", "count": 3, "chat": {"workers": 0}},
                 ])
             if request.url.host == "api.groq.com":
                 return httpx.Response(503, json={"error": "private upstream error"})
@@ -75,6 +76,10 @@ def test_live_chat_catalog_filters_and_routes_member_selections(tmp_path):
             "id": FREE, "configured": False, "listed": True, "images": True, "context_tokens": 32768,
         }
         assert [item["id"] for item in groups["aihorde"]["models"]] == [HORDE, HORDE_ALTERNATE]
+        assert [item["availability"] for item in groups["aihorde"]["models"]] == [
+            {"workers": 1, "queued_jobs": 0, "eta_seconds": 0},
+            {"workers": 2, "queued_jobs": None, "eta_seconds": None},
+        ]
         assert groups["groq"]["status"] == "unavailable"
         assert groups["groq"]["models"][0]["configured"]
         assert client.get(PATH, headers=member).json() == result.json()
@@ -113,3 +118,9 @@ def test_live_chat_catalog_filters_and_routes_member_selections(tmp_path):
         assert client.post(run, headers=member, json={"prompt": "Test", "route": {
             "provider": "aihorde", "model": HORDE_ALTERNATE,
         }}).status_code == 422
+        state.router.providers[1] = AIHordeProvider(
+            ProviderConfig("aihorde", AI_HORDE_BASE, "worker/offline", key), state.tool_client)
+        state.settings = replace(settings, ai_horde_model="worker/offline")
+        horde = next(group for group in client.get(PATH, headers=member).json()["providers"]
+                     if group["provider"] == "aihorde")
+        assert horde == {"provider": "aihorde", "status": "live", "models": []}

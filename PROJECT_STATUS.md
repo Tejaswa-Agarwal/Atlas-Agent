@@ -30,6 +30,8 @@ AI Horde appears in Model Providers by default and remains disabled until an own
 
 AI Horde model changes reuse the existing key on the pinned official endpoint. Queue requests have a separate configurable 90-second deadline. Chat reports queue timeouts, unavailable workers, worker failures, empty replies and output limits using sanitized messages. The production build, 165 backend tests, 25 focused SQLite 3.37.2 checks and Chromium at seven viewport widths passed. Nine opt-in live inference tests were skipped.
 
+The model selectors show only AI Horde models with active chat workers and display the worker count, waiting jobs and model-wide queue ETA. The public metadata check returned 15 active models with both queue estimates available. Eligibility for a particular request is still decided by AI Horde. The production build, 165 backend tests, 25 SQLite 3.37.2 tests and seven Chromium widths passed. Nine opt-in live inference tests were skipped.
+
 The automatic selector passed the production build, 164 backend tests and Chromium at seven viewport widths. At 390px the browser verified automatic AI Horde discovery, refresh, saved selection and connection testing using provider fixtures. Nine opt-in hosted inference checks were skipped.
 
 ## Cognitive inference controls

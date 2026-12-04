@@ -68,7 +68,8 @@ async def discover_models(state, name, base, model, key, *, include_capabilities
             raise HTTPException(502, "AI Horde chat model discovery is unavailable") from None
         result = {"models": sorted(catalog)}
         if include_capabilities:
-            result["capabilities"] = catalog
+            result["capabilities"] = {model: info["capabilities"] for model, info in catalog.items()}
+            result["availability"] = {model: info["availability"] for model, info in catalog.items()}
         return result
     if name == "gemini":
         if not key:
@@ -152,7 +153,7 @@ class ChatCatalog:
                                                     include_capabilities=True)
                 except (HTTPException, TimeoutError, ProviderError, RecursionError):
                     raw = {"models": [], "unavailable": True}
-            ttl = 15 if raw.get("unavailable") else 60
+            ttl = 15 if raw.get("unavailable") or provider.name == "aihorde" else 60
             self.entries[provider.name] = (self.identity(provider), monotonic() + ttl, raw)
             return raw
 
@@ -169,15 +170,17 @@ class ChatCatalog:
         listed = set(catalog["models"])
         candidates = [provider.model]
         if not managed and self.can_browse(provider):
-            candidates.extend(model for model in catalog["models"] if model != provider.model and (
-                provider.name != "aihorde" or ai_horde_route(model)))
+            candidates.extend(model for model in catalog["models"] if model != provider.model)
+        availability = catalog.get("availability", {})
         return {
             "provider": provider.name,
             "status": "unavailable" if catalog.get("unavailable") else "live",
             "models": [
                 {"id": model, "configured": model == provider.model, "listed": model in listed,
-                 "images": self.image_support(provider, model), **catalog.get("limits", {}).get(model, {})}
+                 "images": self.image_support(provider, model), **catalog.get("limits", {}).get(model, {}),
+                 **({"availability": availability[model]} if model in availability else {})}
                 for model in candidates
+                if provider.name != "aihorde" or model in listed
             ],
         }
 

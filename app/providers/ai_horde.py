@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 import httpx
 
-from app.config import AI_HORDE_BASE
+from app.config import AI_HORDE_BASE, ai_horde_route
 from app.providers.base import AssistantTurn, ProviderError
 from app.providers.compatible import failure, retry_delay
 
@@ -30,6 +30,12 @@ CHAT_ERRORS = {
 
 def chat_error(kind):
     return CHAT_ERRORS.get(kind, "AI Horde could not complete the request. Try another model or Automatic route.")
+
+
+def catalog_count(value):
+    if type(value) in (int, float) and 0 <= value <= 2**53 - 1 and value % 1 == 0:
+        return int(value)
+    return None
 
 
 class AIHordeProvider:
@@ -85,13 +91,18 @@ class AIHordeProvider:
             if not isinstance(item, dict):
                 continue
             name, offer = item.get("name"), item.get("chat")
-            if not isinstance(name, str) or not 1 <= len(name) <= 160 or not isinstance(offer, dict):
+            if not isinstance(name, str) or not ai_horde_route(name) or not isinstance(offer, dict):
                 continue
-            if type(offer.get("workers")) is not int or offer["workers"] <= 0:
+            workers = catalog_count(offer.get("workers"))
+            if not workers:
                 continue
             features = offer.get("features")
-            models[name] = {"images": False, "streaming": False,
-                            "tools": "tools" in features if isinstance(features, list) else None}
+            models[name] = {
+                "capabilities": {"images": False, "streaming": False,
+                                 "tools": "tools" in features if isinstance(features, list) else None},
+                "availability": {"workers": workers, "queued_jobs": catalog_count(item.get("jobs")),
+                                 "eta_seconds": catalog_count(item.get("eta"))},
+            }
         return models
 
     @staticmethod

@@ -52,7 +52,7 @@ def serve(fd):
             if request.url.path == "/api/v2/status/models":
                 assert "apikey" not in request.headers and request.url.params["chat"] == "true"
                 return httpx.Response(200, json=[
-                    {"name": "koboldcpp/Another-Available-Chat", "chat": {"workers": 2}},
+                    {"name": "koboldcpp/Another-Available-Chat", "jobs": 4.0, "eta": 95, "chat": {"workers": 2}},
                     {"name": horde_model, "chat": {"workers": 1, "features": ["tools"]}},
                     {"name": "koboldcpp/Offline-Chat", "chat": {"workers": 0}},
                 ])
