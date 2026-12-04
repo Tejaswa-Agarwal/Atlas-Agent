@@ -204,7 +204,7 @@ function ModelCapabilities({model, profile, discovery, atlasLimit}: {
   const limits: TokenLimits = {...discovery?.limits?.[model], ...profile};
   return <section className="policy-panel" aria-label="Model capabilities"><h2>Model capabilities</h2>
     {profile?.dynamic && <p className="muted">The free router chooses a model per request. Limits and available features can vary.</p>}
-    {!profile && <p className="muted">{catalog ? 'Reported by the provider catalog.' : 'Discover models to check for provider catalog data.'}</p>}
+    {!profile && catalog && <p className="muted">Reported by the provider catalog.</p>}
     <dl className="model-capability-values">
       {(Object.keys(tokenLabels) as (keyof TokenLimits)[]).map(key => {
         const limit = limits[key];
@@ -291,9 +291,23 @@ export function Providers({api}: Props) {
   const [order,setOrder] = useState<Routing[]>([]);
   const [sampling, setSampling] = useState<Routing>();
   const [model, setModel] = useState('');
+  const [manualModel, setManualModel] = useState(false);
   const [discovery, setDiscovery] = useState<ModelDiscovery>();
   const [inspecting, setInspecting] = useState<'models' | 'test'>();
   const inspection = useRef<AbortController | undefined>(undefined);
+  const needsCatalogKey = (provider: Provider) => !provider.has_key &&
+    !['aihorde', 'ollama', 'openrouter'].includes(provider.name);
+
+  function openEditor(provider: Provider) {
+    setEditing(provider);
+    setModel(provider.model);
+    setManualModel(false);
+    setDiscovery(undefined);
+    setError('');
+    setNotice('');
+    if (!needsCatalogKey(provider)) void inspect(provider.name, 'models');
+  }
+
   useEffect(() => () => inspection.current?.abort(), []);
   function closeEditor() {
     inspection.current?.abort();
@@ -323,16 +337,18 @@ export function Providers({api}: Props) {
   }
   const local = editing?.name === 'ollama';
   const horde = editing?.name === 'aihorde';
-  const fixedModel = local || (horde && editing?.model_locked);
+  const fixedModel = editing?.name !== 'openrouter' && !(horde && !editing?.model_locked);
   const hostedOptIn = editing?.name === 'gemini' || editing?.name === 'groq';
   const custom = editing?.name.startsWith('custom-');
+  const catalogModels = fixedModel ? [] : discovery?.models ?? [];
+  const modelChoices = [...new Set([editing?.model ?? '', model, ...catalogModels].filter(Boolean))];
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
     <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
     <div className="data-panel">
       {providers.value?.map(provider => <div className="provider-row" key={provider.name}><Server size={18}/>
         <div><strong>{providerName(provider.name)}</strong><p className="mono muted">{provider.base_url}</p></div>
         <span className="mono">{provider.model}</span><span className="mono muted">{provider.enabled ? 'Enabled' : 'Disabled'}</span>
-        <Button onClick={() => {setEditing(provider);setModel(provider.model);setDiscovery(undefined);setError('');setNotice('');}}>Configure</Button></div>)}
+        <Button onClick={() => openEditor(provider)}>Configure</Button></div>)}
     </div>
     {providers.value && <OpenRouterQuota api={api} key={'quota-' + limitRevision}
       hasKey={providers.value.some(provider => provider.name === 'openrouter' && provider.has_key)}/>}
@@ -390,24 +406,43 @@ export function Providers({api}: Props) {
     </Modal>}
     {editing && !removing && <Modal title={'Configure '+providerName(editing.name)} close={closeEditor}>
       <ActionForm action="Save provider" onSubmit={async data => {
-        await api('provider-setup/'+editing.name,'PUT',{base_url:editing.base_url,model:data.get('model'),key:data.get('key') || null,enabled:data.has('enabled'),confirm:true});
+        await api('provider-setup/'+editing.name,'PUT',{base_url:editing.base_url,model:model.trim(),key:data.get('key') || null,enabled:data.has('enabled'),confirm:true});
         providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();setNotice('Provider updated.');
       }}>
         <p className="mono muted">{editing.base_url}</p>
         {horde && editing.model_locked && <p className="muted">This model is set by ATLAS_AI_HORDE_MODEL.</p>}
-        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom || fixedModel || hostedOptIn ? undefined : "provider-models"} readOnly={custom || fixedModel || hostedOptIn} maxLength={160}/></Field>
-        <datalist id="provider-models">{discovery?.models.map(model => <option key={model} value={model}/>)}</datalist>
+        <div className="provider-model-field">
+          <Field name="Model">{manualModel
+            ? <input name="model" value={model} onChange={event => setModel(event.target.value)} required maxLength={160}/>
+            : <select name="model" value={model} onChange={event => setModel(event.target.value)} required>
+              {!editing.model && <option value="" disabled>{inspecting === 'models' ? 'Loading models…' : 'Choose a model'}</option>}
+              {modelChoices.map(choice => <option key={choice} value={choice}>{choice}
+                {discovery && !discovery.models.includes(choice) && ' (outside live catalog)'}
+              </option>)}
+            </select>}</Field>
+          <div className="command-row">
+            {!needsCatalogKey(editing) && <Button disabled={Boolean(inspecting)} onClick={() => void inspect(editing.name,'models')}>
+              {inspecting === 'models' ? 'Loading models…' : 'Refresh models'}
+            </Button>}
+            {!fixedModel && <Button onClick={() => {
+              if (manualModel) setModel(value => value.trim());
+              setManualModel(!manualModel);
+            }}>{manualModel ? 'Choose from catalog' : 'Enter model ID'}</Button>}
+          </div>
+          {needsCatalogKey(editing) && <p className="muted">Save an API key to load the live catalog.</p>}
+        </div>
         <ModelCapabilities model={model.trim()} discovery={discovery}
           profile={editing.model === model.trim() ? editing.profile : undefined}
           atlasLimit={overview.value?.providers.find(route => route.name === editing.name && route.model === model.trim())?.max_tokens}/>
         {local ? <p className="muted">This local route uses an installed Ollama model and needs no API key.</p> :
           <Field name={horde && !editing.has_key ? "AI Horde API key" : "Replace API key"}><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>}
+        {horde && editing.has_key && model.trim() !== editing.model && <p className="muted">Enter the API key again to enable this AI Horde model.</p>}
         <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
         {hostedOptIn && <p className="muted">Use a dedicated {providerName(editing.name)} key on the free plan. Atlas cannot verify the billing plan.</p>}
         {horde && <p className="muted">AI Horde sends chat context to volunteer workers. Replies arrive after queue completion.
           Use a dedicated AI Horde key, or enter 0000000000 for anonymous access.</p>}
         {custom && <p className="muted">The deployment approves this endpoint and model. Use a dedicated key.</p>}
-        <div className="command-row"><Button disabled={Boolean(inspecting)} onClick={() => void inspect(editing.name,'models')}>{inspecting === 'models' ? 'Discovering…' : 'Discover models'}</Button>
+        <div className="command-row">
           <Button disabled={(!local && !editing.has_key) || Boolean(inspecting)} onClick={() => void inspect(editing.name,'test')}>Test connection</Button>
           {(custom || hostedOptIn || horde) && editing.has_key && <Button onClick={() => setRemoving(true)}>Remove saved provider</Button>}</div>
         <ErrorNotice message={error}/>{notice && <p role="status">{notice}</p>}

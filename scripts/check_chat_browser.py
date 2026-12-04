@@ -51,7 +51,11 @@ def serve(fd):
         if request.url.host == "aihorde.net":
             if request.url.path == "/api/v2/status/models":
                 assert "apikey" not in request.headers and request.url.params["chat"] == "true"
-                return httpx.Response(200, json=[{"name": horde_model, "chat": {"workers": 1, "features": ["tools"]}}])
+                return httpx.Response(200, json=[
+                    {"name": "koboldcpp/Another-Available-Chat", "chat": {"workers": 2}},
+                    {"name": horde_model, "chat": {"workers": 1, "features": ["tools"]}},
+                    {"name": "koboldcpp/Offline-Chat", "chat": {"workers": 0}},
+                ])
             if request.method == "POST":
                 assert request.url.path == "/api/v2/generate/chat/async"
                 assert request.headers["apikey"] == "horde-fixture-key"

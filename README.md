@@ -376,7 +376,7 @@ In the redesigned console, open History to search private or project conversatio
 
 ## Inspect model capabilities
 
-Open **Model Providers → Configure** to see the selected model’s documented limits and supported features. The panel shows the active Atlas output cap separately. With the OpenRouter free router, limits and feature support depend on the model selected for each request. **Discover models** can fill in catalog limits for individual OpenRouter free IDs. A model’s published limits are informational. Provider account quotas and Atlas tool permissions still apply.
+Open **Model Providers → Configure** to load the provider’s live catalog into the **Model** dropdown. OpenRouter offers eligible free IDs and unpinned AI Horde offers chat models with active workers. Fixed routes show their approved model. Providers that require authentication load the catalog after a key is saved. Use **Refresh models** to query again or **Enter model ID** on OpenRouter and unpinned AI Horde to use manual entry. The panel shows published limits and the active Atlas output cap separately. Provider account quotas and Atlas tool permissions still apply.
 
 ## Tune model sampling
 
@@ -424,7 +424,7 @@ Under **Assistant Settings → Tools & limits**, choose a settings scope and sel
 
 In **Assistant Settings → Tools & limits**, choose a scope and set model turns or tool calls per request or job. A blank field inherits its enclosing policy. Set tool calls to zero for text-only execution. The screen shows the effective chat and job ceilings. Lower limits apply at the next execution check, including when resuming a job.
 
-In **Settings → Model Providers → Configure**, select **Discover models** to view catalog-reported image input, tool calling and streaming for the selected free model. Providers can omit these fields. The OpenRouter free router can select a different underlying model for each request.
+In **Settings → Model Providers → Configure**, select a model to see its catalog-reported image input, tool calling and streaming capabilities. Providers can omit these fields. The OpenRouter free router can select a different underlying model for each request.
 
 For the optional vision check, set ATLAS_LIVE_IMAGE_MODEL to the specific free OpenRouter vision model you want to qualify, then run .venv/bin/python -m pytest -q tests/test_live.py -k streamed with ATLAS_LIVE_TESTS=1 in the shell. The image check uses a generated color swatch and a disposable database.
 
@@ -452,7 +452,7 @@ The approved route appears under **Settings → Model Providers**. Discover the 
 
 ## Configure Gemini
 
-Set ATLAS_GEMINI_FREE_TIER=1 only when using a Gemini API project on the free tier, then restart Atlas. Open **Settings → Model Providers → Gemini** to save its dedicated key and enable gemini-2.5-flash-lite. Use **Discover models** to check the pinned model metadata and **Test connection** to send a real request. Atlas cannot determine the Google project billing tier. Use a free-tier project to avoid paid inference. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+Set ATLAS_GEMINI_FREE_TIER=1 only when using a Gemini API project on the free tier, then restart Atlas. Open **Settings → Model Providers → Gemini** to save its dedicated key and enable gemini-2.5-flash-lite. Reopen **Configure** to check the pinned model metadata and use **Test connection** to send a real request. Atlas cannot determine the Google project billing tier. Use a free-tier project to avoid paid inference. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
 
 ## Configure Groq
 
@@ -463,7 +463,7 @@ For PNG and JPEG attachments, **Automatic route** tries known image-capable mode
 
 ## Configure AI Horde
 
-Open **Model Providers → AI Horde → Configure** as an owner or administrator. Click **Discover models**, then select or enter an exact chat model ID and fill **AI Horde API key**. The public anonymous key `0000000000` can also be entered. Check **Enabled**, save, and reopen the dialog to use **Test connection**. The route can be selected in chat or moved in the fallback order.
+Open **Model Providers → AI Horde → Configure** as an owner or administrator. The **Model** dropdown automatically lists chat models with active workers. Choose a model and fill **AI Horde API key**. The public anonymous key `0000000000` can also be entered. Check **Enabled**, save, and reopen the dialog to use **Test connection**. Enter the API key again when changing the model on an enabled route because the credential is bound to the saved model. The route can be selected in chat or moved in the fallback order.
 
 The optional `ATLAS_AI_HORDE_MODEL` setting in `.env.example` pins the model for deployments that prefer an environment-level choice. Leave it blank to choose a model in the dashboard. The key is saved through the dashboard and encrypted in the database. The [public catalog](https://aihorde.net/api/v2/status/models?type=text&chat=true) lists current chat models.
 

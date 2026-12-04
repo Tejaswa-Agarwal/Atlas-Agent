@@ -47,6 +47,8 @@ h2 {font-size:18px;font-weight:550}
 .field {display:grid;gap:5px}
 .field>span {font-family:"JetBrains Mono Variable",monospace;color:var(--muted);text-transform:uppercase;font-size:11px}
 .field :is(input,select,textarea) {width:100%;border:1px solid var(--line);background:var(--rail);border-radius:4px;padding:8px 10px}
+.provider-model-field :is(.field, select) {min-width:0}
+.provider-model-field select {text-overflow:ellipsis}
 .stack {display:grid;gap:13px}
 .error {padding:8px 10px;color:var(--error);border:1px solid var(--line);border-radius:4px;overflow-wrap:anywhere}
 .modal {position:fixed;inset:0;margin:auto;width:min(38rem,calc(100% - 24px));max-height:85dvh;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:16px}

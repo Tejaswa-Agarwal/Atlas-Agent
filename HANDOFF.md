@@ -2,6 +2,12 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3 and schema 29 now load live model choices as soon as an authorized owner or admin opens Model Providers → Configure. The React editor in `frontend/src/management.tsx` calls the existing provider setup catalog endpoint. It retains saved choices during outages and preserves the existing deployment and free-only constraints. OpenRouter and unpinned AI Horde can use manual IDs as well. AI Horde model changes on enabled routes require re-entry of the existing model-bound key. No schema or dependency changes were needed.
+
+The production build, 164 backend tests and Chromium at all seven widths passed. The 390px AI Horde flow exercised automatic discovery, refresh, persistence and a saved connection test against fixture responses. Nine hosted inference checks were skipped because they require opt-in. The browser runner needed the checkout’s local virtualenv, and the browser locators were updated to target the new combobox.
+
+Next, deploy the updated frontend and verify Model Providers → AI Horde → Configure against the installation’s live catalog. Run `npm run build --prefix frontend`, `.venv/bin/python -m pytest -q` and `.venv/bin/python scripts/check_stitch_browser.py`.
+
 Atlas v0.9.3 still runs schema 29. The current conversation checkpoint adds **Browse models** to the chat composer. See `app/providers/catalog.py` for bounded discovery, cache and route selection, `app/api/conversations.py` and `app/api/runs.py` for chat scope and runtime enforcement, and `frontend/src/chat-models.tsx` for searchable provider groups. OpenRouter offers free IDs and AI Horde offers available chat workers when unpinned. Managed agents and exact-model deployments keep their approved choices. The original route selector, member-scoped overrides and saved conversation defaults still work. No migration, environment variable or dependency was added.
 
 The `test_chat_catalog.py` fixture covers member authorization, catalog filtering and caching, unavailable providers, agent and deployment pins, and routing a chosen OpenRouter and AI Horde model. The initial checks exposed an OpenRouter fixture using a nonofficial origin and an AI Horde run polled from the wrong account. The fixtures now use the official hostname, a valid queued-job UUID and the sender’s authorization.

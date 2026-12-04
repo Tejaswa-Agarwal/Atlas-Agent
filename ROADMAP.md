@@ -7,7 +7,7 @@ The original seven milestones delivered the v0.7 foundation and administrative c
 Shipped in v0.8.0. See the [verification record](PROJECT_STATUS.md).
 
 - Start a fresh controller without provider credentials. Add a protected browser-based owner claim, secure login/logout, invitation acceptance and a role-aware web entry point. Preserve existing tokens and the owner/admin console.
-- Deliver a responsive chat shell with persistent private and authorized project history. Add basic provider management with encrypted key entry, base URL, model selection, discovery or manual entry, connectivity test, enablement and persisted routing. Keep existing keys restricted to their approved free models.
+- Deliver a responsive chat shell with persistent private and authorized project history. Add basic provider management with encrypted key entry, base URL, an automatically populated model selector, manual entry for eligible routes, connectivity testing, enablement and persisted routing. Keep existing keys restricted to their approved free models.
 - **Acceptance:** On a clean installation, an owner uses only the browser to finish setup, configure a working provider and invite a member. That member logs in, sends a message and finds the reply after reload. A second user cannot read the conversation. A second owner claim fails. An upgraded v0.7 installation retains users, histories, settings and working API clients.
 
 ## 2. Complete the conversation experience

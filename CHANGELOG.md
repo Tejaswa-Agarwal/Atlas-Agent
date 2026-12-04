@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Replaced the provider setup model field with a dropdown that loads each supported provider’s live catalog on open and allows a manual refresh.
+
 Added a searchable live model browser in chat with approved OpenRouter and AI Horde alternates and catalog availability for fixed routes.
 
 Let regular members choose an enabled provider for chat runs in default, shared and managed conversations.
