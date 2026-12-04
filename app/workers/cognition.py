@@ -15,6 +15,7 @@ from app.core.team import User
 from app.core.tool_policy import current_grants
 from app.memory.context import clip, cost, route_budget
 from app.providers.base import ProviderError
+from app.providers.capabilities import model_profile
 from app.providers.router import Unavailable
 from app.tools.registry import NoArguments, Offset, offset_date, utc_now
 
@@ -27,6 +28,28 @@ DUE = f"""SELECT g.*,p.settings FROM cognitive_goals g
     AND g.used_steps<? AND NOT EXISTS (SELECT 1 FROM cognitive_write_proposals w
         WHERE w.goal_id=g.id AND w.status='pending' AND w.expires_at>CAST(strftime('%s','now') AS INTEGER))
     ORDER BY g.priority DESC,g.next_run,g.id LIMIT 1"""
+
+
+FAILURE_REASONS = {
+    "truncated": "Output truncated at the generation limit.",
+    "empty": "The provider returned no final answer.",
+    "invalid_json": "The final answer was not valid JSON.",
+    "invalid_decision": "The final JSON did not match an allowed decision.",
+    "timeout": "The provider attempt timed out.",
+    "interrupted": "The provider response ended before completion.",
+    "rate_limit": "The provider rate-limited the attempt.",
+    "rejected": "The provider rejected the request.",
+    "credentials": "The provider refused its configured credentials.",
+    "billing": "The provider refused the route for billing reasons.",
+    "not_found": "The provider could not find the configured route.",
+    "network": "A provider connection failed.",
+    "server": "The provider reported a server error.",
+    "protocol": "The provider returned an invalid API response.",
+}
+
+
+class InferenceFailed(Exception):
+    pass
 
 
 class Worker:
@@ -113,13 +136,19 @@ class Worker:
                 return
             if not settings.task_motivation:
                 raise brain.Deferred("Task motivation is zero. Waiting for an owner change.", None)
-            async with asyncio.timeout(45):
-                await self.decide(goal, agent, history, allowed, settings)
+            tier = "advanced" if goal["used_steps"] >= 3 else "lightweight" if len(history) <= 1 else "primary"
+            limits = getattr(settings, tier)
+            async with asyncio.timeout(limits.deadline_seconds):
+                await self.decide(goal, agent, history, allowed, settings, tier, limits)
             self.ready.set()
         except brain.Deferred as exc:
             await self.defer(goal, exc.reason, exc.seconds)
-        except (ProviderError, Unavailable, TimeoutError, ValidationError, ValueError):
-            await self.failure(goal, "Reasoning or action failed.")
+        except TimeoutError:
+            await self.failure(goal, "The overall cognitive inference deadline expired.")
+        except InferenceFailed as exc:
+            await self.failure(goal, str(exc), journal=False)
+        except (ValidationError, ValueError):
+            await self.failure(goal, "The cognitive action failed validation.")
         except Exception as exc:
             # Do not log provider payloads or owner input.
             log.warning("Cognitive step failed type=%s", type(exc).__name__)
@@ -146,24 +175,27 @@ class Worker:
                 actions.add("delegate")
         return actions
 
-    async def decide(self, goal, agent, history, allowed, settings):
-        tier = "Lightweight" if len(history) <= 1 else "Primary"
-        route, cap = (settings.light_route, 400) if tier == "Lightweight" else ([], 800)
-        if goal["used_steps"] >= 3 and settings.advanced_route:
-            tier, route, cap = "Advanced", settings.advanced_route, 1200
+    async def decide(self, goal, agent, history, allowed, settings, tier, limits):
+        route = {"lightweight": settings.light_route, "primary": [], "advanced": settings.advanced_route}[tier]
+        tier = tier.capitalize()
         workspace_context = {}
         base_revision = None
         if "propose_file" in allowed:
-            cap = max(cap, 800)
             name = goal["workspace_target"]
             existing = await workspace.file(self.db, goal["agent_id"], name)
             base_revision = existing["revision"] if existing else None
             workspace_context = {"name": name, "current_excerpt": clip(existing["content"], 320) if existing else None}
-        providers = agents.providers_for(self.state.router, agent)
+        providers = agents.providers_for(self.state.router, agent, output_limit=limits.output_tokens)
         if route:
             providers.sort(key=lambda p: [p.name, p.model] != route)
         for provider in providers:
-            provider.config = replace(provider.config, max_tokens=min(provider.config.max_tokens, cap))
+            cfg = provider.config
+            profile = model_profile(cfg.name, cfg.base_url, cfg.model) or {}
+            provider.config = replace(
+                cfg, max_tokens=min(cfg.max_tokens, profile.get("output_tokens", 32_768)),
+                timeout_seconds=min(cfg.timeout_seconds, limits.attempt_seconds or cfg.timeout_seconds),
+                thinking=limits.thinking, reasoning_budget=limits.reasoning_budget, decision_mode=True,
+            )
         recall = await brain.recall(self.db, goal)
         parent = await brain.one(self.db, "SELECT objective,criterion FROM cognitive_goals WHERE id=?",
                                  (goal["parent_id"],)) if goal["parent_id"] else None
@@ -196,22 +228,28 @@ class Worker:
             raise brain.Deferred("Goal and evidence exceed the model context budget.", None)
         messages = [{"role": "system", "content": policy + "\n\n" + identity}, {"role": "user", "content": payload}]
 
-        async def complete(provider):
-            day = await self.reserve(goal, settings, tier, provider)
-            response = await provider.complete(messages, [])
-            if response.reported_tokens is not None:
-                await self.db.execute("""UPDATE cognitive_usage SET reported_attempts=reported_attempts+1,
-                    input_tokens=input_tokens+?,output_tokens=output_tokens+? WHERE agent_id=? AND day=?""",
-                    (*response.reported_tokens, goal["agent_id"], day))
-            try:
-                decision = brain.Decision.model_validate_json(response.content or "")
-            except ValidationError:
-                raise ProviderError("protocol") from None
-            if response.tool_calls or decision.action not in allowed:
-                raise ProviderError("protocol")
-            return decision
+        last_failure = None
 
-        provider, decision = await self.state.router.chat(messages, goal["id"], [], providers=providers, complete=complete)
+        async def complete(provider):
+            nonlocal last_failure
+            day = await self.reserve(goal, settings, tier, provider)
+            try:
+                return await self.infer(goal, provider, messages, allowed, day)
+            except ProviderError as exc:
+                last_failure = FAILURE_REASONS.get(exc.kind, "The provider attempt failed.")
+                await brain.activity(self.db, goal["agent_id"], goal["id"], "error", last_failure,
+                                     provider.name, provider.model)
+                raise
+
+        try:
+            provider, decision = await self.state.router.chat(messages, goal["id"], [], providers=providers,
+                                                             complete=complete)
+        except (ProviderError, Unavailable):
+            if last_failure is None:
+                await brain.activity(self.db, goal["agent_id"], goal["id"], "error",
+                                     "No eligible provider route was available.")
+                last_failure = "No eligible provider route was available."
+            raise InferenceFailed(last_failure) from None
         async with brain.transaction(self.path) as db:
             if await brain.current(db, goal):
                 await db.execute("UPDATE cognitive_goals SET pending=?,workspace_base_revision=?,updated_at=? WHERE id=?",
@@ -219,6 +257,27 @@ class Worker:
                 await brain.activity(db, goal["agent_id"], goal["id"], "decide",
                                      f"{tier} decision: {decision.action.replace('_', ' ')}.",
                                      provider.name, provider.model)
+
+    async def infer(self, goal, provider, messages, allowed, day):
+        response = await provider.complete(messages, [])
+        if response.reported_tokens is not None:
+            await self.db.execute("""UPDATE cognitive_usage SET reported_attempts=reported_attempts+1,
+                input_tokens=input_tokens+?,output_tokens=output_tokens+? WHERE agent_id=? AND day=?""",
+                (*response.reported_tokens, goal["agent_id"], day))
+        if response.truncated:
+            raise ProviderError("truncated")
+        if response.tool_calls:
+            raise ProviderError("invalid_decision")
+        if not response.content or not response.content.strip():
+            raise ProviderError("empty")
+        try:
+            decision = brain.Decision.model_validate_json(response.content)
+        except ValidationError as exc:
+            kind = "invalid_json" if exc.errors(include_input=False)[0]["type"] == "json_invalid" else "invalid_decision"
+            raise ProviderError(kind) from None
+        if decision.action not in allowed:
+            raise ProviderError("invalid_decision")
+        return decision
 
     async def reserve(self, goal, settings, tier, provider):
         async with brain.transaction(self.path) as db:
@@ -240,7 +299,8 @@ class Worker:
                 SET attempts=attempts+1,reserved_tokens=reserved_tokens+excluded.reserved_tokens""",
                 (goal["agent_id"], day, cap))
             await db.execute("DELETE FROM cognitive_usage WHERE day<date('now','-30 days')")
-            await brain.activity(db, goal["agent_id"], goal["id"], "attempt", f"{tier} inference attempt.",
+            await brain.activity(db, goal["agent_id"], goal["id"], "attempt",
+                                 f"{tier} inference attempt. Reserved {cap:,} output tokens.",
                                  provider.name, provider.model)
             return day
 
@@ -316,7 +376,7 @@ class Worker:
                                  (next_run, summary, goal["id"]))
                 await brain.activity(db, goal["agent_id"], goal["id"], "idle", summary)
 
-    async def failure(self, goal, summary):
+    async def failure(self, goal, summary, *, journal=True):
         async with brain.transaction(self.path) as db:
             if await brain.current(db, goal):
                 failures = goal["failures"] + 1
@@ -324,7 +384,8 @@ class Worker:
                 retry = brain.now() + delay * 2 ** failures if failures < 3 else None
                 await db.execute("""UPDATE cognitive_goals SET pending=NULL,failures=?,next_run=?,progress=? WHERE id=?""",
                                  (failures, retry, summary, goal["id"]))
-                await brain.activity(db, goal["agent_id"], goal["id"], "error", summary)
+                if journal:
+                    await brain.activity(db, goal["agent_id"], goal["id"], "error", summary)
 
     async def notify(self):
         bot = getattr(self.state, "discord_bot", None)

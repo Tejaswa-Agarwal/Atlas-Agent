@@ -86,6 +86,9 @@ class ProviderConfig:
     timeout_seconds: int = 15
     temperature: float | None = None
     top_p: float | None = None
+    thinking: str = "provider"
+    reasoning_budget: int | None = None
+    decision_mode: bool = False
 
 
 @dataclass(frozen=True)

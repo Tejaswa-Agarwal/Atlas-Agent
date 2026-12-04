@@ -24,6 +24,21 @@ ELIGIBLE = """g.status='active' AND (g.parent_id IS NULL OR EXISTS (
 )"""
 
 
+class InferenceTier(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    output_tokens: int | None = Field(default=None, ge=1, le=32_768)
+    thinking: Literal["provider", "off", "on"] = "provider"
+    reasoning_budget: int | None = Field(default=None, ge=1, le=32_768)
+    attempt_seconds: int | None = Field(default=None, ge=1, le=120)
+    deadline_seconds: int = Field(default=45, ge=1, le=600)
+
+    @model_validator(mode="after")
+    def validate_reasoning(self):
+        if self.reasoning_budget is not None and self.thinking != "on":
+            raise ValueError("Enable thinking to set a reasoning budget")
+        return self
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     curiosity: int = Field(default=40, ge=0, le=100)
@@ -33,6 +48,9 @@ class Settings(BaseModel):
     reflection: int = Field(default=50, ge=0, le=100)
     idle_seconds: int = Field(default=60, ge=15, le=3600)
     attempts_per_day: int = Field(default=12, ge=1, le=48)
+    lightweight: InferenceTier = Field(default_factory=lambda: InferenceTier(thinking="off"))
+    primary: InferenceTier = Field(default_factory=InferenceTier)
+    advanced: InferenceTier = Field(default_factory=InferenceTier)
     light_route: list[str] = Field(default_factory=list, max_length=2)
     advanced_route: list[str] = Field(default_factory=list, max_length=2)
     workspace_writes: bool = False

@@ -52,14 +52,15 @@ def profile(agent):
     }
 
 
-def providers_for(router, agent):
+def providers_for(router, agent, *, output_limit=None):
     available = {(p.name, p.model): p for p in router.providers}
     routes = [available[key] for pair in agent["routes"] if (key := tuple(pair)) in available]
     routes = routes if agent["routes"] else list(available.values())
     result = []
+    ceiling = agent["max_tokens"] if output_limit is None else output_limit
     for provider in routes:
         adapter = copy.copy(provider)
-        adapter.config = replace(provider.config, max_tokens=min(provider.config.max_tokens, agent["max_tokens"]))
+        adapter.config = replace(provider.config, max_tokens=min(provider.config.max_tokens, ceiling))
         result.append(adapter)
     return result
 

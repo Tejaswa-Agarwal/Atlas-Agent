@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added per-agent cognitive tier output and reasoning budgets, separate attempt and overall timeouts, and sanitized inference failure details.
+
 Added owner-reviewed cognitive workspace drafts, agent-scoped text documents and durable, idempotent approval receipts.
 
 Added a persistent owner-controlled cognitive worker, durable goals and checkpoints, scoped evidence and learned profiles, tiered provider routing, and a dashboard with real activity and emergency stop.

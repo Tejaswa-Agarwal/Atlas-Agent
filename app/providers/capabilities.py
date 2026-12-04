@@ -27,7 +27,7 @@ MODEL_PROFILES = {
         "source": "https://console.groq.com/docs/model/llama-3.1-8b-instant",
     },
     ("nvidia", *DEFAULTS["nvidia"]): {
-        "context_tokens": 1_048_576,
+        "context_tokens": 1_048_576, "output_tokens": 32_768, "default_output_tokens": 16_384,
         "images": False, "tools": True, "streaming": True,
         "source": "https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/modelcard",
     },
@@ -57,3 +57,23 @@ def sampling_parameters(config: ProviderConfig) -> dict[str, float]:
         return {}
     return {name: value for name, value in (("temperature", config.temperature), ("top_p", config.top_p))
             if value is not None}
+
+
+def thinking_budget(config: ProviderConfig, maximum: int) -> int | None:
+    """Keep part of the total output allowance available for the final answer."""
+    if config.thinking == "provider":
+        return None
+    if config.thinking == "off":
+        return 0
+    reserve = min(256, max(1, config.max_tokens // 4))
+    return min(config.reasoning_budget or maximum, maximum, config.max_tokens - reserve)
+
+
+def compatible_reasoning(config: ProviderConfig) -> dict:
+    if (config.name, config.base_url, config.model) != ("nvidia", *DEFAULTS["nvidia"]):
+        return {}
+    budget = thinking_budget(config, 16_384 if config.reasoning_budget is None else 32_768)
+    if budget is None:
+        return {}
+    return {"chat_template_kwargs": {"enable_thinking": bool(budget)},
+            **({"reasoning_budget": budget} if budget else {})}

@@ -61,6 +61,14 @@ Under **Settings**, choose model preferences and attempt limits, set the continu
 
 Use **Pause cognition** to retain checkpoints. **Disable cognition** discards pending decisions. **Emergency stop** also pauses active goals until the owner resumes them individually. The service requires no new environment settings and uses the existing single-controller deployment. On startup, schema 29 upgrades the existing installation and the worker resumes eligible goals.
 
+### Tune cognitive inference
+
+Open **Assistant → Cognition → Settings** and expand the lightweight, primary or advanced inference limits for the selected agent. Each tier can set an output cap, a thinking mode and reasoning budget, an attempt timeout, and an overall deadline. A blank output cap inherits the managed agent’s output limit. An explicit tier cap applies only to cognition. The enabled provider’s output cap and the agent’s shared daily quota still apply. A blank attempt timeout inherits the routing policy. A tier can shorten that timeout. The overall deadline covers the entire inference, including any retries and fallback.
+
+NVIDIA Nemotron 3.5 Lightning accepts up to 32,768 output tokens and defaults to 16,384 upstream. To use a larger total, set both the provider cap in **Model Providers** and the tier’s output cap, and ensure enough daily tokens remain for a fallback. Lightweight decisions disable thinking by default on supported routes. **Enable where supported** applies a reasoning budget to the pinned NVIDIA and Gemini routes, with room reserved for a final answer. Other routes use their own provider behavior.
+
+Check **Activity timeline** for the route and sanitized outcome of a failed attempt. Output truncation, an empty final answer, invalid JSON, an invalid decision, provider errors and deadlines are shown separately. Older settings load with defaults. No schema migration or new environment variables are required.
+
 ### Review a cognitive workspace write
 
 Open **Assistant → Cognition → Settings** and enable **Allow workspace proposals for review** for the agent. Authorize or revise a goal with a single workspace filename, such as `release-notes.md`. Atlas accepts flat `.txt`, `.md`, `.csv`, and `.json` names. The agent can prepare a draft when cognitive execution and the existing file proposal grant allow it.

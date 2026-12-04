@@ -105,6 +105,7 @@ def serve(fd):
             assert not body.get("tools")
             if context["objective"] == "Draft fixture release notes" and not context["evidence"]:
                 assert context["workspace"]["name"] == "fixture-release.md"
+                assert body["max_tokens"] == 768 and "reasoning_budget" not in body
                 decision = json.dumps({"action": "propose_file", "summary": "Prepare notes for approval.",
                                        "draft": {"content": "# Fixture release notes\nReady for review.\n"}})
             else:

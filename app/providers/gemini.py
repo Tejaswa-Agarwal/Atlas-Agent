@@ -7,7 +7,7 @@ from uuid import uuid4
 import httpx
 
 from app.config import GEMINI_ROUTE
-from app.providers.capabilities import sampling_parameters
+from app.providers.capabilities import sampling_parameters, thinking_budget
 from app.providers.base import AssistantTurn, ProviderError, ToolCall
 from app.providers.compatible import failure, retry_delay
 
@@ -131,8 +131,12 @@ class GeminiProvider:
     async def stream(self, messages, tools=()):
         calls = []
         finished = False
+        truncated = False
         try:
             payload = native_payload(messages, tools, self.config.max_tokens)
+            budget = thinking_budget(self.config, 24_576)
+            if budget is not None:
+                payload["generationConfig"]["thinkingConfig"]["thinkingBudget"] = budget if budget >= 512 else 0
             for name, value in sampling_parameters(self.config).items():
                 payload["generationConfig"]["topP" if name == "top_p" else name] = value
             async with asyncio.timeout(self.config.timeout_seconds), self.request(
@@ -152,6 +156,7 @@ class GeminiProvider:
                             raise ProviderError("rejected" if reason in {"SAFETY", "RECITATION", "BLOCKLIST",
                                                                         "PROHIBITED_CONTENT", "SPII"} else "protocol")
                         finished |= reason in {"STOP", "MAX_TOKENS"}
+                        truncated |= reason == "MAX_TOKENS"
                         for part in candidate.get("content", {}).get("parts", []):
                             if part.get("thought"):
                                 continue
@@ -170,8 +175,8 @@ class GeminiProvider:
                                 }}))
             if not finished:
                 raise ProviderError("interrupted")
-            if calls:
-                yield AssistantTurn(tool_calls=calls)
+            if calls or self.config.decision_mode:
+                yield AssistantTurn(tool_calls=calls, truncated=truncated)
         except (TimeoutError, httpx.TimeoutException):
             raise ProviderError("timeout") from None
         except httpx.RequestError:

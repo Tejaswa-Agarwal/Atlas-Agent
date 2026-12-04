@@ -16,6 +16,12 @@ Atlas v0.9.3 uses SQLite schema 29 and delivers the first Milestone 4 integratio
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
 
+## Cognitive inference controls
+
+Owners can configure total output, thinking, reasoning tokens, attempt timeouts and the overall deadline for each tier and agent. NVIDIA Nemotron 3.5 Lightning’s documented maximum and default appear alongside Atlas’s actual route limit. The worker records sanitized failure reasons per attempt so a successful fallback does not hide the earlier failure. Schema 29 remains current. The settings use the existing per-agent JSON, with the provider caps, daily reservations and interactive preemption kept in effect.
+
+The production build, 159 backend tests, 24 focused checks on SQLite 3.37.2, and Chromium at seven widths passed. The 390px and 1440px cases verified saved tier settings and their application to a cognitive draft request. Nine opt-in hosted checks were skipped. NVIDIA 32,768-token and Gemini reasoning requests were verified with mocked provider transport.
+
 ## Cognitive workspace approvals
 
 An owner can authorize one workspace filename on a cognitive goal and enable drafts for its agent. The agent proposes text and waits for review. Owners compare the exact original and proposed text, approve or decline it, and view, download or remove the approved document from that agent's workspace. Schema 29 commits file changes and durable receipts together. Approvals recheck permissions and file revisions. Restart recovery and duplicate requests preserve the recorded outcome. Ordinary personal and project files use their existing approval path.

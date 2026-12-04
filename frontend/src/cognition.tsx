@@ -16,7 +16,53 @@ const controls = [
   ['confidence_prior', 'Initial knowledge confidence', 0, 100], ['idle_seconds', 'Minimum wait in seconds', 15, 3600],
   ['attempts_per_day', 'Provider attempts per day', 1, 48],
 ] as const;
-type Settings = Record<typeof controls[number][0], number> & {
+const tiers = ['lightweight', 'primary', 'advanced'] as const;
+type Tier = typeof tiers[number];
+type InferenceLimits = {
+  output_tokens: number | null; thinking: 'provider' | 'off' | 'on'; reasoning_budget: number | null;
+  attempt_seconds: number | null; deadline_seconds: number;
+};
+const optionalNumber = (data: FormData, field: string) => {
+  const value = data.get(field);
+  return value ? Number(value) : null;
+};
+function inferenceSettings(data: FormData) {
+  return Object.fromEntries(tiers.map(tier => {
+    const thinking = data.get(tier + '_thinking');
+    return [tier, {
+      thinking,
+      output_tokens: optionalNumber(data, tier + '_output'),
+      reasoning_budget: thinking === 'on' ? optionalNumber(data, tier + '_reasoning') : null,
+      attempt_seconds: optionalNumber(data, tier + '_attempt'),
+      deadline_seconds: Number(data.get(tier + '_deadline')),
+    }];
+  }));
+}
+
+function TierFields({tier, limits}: {tier: Tier; limits: InferenceLimits}) {
+  const [thinking, setThinking] = useState(limits.thinking);
+  const title = tier[0].toUpperCase() + tier.slice(1);
+  return <details>
+    <summary>{title} inference limits</summary>
+    <div className="stack mt-3">
+      <Field name={title + ' output tokens'}><input name={tier + '_output'} type="number" min={1} max={32768}
+        defaultValue={limits.output_tokens ?? ''} placeholder="Agent default"/></Field>
+      <Field name={title + ' thinking'}><select name={tier + '_thinking'} value={thinking}
+        onChange={event => setThinking(event.target.value as InferenceLimits['thinking'])}>
+        <option value="provider">Route default</option><option value="off">Disable where supported</option>
+        <option value="on">Enable where supported</option>
+      </select></Field>
+      {thinking === 'on' && <Field name={title + ' reasoning tokens'}><input name={tier + '_reasoning'}
+        type="number" min={1} max={32768} defaultValue={limits.reasoning_budget ?? ''} placeholder="Automatic within output cap"/></Field>}
+      <Field name={title + ' attempt timeout in seconds'}><input name={tier + '_attempt'} type="number" min={1} max={120}
+        defaultValue={limits.attempt_seconds ?? ''} placeholder="Route timeout"/></Field>
+      <Field name={title + ' overall deadline in seconds'}><input name={tier + '_deadline'} type="number" min={1} max={600}
+        required defaultValue={limits.deadline_seconds}/></Field>
+    </div>
+  </details>;
+}
+
+type Settings = Record<typeof controls[number][0], number> & Record<Tier, InferenceLimits> & {
   workspace_writes: boolean; observe_jobs: boolean; notify_discord: boolean; light_route: string[]; advanced_route: string[];
 };
 type Proposal = {id: string; goal_id: string; name: string; status: string; expires_at: number};
@@ -148,28 +194,7 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
           </li>)}</ol>
         </section>
       </div>
-      {dialog === 'settings' && <Modal title="Cognitive settings" close={done}>
-        <ActionForm action="Save cognitive settings" onSubmit={async data => {
-          await api(path + '/settings', 'PUT', {
-            ...Object.fromEntries(controls.map(([key]) => [key, Number(data.get(key))])),
-            light_route: JSON.parse(String(data.get('light_route'))), advanced_route: JSON.parse(String(data.get('advanced_route'))),
-            workspace_writes: data.has('workspace_writes'), observe_jobs: data.has('observe_jobs'), notify_discord: data.has('notify_discord'), confirm:true,
-          });
-          done();
-        }}>
-          {controls.map(([key, title, min, max]) => <Field key={key} name={title}>
-            <input name={key} type="number" required min={min} max={max} defaultValue={value.settings[key]}/>
-          </Field>)}
-          {([['light_route','Lightweight route'], ['advanced_route','Advanced route']] as const).map(([key, title]) =>
-            <Field name={title} key={key}><select name={key} defaultValue={JSON.stringify(value.settings[key])}>
-              <option value="[]">Agent model chain</option>
-              {value.routes.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair.join(' / ')}</option>)}
-            </select></Field>)}
-          <label><input type="checkbox" name="workspace_writes" defaultChecked={value.settings.workspace_writes}/> Allow workspace proposals for review</label>
-          <label><input type="checkbox" name="observe_jobs" defaultChecked={value.settings.observe_jobs}/> Observe managed job status</label>
-          <label><input type="checkbox" name="notify_discord" defaultChecked={value.settings.notify_discord}/> Notify linked owner on Discord when a goal completes</label>
-        </ActionForm>
-      </Modal>}
+      {dialog === 'settings' && <SettingsDialog api={api} path={path} done={done}/>}
       {dialog === 'profile' && <Modal title="Learned profile" close={done}>
         <p className="muted">Review evidence and choose which interests or lessons to carry into future decisions. Core identity and tool permissions remain in Manage Agents.</p>
         <ActionForm action="Save learned profile" onSubmit={async data => {
@@ -217,6 +242,38 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
       </Modal>}
     </>}
   </>;
+}
+
+function SettingsDialog({api, path, done}: {api: Api; path: string; done: () => void}) {
+  const resource = useResource<Overview>(api, path);
+  const {value} = resource;
+  return <Modal title="Cognitive settings" close={done}>
+    <ResourceStatus resource={resource}/>
+    {value && <ActionForm action="Save cognitive settings" onSubmit={async data => {
+      await api(path + '/settings', 'PUT', {
+        ...Object.fromEntries(controls.map(([key]) => [key, Number(data.get(key))])),
+        ...inferenceSettings(data),
+        light_route: JSON.parse(String(data.get('light_route'))), advanced_route: JSON.parse(String(data.get('advanced_route'))),
+        workspace_writes: data.has('workspace_writes'), observe_jobs: data.has('observe_jobs'), notify_discord: data.has('notify_discord'), confirm:true,
+      });
+      done();
+    }}>
+      {controls.map(([key, title, min, max]) => <Field key={key} name={title}>
+        <input name={key} type="number" required min={min} max={max} defaultValue={value.settings[key]}/>
+      </Field>)}
+      {([['light_route','Lightweight route'], ['advanced_route','Advanced route']] as const).map(([key, title]) =>
+        <Field name={title} key={key}><select name={key} defaultValue={JSON.stringify(value.settings[key])}>
+          <option value="[]">Agent model chain</option>
+          {value.routes.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair.join(' / ')}</option>)}
+        </select></Field>)}
+      <p className="muted">Tier output limits apply only to cognition. Provider caps and daily agent quotas still apply.
+        The overall deadline includes retries and fallback. Reasoning controls apply on supported NVIDIA and Gemini routes.</p>
+      {tiers.map(tier => <TierFields key={tier} tier={tier} limits={value.settings[tier]}/>)}
+      <label><input type="checkbox" name="workspace_writes" defaultChecked={value.settings.workspace_writes}/> Allow workspace proposals for review</label>
+      <label><input type="checkbox" name="observe_jobs" defaultChecked={value.settings.observe_jobs}/> Observe managed job status</label>
+      <label><input type="checkbox" name="notify_discord" defaultChecked={value.settings.notify_discord}/> Notify linked owner on Discord when a goal completes</label>
+    </ActionForm>}
+  </Modal>;
 }
 
 function WorkspaceReview({api, path, proposals, files, active, reload}: {

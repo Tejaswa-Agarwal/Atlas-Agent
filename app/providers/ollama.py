@@ -93,6 +93,7 @@ class OllamaProvider:
             raise ProviderError("protocol") from None
 
     async def stream(self, messages, tools=()):
+        truncated = False
         try:
             async with asyncio.timeout(self.config.timeout_seconds):
                 if self.model not in await self.models():
@@ -122,11 +123,12 @@ class OllamaProvider:
                                 "name": function["name"], "arguments": json.dumps(function["arguments"]),
                             }}))
                         if frame.get("done") is True:
+                            truncated = frame.get("done_reason") == "length"
                             break
                     else:
                         raise ProviderError("interrupted")
-            if calls:
-                yield AssistantTurn(tool_calls=calls)
+            if calls or self.config.decision_mode:
+                yield AssistantTurn(tool_calls=calls, truncated=truncated)
         except (TimeoutError, httpx.TimeoutException):
             raise ProviderError("timeout") from None
         except httpx.RequestError:

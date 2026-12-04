@@ -191,11 +191,11 @@ export function Files({api,user}: Props) {
 
 type Provider = {name:string; base_url:string; model:string; enabled:boolean; has_key:boolean; profile?: ModelProfile | null};
 type Capabilities = {images: boolean | null; tools: boolean | null; streaming: boolean | null};
-type TokenLimits = {context_tokens?: number; input_tokens?: number; output_tokens?: number};
+type TokenLimits = {context_tokens?: number; input_tokens?: number; output_tokens?: number; default_output_tokens?: number};
 type ModelProfile = Partial<Capabilities> & TokenLimits & {source: string; dynamic?: boolean};
 type ModelDiscovery = {models: string[]; capabilities: Record<string, Capabilities>; limits?: Record<string, TokenLimits>};
 const capabilityLabels = {images: 'Image input', tools: 'Tool calling', streaming: 'Streaming'} as const;
-const tokenLabels = {context_tokens: 'Context window', input_tokens: 'Model input limit', output_tokens: 'Model output limit'} as const;
+const tokenLabels = {context_tokens: 'Context window', input_tokens: 'Model input limit', output_tokens: 'Model output limit', default_output_tokens: 'Provider default output limit'} as const;
 
 function ModelCapabilities({model, profile, discovery, atlasLimit}: {
   model: string; profile?: ModelProfile | null; discovery?: ModelDiscovery; atlasLimit?: number;
@@ -208,7 +208,7 @@ function ModelCapabilities({model, profile, discovery, atlasLimit}: {
     <dl className="model-capability-values">
       {(Object.keys(tokenLabels) as (keyof TokenLimits)[]).map(key => {
         const limit = limits[key];
-        if (limit === undefined && !(profile?.dynamic && key !== 'input_tokens')) return null;
+        if (limit === undefined && !(profile?.dynamic && (key === 'context_tokens' || key === 'output_tokens'))) return null;
         return <div key={key}><dt>{tokenLabels[key]}</dt>
           <dd>{limit === undefined ? 'Varies by model' : limit.toLocaleString() + ' tokens'}</dd></div>;
       })}

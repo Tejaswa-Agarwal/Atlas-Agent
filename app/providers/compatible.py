@@ -1,11 +1,12 @@
 import asyncio
+import json
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
 import httpx
 
 from app.config import ProviderConfig
-from app.providers.capabilities import sampling_parameters
+from app.providers.capabilities import compatible_reasoning, sampling_parameters
 from app.providers.base import AssistantTurn, ProviderError
 
 
@@ -49,6 +50,7 @@ class CompatibleProvider:
         limit_field = "max_completion_tokens" if self.name == "groq" else "max_tokens"
         payload = {"model": self.model, "messages": messages, limit_field: self.config.max_tokens, "stream": stream}
         payload.update(sampling_parameters(self.config))
+        payload.update(compatible_reasoning(self.config))
         if tools:
             payload["tools"] = tools
         return payload
@@ -56,30 +58,43 @@ class CompatibleProvider:
     async def complete(self, messages: list[dict], tools: list[dict]) -> AssistantTurn:
         payload = self.payload(messages, tools, stream=False)
         try:
-            async with asyncio.timeout(self.config.timeout_seconds):
-                response = await self.client.post(
-                    self.config.base_url + "/chat/completions",
-                    headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
-                    json=payload, timeout=self.config.timeout_seconds, follow_redirects=False,
-                )
+            async with asyncio.timeout(self.config.timeout_seconds), self.client.stream(
+                "POST", self.config.base_url + "/chat/completions",
+                headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
+                json=payload, timeout=self.config.timeout_seconds, follow_redirects=False,
+            ) as response:
+                delay = retry_delay(response.headers.get("retry-after", ""))
+                if not response.is_success:
+                    raise failure(response.status_code, delay)
+                body = bytearray()
+                async for chunk in response.aiter_bytes(8192):
+                    body.extend(chunk)
+                    if len(body) > 2 * 1024 * 1024:
+                        raise ProviderError("protocol")
         except (TimeoutError, httpx.TimeoutException):
             raise ProviderError("timeout") from None
         except httpx.RequestError:
             raise ProviderError("network") from None
-        delay = retry_delay(response.headers.get("retry-after", ""))
-        if not response.is_success:
-            raise failure(response.status_code, delay)
         try:
-            data = response.json()
+            data = json.loads(body)
             if "error" in data:
                 code = data["error"]["code"]
                 raise failure(code, delay) if isinstance(code, int) else ProviderError("protocol")
-            message = data["choices"][0]["message"]
-            turn = AssistantTurn.model_validate({key: message[key] for key in ("content", "tool_calls") if key in message})
+            choice = data["choices"][0]
+            message = choice["message"]
+            fields = {key: message[key] for key in ("content", "tool_calls") if key in message}
+            if self.config.decision_mode:
+                reason = choice.get("finish_reason")
+                if reason == "content_filter":
+                    raise ProviderError("rejected")
+                fields["truncated"] = reason in ("length", "max_tokens")
+                if fields.get("tool_calls") is None:
+                    fields.pop("tool_calls", None)
+            turn = AssistantTurn.model_validate(fields)
             if turn.tool_calls:
-                if not tools or len({call.id for call in turn.tool_calls}) != len(turn.tool_calls):
+                if (not tools and not self.config.decision_mode) or len({call.id for call in turn.tool_calls}) != len(turn.tool_calls):
                     raise ValueError
-            elif not turn.content or not turn.content.strip():
+            elif not self.config.decision_mode and (not turn.content or not turn.content.strip()):
                 raise ValueError
             usage = data.get("usage")
             if isinstance(usage, dict):
