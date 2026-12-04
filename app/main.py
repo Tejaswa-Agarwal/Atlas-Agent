@@ -23,6 +23,7 @@ from app.core.discord_connection import DiscordConnection, configuration as disc
 from app.config import Settings
 from app.database.store import open_database
 from app.providers.router import Router
+from app.providers.catalog import ChatCatalog
 
 
 def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTransport | None = None):
@@ -41,6 +42,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             app.state.settings = config
             app.state.db = db
             app.state.router = Router([])
+            app.state.chat_catalog = ChatCatalog(app.state)
             app.state.started = time.monotonic()
             app.state.routing_lock = asyncio.Lock()
             app.state.document_processing = asyncio.Lock()

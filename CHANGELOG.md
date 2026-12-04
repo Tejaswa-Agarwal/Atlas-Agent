@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added a searchable live model browser in chat with approved OpenRouter and AI Horde alternates and catalog availability for fixed routes.
+
 Let regular members choose an enabled provider for chat runs in default, shared and managed conversations.
 
 Made AI Horde visible by default in Model Providers, with dashboard model and API key setup.

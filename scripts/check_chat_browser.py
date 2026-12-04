@@ -96,6 +96,8 @@ def serve(fd):
             return httpx.Response(200, content=b'{"message":{"content":"Ollama fixture reply"},"done":true}\n')
         if request.url.host == "custom.fixture.invalid":
             assert request.headers["authorization"] == "Bearer dedicated-fixture"
+            if request.url.path.endswith("/models"):
+                return httpx.Response(200, json={"data": [{"id": "sandbox"}]})
             body = json.loads(request.content)
             assert body["model"] == "sandbox"
             if body["stream"]:

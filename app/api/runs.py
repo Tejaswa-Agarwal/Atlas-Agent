@@ -1,11 +1,6 @@
 import asyncio
 import base64
-from dataclasses import replace
 from types import SimpleNamespace
-from app.config import DEFAULTS
-from app.api.provider_setup import eligible
-from app.providers.compatible import CompatibleProvider
-from app.providers.capabilities import accepts_images
 from app.core import agents, attachments, image_preview
 from app.memory.context import route_budget
 from pydantic import Field
@@ -145,34 +140,31 @@ async def select_providers(state, cid, *, image=False, agent=None, route=None):
     preferred = None
     if route is not None:
         preferred = (route.provider, route.model)
-        if any(preferred):
-            providers = [p for p in providers if (p.name, p.model) == preferred]
-            if not providers:
-                raise HTTPException(422, "Select an enabled route for this conversation")
     elif cid and not agent:
         async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
             preferred = await cur.fetchone()
-    selected = preferred and preferred[0]
-    if selected and route is None:
-        providers = [provider for provider in providers if provider.name == selected]
-        if providers and providers[0].model != preferred[1]:
-            base = providers[0]
-            providers = ([CompatibleProvider(replace(base.config, model=preferred[1]), base.client)]
-                         if base.name in DEFAULTS and eligible(base.name, preferred[1]) else [])
+    selected = bool(preferred and any(preferred))
+    if selected:
+        base = next((provider for provider in providers if provider.name == preferred[0]), None)
+        chosen = await state.chat_catalog.select(base, preferred[1], managed=bool(agent)) if base else None
+        providers = [chosen] if chosen else []
+        if not chosen and route is not None:
+            raise HTTPException(422, "Select an enabled route for this conversation")
     if not image:
         return providers
 
     capable = []
     unknown = []
     for provider in providers:
-        support = accepts_images(provider.name, provider.model)
+        support = state.chat_catalog.image_support(base if selected else provider, provider.model)
         if support is True:
             capable.append(provider)
         elif support is None:
             unknown.append(provider)
     if capable or unknown:
         if agent:
-            return [provider for provider in providers if accepts_images(provider.name, provider.model) is not False]
+            allowed = {provider.name for provider in capable + unknown}
+            return [provider for provider in providers if provider.name in allowed]
         return capable + unknown
     if selected:
         if providers:

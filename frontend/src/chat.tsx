@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, History, Paperclip, Plus, Settings2, Square, Workflow, X } from 'lucide-react';
+import { ArrowUp, History, Paperclip, Plus, Search, Settings2, Square, Workflow, X } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { ActionForm, useResource } from './management';
 import type {AgentProfile, Directory} from './managed-agents';
+import { ChatModelBrowser, type ChatModel } from './chat-models';
 
 type RouteOptions = {managed?: boolean; preferred: [string | null, string | null]; choices: [string, string][]; image_support?: [string, string, boolean | null][]};
 type Attachment = {id: string; name: string; size: number; processing_state?: string};
@@ -42,13 +43,14 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const [files, setFiles] = useState<Attachment[]>([]);
   const [savedRoutes, setRoutes] = useState<RouteOptions>();
   const [localRoute, setLocalRoute] = useState<[string, string]>();
+  const [catalogModel, setCatalogModel] = useState<{provider: string; model: ChatModel}>();
   const [savingRoute, setSavingRoute] = useState(false);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [attachmentNotice, setAttachmentNotice] = useState('');
-  const [dialog, setDialog] = useState<'history' | 'new' | 'settings' | 'delete' | 'attachments' | 'model'>();
+  const [dialog, setDialog] = useState<'history' | 'new' | 'settings' | 'delete' | 'attachments' | 'model' | 'catalog'>();
   const [inspector, setInspector] = useState(false);
   const [older, setOlder] = useState(true);
   const [fetchingHistory, setFetchingHistory] = useState(false);
@@ -224,9 +226,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     } catch (failure) {setError(errorText(failure));}
     finally {setFetchingHistory(false);}
   }
-  async function routeChange(value: string) {
-    if(value==='custom'){setDialog('model');return;}
-    const [provider, model] = JSON.parse(value) as [string, string];
+  async function applyRoute(provider: string, model: string) {
     if (!canSaveRoute) {
       setLocalRoute(routes?.preferred[0] === provider && routes.preferred[1] === model ? undefined : [provider, model]);
       setError('');
@@ -237,8 +237,12 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       await api('conversations/' + thread + '/routes' + managementQuery,'PUT',{provider,model});
       setRoutes(current => current && {...current,preferred: [provider,model]});
       setError('');
-    } catch (failure) { setError(errorText(failure)); }
-    finally {setSavingRoute(false);}
+    } finally {setSavingRoute(false);}
+  }
+  function routeChange(value: string) {
+    if (value === 'custom') {setDialog('model'); return;}
+    const [provider, model] = JSON.parse(value) as [string, string];
+    void applyRoute(provider, model).catch(failure => setError(errorText(failure)));
   }
   const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name ?? 'Project chat' : 'Private chat');
   const selectedAttachment = file ?? files.find(item => item.id === stored);
@@ -246,9 +250,15 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const imageAttached = Boolean(attachmentName && isImage(attachmentName));
   const largeAttachment = (selectedAttachment?.size ?? 0) > MODEL_IMAGE_BYTES;
   const oversizedImage = imageAttached && largeAttachment && !canResizeImages;
-  const selectedImageSupport = routes?.image_support?.find(
+  const staticImageSupport = routes?.image_support?.find(
     ([name, model]) => name === selectedRoute[0] && model === selectedRoute[1],
   )?.[2];
+  const selectedImageSupport = staticImageSupport ?? (catalogModel?.provider === selectedRoute[0]
+    && catalogModel.model.id === selectedRoute[1] ? catalogModel.model.images : undefined);
+  const extraRoutes = [routes?.preferred, selectedRoute].filter((pair, index, all) =>
+    pair?.[0] && pair[1] && !routes?.choices.some(choice => choice[0] === pair[0] && choice[1] === pair[1])
+    && !all.slice(0, index).some(other => other?.[0] === pair[0] && other?.[1] === pair[1]));
+  const routeBusy = active || sending || loading || savingRoute;
   const composer = writable && <form className="composer chat-compose" onSubmit={event => {event.preventDefault(); void send();}}>
     <div className="chat-compose__field"><textarea aria-label="Message" placeholder={`Message ${assistantName}…`} ref={input} value={draft}
       onChange={event => setDraft(event.target.value)} maxLength={16000}
@@ -258,16 +268,17 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       {(!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools')) &&
         <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>}
       {routes ? <select aria-label="Inference route" title={canSaveRoute ? 'Conversation route' : 'Route for your messages in this chat'}
-        disabled={active || sending || loading || savingRoute} value={JSON.stringify(selectedRoute)} onChange={event => void routeChange(event.target.value)}>
+        disabled={routeBusy} value={JSON.stringify(selectedRoute)} onChange={event => routeChange(event.target.value)}>
         <option value={'["",""]'}>{routes.managed ? 'Agent default route' : 'Automatic route'}</option>
-        {routes.preferred[0] && !routes.choices.some(pair=>pair[0]===routes.preferred[0]&&pair[1]===routes.preferred[1]) &&
-          <option value={JSON.stringify(routes.preferred)}>{routes.preferred[1]}</option>}
+        {extraRoutes.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair?.[1]}</option>)}
         {routes.choices.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>
           {routes.choices.some(other => other[0] !== pair[0] && other[1] === pair[1]) ? pair[1] + ' · ' + pair[0] : pair[1]}
         </option>)}
         {canSaveRoute && routes.choices.some(([provider])=>provider==='openrouter') && <option value="custom">Custom free OpenRouter model…</option>}
       </select>
         : <span className="route-label">Automatic route</span>}
+      {Boolean(routes?.choices.length) && <IconButton label="Browse models" disabled={routeBusy}
+        aria-haspopup="dialog" onClick={() => setDialog('catalog')}><Search size={16}/></IconButton>}
       {active ? <IconButton label="Stop generation" className="primary ml-auto chat-send-btn" disabled={!canStop}
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
         : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || savingRoute || !draft.trim() || oversizedImage || detail?.agent?.paused || (!project && !thread && !directory.value && !directory.error)}><ArrowUp size={17}/></IconButton>}
@@ -361,6 +372,13 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         </div>)}
       </div>
     </Modal>}
+    {dialog==='catalog' && <ChatModelBrowser api={api} selected={selectedRoute} close={() => setDialog(undefined)}
+      path={'conversations/model-catalog' + query({...scope, agent_id: !thread && !project && platformAgent !== 'atlas' ? platformAgent : ''})}
+      onSelect={async (provider, model) => {
+        await applyRoute(provider, model.id);
+        setCatalogModel({provider, model});
+        setDialog(undefined);
+      }}/>}
     {dialog==='model' && <Modal title="Custom free OpenRouter model" close={()=>setDialog(undefined)}>
       <ActionForm action="Save model" onSubmit={async data=>{
         const model=String(data.get('model')).trim();

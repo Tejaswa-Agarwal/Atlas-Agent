@@ -43,6 +43,8 @@ Project members can read shared conversations. Members with a writable role can 
 
 Use **Inference route** in the chat composer to choose an enabled provider and model. A conversation creator can save its default route. Other writable project members can choose a route for their own messages while the chat is open. The default chat also offers a message-level choice. A managed agent offers only the routes allowed by its owner. **Automatic route** uses the applicable fallback chain.
 
+Click **Browse models** beside the route selector to search current models by ID or provider. OpenRouter lists eligible free model IDs and AI Horde lists chat models with active workers when the deployment leaves its model unpinned. Providers with a fixed approved model show that model and its catalog availability. The browser still offers configured routes when provider discovery fails. Catalog calls fetch metadata and consume no inference requests.
+
 API clients create and list named conversations at `/v1/conversations`. Pass `conversation_id` to the existing `GET` or `POST /v1/session` endpoints, together with `project_id` for shared conversations. History returns the latest 15 turns. For earlier turns, pass the oldest returned turn ID as `before`.
 
 ## Manage Atlas agents

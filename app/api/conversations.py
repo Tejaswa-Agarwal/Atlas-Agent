@@ -1,3 +1,4 @@
+import asyncio
 import re
 from urllib.parse import quote
 from uuid import uuid4
@@ -5,8 +6,6 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
-from app.api.provider_setup import eligible
-from app.config import DEFAULTS
 from app.core import agents, attachments, image_preview, office_extract
 from app.core.team import row
 from app.providers.capabilities import accepts_images
@@ -82,6 +81,26 @@ async def default_choices(request: Request, actor: Actor, project_id: str | None
     return route_options(state.router, agent, include_capabilities=True)
 
 
+@routes.get("/model-catalog")
+async def model_catalog(request: Request, response: Response, actor: Actor, project_id: str | None = None,
+                        conversation_id: str | None = None, agent_id: str | None = Query(None, max_length=64)):
+    actor.require("owner", "admin", "member")
+    state = request.app.state
+    await state.team.access(actor.id, project_id)
+    if conversation_id:
+        await state.team.conversation(actor.id, project_id, conversation_id)
+        agent = await agents.conversation_agent(state.db, conversation_id, actor.id)
+    elif agent_id and agent_id != agents.LEGACY:
+        agent = await agents.lookup(state.db, agent_id, actor.id)
+    else:
+        agent = None
+    providers = agents.providers_for(state.router, agent) if agent else state.router.providers
+    response.headers["Cache-Control"] = "no-store"
+    return {"providers": await asyncio.gather(
+        *(state.chat_catalog.entries_for(provider, managed=bool(agent)) for provider in providers)
+    )}
+
+
 @routes.get("/{cid}")
 async def detail(cid: str, request: Request, actor: Actor, project_id: str | None = None):
     return await request.app.state.team.conversation(actor.id, project_id, cid)
@@ -154,10 +173,10 @@ async def preference(cid: str, data: RoutePreference, request: Request, actor: A
     available = await choices(cid, request, actor, project_id)
     if available.get("managed"):
         raise HTTPException(403, "The owner manages this agent's provider chain")
-    enabled = {name for name,_ in available["choices"]}
-    custom = data.provider in enabled and data.provider in DEFAULTS and eligible(data.provider,data.model)
-    if (data.provider or data.model) and not custom and [data.provider,data.model] not in available["choices"]:
-        raise HTTPException(422, "Select an enabled route")
+    if data.provider or data.model:
+        provider = next((p for p in state.router.providers if p.name == data.provider), None)
+        if not provider or not await state.chat_catalog.select(provider, data.model):
+            raise HTTPException(422, "Select an enabled route")
     async with state.team.change(actor,"conversation_route",cid,("owner","admin","member")) as db:
         cur = await db.execute("""UPDATE conversations SET preferred_provider=?,preferred_model=?
             WHERE id=? AND creator=? AND archived=0 AND (project_id IS NULL OR EXISTS

@@ -49,6 +49,13 @@ def exercise(browser, url, token, _):
         page.get_by_role("button", name="Continue").click()
         expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
         capture("chat-empty")
+        page.get_by_role("button", name="Browse models").click()
+        model_catalog = page.get_by_role("dialog", name="Browse models")
+        expect(model_catalog.get_by_role("button", name="example/vision:free", exact=False)).to_be_visible()
+        expect(model_catalog.get_by_role("button", name="example/paid", exact=False)).to_have_count(0)
+        assert model_catalog.evaluate("node => node.scrollWidth <= node.clientWidth")
+        capture("chat-model-catalog")
+        model_catalog.get_by_role("button", name="Close", exact=True).click()
         if width in (390, 1440):
             page.get_by_role("button", name="Attachments", exact=True).click()
             page.get_by_label("Attach file").set_input_files({
@@ -660,11 +667,18 @@ def exercise(browser, url, token, _):
             guest.goto(url + "/dashboard/#chat?project=" + project_id + "&thread=" + shared.json()["id"])
             expect(guest.locator(".session-name")).to_have_text("Member route check")
             route_picker = guest.get_by_label("Inference route")
-            route_picker.select_option(label="openrouter/free")
+            guest.get_by_role("button", name="Browse models").click()
+            catalog = guest.get_by_role("dialog", name="Browse models")
+            expect(catalog.get_by_role("heading", name="OpenRouter")).to_be_visible()
+            catalog.get_by_label("Search models").fill("vision")
+            expect(catalog.get_by_role("button", name="openrouter/free", exact=False)).to_have_count(0)
+            catalog.get_by_role("button", name="example/vision:free", exact=False).click()
+            expect(catalog).to_have_count(0)
+            expect(route_picker).to_have_value('["openrouter","example/vision:free"]')
             guest.get_by_label("Message", exact=True).fill("Use my selected provider")
             with guest.expect_request(lambda request: request.method == "POST" and request.url.endswith("/v1/runs")) as run:
                 guest.get_by_role("button", name="Send message").click()
-            assert run.value.post_data_json["route"] == {"provider": "openrouter", "model": "openrouter/free"}
+            assert run.value.post_data_json["route"] == {"provider": "openrouter", "model": "example/vision:free"}
             expect(guest.locator(".markdown")).to_contain_text("Use my selected provider")
             guest.goto(url + "/dashboard/#agents")
             guest.get_by_label("Settings scope").select_option(label="Project · Project 390")

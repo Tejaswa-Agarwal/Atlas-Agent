@@ -5,23 +5,23 @@ import time
 
 import httpx
 
-from app.config import ProviderConfig
+from app.config import DEFAULTS, ProviderConfig
 from app.providers.compatible import CompatibleProvider
 from pydantic import SecretStr
 
 
-async def provider(name, transport):
+async def provider(name, transport, *, base="https://test.invalid"):
     client = httpx.AsyncClient(transport=httpx.MockTransport(transport))
-    return CompatibleProvider(ProviderConfig(name,"https://test.invalid","free",SecretStr("test")),client)
+    return CompatibleProvider(ProviderConfig(name,base,"free",SecretStr("test")),client)
 
 
 def chunk(text, finish=None):
     return ("data: "+json.dumps({"choices":[{"delta":{"content":text},"finish_reason":finish}]})+"\n\n").encode()
 
 
-def wait(client, url, predicate):
+def wait(client, url, predicate, *, headers=None):
     for _ in range(150):
-        state = client.get(url).json()
+        state = client.get(url, headers=headers).json()
         if predicate(state):
             return state
         time.sleep(.02)
@@ -108,7 +108,7 @@ def test_streamed_tools_approvals_and_route_policy(team):
         call = {"index":0,"id":"abc","function":{"name":"file_write","arguments":json.dumps({"name":"notes.txt","content":"review"})}}
         frame = {"choices":[{"delta":{"tool_calls":[call]},"finish_reason":"tool_calls"}]}
         return httpx.Response(200,content="data: "+json.dumps(frame)+"\n\ndata: [DONE]\n\n")
-    c.app.state.router.providers=[asyncio.run(provider("openrouter",transport))]
+    c.app.state.router.providers=[asyncio.run(provider("openrouter",transport,base=DEFAULTS["openrouter"][0]))]
     cid = c.post("/v1/conversations",json={"name":"Files"}).json()["id"]
     path = f"/v1/conversations/{cid}/routes"
     assert c.put(path,json={"provider":"openrouter","model":"paid"}).status_code==422

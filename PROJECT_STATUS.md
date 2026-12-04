@@ -7,7 +7,7 @@ Atlas v0.9.3 uses SQLite schema 29 and delivers the first Milestone 4 integratio
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
 | Web application | FastAPI serves the responsive static client. Fresh installations support a protected owner claim, expiring sessions and single-use invitations. Existing bearers also work for browser login. | Password recovery and broader accessibility qualification. |
-| Chat | Private and project chats use the existing scoped session service. Members can create named conversations, search by title or message text, page through history, rename, archive, restore and delete. Existing API and Discord conversations retain their default history. | Live provider qualification, richer Markdown and model capability discovery. |
+| Chat | Private and project chats use the existing scoped session service. Members can create named conversations, search by title or message text, page through history, rename, archive, restore and delete. The composer can search live catalogs for enabled providers. Existing API and Discord conversations retain their default history. | Live provider qualification and richer Markdown. |
 | Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Bundled endpoints are pinned. Deployment-approved custom endpoints are supported. Settings show model limits and capabilities alongside the active Atlas output cap. | Additional native adapters and gateway-specific telemetry. |
 | Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants, scoped tool restrictions and execution ceilings, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Tool/skill policy and history screens, authorized custom capabilities. |
 | Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
@@ -20,7 +20,9 @@ Atlas v0.9.3 uses SQLite schema 29 and delivers the first Milestone 4 integratio
 
 Writable members can use the composer’s **Inference route** picker in default chats and shared conversations made by someone else. The selected route applies to the sender’s runs while the chat is open. A managed agent exposes only the enabled routes in its configured chain. Creator-controlled conversation defaults and administrative provider settings retain their existing authorization.
 
-The production build, 163 backend tests, 18 focused SQLite 3.37.2 checks, and the seven-width Chromium sweep passed. Browser checks at 390px and 1280px verified regular-member selection in default and shared chats. Nine opt-in hosted tests were skipped.
+**Browse models** shows searchable catalogs for enabled providers, including OpenRouter free IDs and active AI Horde chat models on unpinned deployments. Exact-model providers and managed agents keep their approved choices. Catalog failures display per provider and keep its configured route in the picker. Provider catalog data in automated checks comes from fixtures.
+
+The production build, 164 backend tests and 31 focused SQLite 3.37.2 checks passed. Chromium checked the catalog at seven widths from 360px to 1920px and verified a regular member’s shared-chat selection at 390px. Nine live inference tests were skipped because they require explicit opt-in. The existing Vite main-chunk size warning remains.
 
 ## AI Horde provider
 

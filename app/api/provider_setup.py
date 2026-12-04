@@ -13,6 +13,7 @@ from app.config import AI_HORDE_BASE, DEFAULTS, ProviderConfig, ai_horde_route
 from app.core.team import row
 from app.providers.base import ProviderError
 from app.providers.capabilities import model_profile
+from app.providers.catalog import discover_models, eligible
 from app.providers.compatible import CompatibleProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.gemini import GeminiProvider
@@ -20,10 +21,6 @@ from app.providers.ai_horde import AIHordeProvider
 from app.providers.custom import reserved_custom_keys, other_custom_keys, seal_custom_key, unseal_custom_key
 
 routes=APIRouter(prefix="/v1/provider-setup",tags=["Provider setup"])
-
-
-def eligible(name,model):
-    return model==DEFAULTS[name][1] or (name=="openrouter" and bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+:free",model)))
 
 
 class Edit(Approval):
@@ -229,99 +226,9 @@ async def free_quota(request: Request, response: Response, actor: Actor):
     return {"daily_requests": daily or None}
 
 
-def model_capabilities(entry):
-    # Catalog fields are provider claims. Missing or malformed fields carry no evidence.
-    architecture = entry.get("architecture")
-    modalities = architecture.get("input_modalities") if isinstance(architecture, dict) else None
-    parameters = entry.get("supported_parameters")
-    has_modalities = isinstance(modalities, list) and bool(modalities) and all(isinstance(item, str) for item in modalities)
-    has_parameters = isinstance(parameters, list) and all(isinstance(item, str) for item in parameters)
-    return {
-        "images": "image" in modalities if has_modalities else None,
-        "tools": "tools" in parameters if has_parameters else None,
-        # Some catalogs omit transport options even when streaming works.
-        "streaming": True if has_parameters and "stream" in parameters else None,
-    }
-
-
-def catalog_token_limits(entry):
-    top_provider = entry.get("top_provider")
-    output = top_provider.get("max_completion_tokens") if isinstance(top_provider, dict) else None
-    return {
-        field: value
-        for field, value in (("context_tokens", entry.get("context_length")), ("output_tokens", output))
-        if type(value) is int and 0 < value <= 2**53 - 1
-    }
-
-
 @routes.get("/{name}/models")
-async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=False):
-    actor.require("owner","admin")
-    state=request.app.state
-    base,model,key,_=await current(state,name)
-    if name == "ollama":
-        try:
-            local_models = await local_provider(state, model, base).models()
-        except ProviderError as exc:
-            raise HTTPException(502, "Ollama model discovery failed: " + exc.kind) from None
-        result = {"models": [model] if model in local_models else []}
-        if include_capabilities:
-            result["capabilities"] = {}
-        return result
-    if name == "aihorde":
-        try:
-            provider = AIHordeProvider(ProviderConfig(name, base, model, SecretStr("")), state.tool_client)
-            catalog = await provider.models()
-        except (ProviderError, TimeoutError):
-            raise HTTPException(502, "AI Horde chat model discovery is unavailable") from None
-        result = {"models": sorted(catalog)}
-        if include_capabilities:
-            result["capabilities"] = catalog
-        return result
-    if name == "gemini":
-        if not key:
-            raise HTTPException(422, "Save a Gemini API key first")
-        try:
-            provider = GeminiProvider(ProviderConfig(name, base, model, key), state.tool_client)
-            methods = await provider.generation_methods()
-        except ProviderError as exc:
-            raise HTTPException(502, "Gemini model discovery failed: " + exc.kind) from None
-        supported = bool(methods & {"generateContent", "streamGenerateContent"})
-        result = {"models": [model] if supported else []}
-        if include_capabilities:
-            result["capabilities"] = {model: {
-                "images": None, "tools": None, "streaming": True if "streamGenerateContent" in methods else None,
-            }} if supported else {}
-        return result
-    client = state.custom_provider_client if name in state.settings.custom_free_routes else state.tool_client
-    try:
-        async with client.stream("GET", base+"/models",
-                headers={"Authorization": "Bearer "+key.get_secret_value()} if key else {}, follow_redirects=False) as res:
-            res.raise_for_status()
-            content=bytearray()
-            async for part in res.aiter_bytes(16384):
-                content.extend(part)
-                if len(content)>4*1024*1024:
-                    raise ValueError
-        entries = json.loads(content)["data"]
-        if not isinstance(entries, list):
-            raise ValueError
-        discovered = {}
-        limits = {}
-        for entry in entries:
-            model = entry.get("id") if isinstance(entry, dict) else None
-            if isinstance(model, str) and len(model) <= 160 and (
-                eligible(name, model) if name in DEFAULTS else model == state.settings.credential_routes[name][1]
-            ):
-                discovered[model] = model_capabilities(entry)
-                if include_capabilities and name == "openrouter" and model != DEFAULTS["openrouter"][1]:
-                    if model_limits := catalog_token_limits(entry):
-                        limits[model] = model_limits
-    except Exception:
-        raise HTTPException(502,"Model discovery unavailable. Enter an approved model ID manually.") from None
-    result = {"models": sorted(discovered)}
-    if include_capabilities:
-        result["capabilities"] = discovered
-        if limits:
-            result["limits"] = limits
-    return result
+async def models(name: str, request: Request, actor: Actor, include_capabilities: bool = False):
+    actor.require("owner", "admin")
+    state = request.app.state
+    base, model, key, _ = await current(state, name)
+    return await discover_models(state, name, base, model, key, include_capabilities=include_capabilities)

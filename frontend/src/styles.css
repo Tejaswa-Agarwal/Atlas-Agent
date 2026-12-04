@@ -297,6 +297,11 @@ summary {color:var(--muted);margin-top:6px}
 .composer-actions .chat-send-btn {margin-inline-start:5px}
 .tool-toggle {color:var(--muted);gap:5px}
 .tool-toggle[aria-pressed=true] {background:var(--accent-subtle);color:var(--accent)}
+.chat-model-group {display:grid;gap:5px;min-width:0}
+.chat-model-group h3 {font-size:14px;margin:4px 0}
+.chat-model-choice {width:100%;height:auto;min-height:44px;justify-content:space-between;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.chat-model-choice small {display:block;margin-top:3px}
+.chat-model-choice[aria-pressed=true] {border-color:var(--accent)}
 .chat-thread.feed {
   flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;
   padding:24px max(20px,calc((100% - var(--conversation-width))/2)) 16px;
