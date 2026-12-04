@@ -72,9 +72,21 @@ def test_saved_horde_route_catalog_chat_and_fallback(tmp_path):
         return TestClient(create_app(config, httpx.MockTransport(handler)),
                           headers={"Authorization": "Bearer " + key.get_secret_value()})
 
-    with app(replace(settings, ai_horde_model=None)) as client:
-        assert client.put(PATH, json=EDIT).status_code == 422
+    unpinned = replace(settings, ai_horde_model=None)
+    with app(unpinned) as client:
+        route = next(p for p in client.get("/v1/provider-setup").json() if p["name"] == "aihorde")
+        assert route["model"] == "" and not route["has_key"] and not route["model_locked"]
+        assert client.get(PATH + "/models").json() == {"models": [MODEL]}
+        member = client.post("/v1/users", json={"name":"Browser member","confirm":True}).raise_for_status().json()
+        assert client.put(PATH, json=EDIT, headers={"Authorization":"Bearer " + member["token"]}).status_code == 403
+        assert client.put(PATH, json={**EDIT, "model":"bad model"}).status_code == 422
+        client.put(PATH, json=EDIT).raise_for_status()
+        assert client.put(PATH, json={**EDIT, "model":"koboldcpp/Another", "key":None}).status_code == 422
+    with app(unpinned) as client:
+        assert client.post(PATH + "/test").json() == {"ok": True, "model": MODEL}
     with app() as client:
+        route = next(p for p in client.get("/v1/provider-setup").json() if p["name"] == "aihorde")
+        assert route["model_locked"]
         assert client.put(PATH, json={**EDIT, "base_url": "https://elsewhere.invalid"}).status_code == 422
         assert client.put(PATH, json={**EDIT, "model": "other"}).status_code == 422
         assert client.put(PATH, json={**EDIT, "key":"fallback-fixture"}).status_code == 422

@@ -198,7 +198,7 @@ def serve(fd):
                             search_url="https://searxng.fixture.invalid/search",
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
-                            gemini_free_tier=True, groq_free_plan=True, ai_horde_model=horde_model)
+                            gemini_free_tier=True, groq_free_plan=True)
         controller = create_app(settings, httpx.MockTransport(transport))
         interrupted = set()
 

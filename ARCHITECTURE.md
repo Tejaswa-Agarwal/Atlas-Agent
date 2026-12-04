@@ -73,7 +73,7 @@ Expose agent name, personality, system prompt, autonomy level, tool grants, exec
 
 ### AI Horde chat
 
-`ATLAS_AI_HORDE_MODEL` approves an exact model at the official AI Horde API. The Provider Setup API stores and rotates a route-bound encrypted credential using the existing vault. Discovery reads public worker availability. The adapter submits native chat to the queue, polls a UUID status URL at a bounded cadence, and returns the completed reply with any validated tool calls. The request goes to trusted workers with validated backends. The browser receives the completed response through the existing run mechanism. Image routing excludes AI Horde.
+The owner or administrator selects an exact model for the pinned official AI Horde API. The optional `ATLAS_AI_HORDE_MODEL` deployment setting locks the selection. The Provider Setup API stores and rotates a route-bound encrypted credential using the existing vault. Discovery reads public worker availability. The adapter submits native chat to the queue, polls a UUID status URL at a bounded cadence, and returns the completed reply with any validated tool calls. The request goes to trusted workers with validated backends. The browser receives the completed response through the existing run mechanism. Image routing excludes AI Horde.
 
 Atlas keeps keys on the submission endpoint and refuses redirects. It bounds queue polling by the routing timeout and attempts a bounded cancellation on a known unfinished request. A transport failure during submission can leave an upstream job that Atlas cannot identify. Availability failures fall back through the existing router. The adapter excludes worker reasoning and arbitrary provider error text from the transcript and activity feed.
 

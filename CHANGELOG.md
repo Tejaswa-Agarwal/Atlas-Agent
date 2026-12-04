@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Made AI Horde visible by default in Model Providers, with dashboard model and API key setup.
+
 Added the opt-in AI Horde provider with chat model discovery, encrypted credentials, queued replies, cancellation and fallback.
 
 Added per-agent cognitive tier output and reasoning budgets, separate attempt and overall timeouts, and sanitized inference failure details.

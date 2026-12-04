@@ -23,6 +23,12 @@ AI_HORDE_BASE = "https://aihorde.net/api/v2"
 HOSTED_OPT_IN_ROUTES = {"gemini": GEMINI_ROUTE, "groq": GROQ_ROUTE}
 
 
+def ai_horde_route(model: str) -> tuple[str, str] | None:
+    if re.fullmatch(r"[A-Za-z0-9_.:/+-]{1,160}", model):
+        return AI_HORDE_BASE, model
+    return None
+
+
 def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
     """Deployment-managed exact endpoint/model pairs approved for free inference."""
     try:
@@ -127,8 +133,8 @@ class Settings:
             routes["gemini"] = GEMINI_ROUTE
         if self.groq_free_plan:
             routes["groq"] = GROQ_ROUTE
-        if self.ai_horde_model:
-            routes["aihorde"] = (AI_HORDE_BASE, self.ai_horde_model)
+        if (horde := ai_horde_route(self.ai_horde_model or "")):
+            routes["aihorde"] = horde
         return routes
 
     @classmethod
@@ -189,7 +195,7 @@ class Settings:
         if groq_plan not in {"0", "1"}:
             raise ValueError("ATLAS_GROQ_FREE_PLAN must be 0 or 1")
         horde_model = env.get("ATLAS_AI_HORDE_MODEL", "").strip()
-        if horde_model and not re.fullmatch(r"[A-Za-z0-9_.:/+-]{1,160}", horde_model):
+        if horde_model and not ai_horde_route(horde_model):
             raise ValueError("Invalid ATLAS_AI_HORDE_MODEL")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,

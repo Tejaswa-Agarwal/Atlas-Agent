@@ -9,7 +9,7 @@ from pydantic import Field
 
 from app.api.team import Actor, Approval, Input
 from app.core.team import row
-from app.config import HOSTED_OPT_IN_ROUTES, ProviderConfig
+from app.config import HOSTED_OPT_IN_ROUTES, ProviderConfig, ai_horde_route
 from pydantic import SecretStr
 from app.providers.capabilities import allows_sampling
 from app.providers.compatible import CompatibleProvider
@@ -50,10 +50,12 @@ async def load_preferences(state):
     preferences = await rows(state.db,"SELECT * FROM provider_preferences ORDER BY priority")
     available = {p.name:p for p in state.settings.providers if p.name not in {"ollama", "aihorde"} and p.name not in HOSTED_OPT_IN_ROUTES and not p.name.startswith("custom-")}
     credential_routes = state.settings.credential_routes
-    reserved_keys = await reserved_custom_keys(state.db, state.vault, state.settings) if credential_routes else []
+    saved_providers = await rows(state.db, "SELECT * FROM managed_providers ORDER BY rowid")
+    has_horde = any(saved["name"] == "aihorde" and saved["enabled"] for saved in saved_providers)
+    reserved_keys = await reserved_custom_keys(state.db, state.vault, state.settings) if credential_routes or has_horde else []
     ollama = state.settings.ollama_route
     ollama_enabled = ollama is not None
-    for saved in await rows(state.db,"SELECT * FROM managed_providers ORDER BY rowid"):
+    for saved in saved_providers:
         name=saved["name"]
         if name == "ollama":
             if ollama == (saved["base_url"], saved["model"]):
@@ -61,6 +63,8 @@ async def load_preferences(state):
             continue
         if name in HOSTED_OPT_IN_ROUTES or name == "aihorde" or name.startswith("custom-"):
             route = credential_routes.get(name)
+            if name == "aihorde" and not state.settings.ai_horde_model:
+                route = ai_horde_route(saved["model"])
             if saved["enabled"] and route and route == (saved["base_url"], saved["model"]):
                 key = unseal_custom_key(state.vault, name, route, saved["encrypted_key"])
                 if key and key not in reserved_keys:

@@ -459,6 +459,8 @@ For PNG and JPEG attachments, **Automatic route** tries known image-capable mode
 
 ## Configure AI Horde
 
-Choose a model from the [public chat model catalog](https://aihorde.net/api/v2/status/models?type=text&chat=true), set its exact name as `ATLAS_AI_HORDE_MODEL`, and restart Atlas. In **Model Providers → AI Horde**, save a dedicated AI Horde API key and enable the route. The public anonymous key `0000000000` can also be entered. Use **Discover models** to check current worker availability and **Test connection** to submit a short queued test. The route can be selected in chat or moved in the fallback order.
+Open **Model Providers → AI Horde → Configure** as an owner or administrator. Click **Discover models**, then select or enter an exact chat model ID and fill **AI Horde API key**. The public anonymous key `0000000000` can also be entered. Check **Enabled**, save, and reopen the dialog to use **Test connection**. The route can be selected in chat or moved in the fallback order.
+
+The optional `ATLAS_AI_HORDE_MODEL` setting in `.env.example` pins the model for deployments that prefer an environment-level choice. Leave it blank to choose a model in the dashboard. The key is saved through the dashboard and encrypted in the database. The [public catalog](https://aihorde.net/api/v2/status/models?type=text&chat=true) lists current chat models.
 
 AI Horde sends chat context to eligible volunteer workers. Atlas requests trusted workers with validated backends and submits chat text and supported tool definitions to the pinned official API. Results arrive after queue completion. Worker availability, model limits and kudos can affect queueing. A longer routing timeout can help a busy queue. Atlas attempts to cancel the remote request on Stop or timeout once it knows the request ID. Use an image-capable route for image attachments.

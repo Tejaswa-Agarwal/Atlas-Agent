@@ -189,7 +189,7 @@ export function Files({api,user}: Props) {
   </Screen>;
 }
 
-type Provider = {name:string; base_url:string; model:string; enabled:boolean; has_key:boolean; profile?: ModelProfile | null};
+type Provider = {model_locked?: boolean; name:string; base_url:string; model:string; enabled:boolean; has_key:boolean; profile?: ModelProfile | null};
 type Capabilities = {images: boolean | null; tools: boolean | null; streaming: boolean | null};
 type TokenLimits = {context_tokens?: number; input_tokens?: number; output_tokens?: number; default_output_tokens?: number};
 type ModelProfile = Partial<Capabilities> & TokenLimits & {source: string; dynamic?: boolean};
@@ -323,6 +323,7 @@ export function Providers({api}: Props) {
   }
   const local = editing?.name === 'ollama';
   const horde = editing?.name === 'aihorde';
+  const fixedModel = local || (horde && editing?.model_locked);
   const hostedOptIn = editing?.name === 'gemini' || editing?.name === 'groq';
   const custom = editing?.name.startsWith('custom-');
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
@@ -393,13 +394,14 @@ export function Providers({api}: Props) {
         providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();setNotice('Provider updated.');
       }}>
         <p className="mono muted">{editing.base_url}</p>
-        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom || local || hostedOptIn || horde ? undefined : "provider-models"} readOnly={custom || local || hostedOptIn || horde} maxLength={160}/></Field>
+        {horde && editing.model_locked && <p className="muted">This model is set by ATLAS_AI_HORDE_MODEL.</p>}
+        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom || fixedModel || hostedOptIn ? undefined : "provider-models"} readOnly={custom || fixedModel || hostedOptIn} maxLength={160}/></Field>
         <datalist id="provider-models">{discovery?.models.map(model => <option key={model} value={model}/>)}</datalist>
         <ModelCapabilities model={model.trim()} discovery={discovery}
           profile={editing.model === model.trim() ? editing.profile : undefined}
           atlasLimit={overview.value?.providers.find(route => route.name === editing.name && route.model === model.trim())?.max_tokens}/>
         {local ? <p className="muted">This local route uses an installed Ollama model and needs no API key.</p> :
-          <Field name="Replace API key"><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>}
+          <Field name={horde && !editing.has_key ? "AI Horde API key" : "Replace API key"}><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>}
         <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
         {hostedOptIn && <p className="muted">Use a dedicated {providerName(editing.name)} key on the free plan. Atlas cannot verify the billing plan.</p>}
         {horde && <p className="muted">AI Horde sends chat context to volunteer workers. Replies arrive after queue completion.

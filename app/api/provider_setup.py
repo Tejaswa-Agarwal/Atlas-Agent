@@ -9,7 +9,7 @@ from pydantic import Field, SecretStr
 
 from app.api.admin import apply_sampling, load_preferences
 from app.api.team import Actor, Approval
-from app.config import DEFAULTS, ProviderConfig
+from app.config import AI_HORDE_BASE, DEFAULTS, ProviderConfig, ai_horde_route
 from app.core.team import row
 from app.providers.base import ProviderError
 from app.providers.capabilities import model_profile
@@ -39,8 +39,10 @@ async def current(state,name):
         enabled = bool(saved[2]) if saved and saved[:2] == ollama else True
         return *ollama, None, enabled
     route = state.settings.credential_routes.get(name)
-    if route:
+    if route or name == "aihorde":
         saved = await row(state.db, "SELECT base_url,model,encrypted_key,enabled FROM managed_providers WHERE name=?", (name,))
+        if name == "aihorde" and route is None:
+            route = (ai_horde_route(saved[1]) if saved else None) or (AI_HORDE_BASE, "")
         key = unseal_custom_key(state.vault, name, route, saved[2]) if saved and saved[:2] == route else None
         if key and key in await reserved_custom_keys(state.db, state.vault, state.settings):
             key = None
@@ -62,12 +64,14 @@ async def catalog(request:Request,actor:Actor,include_capabilities:bool=False):
     actor.require("owner","admin")
     result=[]
     settings = request.app.state.settings
-    names = (*DEFAULTS, *settings.credential_routes)
+    names = dict.fromkeys((*DEFAULTS, *settings.credential_routes, "aihorde"))
     if settings.ollama_route:
-        names += ("ollama",)
+        names["ollama"] = None
     for name in names:
         base,model,key,enabled=await current(request.app.state,name)
         item = {"name":name,"base_url":base,"model":model,"has_key":bool(key),"enabled":enabled}
+        if name == "aihorde":
+            item["model_locked"] = bool(settings.ai_horde_model)
         if include_capabilities:
             item["profile"] = model_profile(name, base, model)
         result.append(item)
@@ -90,6 +94,10 @@ async def edit(name:str,data:Edit,request:Request,actor:Actor):
             state.router.reset_provider(name)
         return {"saved": True}
     custom = state.settings.credential_routes.get(name)
+    if name == "aihorde" and not state.settings.ai_horde_model:
+        custom = ai_horde_route(data.model)
+        if custom is None:
+            raise HTTPException(422, "Enter an AI Horde chat model ID from the catalog")
     if custom:
         if (data.base_url.rstrip("/"), data.model) != custom:
             raise HTTPException(422, "Use the deployment-approved endpoint and model")
@@ -116,8 +124,8 @@ async def edit(name:str,data:Edit,request:Request,actor:Actor):
 
 async def save_custom(state, actor, name, route, data):
     async with state.routing_lock:
-        _, _, saved_key, _ = await current(state, name)
-        key = data.key or saved_key
+        base, model, saved_key, _ = await current(state, name)
+        key = data.key or (saved_key if (base, model) == route else None)
         if data.enabled and not key:
             raise HTTPException(422, "Save a dedicated key to enable this route")
         if key:
@@ -140,7 +148,7 @@ async def save_custom(state, actor, name, route, data):
 async def remove_custom(name: str, data: Approval, request: Request, actor: Actor):
     state = request.app.state
     actor.require("owner", "admin")
-    if name not in state.settings.credential_routes:
+    if name != "aihorde" and name not in state.settings.credential_routes:
         raise HTTPException(404, "Unknown managed provider")
     async with state.routing_lock:
         async with state.team.change(actor, "remove_provider", name, ("owner", "admin")) as db:

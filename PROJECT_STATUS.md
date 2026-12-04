@@ -18,9 +18,9 @@ Atlas v0.9.3 uses SQLite schema 29 and delivers the first Milestone 4 integratio
 
 ## AI Horde provider
 
-Atlas can configure a pinned AI Horde model as an opt-in route. The provider console supports key storage, discovery, connection testing, disabling and removal. The adapter polls the official native chat queue, returns completed text, and participates in fallback and cancellation. Live public catalog discovery was verified. Generation, fallback and cancellation were verified with mocked upstream responses. Image routing excludes AI Horde and completed replies arrive together.
+AI Horde appears in Model Providers by default and remains disabled until an owner or administrator enables it. The dashboard accepts a model ID and API key. An optional environment setting can pin the model. The provider console supports key storage, discovery, connection testing, disabling and removal. The adapter polls the official native chat queue, returns completed text, and participates in fallback and cancellation. Live public catalog discovery was verified. Generation, fallback and cancellation were verified with mocked upstream responses. Image routing excludes AI Horde and completed replies arrive together.
 
-Validation passed with 162 backend tests, nine SQLite 3.37.2 checks, a production build, and Chromium at seven viewport widths. Focused AI Horde setup, discovery, connection test, queued chat and removal passed at 390px and 1280px. Nine opt-in hosted inference checks were skipped.
+Validation passed with 162 backend tests, four focused SQLite 3.37.2 checks, a production build, and Chromium at seven viewport widths. Dashboard setup with the environment pin blank passed at 390px and 1280px, including discovery, connection testing and removal. Nine opt-in hosted inference checks were skipped.
 
 ## Cognitive inference controls
 
