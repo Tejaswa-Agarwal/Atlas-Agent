@@ -28,6 +28,8 @@ The production build, 164 backend tests and 31 focused SQLite 3.37.2 checks pass
 
 AI Horde appears in Model Providers by default and remains disabled until an owner or administrator enables it. The Model dropdown loads active chat models automatically on open and supports refresh and manual entry on unpinned installations. OpenRouter’s dropdown does the same for eligible free routes. Fixed integrations show the deployment-approved model. Providers that require a key load their catalog once the key is saved. The adapter polls the official native chat queue, returns completed text, and participates in fallback and cancellation. Generation, fallback and cancellation were verified with mocked upstream responses. Image routing excludes AI Horde and completed replies arrive together.
 
+AI Horde model changes reuse the existing key on the pinned official endpoint. Queue requests have a separate configurable 90-second deadline. Chat reports queue timeouts, unavailable workers, worker failures, empty replies and output limits using sanitized messages. The production build, 165 backend tests, 25 focused SQLite 3.37.2 checks and Chromium at seven viewport widths passed. Nine opt-in live inference tests were skipped.
+
 The automatic selector passed the production build, 164 backend tests and Chromium at seven viewport widths. At 390px the browser verified automatic AI Horde discovery, refresh, saved selection and connection testing using provider fixtures. Nine opt-in hosted inference checks were skipped.
 
 ## Cognitive inference controls

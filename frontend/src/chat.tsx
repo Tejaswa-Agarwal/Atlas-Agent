@@ -81,7 +81,10 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const canSaveRoute = Boolean(thread && detail?.creator === user.id && !routes?.managed);
   const selectedRoute = localRoute ?? (routes?.preferred[0] ? routes.preferred : ['', '']);
   const active = run?.status === 'running';
-  const lastTool = [...events].reverse().find(event => event.kind === 'tool');
+  const latestEvents = [...events].reverse();
+  const lastAttempt = latestEvents.find(event => event.kind === 'attempt');
+  const runningMessage = lastAttempt?.value.startsWith('aihorde / ') ? 'Waiting for AI Horde…' : 'Running…';
+  const lastTool = latestEvents.find(event => event.kind === 'tool');
   const [toolName, toolStatus] = lastTool?.value.split(' · ') ?? [];
   const fileProgress = toolStatus === 'started' ? fileActivity[toolName] : undefined;
 
@@ -334,7 +337,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
                 <div className="assistant-message chat-group assistant">
-                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming"><MessageMarkdown>{output || fileProgress || 'Running…'}</MessageMarkdown></div>
+                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming"><MessageMarkdown>{output || fileProgress || runningMessage}</MessageMarkdown></div>
                     {output && fileProgress && <p className="muted" role="status">{fileProgress}</p>}</div>
                 </div></>}
             </div>
@@ -342,7 +345,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
           </> : <div className="empty-chat"><h1>{writable ? 'Start a conversation' : 'No messages yet'}</h1>
             {composer}
           </div>}
-        {run && !active && run.status !== 'completed' && <p className="run-notice mono">{run.error || 'Generation ' + run.status}</p>}
+        {run && !active && run.status !== 'completed' && <p className="run-notice mono" role="status">{run.error || 'Generation ' + run.status}</p>}
       </section>
       {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
         <a className="button" href={'#agents' + query({project})}>Assistant settings</a>

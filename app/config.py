@@ -125,6 +125,7 @@ class Settings:
     attachment_storage_bytes: int = 1_000_000_000
     document_text_limit: int = 1_000_000
     ai_horde_model: str | None = None
+    ai_horde_timeout_seconds: int = 90
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -206,4 +207,5 @@ class Settings:
                    bound("ATLAS_ARTIFACT_STORAGE_BYTES", 500_000_000, 10_000_000_000),
                    bound("ATLAS_ATTACHMENT_LIMIT_BYTES", 50_000_000, 50_000_000),
                    bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
-                   bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None)
+                   bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
+                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120))

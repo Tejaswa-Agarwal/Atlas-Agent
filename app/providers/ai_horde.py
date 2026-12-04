@@ -13,6 +13,23 @@ MAX_OUTPUT = 16_384
 MAX_BODY = 2 * 1024 * 1024
 CLIENT_AGENT = "Atlas:0.9.3:github.com/Tejaswa-Agarwal/Atlas-Agent"
 POLL_SECONDS = 1.0
+CHAT_ERRORS = {
+    "not_found": "AI Horde has no eligible worker for this request. Choose another model or try Automatic route.",
+    "queue_timeout": "AI Horde timed out waiting for a reply. Try another model or Automatic route.",
+    "worker_fault": "An AI Horde worker failed to complete the request. Try another model or Automatic route.",
+    "truncated": "AI Horde reached the model’s output limit before completing the reply.",
+    "empty": "AI Horde returned no visible reply. Try another model or increase the output limit.",
+    "interrupted": "AI Horde did not confirm the request. Try again in a moment.",
+    "credentials": "AI Horde rejected the saved API key. Ask an administrator to check the provider settings.",
+    "rate_limit": "AI Horde is rate-limiting this route. Try again later or choose another provider.",
+    "billing": "AI Horde refused the request because the account lacks the required quota.",
+    "unsupported": "AI Horde could not serve this request with the selected features.",
+    "rejected": "AI Horde rejected the request.",
+}
+
+
+def chat_error(kind):
+    return CHAT_ERRORS.get(kind, "AI Horde could not complete the request. Try another model or Automatic route.")
 
 
 class AIHordeProvider:
@@ -30,7 +47,8 @@ class AIHordeProvider:
             headers["apikey"] = self.config.key.get_secret_value()
         try:
             async with self.client.stream(method, AI_HORDE_BASE + path, headers=headers,
-                                          follow_redirects=False, timeout=self.config.timeout_seconds, **kwargs) as response:
+                                          follow_redirects=False, timeout=min(15, self.config.timeout_seconds),
+                                          **kwargs) as response:
                 data = bytearray()
                 async for chunk in response.aiter_bytes(8192):
                     data.extend(chunk)
@@ -106,15 +124,22 @@ class AIHordeProvider:
                 queued = await self.request("POST", "/generate/chat/async", submit=True, json={
                     "model": self.model, "messages": messages, "max_tokens": min(self.config.max_tokens, MAX_OUTPUT),
                     "horde": {"operation_key": str(uuid4()), "trusted_workers": True,
-                              "validated_backends": True, "context_fit": "reject", "availability_mode": "fail_fast",
+                              "validated_backends": True, "context_fit": "reject", "availability_mode": "wait",
                               "include_reasoning": False},
                     **({"tools": tools} if tools else {}),
                 })
                 path = "/generate/chat/status/" + str(UUID(queued["id"]))
                 while True:
-                    status = await self.request("GET", path)
+                    try:
+                        status = await self.request("GET", path)
+                    except ProviderError as exc:
+                        if exc.kind not in {"timeout", "network", "server"}:
+                            raise
+                        await asyncio.sleep(POLL_SECONDS)
+                        continue
                     if status.get("faulted") is True:
-                        raise ProviderError("server")
+                        done = True
+                        raise ProviderError("worker_fault")
                     if status.get("done") is True:
                         done = True
                         turn = self.final(status, tools)
@@ -124,11 +149,11 @@ class AIHordeProvider:
                             if not turn.content or not turn.content.strip():
                                 raise ProviderError("empty")
                         return turn
-                    if status.get("is_possible") is False and not status.get("processing"):
+                    if status.get("is_possible") is False and status.get("impossible_reason") and not status.get("processing"):
                         raise ProviderError("not_found")
                     await asyncio.sleep(POLL_SECONDS)
         except TimeoutError:
-            raise ProviderError("timeout" if path else "interrupted") from None
+            raise ProviderError("queue_timeout" if path else "interrupted") from None
         except (KeyError, AttributeError, ValueError, TypeError):
             raise ProviderError("protocol") from None
         finally:

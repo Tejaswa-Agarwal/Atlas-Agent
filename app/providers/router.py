@@ -66,7 +66,9 @@ class Router:
                                    request_id, provider.name, attempt + 1, exc.kind)
                     if exc.kind == "rejected":
                         raise
-                    if exc.kind == "unsupported":
+                    if exc.kind == "unsupported" or (provider.name == "aihorde" and exc.kind in {
+                        "not_found", "queue_timeout", "worker_fault", "truncated", "empty",
+                    }):
                         break
                     if revision != self._provider_revisions.get(provider.name, 0):
                         break

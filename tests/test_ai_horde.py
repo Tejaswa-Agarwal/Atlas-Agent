@@ -14,6 +14,7 @@ from app.providers.ai_horde import AIHordeProvider
 from test_chat_runs import wait
 
 MODEL = "koboldcpp/Fixture-Chat"
+ALTERNATE = "koboldcpp/Another"
 KEY = "horde-fixture"
 JOB = "00000000-0000-4000-8000-000000000001"
 PATH = "/v1/provider-setup/aihorde"
@@ -58,7 +59,7 @@ def test_saved_horde_route_catalog_chat_and_fallback(tmp_path):
         if request.method == "POST":
             assert request.headers["apikey"] == KEY
             body = json.loads(request.content)
-            assert body["model"] == MODEL and body["max_tokens"] == 1024
+            assert body["model"] in {MODEL, ALTERNATE} and body["max_tokens"] == 1024
             assert body["horde"]["context_fit"] == "reject"
             UUID(body["horde"]["operation_key"])
             if body["messages"][-1]["content"] == "Unavailable":
@@ -81,9 +82,9 @@ def test_saved_horde_route_catalog_chat_and_fallback(tmp_path):
         assert client.put(PATH, json=EDIT, headers={"Authorization":"Bearer " + member["token"]}).status_code == 403
         assert client.put(PATH, json={**EDIT, "model":"bad model"}).status_code == 422
         client.put(PATH, json=EDIT).raise_for_status()
-        assert client.put(PATH, json={**EDIT, "model":"koboldcpp/Another", "key":None}).status_code == 422
+        client.put(PATH, json={**EDIT, "model": ALTERNATE, "key": None}).raise_for_status()
     with app(unpinned) as client:
-        assert client.post(PATH + "/test").json() == {"ok": True, "model": MODEL}
+        assert client.post(PATH + "/test").json() == {"ok": True, "model": ALTERNATE}
     with app() as client:
         route = next(p for p in client.get("/v1/provider-setup").json() if p["name"] == "aihorde")
         assert route["model_locked"]
@@ -138,3 +139,56 @@ def test_cancels_known_queue_job_without_forwarding_credentials():
             assert cancelled == ["/api/v2/generate/chat/status/" + JOB]
 
     asyncio.run(run())
+
+
+def test_horde_chat_waits_for_queue_and_displays_worker_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.providers.ai_horde.POLL_SECONDS", 0.01)
+    owner = SecretStr("fixture-owner")
+    settings = Settings(owner, tmp_path / "queued.sqlite3", (), ai_horde_timeout_seconds=2)
+    polls = 0
+    submitted = []
+    cancelled = []
+
+    async def handler(request):
+        nonlocal polls
+        if request.method == "POST":
+            payload = json.loads(request.content)
+            assert payload["horde"]["availability_mode"] == "wait"
+            assert payload["horde"]["trusted_workers"] and payload["horde"]["validated_backends"]
+            submitted.append(payload["messages"][-1]["content"])
+            return httpx.Response(202, json={"id": JOB})
+        if request.method == "DELETE":
+            assert len(submitted) == 3 and "apikey" not in request.headers
+            cancelled.append(request.url.path)
+            return httpx.Response(200, json={})
+        assert request.method == "GET"
+        polls += 1
+        if len(submitted) == 3:
+            return httpx.Response(200, json={"done": False, "is_possible": True})
+        if len(submitted) == 2:
+            return httpx.Response(200, json={"faulted": True, "fault_reason": "private upstream message"})
+        if polls == 1:
+            return httpx.Response(200, json={"done": False, "is_possible": False, "impossible_reason": None})
+        if polls == 2:
+            return httpx.Response(503)
+        await asyncio.sleep(1.1)
+        return finished()
+
+    with TestClient(create_app(settings, httpx.MockTransport(handler)),
+                    headers={"Authorization": "Bearer " + owner.get_secret_value()}) as client:
+        client.put(PATH, json=EDIT).raise_for_status()
+        client.put("/v1/admin/routing", json={"confirm": True,
+            "providers": [{"name": "aihorde", "max_tokens": 1024}],
+            "policy": {"timeout_seconds": 1, "retries": 2, "cooldown_seconds": 30},
+        }).raise_for_status()
+        for prompt, status in (("Wait for a worker", "completed"), ("Worker fails", "failed")):
+            rid = client.post("/v1/runs", json={"prompt": prompt}).raise_for_status().json()["id"]
+            wait(client, "/v1/runs/" + rid, lambda result: result["status"] == status)
+        assert submitted == ["Wait for a worker", "Worker fails"]
+        assert "worker failed" in client.get("/v1/runs").json()[0]["error"]
+        assert "private upstream message" not in client.get("/v1/runs/" + rid).text
+        rid = client.post("/v1/runs", json={"prompt": "Queue stalls"}).raise_for_status().json()["id"]
+        wait(client, "/v1/runs/" + rid, lambda result: result["status"] == "failed")
+        assert "timed out waiting for a reply" in client.get("/v1/runs").json()[0]["error"]
+        assert submitted == ["Wait for a worker", "Worker fails", "Queue stalls"]
+        assert cancelled == ["/api/v2/generate/chat/status/" + JOB]

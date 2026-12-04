@@ -59,7 +59,10 @@ def serve(fd):
             if request.method == "POST":
                 assert request.url.path == "/api/v2/generate/chat/async"
                 assert request.headers["apikey"] == "horde-fixture-key"
-                assert json.loads(request.content)["model"] == horde_model
+                body = json.loads(request.content)
+                assert body["model"] in {horde_model, "koboldcpp/Another-Available-Chat"}
+                if body["messages"][-1]["content"] == "Horde worker unavailable":
+                    return httpx.Response(403, json={"rc": "NoEligibleWorker"})
                 return httpx.Response(202, json={"id": horde_job})
             assert request.method == "GET" and request.url.path == "/api/v2/generate/chat/status/" + horde_job
             assert "apikey" not in request.headers

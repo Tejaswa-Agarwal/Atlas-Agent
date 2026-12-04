@@ -36,6 +36,8 @@ FAILURE_REASONS = {
     "invalid_json": "The final answer was not valid JSON.",
     "invalid_decision": "The final JSON did not match an allowed decision.",
     "timeout": "The provider attempt timed out.",
+    "queue_timeout": "AI Horde did not return a reply before the queue deadline.",
+    "worker_fault": "An AI Horde worker failed to complete the request.",
     "interrupted": "The provider response ended before completion.",
     "rate_limit": "The provider rate-limited the attempt.",
     "rejected": "The provider rejected the request.",

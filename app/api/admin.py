@@ -89,7 +89,8 @@ async def load_preferences(state):
     ordered = [await apply_sampling(state.db, config) for config in ordered]
     state.router.providers = [
         ({"ollama": OllamaProvider, "gemini": GeminiProvider, "aihorde": AIHordeProvider}.get(config.name, CompatibleProvider))(
-            replace(config, timeout_seconds=state.router.timeout_seconds),
+            replace(config, timeout_seconds=state.settings.ai_horde_timeout_seconds
+                    if config.name == "aihorde" else state.router.timeout_seconds),
             state.custom_provider_client if config.name in state.settings.custom_free_routes or config.name == "ollama" else state.tool_client,
         )
         for config in ordered

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Kept the encrypted AI Horde key when switching models on the official endpoint. Added a separate queue deadline, retryable status polling and specific chat failure messages.
+
 Replaced the provider setup model field with a dropdown that loads each supported provider’s live catalog on open and allows a manual refresh.
 
 Added a searchable live model browser in chat with approved OpenRouter and AI Horde alternates and catalog availability for fixed routes.

@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse
 from app.api.chat import ChatResponse
 from app.api.conversations import RoutePreference
 from app.api.team import Actor, Prompt
+from app.providers.ai_horde import chat_error as horde_chat_error
 from app.providers.base import AssistantTurn, ProviderError
 from app.providers.router import Unavailable
 from app.core.execution_limits import current_limits
@@ -62,7 +63,7 @@ async def recent(request: Request, actor: Actor, project_id: str | None = None, 
     state = request.app.state
     await access(state, actor, project_id, conversation_id)
     async with state.db.execute("""SELECT id,status,prompt,
-        (SELECT value FROM chat_events WHERE run_id=chat_runs.id AND kind IN ('limit','image_route') ORDER BY id DESC LIMIT 1)
+        (SELECT value FROM chat_events WHERE run_id=chat_runs.id AND kind IN ('limit','image_route','provider_error') ORDER BY id DESC LIMIT 1)
         FROM chat_runs WHERE project_id IS ? AND conversation_id IS ?
         AND (project_id IS NOT NULL OR author=?) ORDER BY rowid DESC LIMIT 1""",
         (project_id, conversation_id, actor.id)) as cur:
@@ -226,6 +227,8 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
 async def produce(state, rid, actor, data):
     staged = artifact_batch.Batch(state.settings.database.parent, state.settings.artifact_limit_bytes)
     agent = None
+    horde_failure = None
+    configs = []
 
     async def effective_grants():
         live = await current_grants(state, actor, data.project_id)
@@ -274,6 +277,8 @@ async def produce(state, rid, actor, data):
         providers = await select_providers(state, data.conversation_id, image=mime is not None, agent=agent, route=data.route)
 
         async def complete(provider):
+            nonlocal horde_failure
+            horde_failure = None
             (await state.team.access(actor.id, data.project_id)).require("owner", "admin", "member")
             if agent:
                 await agents.lookup(state.db, agent["id"], actor.id, available=True)
@@ -283,7 +288,9 @@ async def produce(state, rid, actor, data):
             parts = []
             size = 0
             try:
-                async with asyncio.timeout(provider.config.timeout_seconds), aclosing(provider.stream(history, definitions)) as stream:
+                # The queued adapter owns its deadline and cancels timed-out jobs.
+                timeout = None if provider.name == "aihorde" else provider.config.timeout_seconds
+                async with asyncio.timeout(timeout), aclosing(provider.stream(history, definitions)) as stream:
                     async for delta in stream:
                         if isinstance(delta, AssistantTurn):
                             return delta
@@ -299,6 +306,8 @@ async def produce(state, rid, actor, data):
             except (ProviderError, TimeoutError) as error:
                 exc = error if isinstance(error, ProviderError) else ProviderError("timeout")
                 await event("attempt_failed", exc.kind)
+                if provider.name == "aihorde":
+                    horde_failure = exc.kind
                 if parts and exc.kind in {"network", "server", "timeout"}:
                     raise ProviderError("interrupted", exc.retry_after) from None
                 raise exc
@@ -354,7 +363,8 @@ async def produce(state, rid, actor, data):
     except (ImageRouteUnavailable, image_preview.ImagePreparationError) as exc:
         await event("image_route", str(exc))
     except (ProviderError, HTTPException, Unavailable):
-        pass
+        if horde_failure or (len(configs) == 1 and configs[0].name == "aihorde"):
+            await event("provider_error", horde_chat_error(horde_failure))
     finally:
         staged.close()
         await state.db.execute("UPDATE chat_runs SET status=? WHERE id=? AND status='running'", (status,rid))

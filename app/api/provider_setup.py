@@ -122,7 +122,10 @@ async def edit(name:str,data:Edit,request:Request,actor:Actor):
 async def save_custom(state, actor, name, route, data):
     async with state.routing_lock:
         base, model, saved_key, _ = await current(state, name)
-        key = data.key or (saved_key if (base, model) == route else None)
+        # Horde model switches stay on the same pinned host. Re-encrypt the
+        # verified saved key against the new model within the normal save.
+        same_horde_host = name == "aihorde" and base == route[0] == AI_HORDE_BASE
+        key = data.key or (saved_key if (base, model) == route or same_horde_host else None)
         if data.enabled and not key:
             raise HTTPException(422, "Save a dedicated key to enable this route")
         if key:
@@ -179,7 +182,7 @@ async def test_connection(name:str,request:Request,actor:Actor):
     if name == "ollama":
         provider = local_provider(state, model, base, max_tokens)
     else:
-        timeout = state.router.timeout_seconds if name == "aihorde" else 15
+        timeout = state.settings.ai_horde_timeout_seconds if name == "aihorde" else 15
         config = await apply_sampling(state.db, ProviderConfig(name, base, model, key, max_tokens, timeout))
         provider = adapter(config, client)
     try:

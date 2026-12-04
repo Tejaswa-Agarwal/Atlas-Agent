@@ -436,7 +436,6 @@ export function Providers({api}: Props) {
           atlasLimit={overview.value?.providers.find(route => route.name === editing.name && route.model === model.trim())?.max_tokens}/>
         {local ? <p className="muted">This local route uses an installed Ollama model and needs no API key.</p> :
           <Field name={horde && !editing.has_key ? "AI Horde API key" : "Replace API key"}><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>}
-        {horde && editing.has_key && model.trim() !== editing.model && <p className="muted">Enter the API key again to enable this AI Horde model.</p>}
         <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
         {hostedOptIn && <p className="muted">Use a dedicated {providerName(editing.name)} key on the free plan. Atlas cannot verify the billing plan.</p>}
         {horde && <p className="muted">AI Horde sends chat context to volunteer workers. Replies arrive after queue completion.
