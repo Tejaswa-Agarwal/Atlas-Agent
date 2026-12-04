@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added the opt-in AI Horde provider with chat model discovery, encrypted credentials, queued replies, cancellation and fallback.
+
 Added per-agent cognitive tier output and reasoning budgets, separate attempt and overall timeouts, and sanitized inference failure details.
 
 Added owner-reviewed cognitive workspace drafts, agent-scoped text documents and durable, idempotent approval receipts.

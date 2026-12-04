@@ -16,6 +16,12 @@ Atlas v0.9.3 uses SQLite schema 29 and delivers the first Milestone 4 integratio
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
 
+## AI Horde provider
+
+Atlas can configure a pinned AI Horde model as an opt-in route. The provider console supports key storage, discovery, connection testing, disabling and removal. The adapter polls the official native chat queue, returns completed text, and participates in fallback and cancellation. Live public catalog discovery was verified. Generation, fallback and cancellation were verified with mocked upstream responses. Image routing excludes AI Horde and completed replies arrive together.
+
+Validation passed with 162 backend tests, nine SQLite 3.37.2 checks, a production build, and Chromium at seven viewport widths. Focused AI Horde setup, discovery, connection test, queued chat and removal passed at 390px and 1280px. Nine opt-in hosted inference checks were skipped.
+
 ## Cognitive inference controls
 
 Owners can configure total output, thinking, reasoning tokens, attempt timeouts and the overall deadline for each tier and agent. NVIDIA Nemotron 3.5 Lightning’s documented maximum and default appear alongside Atlas’s actual route limit. The worker records sanitized failure reasons per attempt so a successful fallback does not hide the earlier failure. Schema 29 remains current. The settings use the existing per-agent JSON, with the provider caps, daily reservations and interactive preemption kept in effect.

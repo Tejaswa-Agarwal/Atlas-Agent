@@ -4,7 +4,7 @@ import json
 from cryptography.fernet import InvalidToken
 from pydantic import SecretStr
 
-from app.config import DEFAULTS, HOSTED_OPT_IN_ROUTES
+from app.config import AI_HORDE_BASE, DEFAULTS, HOSTED_OPT_IN_ROUTES
 
 
 def seal_custom_key(vault, name, route, key):
@@ -37,10 +37,11 @@ async def reserved_custom_keys(db, vault, config):
 
 async def other_custom_keys(db, vault, config, exclude=None):
     keys = []
-    async with db.execute("""SELECT name,encrypted_key FROM managed_providers
-        WHERE name LIKE 'custom-%' OR name IN ('gemini','groq')""") as cursor:
-        for name, encrypted in await cursor.fetchall():
-            route = HOSTED_OPT_IN_ROUTES.get(name) or config.custom_free_routes.get(name)
+    async with db.execute("""SELECT name,model,encrypted_key FROM managed_providers
+        WHERE name LIKE 'custom-%' OR name IN ('gemini','groq','aihorde')""") as cursor:
+        for name, model, encrypted in await cursor.fetchall():
+            route = (AI_HORDE_BASE, model) if name == "aihorde" else (
+                HOSTED_OPT_IN_ROUTES.get(name) or config.custom_free_routes.get(name))
             if route and name != exclude:
                 key = unseal_custom_key(vault, name, route, encrypted)
                 if key:

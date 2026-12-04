@@ -71,6 +71,12 @@ Admins can add, edit, remove, enable and disable bundled or arbitrary custom Ope
 
 Expose agent name, personality, system prompt, autonomy level, tool grants, execution limits, context-window strategy, memory behavior, heartbeat and background-task settings. Show the effective value and where it came from. Apply installation defaults, project policy and user preferences where appropriate. Narrower scopes may customize presentation and behavior within the enclosing safety, resource and permission limits. Check limits before and during execution.
 
+### AI Horde chat
+
+`ATLAS_AI_HORDE_MODEL` approves an exact model at the official AI Horde API. The Provider Setup API stores and rotates a route-bound encrypted credential using the existing vault. Discovery reads public worker availability. The adapter submits native chat to the queue, polls a UUID status URL at a bounded cadence, and returns the completed reply with any validated tool calls. The request goes to trusted workers with validated backends. The browser receives the completed response through the existing run mechanism. Image routing excludes AI Horde.
+
+Atlas keeps keys on the submission endpoint and refuses redirects. It bounds queue polling by the routing timeout and attempts a bounded cancellation on a known unfinished request. A transport failure during submission can leave an upstream job that Atlas cannot identify. Availability failures fall back through the existing router. The adapter excludes worker reasoning and arbitrary provider error text from the transcript and activity feed.
+
 ## Managed agents
 
 Schema 27 adds the owner-controlled registry, explicit user grants, a platform default, daily usage reservations and optional private notes. The nullable agent ID on named conversations preserves the original Atlas runtime on existing chats. Discord, legacy project sessions and clients that omit an agent ID continue using the original assistant. Managed agents currently run in private named conversations. The conversation creator remains the sole reader, even when the agent is public. Visibility requires an authenticated session. The backend checks publication and grants for conversation access and checks them again before inference and transcript persistence. Pausing blocks new runs and cancels active work. Archives and tombstones preserve linked records. Revocation and unpublishing hide affected agent threads until access returns.

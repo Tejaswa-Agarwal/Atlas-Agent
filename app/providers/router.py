@@ -66,6 +66,8 @@ class Router:
                                    request_id, provider.name, attempt + 1, exc.kind)
                     if exc.kind == "rejected":
                         raise
+                    if exc.kind == "unsupported":
+                        break
                     if revision != self._provider_revisions.get(provider.name, 0):
                         break
                     if exc.kind == "rate_limit":

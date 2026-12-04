@@ -19,6 +19,7 @@ DEFAULTS = {
 
 GEMINI_ROUTE = ("https://generativelanguage.googleapis.com/v1beta", "gemini-2.5-flash-lite")
 GROQ_ROUTE = ("https://api.groq.com/openai/v1", "llama-3.1-8b-instant")
+AI_HORDE_BASE = "https://aihorde.net/api/v2"
 HOSTED_OPT_IN_ROUTES = {"gemini": GEMINI_ROUTE, "groq": GROQ_ROUTE}
 
 
@@ -30,6 +31,7 @@ def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
             raise ValueError
         approved = {}
         reserved_hosts = {urlsplit(base).hostname for base, _ in (*DEFAULTS.values(), *HOSTED_OPT_IN_ROUTES.values())}
+        reserved_hosts.add(urlsplit(AI_HORDE_BASE).hostname)
         for name, entry in routes.items():
             if not re.fullmatch(r"custom-[a-z0-9][a-z0-9-]{0,30}", name) or type(entry) is not dict or set(entry) != {"base_url", "model"}:
                 raise ValueError
@@ -116,6 +118,7 @@ class Settings:
     attachment_limit_bytes: int = 50_000_000
     attachment_storage_bytes: int = 1_000_000_000
     document_text_limit: int = 1_000_000
+    ai_horde_model: str | None = None
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -124,6 +127,8 @@ class Settings:
             routes["gemini"] = GEMINI_ROUTE
         if self.groq_free_plan:
             routes["groq"] = GROQ_ROUTE
+        if self.ai_horde_model:
+            routes["aihorde"] = (AI_HORDE_BASE, self.ai_horde_model)
         return routes
 
     @classmethod
@@ -183,6 +188,9 @@ class Settings:
         groq_plan = env.get("ATLAS_GROQ_FREE_PLAN") or "0"
         if groq_plan not in {"0", "1"}:
             raise ValueError("ATLAS_GROQ_FREE_PLAN must be 0 or 1")
+        horde_model = env.get("ATLAS_AI_HORDE_MODEL", "").strip()
+        if horde_model and not re.fullmatch(r"[A-Za-z0-9_.:/+-]{1,160}", horde_model):
+            raise ValueError("Invalid ATLAS_AI_HORDE_MODEL")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
@@ -192,4 +200,4 @@ class Settings:
                    bound("ATLAS_ARTIFACT_STORAGE_BYTES", 500_000_000, 10_000_000_000),
                    bound("ATLAS_ATTACHMENT_LIMIT_BYTES", 50_000_000, 50_000_000),
                    bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
-                   bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000))
+                   bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None)

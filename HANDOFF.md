@@ -2,6 +2,12 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3 still runs schema 29. The latest checkpoint adds native queued AI Horde chat. Set `ATLAS_AI_HORDE_MODEL` to an exact catalog model and save its key through Model Providers. See `app/providers/ai_horde.py`, the provider setup and routing code, and `tests/test_ai_horde.py`. The host is pinned. The encrypted key is bound to the saved route and sent only for submission. Known request IDs support best-effort cancellation. The adapter returns complete text and relies on existing routing for fallback. AI Horde needs trusted chat worker availability. Public discovery was checked live and generation is covered with mocks.
+
+The production build passed, as did 162 backend tests, nine SQLite 3.37.2 checks, the seven-width Chromium sweep, and focused AI Horde browser flows at 390px and 1280px. Nine hosted inference checks were skipped. The existing Vite bundle size warning remains.
+
+Next, qualify one live queued chat on the deployment’s selected model using an explicitly authorized test key. Run `npm run build --prefix frontend`, `.venv/bin/python -m pytest -q` and `.venv/bin/python scripts/check_stitch_browser.py` before shipping changes. No schema migration or new dependencies are required.
+
 Atlas v0.9.3 still runs schema 29. The latest checkpoint adds owner-configurable lightweight, primary and advanced inference settings. See `app/core/cognition.py`, `app/workers/cognition.py`, provider capability and response adapters, and `frontend/src/cognition.tsx`. Tier limits apply to a request-local provider copy. An explicit tier output cap can exceed the managed-chat default while remaining bounded by the provider and shared daily budgets. Lightweight defaults to thinking off for supported models. The worker preserves fallback and records sanitized per-attempt failures. No new database tables, dependencies, or environment variables are needed.
 
 The production build, 159 backend tests, 24 SQLite 3.37.2 checks, and Chromium at seven viewport widths passed. Nine opt-in live checks were skipped. The first browser pass found stale settings when the modal reopened immediately after save. Loading the settings on modal open corrected it. NVIDIA and Gemini were verified against documented payloads with mocked responses. Live provider execution remains pending.

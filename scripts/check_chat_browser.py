@@ -34,6 +34,9 @@ def serve(fd):
                     await asyncio.sleep(25 if self.prompt=="Stop this run" else .25)
             yield b"data: [DONE]\n\n"
 
+    horde_model = "koboldcpp/Fixture-Chat"
+    horde_job = "00000000-0000-4000-8000-000000000001"
+
     def transport(request):
         if request.url.host == "searxng.fixture.invalid":
             assert request.url.path == "/search"
@@ -45,6 +48,20 @@ def serve(fd):
             return httpx.Response(200, json={"full_name": "github/docs", "description": "Documentation",
                                             "html_url": "https://github.com/github/docs", "default_branch": "main",
                                             "open_issues_count": 0, "archived": False})
+        if request.url.host == "aihorde.net":
+            if request.url.path == "/api/v2/status/models":
+                assert "apikey" not in request.headers and request.url.params["chat"] == "true"
+                return httpx.Response(200, json=[{"name": horde_model, "chat": {"workers": 1, "features": ["tools"]}}])
+            if request.method == "POST":
+                assert request.url.path == "/api/v2/generate/chat/async"
+                assert request.headers["apikey"] == "horde-fixture-key"
+                assert json.loads(request.content)["model"] == horde_model
+                return httpx.Response(202, json={"id": horde_job})
+            assert request.method == "GET" and request.url.path == "/api/v2/generate/chat/status/" + horde_job
+            assert "apikey" not in request.headers
+            return httpx.Response(200, json={"done": True, "generations": [{
+                "finish_reason": "stop", "message": {"role": "assistant", "content": "AI Horde queued reply"},
+            }]})
         if request.url.host == "api.groq.com":
             assert request.headers["authorization"] == "Bearer groq-fixture-key"
             if request.method == "GET":
@@ -181,7 +198,7 @@ def serve(fd):
                             search_url="https://searxng.fixture.invalid/search",
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
-                            gemini_free_tier=True, groq_free_plan=True)
+                            gemini_free_tier=True, groq_free_plan=True, ai_horde_model=horde_model)
         controller = create_app(settings, httpx.MockTransport(transport))
         interrupted = set()
 

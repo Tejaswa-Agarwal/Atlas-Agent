@@ -15,6 +15,7 @@ from app.providers.capabilities import allows_sampling
 from app.providers.compatible import CompatibleProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.gemini import GeminiProvider
+from app.providers.ai_horde import AIHordeProvider
 from app.providers.custom import reserved_custom_keys, unseal_custom_key
 
 async def administrator(actor: Actor, response: Response):
@@ -47,7 +48,7 @@ async def load_preferences(state):
         state.router.retries = policy[0]["retries"]
         state.router.cooldown_seconds = policy[0]["cooldown_seconds"]
     preferences = await rows(state.db,"SELECT * FROM provider_preferences ORDER BY priority")
-    available = {p.name:p for p in state.settings.providers if p.name != "ollama" and p.name not in HOSTED_OPT_IN_ROUTES and not p.name.startswith("custom-")}
+    available = {p.name:p for p in state.settings.providers if p.name not in {"ollama", "aihorde"} and p.name not in HOSTED_OPT_IN_ROUTES and not p.name.startswith("custom-")}
     credential_routes = state.settings.credential_routes
     reserved_keys = await reserved_custom_keys(state.db, state.vault, state.settings) if credential_routes else []
     ollama = state.settings.ollama_route
@@ -58,7 +59,7 @@ async def load_preferences(state):
             if ollama == (saved["base_url"], saved["model"]):
                 ollama_enabled = bool(saved["enabled"])
             continue
-        if name in HOSTED_OPT_IN_ROUTES or name.startswith("custom-"):
+        if name in HOSTED_OPT_IN_ROUTES or name == "aihorde" or name.startswith("custom-"):
             route = credential_routes.get(name)
             if saved["enabled"] and route and route == (saved["base_url"], saved["model"]):
                 key = unseal_custom_key(state.vault, name, route, saved["encrypted_key"])
@@ -83,7 +84,7 @@ async def load_preferences(state):
     ordered.extend(available.values())
     ordered = [await apply_sampling(state.db, config) for config in ordered]
     state.router.providers = [
-        ({"ollama": OllamaProvider, "gemini": GeminiProvider}.get(config.name, CompatibleProvider))(
+        ({"ollama": OllamaProvider, "gemini": GeminiProvider, "aihorde": AIHordeProvider}.get(config.name, CompatibleProvider))(
             replace(config, timeout_seconds=state.router.timeout_seconds),
             state.custom_provider_client if config.name in state.settings.custom_free_routes or config.name == "ollama" else state.tool_client,
         )

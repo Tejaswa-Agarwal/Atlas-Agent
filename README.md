@@ -455,3 +455,10 @@ Set ATLAS_GEMINI_FREE_TIER=1 only when using a Gemini API project on the free ti
 Set ATLAS_GROQ_FREE_PLAN=1 only for an account on Groq’s Free Plan, then restart Atlas. Open **Settings → Model Providers → Groq** to save its dedicated key and enable llama-3.1-8b-instant. The endpoint and model are fixed. This route serves text. Atlas cannot confirm your billing plan. [Groq Free Plan limits](https://console.groq.com/docs/rate-limits)
 
 For PNG and JPEG attachments, **Automatic route** tries known image-capable models first and skips known text-only routes. Unknown capabilities remain eligible for fallback. If a pinned model is known to reject images, Atlas keeps your draft and attachment so you can select another route and send again.
+
+
+## Configure AI Horde
+
+Choose a model from the [public chat model catalog](https://aihorde.net/api/v2/status/models?type=text&chat=true), set its exact name as `ATLAS_AI_HORDE_MODEL`, and restart Atlas. In **Model Providers → AI Horde**, save a dedicated AI Horde API key and enable the route. The public anonymous key `0000000000` can also be entered. Use **Discover models** to check current worker availability and **Test connection** to submit a short queued test. The route can be selected in chat or moved in the fallback order.
+
+AI Horde sends chat context to eligible volunteer workers. Atlas requests trusted workers with validated backends and submits chat text and supported tool definitions to the pinned official API. Results arrive after queue completion. Worker availability, model limits and kudos can affect queueing. A longer routing timeout can help a busy queue. Atlas attempts to cancel the remote request on Stop or timeout once it knows the request ID. Use an image-capable route for image attachments.

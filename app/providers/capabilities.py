@@ -1,5 +1,5 @@
 """Documented capabilities for exact provider routes."""
-from app.config import DEFAULTS, GEMINI_ROUTE, GROQ_ROUTE, ProviderConfig
+from app.config import AI_HORDE_BASE, DEFAULTS, GEMINI_ROUTE, GROQ_ROUTE, ProviderConfig
 
 IMAGE_SUPPORT = {
     ("groq", GROQ_ROUTE[1]): False,
@@ -11,6 +11,8 @@ IMAGE_MIME = {"png": "image/png", "jpeg": "image/jpeg", "jpg": "image/jpeg"}
 
 
 def accepts_images(provider, model):
+    if provider == "aihorde":
+        return False
     return IMAGE_SUPPORT.get((provider, model))
 
 
@@ -39,6 +41,9 @@ MODEL_PROFILES = {
 
 
 def model_profile(name: str, base_url: str, model: str) -> dict | None:
+    if (name, base_url) == ("aihorde", AI_HORDE_BASE):
+        return {"output_tokens": 16_384, "images": False, "streaming": False,
+                "source": "https://aihorde.net/api/"}
     return MODEL_PROFILES.get((name, base_url, model))
 
 

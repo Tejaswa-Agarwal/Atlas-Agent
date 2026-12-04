@@ -16,6 +16,7 @@ from app.providers.capabilities import model_profile
 from app.providers.compatible import CompatibleProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.gemini import GeminiProvider
+from app.providers.ai_horde import AIHordeProvider
 from app.providers.custom import reserved_custom_keys, other_custom_keys, seal_custom_key, unseal_custom_key
 
 routes=APIRouter(prefix="/v1/provider-setup",tags=["Provider setup"])
@@ -169,11 +170,12 @@ async def test_connection(name:str,request:Request,actor:Actor):
     env = next((p for p in state.settings.providers if p.name == name), None)
     max_tokens = preference[0] if preference else (env.max_tokens if env else 1024)
     client = state.custom_provider_client if name in state.settings.custom_free_routes else state.tool_client
-    adapter = GeminiProvider if name == "gemini" else CompatibleProvider
+    adapter = {"gemini": GeminiProvider, "aihorde": AIHordeProvider}.get(name, CompatibleProvider)
     if name == "ollama":
         provider = local_provider(state, model, base, max_tokens)
     else:
-        config = await apply_sampling(state.db, ProviderConfig(name, base, model, key, max_tokens))
+        timeout = state.router.timeout_seconds if name == "aihorde" else 15
+        config = await apply_sampling(state.db, ProviderConfig(name, base, model, key, max_tokens, timeout))
         provider = adapter(config, client)
     try:
         await provider.complete([{"role":"user","content":"Reply with OK."}],[])
@@ -257,6 +259,16 @@ async def models(name:str,request:Request,actor:Actor,include_capabilities:bool=
         result = {"models": [model] if model in local_models else []}
         if include_capabilities:
             result["capabilities"] = {}
+        return result
+    if name == "aihorde":
+        try:
+            provider = AIHordeProvider(ProviderConfig(name, base, model, SecretStr("")), state.tool_client)
+            catalog = await provider.models()
+        except (ProviderError, TimeoutError):
+            raise HTTPException(502, "AI Horde chat model discovery is unavailable") from None
+        result = {"models": sorted(catalog)}
+        if include_capabilities:
+            result["capabilities"] = catalog
         return result
     if name == "gemini":
         if not key:

@@ -44,6 +44,7 @@ FAILURE_REASONS = {
     "not_found": "The provider could not find the configured route.",
     "network": "A provider connection failed.",
     "server": "The provider reported a server error.",
+    "unsupported": "The provider does not support this request.",
     "protocol": "The provider returned an invalid API response.",
 }
 

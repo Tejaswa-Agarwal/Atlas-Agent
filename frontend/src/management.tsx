@@ -229,7 +229,7 @@ function ModelCapabilities({model, profile, discovery, atlasLimit}: {
 type Routing = {name:string; model:string; max_tokens:number; cooldown_seconds:number; sampling_supported:boolean; temperature:number | null; top_p:number | null};
 type Policy = {timeout_seconds:number; retries:number; cooldown_seconds:number};
 export type Overview = {activity: {day:string; requests:number; successful:number}[]; version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
-const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter',ollama:'Ollama',gemini:'Gemini',groq:'Groq'}[name] ?? name);
+const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter',ollama:'Ollama',gemini:'Gemini',groq:'Groq',aihorde:'AI Horde'}[name] ?? name);
 
 type RateLimit = {
   name: string; limited_model: string | null; observed_at: number | null;
@@ -322,6 +322,7 @@ export function Providers({api}: Props) {
     finally {if (!controller.signal.aborted) setInspecting(undefined);}
   }
   const local = editing?.name === 'ollama';
+  const horde = editing?.name === 'aihorde';
   const hostedOptIn = editing?.name === 'gemini' || editing?.name === 'groq';
   const custom = editing?.name.startsWith('custom-');
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
@@ -392,7 +393,7 @@ export function Providers({api}: Props) {
         providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();setNotice('Provider updated.');
       }}>
         <p className="mono muted">{editing.base_url}</p>
-        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom || local || hostedOptIn ? undefined : "provider-models"} readOnly={custom || local || hostedOptIn} maxLength={160}/></Field>
+        <Field name="Model"><input name="model" value={model} onChange={event => setModel(event.target.value)} required list={custom || local || hostedOptIn || horde ? undefined : "provider-models"} readOnly={custom || local || hostedOptIn || horde} maxLength={160}/></Field>
         <datalist id="provider-models">{discovery?.models.map(model => <option key={model} value={model}/>)}</datalist>
         <ModelCapabilities model={model.trim()} discovery={discovery}
           profile={editing.model === model.trim() ? editing.profile : undefined}
@@ -401,10 +402,12 @@ export function Providers({api}: Props) {
           <Field name="Replace API key"><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>}
         <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
         {hostedOptIn && <p className="muted">Use a dedicated {providerName(editing.name)} key on the free plan. Atlas cannot verify the billing plan.</p>}
+        {horde && <p className="muted">AI Horde sends chat context to volunteer workers. Replies arrive after queue completion.
+          Use a dedicated AI Horde key, or enter 0000000000 for anonymous access.</p>}
         {custom && <p className="muted">The deployment approves this endpoint and model. Use a dedicated key.</p>}
         <div className="command-row"><Button disabled={Boolean(inspecting)} onClick={() => void inspect(editing.name,'models')}>{inspecting === 'models' ? 'Discovering…' : 'Discover models'}</Button>
           <Button disabled={(!local && !editing.has_key) || Boolean(inspecting)} onClick={() => void inspect(editing.name,'test')}>Test connection</Button>
-          {(custom || hostedOptIn) && editing.has_key && <Button onClick={() => setRemoving(true)}>Remove saved provider</Button>}</div>
+          {(custom || hostedOptIn || horde) && editing.has_key && <Button onClick={() => setRemoving(true)}>Remove saved provider</Button>}</div>
         <ErrorNotice message={error}/>{notice && <p role="status">{notice}</p>}
       </ActionForm>
     </Modal>}

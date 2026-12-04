@@ -1,0 +1,143 @@
+"""Pinned AI Horde queued chat adapter."""
+import asyncio
+import json
+from uuid import UUID, uuid4
+
+import httpx
+
+from app.config import AI_HORDE_BASE
+from app.providers.base import AssistantTurn, ProviderError
+from app.providers.compatible import failure, retry_delay
+
+MAX_OUTPUT = 16_384
+MAX_BODY = 2 * 1024 * 1024
+CLIENT_AGENT = "Atlas:0.9.3:github.com/Tejaswa-Agarwal/Atlas-Agent"
+POLL_SECONDS = 1.0
+
+
+class AIHordeProvider:
+    def __init__(self, config, client):
+        self.name = config.name
+        self.model = config.model
+        self.config = config
+        self.client = client
+
+    async def request(self, method, path, *, submit=False, **kwargs):
+        if self.config.base_url != AI_HORDE_BASE:
+            raise ProviderError("protocol")
+        headers = {"Client-Agent": CLIENT_AGENT}
+        if submit:
+            headers["apikey"] = self.config.key.get_secret_value()
+        try:
+            async with self.client.stream(method, AI_HORDE_BASE + path, headers=headers,
+                                          follow_redirects=False, timeout=self.config.timeout_seconds, **kwargs) as response:
+                data = bytearray()
+                async for chunk in response.aiter_bytes(8192):
+                    data.extend(chunk)
+                    if len(data) > MAX_BODY:
+                        raise ProviderError("protocol")
+                if not response.is_success:
+                    # Inspect only the fixed return code. Provider messages can contain user data.
+                    if response.status_code in (400, 403, 404):
+                        try:
+                            rc = json.loads(data).get("rc")
+                        except (ValueError, AttributeError):
+                            rc = None
+                        if rc in ("NoEligibleWorker", "UnknownChatModel"):
+                            raise ProviderError("not_found")
+                        if rc in ("UnsupportedChatParameter", "ChatRequestConflict"):
+                            raise ProviderError("unsupported")
+                    raise failure(response.status_code, retry_delay(response.headers.get("Retry-After", "")))
+                return json.loads(data)
+        except httpx.TimeoutException:
+            raise ProviderError("interrupted" if submit else "timeout") from None
+        except httpx.RequestError:
+            # A lost submission response can leave a queued request whose ID we never received.
+            raise ProviderError("interrupted" if submit else "network") from None
+        except (ValueError, TypeError):
+            raise ProviderError("protocol") from None
+
+    async def models(self):
+        async with asyncio.timeout(self.config.timeout_seconds):
+            items = await self.request("GET", "/status/models", params={"type": "text", "chat": "true"})
+        if not isinstance(items, list):
+            raise ProviderError("protocol")
+        models = {}
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            name, offer = item.get("name"), item.get("chat")
+            if not isinstance(name, str) or not 1 <= len(name) <= 160 or not isinstance(offer, dict):
+                continue
+            if type(offer.get("workers")) is not int or offer["workers"] <= 0:
+                continue
+            features = offer.get("features")
+            models[name] = {"images": False, "streaming": False,
+                            "tools": "tools" in features if isinstance(features, list) else None}
+        return models
+
+    @staticmethod
+    def final(status, tools):
+        try:
+            generation = status["generations"][0]
+            if generation["finish_reason"] == "content_filter":
+                raise ProviderError("rejected")
+            message = generation["message"]
+            if message.get("role") != "assistant":
+                raise ValueError
+            turn = AssistantTurn(content=message.get("content"), tool_calls=message.get("tool_calls") or [],
+                                 truncated=generation["finish_reason"] == "length")
+            if turn.tool_calls and (not tools or len({call.id for call in turn.tool_calls}) != len(turn.tool_calls)):
+                raise ValueError
+            counts = (generation.get("prompt_tokens"), generation.get("completion_tokens"))
+            if all(type(count) is int and 0 <= count <= 100000000 for count in counts):
+                turn.reported_tokens = counts
+            return turn
+        except (KeyError, IndexError, TypeError, AttributeError, ValueError):
+            raise ProviderError("protocol") from None
+
+    async def complete(self, messages, tools):
+        if self.config.max_tokens < 16 or any(isinstance(message["content"], list) for message in messages):
+            raise ProviderError("unsupported")
+        path = None
+        done = False
+        try:
+            async with asyncio.timeout(self.config.timeout_seconds):
+                queued = await self.request("POST", "/generate/chat/async", submit=True, json={
+                    "model": self.model, "messages": messages, "max_tokens": min(self.config.max_tokens, MAX_OUTPUT),
+                    "horde": {"operation_key": str(uuid4()), "trusted_workers": True,
+                              "validated_backends": True, "context_fit": "reject", "availability_mode": "fail_fast",
+                              "include_reasoning": False},
+                    **({"tools": tools} if tools else {}),
+                })
+                path = "/generate/chat/status/" + str(UUID(queued["id"]))
+                while True:
+                    status = await self.request("GET", path)
+                    if status.get("faulted") is True:
+                        raise ProviderError("server")
+                    if status.get("done") is True:
+                        done = True
+                        turn = self.final(status, tools)
+                        if not self.config.decision_mode and not turn.tool_calls:
+                            if turn.truncated:
+                                raise ProviderError("truncated")
+                            if not turn.content or not turn.content.strip():
+                                raise ProviderError("empty")
+                        return turn
+                    if status.get("is_possible") is False and not status.get("processing"):
+                        raise ProviderError("not_found")
+                    await asyncio.sleep(POLL_SECONDS)
+        except TimeoutError:
+            raise ProviderError("timeout" if path else "interrupted") from None
+        except (KeyError, AttributeError, ValueError, TypeError):
+            raise ProviderError("protocol") from None
+        finally:
+            if path and not done:
+                try:
+                    async with asyncio.timeout(2):
+                        await self.request("DELETE", path)
+                except (TimeoutError, ProviderError):
+                    pass
+
+    async def stream(self, messages, tools=()):
+        yield await self.complete(messages, tools)
