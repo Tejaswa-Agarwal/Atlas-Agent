@@ -40,7 +40,9 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const [file, setFile] = useState<File>();
   const [stored, setStored] = useState('');
   const [files, setFiles] = useState<Attachment[]>([]);
-  const [routes, setRoutes] = useState<RouteOptions>();
+  const [savedRoutes, setRoutes] = useState<RouteOptions>();
+  const [localRoute, setLocalRoute] = useState<[string, string]>();
+  const [savingRoute, setSavingRoute] = useState(false);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -71,6 +73,11 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const displayLimit = uploadLimit % 1_000_000 === 0 ? (uploadLimit / 1_000_000) + ' MB' :
     uploadLimit.toLocaleString() + ' bytes';
   const writable = user.role !== 'viewer' && !detail?.archived;
+  const defaultRoutes = useResource<RouteOptions>(api, !thread && (project || directory.value || directory.error)
+    ? 'conversations/route-options' + query({project_id: project, agent_id: !project && platformAgent !== 'atlas' ? platformAgent : ''}) : '');
+  const routes = thread ? savedRoutes : defaultRoutes.value;
+  const canSaveRoute = Boolean(thread && detail?.creator === user.id && !routes?.managed);
+  const selectedRoute = localRoute ?? (routes?.preferred[0] ? routes.preferred : ['', '']);
   const active = run?.status === 'running';
   const lastTool = [...events].reverse().find(event => event.kind === 'tool');
   const [toolName, toolStatus] = lastTool?.value.split(' · ') ?? [];
@@ -176,7 +183,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     finally {setSending(false);}
   }
   async function send(prompt = draft, sourceTurn = source, existing = stored, upload: File | null | undefined = file) {
-    if (!prompt.trim() || sending || active || loading || (!project && !thread && !directory.value && !directory.error)) return;
+    if (!prompt.trim() || sending || active || loading || savingRoute || (!project && !thread && !directory.value && !directory.error)) return;
     const attachment = upload ?? files.find(item => item.id === existing);
     if (attachment && isImage(attachment.name) && attachment.size > MODEL_IMAGE_BYTES && !canResizeImages) return;
     setSending(true); setError(''); setAttachmentNotice('');
@@ -194,6 +201,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       const started = await api<{id: string}>('runs','POST',{
         prompt: prompt.trim(), project_id: project || null, conversation_id: target || null,
         use_tools: tools, file_id: fileId || null, source_turn: target === thread ? sourceTurn ?? null : null,
+        ...(localRoute ? {route: {provider: localRoute[0], model: localRoute[1]}} : {}),
       });
       if (target !== thread) {select(target); return;}
       follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
@@ -219,11 +227,18 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   async function routeChange(value: string) {
     if(value==='custom'){setDialog('model');return;}
     const [provider, model] = JSON.parse(value) as [string, string];
+    if (!canSaveRoute) {
+      setLocalRoute(routes?.preferred[0] === provider && routes.preferred[1] === model ? undefined : [provider, model]);
+      setError('');
+      return;
+    }
+    setSavingRoute(true);
     try {
       await api('conversations/' + thread + '/routes' + managementQuery,'PUT',{provider,model});
       setRoutes(current => current && {...current,preferred: [provider,model]});
       setError('');
     } catch (failure) { setError(errorText(failure)); }
+    finally {setSavingRoute(false);}
   }
   const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name ?? 'Project chat' : 'Private chat');
   const selectedAttachment = file ?? files.find(item => item.id === stored);
@@ -232,7 +247,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const largeAttachment = (selectedAttachment?.size ?? 0) > MODEL_IMAGE_BYTES;
   const oversizedImage = imageAttached && largeAttachment && !canResizeImages;
   const selectedImageSupport = routes?.image_support?.find(
-    ([name, model]) => name === routes.preferred[0] && model === routes.preferred[1],
+    ([name, model]) => name === selectedRoute[0] && model === selectedRoute[1],
   )?.[2];
   const composer = writable && <form className="composer chat-compose" onSubmit={event => {event.preventDefault(); void send();}}>
     <div className="chat-compose__field"><textarea aria-label="Message" placeholder={`Message ${assistantName}…`} ref={input} value={draft}
@@ -242,18 +257,20 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       <IconButton label="Attachments" disabled={loading || sending || (!project && !thread && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
       {(!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools')) &&
         <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>}
-      {routes?.managed || landingAgent ? <span className="route-label">Agent-managed route</span> : routes ? <select aria-label="Inference route" disabled={!writable || detail?.creator !== user.id}
-        value={JSON.stringify(routes.preferred[0] ? routes.preferred : ['',''])} onChange={event => void routeChange(event.target.value)}>
-        <option value={'["",""]'}>Automatic route</option>
+      {routes ? <select aria-label="Inference route" title={canSaveRoute ? 'Conversation route' : 'Route for your messages in this chat'}
+        disabled={active || sending || loading || savingRoute} value={JSON.stringify(selectedRoute)} onChange={event => void routeChange(event.target.value)}>
+        <option value={'["",""]'}>{routes.managed ? 'Agent default route' : 'Automatic route'}</option>
         {routes.preferred[0] && !routes.choices.some(pair=>pair[0]===routes.preferred[0]&&pair[1]===routes.preferred[1]) &&
           <option value={JSON.stringify(routes.preferred)}>{routes.preferred[1]}</option>}
-        {routes.choices.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair[1]}</option>)}
-        {routes.choices.some(([provider])=>provider==='openrouter') && <option value="custom">Custom free OpenRouter model…</option>}
+        {routes.choices.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>
+          {routes.choices.some(other => other[0] !== pair[0] && other[1] === pair[1]) ? pair[1] + ' · ' + pair[0] : pair[1]}
+        </option>)}
+        {canSaveRoute && routes.choices.some(([provider])=>provider==='openrouter') && <option value="custom">Custom free OpenRouter model…</option>}
       </select>
         : <span className="route-label">Automatic route</span>}
       {active ? <IconButton label="Stop generation" className="primary ml-auto chat-send-btn" disabled={!canStop}
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
-        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || !draft.trim() || oversizedImage || detail?.agent?.paused || (!project && !thread && !directory.value && !directory.error)}><ArrowUp size={17}/></IconButton>}
+        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || savingRoute || !draft.trim() || oversizedImage || detail?.agent?.paused || (!project && !thread && !directory.value && !directory.error)}><ArrowUp size={17}/></IconButton>}
     </div>
     {oversizedImage && <p className="muted" role="status">Save this image for download. Model analysis accepts images up to 1 MiB.</p>}
     {imageAttached && largeAttachment && canResizeImages &&

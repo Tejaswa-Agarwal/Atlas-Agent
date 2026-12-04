@@ -41,6 +41,8 @@ In **Chat**, select a private or project scope and choose **New conversation**. 
 
 Project members can read shared conversations. Members with a writable role can contribute. The creator can rename, archive, restore or permanently delete a conversation under **Conversation settings** while they have write access to its scope. Archiving keeps history readable and prevents additional replies. Deletion removes its transcript. Independently saved memories, files, approvals and jobs retain their existing lifecycles.
 
+Use **Inference route** in the chat composer to choose an enabled provider and model. A conversation creator can save its default route. Other writable project members can choose a route for their own messages while the chat is open. The default chat also offers a message-level choice. A managed agent offers only the routes allowed by its owner. **Automatic route** uses the applicable fallback chain.
+
 API clients create and list named conversations at `/v1/conversations`. Pass `conversation_id` to the existing `GET` or `POST /v1/session` endpoints, together with `project_id` for shared conversations. History returns the latest 15 turns. For earlier turns, pass the oldest returned turn ID as `before`.
 
 ## Manage Atlas agents

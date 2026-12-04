@@ -16,6 +16,12 @@ Atlas v0.9.3 uses SQLite schema 29 and delivers the first Milestone 4 integratio
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
 
+## Member chat provider selection
+
+Writable members can use the composer’s **Inference route** picker in default chats and shared conversations made by someone else. The selected route applies to the sender’s runs while the chat is open. A managed agent exposes only the enabled routes in its configured chain. Creator-controlled conversation defaults and administrative provider settings retain their existing authorization.
+
+The production build, 163 backend tests, 18 focused SQLite 3.37.2 checks, and the seven-width Chromium sweep passed. Browser checks at 390px and 1280px verified regular-member selection in default and shared chats. Nine opt-in hosted tests were skipped.
+
 ## AI Horde provider
 
 AI Horde appears in Model Providers by default and remains disabled until an owner or administrator enables it. The dashboard accepts a model ID and API key. An optional environment setting can pin the model. The provider console supports key storage, discovery, connection testing, disabling and removal. The adapter polls the official native chat queue, returns completed text, and participates in fallback and cancellation. Live public catalog discovery was verified. Generation, fallback and cancellation were verified with mocked upstream responses. Image routing excludes AI Horde and completed replies arrive together.

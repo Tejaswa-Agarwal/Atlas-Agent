@@ -12,7 +12,7 @@ Shipped in v0.8.0. See the [verification record](PROJECT_STATUS.md).
 
 ## 2. Complete the conversation experience
 
-v0.9.0 implements durable runs over provider token streams, scoped SSE replay, Stop, edit and resend, regenerate, named conversation management, title and transcript search, free-route selection, attachments, Markdown/code controls and responsive navigation with light and dark themes. Tool and approval updates are visible in run activity. Job updates are available in the conversation view.
+Member chat supports message-level provider selection within approved routes. v0.9.0 implements durable runs over provider token streams, scoped SSE replay, Stop, edit and resend, regenerate, named conversation management, title and transcript search, free-route selection, attachments, Markdown/code controls and responsive navigation with light and dark themes. Tool and approval updates are visible in run activity. Job updates are available in the conversation view.
 
 Offline tests cover shared project visibility, revocation, replay, cancellation, restart and provider fallback after partial output. Desktop and mobile browser results and remaining qualification are recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 

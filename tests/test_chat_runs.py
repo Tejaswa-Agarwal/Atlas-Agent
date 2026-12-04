@@ -427,3 +427,60 @@ def test_schema_21_attachment_remains_downloadable(tmp_path):
             {"id": "file", "name": "legacy.txt", "size": 6},
         ]
         assert c.get("/v1/conversations/thread/files/file").content == b"legacy"
+
+
+def test_member_selects_a_route_for_shared_default_and_managed_chat(team):
+    from test_managed_agents import account, create, publish
+
+    c, _ = team
+    member_id, member = account(c, "member")
+    viewer_id, viewer = account(c, "viewer")
+    _, outsider = account(c, "member")
+    routes_used = []
+
+    def transport(name):
+        def respond(request):
+            routes_used.append(name)
+            return httpx.Response(200, content=chunk("Reply from " + name, "stop"))
+        return respond
+
+    c.app.state.router.providers = [asyncio.run(provider(name, transport(name))) for name in ("first", "second")]
+    pid = c.post("/v1/projects", json={"name":"Shared work", "confirm":True}).raise_for_status().json()["id"]
+    for user in (member_id, viewer_id):
+        c.put(f"/v1/projects/{pid}/members/{user}", json={"enabled":True,"confirm":True}).raise_for_status()
+    cid = c.post("/v1/conversations", json={"name":"Shared", "project_id":pid}).raise_for_status().json()["id"]
+    options = f"/v1/conversations/{cid}/routes?project_id={pid}"
+    first = {"provider":"first","model":"free"}
+    second = {"provider":"second","model":"free"}
+    c.put(options, json=first).raise_for_status()
+    details = {"project_id":pid, "conversation_id":cid, "prompt":"Compare routes", "route":second}
+    assert c.put(options, headers=member, json=second).status_code == 403
+    assert c.post("/v1/runs", headers=viewer, json=details).status_code == 403
+    assert c.post("/v1/runs", headers=outsider, json=details).status_code == 404
+    assert c.post("/v1/runs", headers=member, json={**details,"route":{"provider":"second","model":"arbitrary"}}).status_code == 422
+
+    def run(payload, expected):
+        reply = c.post("/v1/runs", headers=member, json=payload).raise_for_status().json()
+        url = "/v1/runs/" + reply["id"]
+        for _ in range(200):
+            result = c.get(url, headers=member).raise_for_status().json()
+            if result["status"] == "completed":
+                assert routes_used[-1] == expected
+                return
+            time.sleep(.02)
+        raise AssertionError(result)
+
+    run(details, "second")
+    assert c.get(options, headers=member).json()["preferred"] == ["first","free"]
+    run({**details, "route": {}}, "first")
+    assert c.get("/v1/conversations/route-options", headers=member).json()["choices"] == [["first","free"],["second","free"]]
+    run({"prompt":"Default chat", "route":second}, "second")
+
+    aid = create(c, routes=[["first","free"]])
+    publish(c, aid, "public")
+    private = c.post("/v1/conversations", headers=member,
+                     json={"name":"Managed", "agent_id":aid}).raise_for_status().json()["id"]
+    assert c.get(f"/v1/conversations/{private}/routes", headers=member).json()["choices"] == [["first","free"]]
+    assert c.get("/v1/conversations/route-options", headers=member, params={"agent_id":aid}).json()["choices"] == [["first","free"]]
+    assert c.post("/v1/runs", headers=member, json={"conversation_id":private, "prompt":"Managed", "route":second}).status_code == 422
+    run({"conversation_id":private, "prompt":"Managed", "route":first}, "first")

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Let regular members choose an enabled provider for chat runs in default, shared and managed conversations.
+
 Made AI Horde visible by default in Model Providers, with dashboard model and API key setup.
 
 Added the opt-in AI Horde provider with chat model discovery, encrypted credentials, queued replies, cancellation and fallback.

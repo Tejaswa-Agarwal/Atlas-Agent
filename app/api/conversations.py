@@ -73,6 +73,15 @@ async def attachment_capabilities(request: Request, actor: Actor):
     return {"image_resize": image_preview.available(), "upload_limit_bytes": request.app.state.settings.attachment_limit_bytes}
 
 
+@routes.get("/route-options")
+async def default_choices(request: Request, actor: Actor, project_id: str | None = None,
+                          agent_id: str | None = Query(None, max_length=64)):
+    state = request.app.state
+    await state.team.access(actor.id, project_id)
+    agent = await agents.lookup(state.db, agent_id, actor.id) if agent_id else None
+    return route_options(state.router, agent, include_capabilities=True)
+
+
 @routes.get("/{cid}")
 async def detail(cid: str, request: Request, actor: Actor, project_id: str | None = None):
     return await request.app.state.team.conversation(actor.id, project_id, cid)
@@ -112,8 +121,19 @@ async def modify(team, actor, cid, settings):
 
 
 class RoutePreference(Input):
-    provider: str = ""
+    provider: str = Field("", max_length=64)
     model: str = Field("", max_length=160)
+
+
+def route_options(router, agent=None, *, preferred=(None, None), include_capabilities=False):
+    providers = agents.providers_for(router, agent) if agent else router.providers
+    available = [[provider.name, provider.model] for provider in providers]
+    result = {"preferred": preferred, "choices": available}
+    if agent:
+        result["managed"] = True
+    if include_capabilities:
+        result["image_support"] = [[name, model, accepts_images(name, model)] for name, model in available]
+    return result
 
 
 @routes.get("/{cid}/routes")
@@ -122,14 +142,10 @@ async def choices(cid: str, request: Request, actor: Actor, project_id: str | No
     state = request.app.state
     detail = await state.team.conversation(actor.id, project_id, cid)
     if detail.get("agent"):
-        return {"preferred": [None, None], "choices": [], "managed": True}
-    async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
-        preferred = await cur.fetchone()
-    available = [[provider.name, provider.model] for provider in state.router.providers]
-    result = {"preferred": preferred, "choices": available}
-    if include_capabilities:
-        result["image_support"] = [[name, model, accepts_images(name, model)] for name, model in available]
-    return result
+        agent = await agents.lookup(state.db, detail["agent"]["id"], actor.id)
+        return route_options(state.router, agent, include_capabilities=include_capabilities)
+    preferred = await row(state.db, "SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,))
+    return route_options(state.router, preferred=preferred or (None, None), include_capabilities=include_capabilities)
 
 
 @routes.put("/{cid}/routes")

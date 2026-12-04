@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from app.api.chat import ChatResponse
+from app.api.conversations import RoutePreference
 from app.api.team import Actor, Prompt
 from app.providers.base import AssistantTurn, ProviderError
 from app.providers.router import Unavailable
@@ -126,6 +127,7 @@ async def stop(rid: str, request: Request, actor: Actor):
 
 
 class RunPrompt(Prompt):
+    route: RoutePreference | None = None
     source_turn: int | None = Field(None, ge=1)
     file_id: str | None = Field(None, max_length=64)
 
@@ -138,14 +140,20 @@ class AgentBudgetExceeded(Exception):
     pass
 
 
-async def select_providers(state, cid, *, image=False, agent=None):
+async def select_providers(state, cid, *, image=False, agent=None, route=None):
     providers = agents.providers_for(state.router, agent) if agent else state.router.providers
     preferred = None
-    if cid and not agent:
+    if route is not None:
+        preferred = (route.provider, route.model)
+        if any(preferred):
+            providers = [p for p in providers if (p.name, p.model) == preferred]
+            if not providers:
+                raise HTTPException(422, "Select an enabled route for this conversation")
+    elif cid and not agent:
         async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
             preferred = await cur.fetchone()
     selected = preferred and preferred[0]
-    if selected:
+    if selected and route is None:
         providers = [provider for provider in providers if provider.name == selected]
         if providers and providers[0].model != preferred[1]:
             base = providers[0]
@@ -182,6 +190,8 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
         raise HTTPException(409, "Conversation is archived")
     agent = await agents.conversation_agent(state.db, data.conversation_id, actor.id, available=True)
     agent_id = agent["id"] if agent else None
+    if data.route is not None:
+        await select_providers(state, data.conversation_id, agent=agent, route=data.route)
     if data.source_turn:
         async with state.db.execute("""SELECT 1 FROM session_turns WHERE id=? AND author=?
                 AND project_id IS ? AND conversation_id IS ?""",
@@ -198,7 +208,7 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
             if attachment[1] > attachments.IMAGE_CONTEXT and not image_preview.available():
                 raise HTTPException(422, "Use an image up to 1 MiB for model analysis")
             try:
-                await select_providers(state, data.conversation_id, image=True, agent=agent)
+                await select_providers(state, data.conversation_id, image=True, agent=agent, route=data.route)
             except ImageRouteUnavailable as exc:
                 raise HTTPException(422, str(exc)) from None
     rid = uuid4().hex
@@ -269,7 +279,7 @@ async def produce(state, rid, actor, data):
                 url = "data:" + mime + ";base64," + base64.b64encode(content).decode("ascii")
                 last["content"] = [{"type": "text", "text": last["content"]},
                                    {"type": "image_url", "image_url": {"url": url}}]
-        providers = await select_providers(state, data.conversation_id, image=mime is not None, agent=agent)
+        providers = await select_providers(state, data.conversation_id, image=mime is not None, agent=agent, route=data.route)
 
         async def complete(provider):
             (await state.team.access(actor.id, data.project_id)).require("owner", "admin", "member")
@@ -335,7 +345,7 @@ async def produce(state, rid, actor, data):
     answer = None
     try:
         agent = await agents.conversation_agent(state.db, data.conversation_id, actor.id, available=True)
-        configs = await select_providers(state, data.conversation_id, agent=agent)
+        configs = await select_providers(state, data.conversation_id, agent=agent, route=data.route)
         document_access = not agent and data.use_tools and "files.read" in await effective_grants()
         answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None,finalize=finalize,
                                            model_limit=route_budget(provider.config for provider in configs),

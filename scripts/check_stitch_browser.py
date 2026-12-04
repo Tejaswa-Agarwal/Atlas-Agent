@@ -283,6 +283,7 @@ def exercise(browser, url, token, _):
             page.get_by_role("button", name="New conversation").click()
             page.get_by_label("Conversation name").fill("Custom provider check")
             page.get_by_role("button", name="Create conversation").click()
+            expect(page.locator(".session-name")).to_have_text("Custom provider check")
             page.get_by_label("Inference route").select_option(label="sandbox")
             page.get_by_label("Message", exact=True).fill("Confirm selected route")
             page.get_by_role("button", name="Send message").click()
@@ -306,6 +307,7 @@ def exercise(browser, url, token, _):
             page.get_by_role("button", name="New conversation").click()
             page.get_by_label("Conversation name").fill("Local provider check")
             page.get_by_role("button", name="Create conversation").click()
+            expect(page.locator(".session-name")).to_have_text("Local provider check")
             page.get_by_label("Inference route").select_option(label="local-fixture:latest")
             page.get_by_label("Message", exact=True).fill("Confirm native route")
             page.get_by_role("button", name="Send message").click()
@@ -352,6 +354,7 @@ def exercise(browser, url, token, _):
                 page.get_by_role("button", name="New conversation").click()
                 page.get_by_label("Conversation name").fill(f"{name} provider check")
                 page.get_by_role("button", name="Create conversation").click()
+                expect(page.locator(".session-name")).to_have_text(f"{name} provider check")
                 page.get_by_label("Inference route").select_option(label=model)
                 page.get_by_label("Message", exact=True).fill(f"Confirm {name} route")
                 page.get_by_role("button", name="Send message").click()
@@ -397,6 +400,7 @@ def exercise(browser, url, token, _):
             page.get_by_role("button", name="New conversation").click()
             page.get_by_label("Conversation name").fill("AI Horde route check")
             page.get_by_role("button", name="Create conversation").click()
+            expect(page.locator(".session-name")).to_have_text("AI Horde route check")
             page.get_by_label("Inference route").select_option(label="koboldcpp/Fixture-Chat")
             page.get_by_label("Message", exact=True).fill("Confirm queued chat")
             page.get_by_role("button", name="Send message").click()
@@ -649,6 +653,19 @@ def exercise(browser, url, token, _):
             access.get_by_role("button", name="Add member").click()
             expect(access.get_by_text("Member 390", exact=True)).to_be_visible()
             assert [item["name"] for item in guest.request.get(url + "/v1/projects").json()] == ["Project 390"]
+            project_id = guest.request.get(url + "/v1/projects").json()[0]["id"]
+            shared = page.request.post(url + "/v1/conversations", headers={"Authorization": "Bearer " + token},
+                                       data={"name": "Member route check", "project_id": project_id})
+            assert shared.ok
+            guest.goto(url + "/dashboard/#chat?project=" + project_id + "&thread=" + shared.json()["id"])
+            expect(guest.locator(".session-name")).to_have_text("Member route check")
+            route_picker = guest.get_by_label("Inference route")
+            route_picker.select_option(label="openrouter/free")
+            guest.get_by_label("Message", exact=True).fill("Use my selected provider")
+            with guest.expect_request(lambda request: request.method == "POST" and request.url.endswith("/v1/runs")) as run:
+                guest.get_by_role("button", name="Send message").click()
+            assert run.value.post_data_json["route"] == {"provider": "openrouter", "model": "openrouter/free"}
+            expect(guest.locator(".markdown")).to_contain_text("Use my selected provider")
             guest.goto(url + "/dashboard/#agents")
             guest.get_by_label("Settings scope").select_option(label="Project · Project 390")
             expect(guest.get_by_text("You have read-only access to these preferences.")).to_be_visible()

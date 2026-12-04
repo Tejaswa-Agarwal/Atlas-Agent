@@ -2,6 +2,12 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3 still runs schema 29. The latest change lets writable members choose routes in the chat composer. See the route projection in `app/api/conversations.py`, the optional run override in `app/api/runs.py` and `frontend/src/chat.tsx`. The server checks overrides against active routes and the agent’s approved chain. Overrides apply to the sender’s runs and leave the conversation’s shared default in place. Existing named-conversation creators can continue to save a default. No storage changes are required.
+
+The build, 163 backend tests, 18 targeted SQLite 3.37.2 checks and Chromium at seven widths passed. The focused member flows passed at 390px and 1280px. The new picker on default chat exposed a browser fixture race because the fixture selected a route before opening its new thread. Waiting for the title fixed the fixture. Nine live checks were skipped.
+
+Next, update the deployed build and qualify member routing with the installation’s live free providers. Run `npm run build --prefix frontend`, `.venv/bin/python -m pytest -q` and `.venv/bin/python scripts/check_stitch_browser.py`.
+
 Atlas v0.9.3 still runs schema 29. The latest checkpoint adds native queued AI Horde chat. Configure the model and key directly in Model Providers, or set `ATLAS_AI_HORDE_MODEL` to pin the model. The provider card is available with the environment setting blank. See `app/providers/ai_horde.py`, the provider setup and routing code, and `tests/test_ai_horde.py`. The host is pinned. The encrypted key is bound to the saved route and sent only for submission. Known request IDs support best-effort cancellation. The adapter returns complete text and relies on existing routing for fallback. AI Horde needs trusted chat worker availability. Public discovery was checked live and generation is covered with mocks.
 
 The production build passed, as did 162 backend tests, four focused SQLite 3.37.2 checks, the seven-width Chromium sweep, and dashboard-only AI Horde setup at 390px and 1280px. Nine hosted inference checks were skipped. The existing Vite bundle size warning remains.
