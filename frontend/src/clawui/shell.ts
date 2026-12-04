@@ -8,7 +8,7 @@ export type NavigationGroup = {label: string; items: NavigationItem[]};
 
 type ShellState = {
   active: string; title: string; groups: NavigationGroup[]; groupCollapsed: Record<string, boolean>;
-  collapsed: boolean; compact: boolean; drawer: boolean; healthy: boolean | null;
+  collapsed: boolean; compact: boolean; drawer: boolean; version?: string;
   navigate: (page: string) => void; toggleGroup: (label: string) => void; toggleNav: () => void;
   closeDrawer: () => void; search: () => void;
   contentRef: (element?: Element) => void;
@@ -32,7 +32,6 @@ function renderTab(item: NavigationItem, state: ShellState) {
 export function renderShell(state: ShellState) {
   const drawer = state.compact && state.drawer;
   const chat = state.active === 'chat';
-  const connection = state.healthy === null ? 'Checking controller' : state.healthy ? 'Controller reachable' : 'Controller unavailable';
   return html`
     <div class="shell ${chat ? 'shell--chat' : ''} ${state.collapsed ? 'shell--nav-collapsed' : ''} ${drawer ? 'shell--nav-drawer-open' : ''}">
       <button type="button" class="shell-nav-backdrop" aria-label="Dismiss navigation" tabindex="-1"
@@ -90,15 +89,13 @@ export function renderShell(state: ShellState) {
                 })}
               </nav>
             </div>
-            <div class="sidebar-shell__footer">
+            ${state.version ? html`<div class="sidebar-shell__footer">
               <div class="sidebar-utility-group">
-                <div class="sidebar-version" title=${connection}>
-                  <span class="sidebar-version__status ${state.healthy === null ? '' : state.healthy ? 'sidebar-connection-status--online' : 'sidebar-connection-status--offline'}"
-                    role="img" aria-label=${connection}></span>
-                  ${state.collapsed ? nothing : html`<span class="sidebar-version__label">${connection}</span>`}
+                <div class="sidebar-version" title=${'Atlas version ' + state.version}>
+                  <span class="sidebar-version__label">v${state.version}</span>
                 </div>
               </div>
-            </div>
+            </div>` : nothing}
           </div>
         </aside>
       </div>

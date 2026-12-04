@@ -90,7 +90,7 @@ async def issue(request,response,user):
     await db.execute("INSERT INTO web_sessions VALUES(?,?,?)",(digest(raw),user.id,int(time.time())+LIFETIME))
     response.set_cookie(COOKIE,raw,max_age=LIFETIME,httponly=True,secure=request.url.scheme=="https",samesite="strict",path="/")
     response.headers["Cache-Control"]="no-store"
-    return {"id":user.id,"role":user.role,"csrf":csrf_value(raw)}
+    return {"id":user.id,"role":user.role,"csrf":csrf_value(raw),"version":request.app.version}
 
 
 async def verifier(state,password,salt):

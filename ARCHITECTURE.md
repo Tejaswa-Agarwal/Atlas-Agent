@@ -8,6 +8,8 @@ This is the target architecture. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for 
 
 ## Implementation as of v0.9.3
 
+- The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.
+
 - Python 3.12+, FastAPI, Uvicorn, Pydantic and a shared asynchronous HTTPX connection pool serve API and same-origin HTML/CSS/JavaScript. The existing console is served directly from `app/dashboard/`. React, TypeScript, Vite and Tailwind remain the preferred stack for the expanded static client.
 - `app/database/store.py` applies numbered SQL migrations transactionally using aiosqlite and SQLite WAL. Schema 8 adds `conversations` and a nullable foreign key on `session_turns`. Null links preserve default histories used by existing API and Discord clients. Named threads use the same scoped context service, with 15 recent turns per inference and a cursor for older history in the browser.
 - `app/core/web_identity.py` and `app/api/browser.py` protect the owner claim, issue revocable browser sessions and handle expiring invites. Provider settings use Fernet encryption, with a separate owner-readable installation key. HTTPS is required for non-loopback browser mutations.

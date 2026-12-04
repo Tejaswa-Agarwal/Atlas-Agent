@@ -243,8 +243,8 @@ summary {color:var(--muted);margin-top:6px}
 .shell .nav-item--active {background:var(--hover);color:var(--ink);box-shadow:none}
 .shell .nav-item--active .nav-item__icon {color:var(--ink)}
 .shell .sidebar-version {justify-content:flex-start;background:none;border:0;padding-inline:9px;gap:8px;min-height:32px}
-.shell .sidebar-version__label {text-transform:none;letter-spacing:0;font-weight:450;font-size:12px}
-.shell .sidebar--collapsed .sidebar-version {justify-content:center}
+.shell .sidebar-version__label {text-transform:none;letter-spacing:0;font-weight:450;font-size:12px;overflow-wrap:anywhere}
+.shell .sidebar--collapsed .sidebar-version {justify-content:center;width:auto;max-width:100%;padding-inline:4px}
 .shell .nav-collapse-toggle,.shell .topbar-nav-toggle,.shell .atlas-account,.shell .topbar-search {
   background:none;box-shadow:none;border-color:transparent;color:var(--muted);border-radius:6px;
 }

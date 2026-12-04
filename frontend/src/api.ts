@@ -1,5 +1,5 @@
 export type User = {id: string; role: 'owner' | 'admin' | 'member' | 'viewer'};
-export type Session = {setup: boolean; user: User | null; csrf?: string};
+export type Session = {setup: boolean; user: User | null; csrf?: string; version?: string};
 export type Thread = {id: string; name: string};
 export type Project = Thread;
 export type Turn = {id: number; author: string; prompt: string; reply: string; run_id?: string; file_id?: string; artifacts?: {id: string; name: string}[]};

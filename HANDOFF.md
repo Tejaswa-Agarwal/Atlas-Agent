@@ -2,6 +2,10 @@
 
 ## Current checkpoint
 
+The sidebar footer displays the Atlas version through the existing authenticated browser session responses. See `app/api/browser.py`, `app/core/web_identity.py` and `frontend/src/clawui/shell.ts`. The frontend and backend should deploy together. No database migration or environment variable is required for the footer.
+
+The production build, 170 backend tests and Chromium at seven viewport widths passed. Browser assertions compared the footer with the server’s version and checked the mobile drawer and collapsed sidebar. Nine opt-in live inference checks were skipped.
+
 Atlas v0.9.3 runs schema 30. The private experimental worker may choose one goal per approved topic, search the configured SearXNG endpoint, commit its own research and journal documents and carry forward separately labeled inferred lessons. See `app/core/self_directed.py`, `app/workers/cognition.py`, the cognition API and dashboard, and `tests/test_self_directed_cognition.py`. Independent capabilities are opt-in. Current policy and file revisions are checked before committed writes. Search snippets remain untrusted and only owner-approved terms reach the connector. Existing review proposals remain separate. Source URL sanitization strips query and fragment values while storing public provenance.
 
 The previous worker stopped scheduling after three failures and let reflections repeat without new evidence. Schema 30 wakes stranded active goals and adds capped retries, slower configuration recovery, a reflection watermark and evidence-based replans. The controller remains one process. Direct page retrieval, arbitrary autonomous filesystem actions and nonapproved primary topics are outside the current scope.

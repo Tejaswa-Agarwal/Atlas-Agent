@@ -4,6 +4,8 @@
 
 Atlas v0.9.3 uses SQLite schema 30 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
+The navigation footer displays the running controller’s Atlas version for signed-in users, including in the collapsed sidebar and mobile navigation drawer.
+
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
 | Web application | FastAPI serves the responsive static client. Fresh installations support a protected owner claim, expiring sessions and single-use invitations. Existing bearers also work for browser login. | Password recovery and broader accessibility qualification. |

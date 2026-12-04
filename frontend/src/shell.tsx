@@ -15,8 +15,8 @@ function savedGroups(): Record<string, boolean> {
   return {};
 }
 
-export function Shell({active, title, groups, healthy, navigate, search, children}: {
-  active: string; title: string; groups: NavigationGroup[]; healthy: boolean | null;
+export function Shell({active, title, groups, version, navigate, search, children}: {
+  active: string; title: string; groups: NavigationGroup[]; version?: string;
   navigate: (page: string) => void; search: () => void; children: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -46,7 +46,7 @@ export function Shell({active, title, groups, healthy, navigate, search, childre
   useLayoutEffect(() => {
     if (!host.current) return;
     render(renderShell({
-      active, title, groups, groupCollapsed, collapsed: !compact && collapsed, compact, drawer, healthy,
+      active, title, groups, groupCollapsed, collapsed: !compact && collapsed, compact, drawer, version,
       navigate: page => {setDrawer(false); navigate(page); if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());},
       toggleGroup: label => setGroupCollapsed(previous => {
         const next = {...previous, [label]: !previous[label]};

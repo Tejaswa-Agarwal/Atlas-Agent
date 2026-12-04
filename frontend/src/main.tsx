@@ -48,7 +48,6 @@ function App() {
   const [page, setPage] = useState(() => location.hash.slice(1) || 'chat');
   const [search, setSearch] = useState(false);
   const [command, setCommand] = useState('');
-  const [healthy, setHealthy] = useState<boolean | null>(null);
   const [invite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
   useEffect(() => {
@@ -72,15 +71,6 @@ function App() {
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, []);
-  useEffect(() => {
-    if (!session?.user) return;
-    const controller = new AbortController();
-    setHealthy(null);
-    fetch('/health', {signal: controller.signal})
-      .then(response => setHealthy(response.ok))
-      .catch(() => {if (!controller.signal.aborted) setHealthy(false);});
-    return () => controller.abort();
-  }, [session?.user]);
   useEffect(() => {
     const command = (event: KeyboardEvent) => {
       if (session?.user && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !document.querySelector('.shell--nav-drawer-open')) {
@@ -111,7 +101,7 @@ function App() {
     }),
   }));
   return <>
-    <Shell active={screen} title={label} groups={groups} healthy={healthy}
+    <Shell active={screen} title={label} groups={groups} version={session.version}
       navigate={navigate} search={() => setSearch(true)}>
       <div className="view">
       <Suspense fallback={<div className="loading-feed" role="status">Loading {label}…</div>}>

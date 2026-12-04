@@ -48,6 +48,18 @@ def exercise(browser, url, token, _):
         page.get_by_label("Bearer token", exact=True).fill(token)
         page.get_by_role("button", name="Continue").click()
         expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+        version = page.request.get(url + "/v1/browser/state").json()["version"]
+        if width <= 1100:
+            page.get_by_role("button", name="Open navigation").click()
+        footer = page.locator(".sidebar-shell__footer")
+        expect(footer).to_have_text("v" + version)
+        expect(footer).to_be_visible()
+        if width <= 1100:
+            page.get_by_role("button", name="Close navigation").click()
+        elif width == 1440:
+            page.get_by_role("button", name="Collapse sidebar").click()
+            expect(footer).to_have_text("v" + version)
+            page.get_by_role("button", name="Expand sidebar").click()
         capture("chat-empty")
         page.get_by_role("button", name="Browse models").click()
         model_catalog = page.get_by_role("dialog", name="Browse models")

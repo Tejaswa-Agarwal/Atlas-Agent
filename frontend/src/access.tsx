@@ -13,8 +13,8 @@ export function Access({setup, invite, signedIn}: {setup: boolean; invite: strin
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true); setError('');
     try {
-      const {csrf, id, role} = await client()<{csrf: string} & User>('browser/' + mode, 'POST', fields);
-      signedIn({setup: false, user: {id, role}, csrf});
+      const {csrf, id, role, version} = await client()<Pick<Session, 'csrf' | 'version'> & User>('browser/' + mode, 'POST', fields);
+      signedIn({setup: false, user: {id, role}, csrf, version});
     } catch (failure) { setError(errorText(failure)); }
     finally { setBusy(false); }
   }

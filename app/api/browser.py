@@ -35,7 +35,8 @@ async def state(request:Request,response:Response):
         user=await cookie_user(request)
     except HTTPException:
         return {"setup":mode=="unclaimed","user":None}
-    return {"setup":False,"user":{"id":user.id,"role":user.role},"csrf":csrf_value(request.cookies[COOKIE])}
+    return {"setup":False,"user":{"id":user.id,"role":user.role},"csrf":csrf_value(request.cookies[COOKIE]),
+            "version":request.app.version}
 
 
 @routes.post("/login")

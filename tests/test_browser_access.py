@@ -37,6 +37,8 @@ def activate(c, code, route, login):
     result=c.post("/v1/browser/"+route,json={"code":code,"login":login,"password":"correct horse battery"})
     result.raise_for_status()
     c.headers["x-atlas-csrf"]=result.json()["csrf"]
+    assert result.json()["version"] == c.app.version
+    assert c.get("/v1/browser/state").json()["version"] == c.app.version
     return result
 
 
