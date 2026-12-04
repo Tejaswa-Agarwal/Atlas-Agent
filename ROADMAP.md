@@ -35,13 +35,13 @@ In progress. v0.9.2 refines the chat-first console with keyboard navigation and 
 ### Managed agents
 
 - Schema 27 delivers the owner-only registry, publishing and grants, role-aware discovery, private named chat, per-agent provider order and execution budgets, scoped private notes and attachments, and owner-only interval jobs. Original Atlas sessions, credentials, project permissions and histories remain intact.
-- Next, carry agent IDs through workspace storage and approval records, then qualify agent-scoped tool and connector permissions before exposing writes or event triggers. Add audited billed-token usage and monetary limits when provider usage data is available.
+- The owner-only cognitive workspace now stores documents and approvals by agent ID. Qualify agent-scoped tool and connector permissions before exposing broader writes or event triggers. Add audited billed-token usage and monetary limits when provider usage data is available.
 - **Acceptance:** An owner can publish and revoke access without granting an administrator management rights. Two members using the same agent retain separate contexts. A member using multiple agents cannot leak notes or attachments across agents. An experimental schedule cannot read any user's private context. Future proactive and continuous modes require authorized triggers, isolated state, reliable stop controls and resource tests before exposure.
 
 ### Persistent cognition
 
 - Schema 28 delivers an opt-in owner-controlled worker with durable goals, permission-checked typed decisions, verified local observations, reviewed learned profiles, scoped job-status events and idle behavior.
-- Next, add agent-scoped workspace and approval actions with durable side-effect receipts. Qualify each supported action across restarts, revocation and duplicate events before exposing broader connectors. Add verified usage accounting once provider adapters expose it.
+- Schema 29 adds agent-scoped document proposals and durable approval receipts. Next, consolidate pending cognitive document reviews and existing approvals in the owner console. Qualify each additional action across restarts, revocation and duplicate events before exposing broader connectors. Add verified usage accounting once provider adapters expose it.
 - **Acceptance:** A goal progresses with no browser session, idles when it lacks a meaningful trigger, and resumes a saved decision after restart. Unauthorized actors, goals from other agents and ordinary private conversation data remain out of scope. Emergency stop invalidates all pending work for the selected agent. Extend hosted and target-VPS qualification before enabling higher-impact execution.
 
 ## 4. Integrations, tools and skills

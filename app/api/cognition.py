@@ -6,7 +6,9 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field
 
 from app.api.team import Actor, Approval
-from app.core import agents, cognition as brain
+from app.api.workspace import validate_name
+from app.core import agents, cognition as brain, cognitive_workspace as workspace
+from app.tools.workspace import NAME
 
 routes = APIRouter(prefix="/v1/agents/manage/{aid}/cognition", tags=["Cognition"])
 
@@ -29,10 +31,19 @@ class Goal(Approval):
     criterion: str = Field(min_length=1, max_length=360)
     priority: int = Field(default=3, ge=1, le=5)
     depends_on: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    workspace_target: str | None = Field(default=None, pattern=NAME)
 
 
 class GoalMode(Approval):
     status: Literal["active", "paused", "abandoned"]
+
+
+class WriteDecision(Approval):
+    approve: bool
+
+
+class RemoveWorkspaceFile(Approval):
+    revision: str = Field(pattern=r"^[0-9a-f]{32}$")
 
 
 class Signal(Approval):
@@ -77,7 +88,7 @@ async def overview(aid: str, request: Request, response: Response, actor: Actor)
     settings = brain.Settings.model_validate_json(policy["settings"]) if policy else brain.Settings()
     goals = await brain.rows(db, """SELECT g.id,g.parent_id,g.depends_on,g.objective,g.criterion,g.priority,g.status,
         g.progress,g.used_steps,g.failures,g.next_run,g.updated_at,g.lease IS NOT NULL AS running,
-        g.pending IS NOT NULL AS checkpoint FROM cognitive_goals g WHERE g.agent_id=?
+        g.pending IS NOT NULL AS checkpoint,g.workspace_target FROM cognitive_goals g WHERE g.agent_id=?
         ORDER BY g.status!='active',g.priority DESC,g.updated_at DESC LIMIT ?""", (aid, brain.MAX_GOALS))
     timeline = await brain.rows(db, """SELECT id,goal_id,phase,summary,provider,model,created_at
         FROM cognitive_activity WHERE agent_id=? ORDER BY id DESC LIMIT 40""", (aid,))
@@ -88,7 +99,10 @@ async def overview(aid: str, request: Request, response: Response, actor: Actor)
     goal = next((g for g in goals if g["running"]), None) or next((g for g in goals if g["status"] == "active"), None)
     history = [entry for entry in evidence if goal and entry["goal_id"] == goal["id"]]
     profile = await brain.one(db, "SELECT interests,learned_guidance FROM cognitive_profiles WHERE agent_id=?", (aid,))
-    return {"profile": profile or {"interests": "", "learned_guidance": ""}, "mode": policy["mode"] if policy else "off", "settings": settings, "goals": goals,
+    drafts = await workspace.proposals(db, aid)
+    files = await brain.rows(db, """SELECT name,revision,updated_at FROM cognitive_workspace_files
+        WHERE agent_id=? ORDER BY name""", (aid,))
+    return {"proposals": drafts, "files": files, "profile": profile or {"interests": "", "learned_guidance": ""}, "mode": policy["mode"] if policy else "off", "settings": settings, "goals": goals,
             "agent_paused": agent["paused"] or agent["archived"], "timeline": timeline,
             "evidence": evidence, "motivations": brain.motivations(settings, history, goal),
             "usage": usage or {"attempts": 0, "reserved_tokens": 0, "reported_attempts": 0,
@@ -109,6 +123,10 @@ async def configure(aid: str, data: Configuration, request: Request, actor: Acto
         await initialize(db, aid)
         await db.execute("UPDATE cognitive_policies SET settings=? WHERE agent_id=?", (settings.model_dump_json(), aid))
         await db.execute("UPDATE cognitive_goals SET lease=NULL WHERE agent_id=?", (aid,))
+        if not settings.workspace_writes or not settings.initiative:
+            await workspace.invalidate(db, aid)
+            await db.execute("""UPDATE cognitive_goals SET pending=NULL WHERE agent_id=?
+                AND json_extract(pending,'$.action')='propose_file'""", (aid,))
         await brain.activity(db, aid, None, "policy", "Cognitive settings saved.")
     await state.cognition.interrupt(aid)
     return {"saved": True}
@@ -140,6 +158,8 @@ async def set_mode(aid: str, data: Mode, request: Request, actor: Actor):
         await initialize(db, aid)
         mode = "off" if data.mode == "stop" else data.mode
         await db.execute("UPDATE cognitive_policies SET mode=? WHERE agent_id=?", (mode, aid))
+        if mode == "off":
+            await workspace.invalidate(db, aid)
         if data.mode == "stop":
             await db.execute("""UPDATE cognitive_goals SET status='paused',pending=NULL,next_run=NULL,lease=NULL
                 WHERE agent_id=? AND status='active'""", (aid,))
@@ -166,8 +186,9 @@ async def create_goal(aid: str, data: Goal, request: Request, actor: Actor):
             raise HTTPException(409, "Goal storage limit reached. Delete a finished goal first.")
         await check_dependency(db, aid, data.depends_on)
         await db.execute("""INSERT INTO cognitive_goals(id,agent_id,objective,criterion,priority,
-            depends_on,status,next_run,updated_at) VALUES(?,?,?,?,?,?,'active',?,?)""",
-            (gid, aid, data.objective, data.criterion, data.priority, data.depends_on, brain.now(), brain.now()))
+            depends_on,workspace_target,status,next_run,updated_at) VALUES(?,?,?,?,?,?,?,'active',?,?)""",
+            (gid, aid, data.objective, data.criterion, data.priority, data.depends_on,
+             data.workspace_target, brain.now(), brain.now()))
         await brain.activity(db, aid, gid, "observe", "Owner authorized a goal.")
     state.cognition.ready.set()
     return {"id": gid}
@@ -187,12 +208,14 @@ async def revise(aid: str, gid: str, data: Goal, request: Request, actor: Actor)
         if data.depends_on and await brain.one(db, "SELECT 1 FROM cognitive_goals WHERE id=? AND parent_id=?",
                                              (data.depends_on, gid)):
             raise HTTPException(422, "A revised goal cannot depend on its previous subgoal")
+        await workspace.invalidate(db, aid, gid)
         for child in await brain.rows(db, "SELECT id FROM cognitive_goals WHERE parent_id=? AND status IN ('active','paused')", (gid,)):
+            await workspace.invalidate(db, aid, child["id"])
             await db.execute("""UPDATE cognitive_goals SET status='abandoned',lease=NULL,pending=NULL,
                 next_run=NULL WHERE id=?""", (child["id"],))
-        await db.execute("""UPDATE cognitive_goals SET objective=?,criterion=?,priority=?,depends_on=?,progress='',
+        await db.execute("""UPDATE cognitive_goals SET objective=?,criterion=?,priority=?,depends_on=?,workspace_target=?,progress='',
             pending=NULL,lease=NULL,used_steps=0,failures=0,next_run=?,updated_at=? WHERE id=?""",
-            (data.objective, data.criterion, data.priority, data.depends_on, brain.now(), brain.now(), gid))
+            (data.objective, data.criterion, data.priority, data.depends_on, data.workspace_target, brain.now(), brain.now(), gid))
         # Previous evidence may be outside the revised authorization.
         await db.execute("DELETE FROM cognitive_evidence WHERE goal_id=?", (gid,))
         await brain.activity(db, aid, gid, "observe", "Owner revised goal scope and completion criteria.")
@@ -217,6 +240,9 @@ async def goal_status(aid: str, gid: str, data: GoalMode, request: Request, acto
                 used_steps=CASE WHEN used_steps>=? THEN 0 ELSE used_steps END WHERE id=?""",
                 (brain.now(), brain.MAX_STEPS, gid))
         if data.status == "abandoned":
+            await workspace.invalidate(db, aid, gid)
+            for child in await brain.rows(db, "SELECT id FROM cognitive_goals WHERE parent_id=?", (gid,)):
+                await workspace.invalidate(db, aid, child["id"])
             await db.execute("""UPDATE cognitive_goals SET status='abandoned',pending=NULL,lease=NULL,next_run=NULL
                 WHERE parent_id=? AND status IN ('active','paused')""", (gid,))
         await brain.activity(db, aid, gid, "policy", f"Owner set goal to {data.status}.")
@@ -258,4 +284,57 @@ async def delete_goal(aid: str, gid: str, data: Approval, request: Request, acto
         await db.execute("UPDATE cognitive_goals SET depends_on=NULL WHERE depends_on=?", (gid,))
         await db.execute("UPDATE cognitive_goals SET parent_id=NULL WHERE parent_id=?", (gid,))
         await db.execute("DELETE FROM cognitive_goals WHERE id=?", (gid,))
+    return {"deleted": True}
+
+
+@routes.get("/write-proposals/{pid}")
+async def review_write(aid: str, pid: str, request: Request, response: Response, actor: Actor):
+    actor.require("owner")
+    db = request.app.state.db
+    await agents.lookup(db, aid, actor.id, management=True)
+    response.headers["Cache-Control"] = "no-store"
+    return await workspace.proposal(db, aid, pid)
+
+
+@routes.post("/write-proposals/{pid}/decision")
+async def decide_write(aid: str, pid: str, data: WriteDecision, request: Request, actor: Actor):
+    actor.require("owner")
+    state = request.app.state
+    async with state.team.change(actor, "cognition_write_review", pid, ("owner",)) as db:
+        agent = await agents.lookup(db, aid, actor.id, management=True)
+        result = await workspace.resolve(db, state.settings, agent, pid, data.approve)
+    state.cognition.ready.set()
+    return result
+
+
+@routes.get("/workspace/{name}")
+async def read_workspace(aid: str, name: str, request: Request, response: Response, actor: Actor,
+                         download: bool = False):
+    actor.require("owner")
+    validate_name(name)
+    db = request.app.state.db
+    await agents.lookup(db, aid, actor.id, management=True)
+    item = await workspace.file(db, aid, name)
+    if item is None:
+        raise HTTPException(404, "Workspace file not found")
+    response.headers["Cache-Control"] = "no-store"
+    if download:
+        return Response(item["content"], media_type="application/octet-stream", headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+        })
+    return item
+
+
+@routes.delete("/workspace/{name}")
+async def remove_workspace(aid: str, name: str, data: RemoveWorkspaceFile, request: Request, actor: Actor):
+    actor.require("owner")
+    validate_name(name)
+    state = request.app.state
+    async with state.team.change(actor, "cognition_workspace_remove", aid, ("owner",)) as db:
+        await agents.lookup(db, aid, actor.id, management=True)
+        result = await db.execute("DELETE FROM cognitive_workspace_files WHERE agent_id=? AND name=? AND revision=?",
+                                  (aid, name, data.revision))
+        if not result.rowcount:
+            raise HTTPException(409, "Workspace file changed or is missing")
     return {"deleted": True}

@@ -21,7 +21,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) for the requirements, [PROJECT_STATUS.md
 - Keep real `.env` files, provider keys, bearer tokens, setup and invitation codes, installation keys, databases, local workspace data and chat transcripts out of Git. The tracked `.env.example` is a blank credential template. Inspect staged changes before committing.
 - Use only free inference with the supplied NVIDIA and OpenRouter keys. Run live checks only with explicit opt-in and valid free-route credentials. Keep the approved hosted endpoints pinned and bind future custom routes to their own credentials and policy.
 - Preserve the existing browser path `/dashboard/` and versioned client contracts. Review migrations against existing installs and verify that unauthorized users cannot enumerate or retrieve another scope's data.
-- Keep managed-agent configuration owner-only. Require both user and agent scope for managed context access, and keep autonomous execution separate from private user context. Revalidate tool grants at execution and keep verified observations separate from model assessments.
+- Keep managed-agent configuration owner-only. Require both user and agent scope for managed context access, and keep autonomous execution separate from private user context. Revalidate tool grants at execution and keep verified observations separate from model assessments. Commit cognitive workspace changes and their approval receipts in the same transaction.
 
 ## Permanent development and context persistence
 

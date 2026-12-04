@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 28 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 29 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
@@ -15,6 +15,12 @@ Atlas v0.9.3 uses SQLite schema 28 and delivers the first Milestone 4 integratio
 | Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Cron and timezones, worker heartbeat telemetry, notification settings and richer job results. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
+
+## Cognitive workspace approvals
+
+An owner can authorize one workspace filename on a cognitive goal and enable drafts for its agent. The agent proposes text and waits for review. Owners compare the exact original and proposed text, approve or decline it, and view, download or remove the approved document from that agent's workspace. Schema 29 commits file changes and durable receipts together. Approvals recheck permissions and file revisions. Restart recovery and duplicate requests preserve the recorded outcome. Ordinary personal and project files use their existing approval path.
+
+The production build, 149 backend tests, 24 SQLite 3.37.2 checks, all seven Chromium widths, and focused chat and approval checks passed. The browser exercised drafting, approval and download at 390 and 1440 px. The database tests also forced a receipt write failure and verified that the file mutation rolled back. Nine opt-in hosted checks were skipped.
 
 ## Persistent cognitive worker
 

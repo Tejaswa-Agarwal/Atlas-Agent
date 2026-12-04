@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field
 
 from app.api.team import Actor, Approval, Name
-from app.core import agents
+from app.core import agents, cognitive_workspace
 from app.core.team import row
 
 routes = APIRouter(prefix="/v1/agents", tags=["Agents"])
@@ -180,6 +180,7 @@ async def edit(aid: str, data: AgentSettings, request: Request, actor: Actor):
             raise HTTPException(409, "Unpublish this agent before making it experimental")
         await db.execute(f"UPDATE agents SET {','.join(k+'=:'+k for k in values)} WHERE id=:id", {**values, "id": aid})
         await db.execute("UPDATE cognitive_goals SET lease=NULL,pending=NULL WHERE agent_id=?", (aid,))
+        await cognitive_workspace.invalidate(db, aid)
     await stop_runs(state, aid)
     await stop_jobs(state, aid)
     await state.cognition.interrupt(aid)
@@ -263,6 +264,8 @@ async def change_state(aid: str, data: StateChange, request: Request, actor: Act
                "archive": "archived=1,published=0", "restore": "archived=0"}
     async with state.team.change(actor, "agent_" + data.action, aid, ("owner",)) as db:
         await agents.lookup(db, aid, actor.id, management=True)
+        if data.action in ("archive", "stop"):
+            await cognitive_workspace.invalidate(db, aid)
         if data.action == "archive":
             await db.execute("UPDATE cognitive_policies SET mode='off' WHERE agent_id=?", (aid,))
             await db.execute("UPDATE job_schedules SET enabled=0 WHERE agent_id=?", (aid,))
@@ -294,6 +297,7 @@ async def delete(aid: str, data: Approval, request: Request, actor: Actor):
     async with state.team.change(actor, "delete_agent", aid, ("owner",)) as db:
         await agents.lookup(db, aid, actor.id, management=True)
         await db.execute("UPDATE job_schedules SET enabled=0 WHERE agent_id=?", (aid,))
+        await cognitive_workspace.invalidate(db, aid)
         if (await row(db, "SELECT 1 FROM conversations WHERE agent_id=? LIMIT 1", (aid,))
                 or await row(db, "SELECT 1 FROM jobs WHERE agent_id=? LIMIT 1", (aid,))
                 or await row(db, "SELECT 1 FROM cognitive_policies WHERE agent_id=?", (aid,))):

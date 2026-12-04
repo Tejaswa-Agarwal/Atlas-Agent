@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added owner-reviewed cognitive workspace drafts, agent-scoped text documents and durable, idempotent approval receipts.
+
 Added a persistent owner-controlled cognitive worker, durable goals and checkpoints, scoped evidence and learned profiles, tiered provider routing, and a dashboard with real activity and emergency stop.
 
 Added an owner-controlled agent registry with publishing and grants, authenticated discovery, private agent conversations and notes, owner-configured model routing and limits, and isolated recurring runs. Schema 27 retains the original assistant and existing histories.

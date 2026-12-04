@@ -59,7 +59,13 @@ As owner, open **Assistant → Cognition** and select a managed agent. Authorize
 
 Under **Settings**, choose model preferences and attempt limits, set the continuation interval and motivation values, and optionally observe terminal managed-job status. For completion notices, link the owner’s Discord account and enable Discord. Use **Edit learned profile** to curate interests and guidance for future cognition. The original agent identity and permissions are still configured in **Manage Agents**. Review model assessments and verified observations separately in the dashboard.
 
-Use **Pause cognition** to retain checkpoints. **Disable cognition** discards pending decisions. **Emergency stop** also pauses active goals until the owner resumes them individually. The service requires no new environment settings and uses the existing single-controller deployment. On startup, schema 28 upgrades the existing installation and the worker resumes eligible goals.
+Use **Pause cognition** to retain checkpoints. **Disable cognition** discards pending decisions. **Emergency stop** also pauses active goals until the owner resumes them individually. The service requires no new environment settings and uses the existing single-controller deployment. On startup, schema 29 upgrades the existing installation and the worker resumes eligible goals.
+
+### Review a cognitive workspace write
+
+Open **Assistant → Cognition → Settings** and enable **Allow workspace proposals for review** for the agent. Authorize or revise a goal with a single workspace filename, such as `release-notes.md`. Atlas accepts flat `.txt`, `.md`, `.csv`, and `.json` names. The agent can prepare a draft when cognitive execution and the existing file proposal grant allow it.
+
+Open the draft under **Agent workspace → Write proposals**. Compare the original and proposed text, then approve or decline it. Approval writes only to the selected agent’s workspace. If the file changed after drafting, revise the goal and review a fresh draft. Reviews expire after 24 hours. Approved documents are available to the owner for download or removal. Schema 29 adds no configuration variables.
 
 ## Agent requests
 

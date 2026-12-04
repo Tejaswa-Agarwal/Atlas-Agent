@@ -8,7 +8,7 @@ type Status = 'active' | 'paused' | 'complete' | 'abandoned';
 type Goal = {
   id: string; parent_id: string | null; depends_on: string | null; objective: string; criterion: string;
   priority: number; status: Status; progress: string; used_steps: number; failures: number;
-  next_run: number | null; running: number; checkpoint: number;
+  next_run: number | null; running: number; checkpoint: number; workspace_target: string | null;
 };
 const controls = [
   ['curiosity', 'Curiosity', 0, 100], ['initiative', 'Initiative', 0, 100],
@@ -17,9 +17,12 @@ const controls = [
   ['attempts_per_day', 'Provider attempts per day', 1, 48],
 ] as const;
 type Settings = Record<typeof controls[number][0], number> & {
-  observe_jobs: boolean; notify_discord: boolean; light_route: string[]; advanced_route: string[];
+  workspace_writes: boolean; observe_jobs: boolean; notify_discord: boolean; light_route: string[]; advanced_route: string[];
 };
+type Proposal = {id: string; goal_id: string; name: string; status: string; expires_at: number};
+type WorkspaceFile = {name: string; revision: string; updated_at: number};
 type Overview = {
+  proposals: Proposal[]; files: WorkspaceFile[];
   profile: {interests: string; learned_guidance: string}; mode: Mode; agent_paused: boolean; goals: Goal[]; settings: Settings; routes: string[][];
   motivations: Record<string, number>; usage: {attempts: number; reserved_tokens: number; reported_attempts: number; input_tokens: number; output_tokens: number};
   timeline: {id: number; goal_id: string | null; phase: string; summary: string; provider: string | null; model: string | null; created_at: number}[];
@@ -92,6 +95,7 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
             return <article className="policy-panel" key={goal.id}>
               <h3>{goal.objective}</h3>
               <p className="muted">Completion criterion · {goal.criterion}</p>
+              {goal.workspace_target && <p className="muted">Workspace target · {goal.workspace_target}</p>}
               <p>{goal.running ? 'Running' : goal.checkpoint ? 'Decision checkpointed' : goal.status === 'complete' ? 'Completed by agent assessment' : goal.status}
                 {' · '}{goal.used_steps} actions
                 {!ended && dependency && dependency.status !== 'complete' ? ' · Waiting for ' + dependency.objective : ''}
@@ -122,6 +126,8 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
             {' · '}{value.usage.input_tokens.toLocaleString()} input and {value.usage.output_tokens.toLocaleString()} output.</p>}
           <p className="muted">Cost estimates are unavailable.</p>
         </section>
+        <WorkspaceReview api={api} path={path} proposals={value.proposals} files={value.files}
+          active={value.mode === 'active' && !value.agent_paused} reload={reload}/>
         <section className="policy-panel">
           <h2>Activity timeline</h2>
           {value.timeline.length === 0 && <p className="muted">No activity recorded.</p>}
@@ -147,7 +153,7 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
           await api(path + '/settings', 'PUT', {
             ...Object.fromEntries(controls.map(([key]) => [key, Number(data.get(key))])),
             light_route: JSON.parse(String(data.get('light_route'))), advanced_route: JSON.parse(String(data.get('advanced_route'))),
-            observe_jobs: data.has('observe_jobs'), notify_discord: data.has('notify_discord'), confirm:true,
+            workspace_writes: data.has('workspace_writes'), observe_jobs: data.has('observe_jobs'), notify_discord: data.has('notify_discord'), confirm:true,
           });
           done();
         }}>
@@ -159,6 +165,7 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
               <option value="[]">Agent model chain</option>
               {value.routes.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair.join(' / ')}</option>)}
             </select></Field>)}
+          <label><input type="checkbox" name="workspace_writes" defaultChecked={value.settings.workspace_writes}/> Allow workspace proposals for review</label>
           <label><input type="checkbox" name="observe_jobs" defaultChecked={value.settings.observe_jobs}/> Observe managed job status</label>
           <label><input type="checkbox" name="notify_discord" defaultChecked={value.settings.notify_discord}/> Notify linked owner on Discord when a goal completes</label>
         </ActionForm>
@@ -178,13 +185,15 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
         <ActionForm action={target ? 'Save revision' : 'Authorize'} onSubmit={async data => {
           await api(path + '/goals' + (target ? '/' + target.id : ''), target ? 'PUT' : 'POST', {
             objective: data.get('objective'), criterion: data.get('criterion'), priority: Number(data.get('priority')),
-            depends_on: data.get('dependency') || null, confirm:true,
+            depends_on: data.get('dependency') || null, workspace_target: data.get('workspace_target') || null, confirm:true,
           });
           done();
         }}>
           <Field name="Authorized objective"><textarea name="objective" required maxLength={360} defaultValue={target?.objective}/></Field>
           <Field name="Completion criterion"><textarea name="criterion" required maxLength={360} defaultValue={target?.criterion}/></Field>
           <Field name="Priority"><input name="priority" type="number" min={1} max={5} required defaultValue={target?.priority ?? 3}/></Field>
+          <Field name="Workspace filename (optional)"><input name="workspace_target" maxLength={76}
+            defaultValue={target?.workspace_target ?? ''} placeholder="release-notes.md"/></Field>
           <Field name="Depends on"><select name="dependency" defaultValue={target?.depends_on ?? ''}>
             <option value="">No dependency</option>
             {value.goals.filter(g => g.id !== target?.id && (!target || g.parent_id !== target.id) && g.status !== 'abandoned').map(g =>
@@ -201,11 +210,75 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
         </ActionForm>
       </Modal>}
       {dialog === 'stop' && <Modal title="Emergency stop" close={done}>
-        <p>Disable cognition, pause active goals, and discard pending decisions for this agent.</p>
+        <p>Disable cognition, pause active goals, and discard pending decisions and workspace proposals for this agent.</p>
         <ActionForm action="Stop autonomous activity" onSubmit={async () => {
           await api(path + '/mode', 'PUT', {mode:'stop', confirm:true}); done();
         }}>{null}</ActionForm>
       </Modal>}
     </>}
   </>;
+}
+
+function WorkspaceReview({api, path, proposals, files, active, reload}: {
+  api: Api; path: string; proposals: Proposal[]; files: WorkspaceFile[]; active: boolean; reload: () => void;
+}) {
+  const [selected, setSelected] = useState<{kind: 'proposal' | 'file'; key: string}>();
+  const detailPath = selected ? path + (selected.kind === 'proposal' ? '/write-proposals/' : '/workspace/') + encodeURIComponent(selected.key) : '';
+  const detail = useResource<{name: string; content: string; revision?: string; status?: string; original_content?: string | null}>(api, detailPath);
+  const [confirmation, setConfirmation] = useState<'approve' | 'decline' | 'delete'>();
+  const [notice, setNotice] = useState('');
+  const done = () => {setSelected(undefined); setConfirmation(undefined); reload();};
+
+  return <section className="policy-panel">
+    <h2>Agent workspace</h2>
+    {notice && <p role="status">{notice}</p>}
+    {files.length === 0 && <p className="muted">No approved documents.</p>}
+    {files.map(file => <div className="note-row" key={file.name}>
+      <span>{file.name}</span><Button onClick={() => setSelected({kind:'file',key:file.name})}>Open {file.name}</Button>
+    </div>)}
+    <h3>Write proposals</h3>
+    {proposals.length === 0 && <p className="muted">No proposals to review.</p>}
+    {proposals.map(item => <div className="note-row" key={item.id}>
+      <span>{item.name} · {item.status}</span>
+      <Button onClick={() => setSelected({kind:'proposal',key:item.id})}>Review {item.name}</Button>
+    </div>)}
+    {selected && <Modal title={selected.kind === 'proposal' ? 'Review cognitive workspace change' : 'Workspace document'} close={done}>
+      <ResourceStatus resource={detail}/>
+      {detail.value && <>
+        <h3>{detail.value.name}</h3>
+        {selected.kind === 'proposal' && <div className="review-comparison">
+          <section><h4>Original content</h4>{detail.value.original_content === null ? <p>New document</p> :
+            <pre className="file-content">{detail.value.original_content}</pre>}</section>
+          <section><h4>Proposed content</h4><pre className="file-content">{detail.value.content}</pre></section>
+        </div>}
+        {selected.kind === 'file' && <pre className="file-content">{detail.value.content}</pre>}
+        {confirmation && <ActionForm key={confirmation} action={confirmation === 'approve' ? 'Confirm approval' :
+          confirmation === 'decline' ? 'Confirm rejection' : 'Confirm removal'} onSubmit={async () => {
+          if (confirmation === 'delete') {
+            await api(detailPath, 'DELETE', {revision:detail.value?.revision,confirm:true});
+            setNotice('Workspace document removed.');
+          } else {
+            const result = await api<{status: string}>(detailPath + '/decision', 'POST',
+              {approve:confirmation === 'approve',confirm:true});
+            setNotice(result.status === 'applied' ? 'Workspace change applied.' : result.status === 'conflict'
+              ? 'The file changed since the draft. Atlas kept the newer version.' : 'Workspace proposal rejected.');
+          }
+          done();
+        }}>
+          <p>{confirmation === 'approve' ? 'Apply the displayed text to this agent’s workspace?' :
+            confirmation === 'decline' ? 'Reject this proposed text?' : 'Remove this document from the agent’s workspace?'}</p>
+          <Button onClick={() => setConfirmation(undefined)}>Back</Button>
+        </ActionForm>}
+        {!confirmation && selected.kind === 'file' && <div className="command-row">
+          <a className="button" href={'/v1/' + detailPath + '?download=true'}>Download</a>
+          <Button onClick={() => setConfirmation('delete')}>Remove document</Button>
+        </div>}
+        {!confirmation && detail.value.status === 'pending' && <div className="command-row">
+          <Button onClick={() => setConfirmation('decline')}>Reject proposal</Button>
+          <Button className="primary" disabled={!active} onClick={() => setConfirmation('approve')}>Approve proposal</Button>
+        </div>}
+        {detail.value.status && detail.value.status !== 'pending' && <p className="muted">Status · {detail.value.status}</p>}
+      </>}
+    </Modal>}
+  </section>;
 }

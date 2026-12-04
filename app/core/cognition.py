@@ -35,21 +35,32 @@ class Settings(BaseModel):
     attempts_per_day: int = Field(default=12, ge=1, le=48)
     light_route: list[str] = Field(default_factory=list, max_length=2)
     advanced_route: list[str] = Field(default_factory=list, max_length=2)
+    workspace_writes: bool = False
     observe_jobs: bool = False
     notify_discord: bool = False
 
 
+class WorkspaceDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    content: str = Field(min_length=1, max_length=1200)
+
+
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
-    action: Literal["wait", "finish", "reflect", "observe_time", "calculate_date", "delegate"]
+    action: Literal["wait", "finish", "reflect", "observe_time", "calculate_date", "delegate", "propose_file"]
     summary: str = Field(min_length=1, max_length=500)
     start: str | None = None
     days: int | None = Field(default=None, ge=-3650, le=3650)
     subgoal: str | None = Field(default=None, min_length=1, max_length=300)
     criterion: str | None = Field(default=None, min_length=1, max_length=300)
+    draft: WorkspaceDraft | None = None
 
     @model_validator(mode="after")
     def validate_action(self):
+        if (self.action == "propose_file") != (self.draft is not None):
+            raise ValueError("Only a file proposal accepts a draft")
+        if self.draft and SECRET.search(self.draft.content):
+            raise ValueError("Draft appears to contain sensitive data")
         if any(SECRET.search(value) for value in (self.summary, self.subgoal or "", self.criterion or "")):
             raise ValueError("Decision appears to contain sensitive data")
         if self.action == "calculate_date":
