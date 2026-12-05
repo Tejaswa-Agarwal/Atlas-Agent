@@ -28,6 +28,7 @@ const toolNames: Record<string, string> = {
   'system.read': 'System information', 'terminal.diagnostic': 'System diagnostics',
   'mcp.read': 'Read through MCP tools',
   'skills.read': 'Read assistant skills',
+  'custom_http.call': 'Request approved custom HTTP operations',
 };
 
 function ToolRestrictions({api, settingsQuery, scope, policy, editable, reload}: {

@@ -489,7 +489,7 @@ function TaskProgress({task, runId, control, active}: {task: Task; runId: string
 type Review = {id: string; name: string; content: string; original_content: string | null; status: string; kind?: 'file' | 'tool'};
 
 function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: string; revision: number; writable: boolean}) {
-  const pending = useResource<Pick<Review, 'id' | 'name'>[]>(api, 'write-proposals' + query({request_id: runId}), revision);
+  const pending = useResource<Pick<Review, 'id' | 'name' | 'kind'>[]>(api, 'write-proposals' + query({request_id: runId}), revision);
   const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -499,18 +499,19 @@ function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: str
     setBusy(true); setError('');
     try {
       await api('write-proposals/' + selected + '/decision', 'POST', {approve, confirm: true});
-      setNotice(approve ? 'Change approved.' : 'Change denied.');
+      const subject = review.value?.kind === 'tool' ? 'Operation' : 'Change';
+      setNotice(subject + (approve ? ' approved.' : ' denied.'));
       setSelected(''); pending.reload();
     } catch (failure) {setError(errorText(failure));}
     finally {setBusy(false);}
   }
   if (!pending.value?.length && !notice && !pending.error) return null;
-  return <section className="chat-approval" aria-label="Workspace approval">
+  return <section className="chat-approval" aria-label="Task approval">
     <ErrorNotice message={pending.error}/>
     {notice && <p role="status">{notice}</p>}
     {pending.value?.map(item => <div key={item.id}>
-      <p><strong>Approval needed</strong> · {item.name}</p>
-      <Button aria-expanded={selected === item.id} onClick={() => {setSelected(selected === item.id ? '' : item.id); setError('');}}>Review change</Button>
+      <p><strong>Approval needed</strong> · {item.kind === 'tool' ? 'External operation' : item.name}</p>
+      <Button aria-expanded={selected === item.id} onClick={() => {setSelected(selected === item.id ? '' : item.id); setError('');}}>{item.kind === 'tool' ? 'Review operation' : 'Review change'}</Button>
       {selected === item.id && <div className="chat-approval__review">
         <ErrorNotice message={review.error || error}/>
         {review.value && <>

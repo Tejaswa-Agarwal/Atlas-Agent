@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 36. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 37. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
@@ -32,6 +32,12 @@ The offline suite passed 202 cases with ten opt-in live checks skipped. The sepa
 Schema 36 adds five bundled guides for documents, spreadsheets, software, research and workspace files. Owners can import disabled text-only ZIP packages, inspect the content, enable or disable packages and grant or revoke imported skills for a user or project. The assistant sees up to three matching tool descriptions and requests the guide and individual supporting files when needed. Skill contents are untrusted data and cannot add permissions. Guarded results use the existing checkpoint and publication checks. Approved Git installation, manual selection, managed-agent skill grants, scripts and general-purpose sandbox execution remain open.
 
 Chromium passed owner ZIP import, enable, grant and revoke at 390px and 1440px. Scoped catalog tests cover user grants, project membership removal, on-demand reference loading and rejection of unsafe archive entries. The full suite passed 205 checks and skipped ten opt-in live tests. SQLite 3.37.2 passed 19 focused checks. The production build passed with the existing Vite chunk-size warning.
+
+### Protected custom HTTP tools
+
+Owners can configure an exact deployment-approved POST endpoint, request and response schemas, encrypted authentication, a timeout and personal or project grants. Background chat can discover a matching tool and requests approval for that exact URL and body before dispatch. The requester can deny or approve once. Editing the tool or revoking its grant fences pending work. The executor preserves the no-repeat guarantee for an ambiguous receipt. The owner can review bounded activity without request bodies or credentials. Executable tools, general-purpose Python isolation, persistent approval grants and managed-agent custom tools remain open.
+
+Chromium at 390px and 1440px exercised tool creation, grants, approval in chat, a real disposable endpoint call, activity, revocation and deletion. The local fixture measured about 77 MiB peak RSS before browser activity and 87 MiB after two approved runs. This measures the test controller process, including fixture code, with deterministic inference. The full suite passed 209 tests with ten opt-in live checks skipped. SQLite 3.37.2 passed 23 focused checks for custom HTTP, MCP, skills and durable execution.
 
 ### Prior execution checkpoint
 

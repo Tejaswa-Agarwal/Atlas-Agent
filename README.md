@@ -65,6 +65,18 @@ For stdio on Linux, install Bubblewrap, `prlimit` from util-linux, and libseccom
 
 Open **Integrations & Connectors → MCP connections** as owner. Add or import a configuration, supply dedicated credentials when needed, test discovery, enable the server and explicitly grant a read-only tool to a user or project. Imported configurations start disabled. Credentials stay encrypted and are never returned through management APIs. With **Tools** enabled in Chat, mention the intended capability or MCP server. Atlas uses a small catalog match and rechecks the grant when calling it. Review capability descriptions and results as external data. The management view can read resources and inspect prompts that require no arguments. Protected external tool invocation, legacy SSE and managed-agent grants are outside this checkpoint.
 
+## Configure protected HTTP tools
+
+On systemd installations, set `ATLAS_CUSTOM_HTTP_ENDPOINTS` in `/etc/atlas.env` and restart `atlas.service`. On other installations, set it in the controller environment. Use a JSON list of exact URLs, for example `["https://api.example.com/atlas/notify"]`. Use a dedicated endpoint and credentials. HTTPS endpoints must resolve to public addresses. Exact literal loopback endpoints can be explicitly allowed for a local service. Keep credentials out of URLs. If you set `ATLAS_TOOL_PERMISSIONS` explicitly, include `custom_http.call`. This feature uses standard controller dependencies.
+
+As owner, open **Integrations & Connectors → Custom HTTP tools**. Register a POST endpoint, define input and output schemas, enable the tool, and grant it to a user or project. Both schemas use this flat JSON Schema subset. String values are capped at 400 characters.
+
+```json
+{"type":"object","properties":{"message":{"type":"string"}},"required":["message"],"additionalProperties":false}
+```
+
+In Chat, enable **Tools** and **Run in background**, then mention the tool or its purpose. The requester can review the exact URL and body and approve once or deny. Requests have a configurable timeout and bounded JSON responses. The optional Authorization header stays encrypted and is omitted from previews and activity. Keep the remote endpoint trusted because it receives the approved payload. If an accepted request loses its connection, the remote server may still apply the effect. Check the remote result before making a new request.
+
 ## Install assistant skills
 
 As owner, open **Integrations & Connectors → Assistant skills**. Import a ZIP with a root `SKILL.md` and optional plain-text references or templates. Imported skills start disabled. Inspect the contents, enable the skill, and grant it to a user or project. If the deployment sets `ATLAS_TOOL_PERMISSIONS` explicitly, add `skills.read` to allow skill retrieval. Five bundled guides are available when Tools and that permission are enabled. Mention the relevant skill in chat to help Atlas match it.

@@ -217,7 +217,7 @@ class Queue:
             raise ExecutionLimit("Task access, lease or execution budget changed")
 
     async def await_review(self, job, proposal):
-        await self.db.execute("""UPDATE jobs SET status='waiting_approval',progress='Awaiting file review',
+        await self.db.execute("""UPDATE jobs SET status='waiting_approval',progress='Awaiting approval',
             active_remaining=max(0,deadline-?),deadline=NULL,waiting_for=?
             WHERE id=? AND status='running' AND lease=?""", (int(time.time()),proposal,job["id"],job["lease"]))
 
@@ -323,7 +323,7 @@ class Queue:
             if self.state.discord_bot is not bot or not current or current["discord_id"] != job["discord_id"]:
                 return
             if job["status"] == "waiting_approval":
-                await recipient.send(f"Atlas job {job['id']} needs your review of file proposal {job['waiting_for']}.")
+                await recipient.send(f"Atlas job {job['id']} needs your review of proposal {job['waiting_for']}.")
                 await self.db.execute("UPDATE jobs SET notified_proposal=?,notify_after=0,notify_attempts=0 WHERE id=? AND status='waiting_approval'",
                                       (job["waiting_for"],job["id"]))
             else:

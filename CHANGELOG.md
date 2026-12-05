@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added protected custom HTTP POST tools with owner-controlled grants, credential binding and inline approve-once review.
+
 Added five built-in assistant guides, owner-managed text-only skill ZIP import and scoped on-demand skill retrieval.
 
 Added durable, versioned tool reviews, lease-fenced receipts and guarded checkpoint replay. Added optional owner-managed MCP connections with scoped read-only tools over Streamable HTTP and sandboxed stdio.

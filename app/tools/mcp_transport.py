@@ -31,11 +31,15 @@ def available():
 
 
 def endpoint(settings, target):
+    return approved_endpoint(target, settings.mcp_http_endpoints)
+
+
+def approved_endpoint(target, approved):
     try:
         url = httpx.URL(target)
     except (httpx.InvalidURL, ValueError):
-        raise ConnectionError("Use a valid deployment-approved MCP endpoint.") from None
-    if (len(target) > 480 or target not in settings.mcp_http_endpoints or not url.host
+        raise ConnectionError("Use a valid deployment-approved endpoint.") from None
+    if (len(target) > 480 or target not in approved or not url.host
             or url.userinfo or url.query or url.fragment
             or (url.scheme != "https" and (url.scheme != "http" or url.host not in LOOPBACK))):
         raise ConnectionError("Use an exact HTTPS endpoint or a literal loopback endpoint approved by deployment.")
@@ -73,7 +77,7 @@ async def pin_address(url):
         records = await asyncio.get_running_loop().getaddrinfo(url.host, url.port or 443, type=socket.SOCK_STREAM)
         addresses = list(dict.fromkeys(ipaddress.ip_address(record[4][0]) for record in records))
     except (OSError, ValueError):
-        raise ConnectionError("MCP endpoint DNS lookup failed.") from None
+        raise ConnectionError("Endpoint DNS lookup failed.") from None
     if not addresses or any(not item.is_global or item.is_multicast or item.is_reserved
                             or (item.version == 6 and item.ipv4_mapped) for item in addresses):
         raise ConnectionError("The endpoint resolves to an address outside the public network policy.")
@@ -88,8 +92,8 @@ class LimitedStream(httpx.AsyncByteStream):
     async def __aiter__(self):
         async for part in self.body:
             self.transport.received += len(part)
-            if self.transport.received > MAX_WIRE:
-                raise ConnectionError("MCP response exceeded the connection size limit.")
+            if self.transport.received > self.transport.max_wire:
+                raise ConnectionError("Response exceeded the connection size limit.")
             yield part
 
     async def aclose(self):
@@ -97,15 +101,16 @@ class LimitedStream(httpx.AsyncByteStream):
 
 
 class EndpointTransport(httpx.AsyncBaseTransport):
-    def __init__(self, url, address):
+    def __init__(self, url, address, *, max_wire=MAX_WIRE):
         self.url = url
         self.address = address
         self.received = 0
+        self.max_wire = max_wire
         self.transport = httpx.AsyncHTTPTransport(trust_env=False, retries=0, limits=httpx.Limits(max_connections=2))
 
     async def handle_async_request(self, request):
         if request.url != self.url:
-            raise ConnectionError("MCP attempted to change the approved endpoint.")
+            raise ConnectionError("The request attempted to change the approved endpoint.")
         headers = request.headers.copy()
         headers["Accept-Encoding"] = "identity"
         target = request.url.copy_with(host=self.address)
@@ -115,7 +120,7 @@ class EndpointTransport(httpx.AsyncBaseTransport):
         ))
         if 300 <= reply.status_code < 400 or reply.headers.get("content-encoding", "identity") != "identity":
             await reply.aclose()
-            raise ConnectionError("MCP redirects and compressed responses are disabled.")
+            raise ConnectionError("HTTP redirects and compressed responses are disabled.")
         reply.stream = LimitedStream(reply.stream, self)
         return reply
 

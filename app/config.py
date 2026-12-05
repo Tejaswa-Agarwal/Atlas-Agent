@@ -9,7 +9,7 @@ import os
 from dotenv import dotenv_values
 from pydantic import SecretStr
 
-TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.create", "files.propose", "mcp.read", "skills.read",
+TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.create", "files.propose", "mcp.read", "skills.read", "custom_http.call",
                          "github.read", "web.search", "system.read", "terminal.diagnostic"})
 
 DEFAULTS = {
@@ -130,6 +130,7 @@ class Settings:
     ai_horde_timeout_seconds: int = 90
     mcp_http_endpoints: tuple[str, ...] = ()
     mcp_local_profiles: dict = field(default_factory=dict)
+    custom_http_endpoints: tuple[str, ...] = ()
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -210,6 +211,10 @@ class Settings:
         mcp_profiles = json.loads(env.get("ATLAS_MCP_LOCAL_PROFILES") or "{}")
         if not isinstance(mcp_endpoints, list) or any(not isinstance(item, str) for item in mcp_endpoints) or not isinstance(mcp_profiles, dict):
             raise ValueError("Invalid MCP deployment settings")
+        custom_endpoints = json.loads(env.get("ATLAS_CUSTOM_HTTP_ENDPOINTS") or "[]")
+        if (not isinstance(custom_endpoints, list) or len(custom_endpoints) > 20
+                or any(not isinstance(item, str) or len(item) > 480 for item in custom_endpoints)):
+            raise ValueError("Invalid ATLAS_CUSTOM_HTTP_ENDPOINTS")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
@@ -220,4 +225,4 @@ class Settings:
                    bound("ATLAS_ATTACHMENT_LIMIT_BYTES", 50_000_000, 50_000_000),
                    bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
-                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles)
+                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints))
