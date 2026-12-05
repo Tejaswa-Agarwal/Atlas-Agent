@@ -132,8 +132,12 @@ class GeminiProvider:
         calls = []
         finished = False
         truncated = False
+        thought = False
         try:
             payload = native_payload(messages, tools, self.config.max_tokens)
+            if self.config.decision_schema:
+                payload["generationConfig"].update(responseMimeType="application/json",
+                                                   responseJsonSchema=self.config.decision_schema)
             budget = thinking_budget(self.config, 24_576)
             if budget is not None:
                 payload["generationConfig"]["thinkingConfig"]["thinkingBudget"] = budget if budget >= 512 else 0
@@ -159,6 +163,7 @@ class GeminiProvider:
                         truncated |= reason == "MAX_TOKENS"
                         for part in candidate.get("content", {}).get("parts", []):
                             if part.get("thought"):
+                                thought = True
                                 continue
                             if "text" in part:
                                 if not isinstance(part["text"], str):
@@ -176,7 +181,8 @@ class GeminiProvider:
             if not finished:
                 raise ProviderError("interrupted")
             if calls or self.config.decision_mode:
-                yield AssistantTurn(tool_calls=calls, truncated=truncated)
+                yield AssistantTurn(tool_calls=calls, truncated=truncated, reasoning_only=thought,
+                                    finish_reason="MAX_TOKENS" if truncated else "STOP")
         except (TimeoutError, httpx.TimeoutException):
             raise ProviderError("timeout") from None
         except httpx.RequestError:
@@ -190,7 +196,7 @@ class GeminiProvider:
         async with aclosing(self.stream(messages, tools)) as stream:
             async for item in stream:
                 if isinstance(item, AssistantTurn):
-                    return item.model_copy(update={"content": "".join(parts) or None})
+                    return item.model_copy(update={"content": "".join(parts) or None, "reasoning_only": item.reasoning_only and not parts})
                 size += len(item)
                 if size > 64000:
                     raise ProviderError("protocol")

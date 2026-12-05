@@ -75,6 +75,9 @@ type Overview = {
   proposals: Proposal[]; files: WorkspaceFile[];
   profile: {interests: string; learned_guidance: string}; mode: Mode; agent_paused: boolean; goals: Goal[]; settings: Settings; routes: string[][];
   experimental: boolean; research_requests: number;
+  reliability: {provider: string; model: string; attempts: number; responses: number; validated: number;
+    actions: number; cooldown_until: number; last_latency_ms: number | null; last_actual_model: string | null;
+    last_finish_reason: string | null}[];
   exploration: {progress: string; next_run: number | null; running: number; recovery: string | null} | null;
   discoveries: {goal_id: string; topic: string; sources: {title: string; url: string; snippet: string}[]; created_at: number}[];
   lessons: {goal_id: string; insight: string; created_at: number}[];
@@ -226,6 +229,18 @@ function AgentCognition({api, aid}: {api: Api; aid: string}) {
             </div>
           </li>)}</ol>
         </section>
+        {!!value.reliability?.length && <section className="policy-panel">
+          <h2>Cognitive route reliability</h2>
+          {value.reliability.map(item => <div className="note-row" key={item.provider + '/' + item.model}>
+            <div><strong className="break-all">{item.provider} / {item.model}</strong>
+              <p>{item.attempts} attempts · {item.responses} responses · {item.validated} valid decisions · {item.actions} actions</p>
+              {item.last_actual_model && <p className="muted break-all">Last model · {item.last_actual_model}</p>}
+              {item.last_finish_reason && <p className="muted">Last finish reason · {item.last_finish_reason}</p>}
+              {item.last_latency_ms !== null && <p className="muted">Last latency · {(item.last_latency_ms / 1000).toFixed(1)}s</p>}
+              {item.cooldown_until > Date.now() / 1000 && <p className="muted">Cooling down until {time(item.cooldown_until)}</p>}
+            </div>
+          </div>)}
+        </section>}
         <section className="policy-panel">
           <h2>Evidence and reflections</h2>
           <Button onClick={() => go('profile')}>Edit learned profile</Button>

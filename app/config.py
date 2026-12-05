@@ -97,6 +97,8 @@ class ProviderConfig:
     thinking: str = "provider"
     reasoning_budget: int | None = None
     decision_mode: bool = False
+    decision_schema: dict | None = None
+    decision_json_object: bool = False
 
 
 @dataclass(frozen=True)

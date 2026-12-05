@@ -1,6 +1,5 @@
 """Private experimental goals, evidence and data-only workspace actions."""
 import json
-import re
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -58,18 +57,19 @@ async def create_goal(db, goal, decision, settings):
     count = await brain.one(db, "SELECT count(*) AS n FROM cognitive_goals WHERE agent_id=? AND origin!='planner'", (aid,))
     if topic not in topics or count["n"] >= brain.MAX_GOALS:
         return "Exploration paused because no new approved topic or goal slot is available."
-    words = set(re.findall(r"[^\W_]+", topic.casefold())) - brain.STOP_WORDS
-    objective_words = set(re.findall(r"[^\W_]+", decision.subgoal.casefold()))
-    duplicate = await brain.one(db, """SELECT 1 FROM cognitive_goals
-        WHERE agent_id=? AND origin!='planner' AND lower(trim(objective))=lower(trim(?))""", (aid, decision.subgoal))
-    if not words.intersection(objective_words) or duplicate:
-        return "Exploration paused because the proposed objective was repetitive or outside its approved topic."
+    # The approved topic is the authority for the research query. Keep that
+    # scope explicit even when the model expresses the objective with synonyms.
+    objective = decision.subgoal if brain.matches_topic(topic, decision.subgoal) else f"{topic}: {decision.subgoal}"[:360]
+    duplicate = await brain.one(db, """SELECT 1 FROM cognitive_goals WHERE agent_id=? AND origin!='planner'
+        AND lower(trim(objective)) IN (lower(trim(?)),lower(trim(?)))""", (aid, objective, decision.subgoal))
+    if duplicate:
+        return "Exploration paused because the proposed objective was repetitive."
     key = uuid4().hex
     timestamp = brain.now()
     await db.execute("INSERT INTO cognitive_topics(agent_id,topic) VALUES(?,?)", (aid, topic))
     await db.execute("""INSERT INTO cognitive_goals(id,agent_id,origin,topic,objective,criterion,priority,status,next_run,updated_at)
         VALUES(?,?,'autonomous',?,?,?,2,'active',?,?)""",
-        (key, aid, topic, decision.subgoal, decision.criterion, timestamp, timestamp))
+        (key, aid, topic, objective, decision.criterion, timestamp, timestamp))
     await brain.activity(db, aid, key, "plan", "Agent selected an unused approved topic and created a primary goal.")
     return None
 

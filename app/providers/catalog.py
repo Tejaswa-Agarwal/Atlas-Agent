@@ -70,6 +70,8 @@ async def discover_models(state, name, base, model, key, *, include_capabilities
         if include_capabilities:
             result["capabilities"] = {model: info["capabilities"] for model, info in catalog.items()}
             result["availability"] = {model: info["availability"] for model, info in catalog.items()}
+            if supported := [model for model, info in catalog.items() if info["json_schema"]]:
+                result["structured_models"] = supported
         return result
     if name == "gemini":
         if not key:
@@ -101,12 +103,15 @@ async def discover_models(state, name, base, model, key, *, include_capabilities
             raise ValueError
         discovered = {}
         limits = {}
+        structured = []
         for entry in entries:
             candidate = entry.get("id") if isinstance(entry, dict) else None
             if isinstance(candidate, str) and len(candidate) <= 160 and (
                 eligible(name, candidate) if name in DEFAULTS else candidate == model
             ):
                 discovered[candidate] = model_capabilities(entry)
+                if isinstance(entry.get("supported_parameters"), list) and "structured_outputs" in entry["supported_parameters"]:
+                    structured.append(candidate)
                 if include_capabilities and name == "openrouter" and candidate != DEFAULTS["openrouter"][1]:
                     if model_limits := catalog_token_limits(entry):
                         limits[candidate] = model_limits
@@ -115,6 +120,8 @@ async def discover_models(state, name, base, model, key, *, include_capabilities
     result = {"models": sorted(discovered)}
     if include_capabilities:
         result["capabilities"] = discovered
+        if structured:
+            result["structured_models"] = structured
         if limits:
             result["limits"] = limits
     return result

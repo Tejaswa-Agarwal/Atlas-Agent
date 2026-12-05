@@ -123,6 +123,12 @@ class Deferred(Exception):
         self.seconds = seconds
 
 
+def matches_topic(topic, objective):
+    def terms(value):
+        return {word.removesuffix("s") for word in re.findall(r"[^\W_]+", value.casefold()) if word not in STOP_WORDS}
+    return bool(terms(topic) & terms(objective))
+
+
 def now():
     return int(time.time())
 

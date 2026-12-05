@@ -7,7 +7,12 @@ from threading import Event
 import httpx
 import pytest
 
-from app.config import DEFAULTS, GEMINI_ROUTE
+from pydantic import SecretStr
+
+from app.config import AI_HORDE_BASE, DEFAULTS, GEMINI_ROUTE, ProviderConfig
+from app.core.decision_format import contract, validate
+from app.providers.ai_horde import AIHordeProvider
+from app.providers.base import ProviderError
 from app.providers.gemini import GeminiProvider
 from test_chat_runs import chunk, provider, wait
 from test_cognition import goal, path, result, set_mode, until
@@ -16,6 +21,90 @@ from test_managed_agents import create
 
 def configure(client, base, **fields):
     return client.put(base + "/settings", json={"confirm": True, **fields}).raise_for_status()
+
+
+@pytest.mark.parametrize(("text", "kind"), [
+    ('<think>{"action":"wait","summary":"Internal"}</think>', "reasoning_only"),
+    ('<think>unfinished {"action":"wait","summary":"Internal"}', "reasoning_only"),
+    ('[{"action":"wait","summary":"Wait"}]', "invalid_json"),
+    ('{"action":"wait","action":"finish","summary":"Wait"}', "invalid_json"),
+    ('{"action":"wait","summary":"Wait"} {"action":"finish","summary":"End"}', "invalid_json"),
+    ('{"action":"finish","summary":"End"}', "disallowed_action"),
+    ('{"action":"wait","summary":"Wait","draft":null}', "invalid_decision"),
+])
+def test_final_object_is_strict(text, kind):
+    with pytest.raises(ProviderError) as error:
+        validate(text, {"wait"}, [])
+    assert error.value.kind == kind
+
+
+def test_fenced_and_explained_decisions_validate_after_reasoning():
+    decision = validate('Reasoning: <think>{"action":"finish"}</think>\nFinal:\n'
+                        '```json\n{"decision":{"action":"wait","summary":"Wait for evidence."}}\n```\nEnd.',
+                        {"wait"}, [])
+    assert decision.action == "wait"
+
+
+def test_corrective_request_uses_safe_error_and_counts_attempt(team):
+    client, _ = team
+    requests = []
+
+    def upstream(request):
+        messages = json.loads(request.content)["messages"]
+        requests.append(messages)
+        if len(requests) == 1:
+            return result("calculate_date", "Apply an offset.", start="2026-12-04", days="private marker")
+        frame = {"choices": [{"finish_reason": "stop", "message": {
+            "content": '```json\n{"action":"calculate_date","summary":"Calculate the offset.","start":"2026-12-04","days":3}\n```'}}],
+            "model": "actual/decision-test"}
+        return httpx.Response(200, json=frame)
+
+    client.app.state.router.providers = [asyncio.run(provider("first", upstream))]
+    base = path(create(client, grants=["calendar.calculate"]))
+    goal(client, base)
+    set_mode(client, base, "active")
+    state = until(client, base, lambda snapshot: snapshot["goals"][0]["used_steps"] == 1)
+    correction = requests[1][0]["content"]
+    assert "Correction: days: int type." in correction and "private marker" not in correction
+    assert "2026-12-07" in state["evidence"][0]["content"]
+    row = state["reliability"][0]
+    assert (row["attempts"], row["responses"], row["validated"], row["actions"]) == (2, 2, 1, 1)
+    assert row["last_finish_reason"] == "stop" and row["last_actual_model"] == "actual/decision-test"
+
+
+def test_ai_horde_native_decision_and_safe_rejection():
+    job = "00000000-0000-4000-8000-000000000001"
+    schema = contract({"wait"}, [])
+    requests = []
+
+    def upstream(request):
+        if request.method == "POST":
+            payload = json.loads(request.content)
+            requests.append(payload)
+            assert payload["horde"]["context_fit"] == "grow"
+            assert payload["horde"]["trusted_workers"] and payload["horde"]["validated_backends"]
+            if len(requests) == 1:
+                return httpx.Response(400, json={"rc": "UnsupportedChatParameter", "message": "private upstream marker"})
+            return httpx.Response(202, json={"id": job})
+        assert request.url.path.endswith("/status/" + job) and "apikey" not in request.headers
+        return httpx.Response(200, json={"done": True, "generations": [{"finish_reason": "stop", "model": "fixture",
+            "message": {"role": "assistant", "content": '{"decision":{"action":"wait","summary":"Wait."}}'}}]})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            cfg = ProviderConfig("aihorde", AI_HORDE_BASE, "fixture", SecretStr("test"),
+                                 decision_mode=True, decision_schema=schema)
+            provider = AIHordeProvider(cfg, client)
+            with pytest.raises(ProviderError) as error:
+                await provider.complete([{"role":"user","content":"Return a decision."}], [])
+            assert error.value.kind == "unsupported" and "Unsupported chat parameter" in error.value.detail
+            assert "private upstream marker" not in error.value.detail
+            reply = await provider.complete([{"role":"user","content":"Return a decision."}], [])
+            assert reply.actual_model == "fixture" and reply.finish_reason == "stop"
+            assert validate(reply.content, {"wait"}, []).action == "wait"
+
+    asyncio.run(run())
+    assert requests[0]["response_format"]["json_schema"]["schema"] == schema
 
 
 def test_tier_budgets_use_nvidia_contract_without_changing_shared_route(team):
@@ -65,7 +154,7 @@ def test_tier_budgets_use_nvidia_contract_without_changing_shared_route(team):
     ({"choices": [{"finish_reason":"length","message":{"content":'{"action":"wait","summary":"Wait."}'}}]}, 200,
      "Output truncated at the generation limit."),
     ({"choices": [{"finish_reason":"stop","message":{"content":None,"reasoning_content":"internal marker","tool_calls":None}}]}, 200,
-     "The provider returned no final answer."),
+     "The provider returned reasoning without a final decision."),
     ({"choices": [{"message":{"content":"invalid internal marker"}}]}, 200, "The final answer was not valid JSON."),
     ({"choices": [{"message":{"content":'{"action":"invalid internal marker"}'}}]}, 200,
      "The final JSON did not match an allowed decision."),

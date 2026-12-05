@@ -39,6 +39,8 @@ def test_background_goal_research_journal_learning_and_daily_budget(tmp_path, mo
 
     def upstream(request):
         if request.url.host == "search.invalid":
+            if request.url.params["q"] == "weather":
+                return httpx.Response(200, json={"results": [{"url": "https://example.org/weather"}]})
             searches.append(request.url.params["q"])
             assert "Authorization" not in request.headers
             return httpx.Response(200, json={"results": [{
@@ -180,6 +182,8 @@ def test_emergency_stop_cancels_in_flight_public_search(tmp_path):
 
     async def upstream(request):
         if request.url.host == "search.invalid":
+            if request.url.params["q"] == "weather":
+                return httpx.Response(200, json={"results": [{"url": "https://example.org/weather"}]})
             started.set()
             try:
                 await asyncio.sleep(30)
@@ -203,3 +207,19 @@ def test_emergency_stop_cancels_in_flight_public_search(tmp_path):
         assert state["mode"] == "off" and state["goals"][0]["status"] == "paused"
         assert state["discoveries"] == [] and state["files"] == []
         assert not state["goals"][0]["checkpoint"]
+
+
+def test_unusable_search_prevents_research_planning_and_provider_spend(tmp_path):
+    calls = []
+
+    def upstream(request):
+        calls.append(request.url.host)
+        return httpx.Response(200, json={"results": []})
+
+    with controller(tmp_path / "atlas.sqlite3", upstream) as client:
+        base = path(create(client, experimental=True))
+        configure(client, base, self_goals=True, autonomous_research=True, independent_notes=True,
+                  research_topics=["History of sundials"]).raise_for_status()
+        set_mode(client, base, "active")
+        state = until(client, base, lambda value: "probe returned no usable results" in value["exploration"]["progress"])
+        assert state["goals"] == [] and state["usage"]["attempts"] == 0 and calls == ["search.invalid"]

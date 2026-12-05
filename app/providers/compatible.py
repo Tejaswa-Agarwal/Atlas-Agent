@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
@@ -51,6 +52,13 @@ class CompatibleProvider:
         payload = {"model": self.model, "messages": messages, limit_field: self.config.max_tokens, "stream": stream}
         payload.update(sampling_parameters(self.config))
         payload.update(compatible_reasoning(self.config))
+        if self.config.decision_schema:
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "atlas_decision", "strict": True, "schema": self.config.decision_schema}}
+            if self.name == "openrouter":
+                payload["provider"] = {"require_parameters": True}
+        elif self.config.decision_json_object:
+            payload["response_format"] = {"type": "json_object"}
         if tools:
             payload["tools"] = tools
         return payload
@@ -65,6 +73,8 @@ class CompatibleProvider:
             ) as response:
                 delay = retry_delay(response.headers.get("retry-after", ""))
                 if not response.is_success:
+                    if self.config.decision_mode and response.status_code in (400, 413, 422):
+                        raise ProviderError("decision_rejected", detail=f"Chat completions returned HTTP {response.status_code}.")
                     raise failure(response.status_code, delay)
                 body = bytearray()
                 async for chunk in response.aiter_bytes(8192):
@@ -88,6 +98,11 @@ class CompatibleProvider:
                 if reason == "content_filter":
                     raise ProviderError("rejected")
                 fields["truncated"] = reason in ("length", "max_tokens")
+                fields["finish_reason"] = reason if reason in ("stop", "length", "max_tokens", "tool_calls") else None
+                actual = data.get("model")
+                fields["actual_model"] = actual if isinstance(actual, str) and "://" not in actual and re.fullmatch(
+                    r"[\w.:/+\-]{1,160}", actual, re.ASCII) else None
+                fields["reasoning_only"] = not fields.get("content") and bool(message.get("reasoning_content") or message.get("reasoning"))
                 if fields.get("tool_calls") is None:
                     fields.pop("tool_calls", None)
             turn = AssistantTurn.model_validate(fields)

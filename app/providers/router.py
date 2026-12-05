@@ -50,11 +50,12 @@ class Router:
             })
         return results
 
-    async def chat(self, messages: list[dict], request_id: str, tools: list[dict], *, providers=None, complete=None):
+    async def chat(self, messages: list[dict], request_id: str, tools: list[dict], *, providers=None, complete=None, cognitive=False):
         revisions = self._provider_revisions.copy()
+        retries = 0 if cognitive else self.retries
         for provider in self.providers if providers is None else providers:
             revision = revisions.get(provider.name, 0)
-            for attempt in range(self.retries + 1):
+            for attempt in range(retries + 1):
                 if (revision != self._provider_revisions.get(provider.name, 0)
                         or self.cooldowns.get(provider.name, 0) > time.monotonic()):
                     break
@@ -64,8 +65,11 @@ class Router:
                 except ProviderError as exc:
                     logger.warning("request=%s provider=%s attempt=%d error=%s",
                                    request_id, provider.name, attempt + 1, exc.kind)
-                    if exc.kind == "rejected":
+                    if exc.kind == "rejected" and not cognitive:
                         raise
+                    if cognitive and exc.kind in {"rejected", "decision_rejected", "invalid_json", "invalid_decision", "disallowed_action",
+                                                  "empty", "reasoning_only", "truncated", "timeout", "queue_timeout"}:
+                        break
                     if exc.kind == "unsupported" or (provider.name == "aihorde" and exc.kind in {
                         "not_found", "queue_timeout", "worker_fault", "truncated", "empty",
                     }):
@@ -78,7 +82,7 @@ class Router:
                             provider.model, int(time.time()), now + exc.retry_after if exc.retry_after else None
                         )
                     transient = exc.kind in {"network", "server", "timeout"}
-                    if transient and not exc.retry_after and attempt < self.retries:
+                    if transient and not exc.retry_after and attempt < retries:
                         await asyncio.sleep(0.25 * 2 ** attempt)
                         continue
                     seconds = max(exc.retry_after, 300 if exc.kind in {"credentials", "billing"} else self.cooldown_seconds)

@@ -116,9 +116,13 @@ async def overview(aid: str, request: Request, response: Response, actor: Actor)
         JOIN cognitive_goals g ON g.id=l.goal_id WHERE g.agent_id=? ORDER BY l.created_at DESC LIMIT 12""", (aid,))
     research_usage = await brain.one(db, "SELECT requests FROM cognitive_research_usage WHERE agent_id=? AND day=?",
                                      (aid, brain.now() // 86400))
+    reliability = await brain.rows(db, """SELECT provider,model,attempts,responses,validated,actions,
+        invalid_streak,cooldown_until,last_latency_ms,last_actual_model,last_finish_reason
+        FROM cognitive_route_reliability WHERE agent_id=? ORDER BY attempts DESC LIMIT 20""", (aid,))
     return {"proposals": drafts, "files": files, "profile": profile or {"interests": "", "learned_guidance": ""}, "mode": policy["mode"] if policy else "off", "settings": settings, "goals": goals,
             "experimental": self_directed.experimental(agent), "exploration": exploration if settings.self_goals else None,
             "discoveries": discoveries, "lessons": lessons, "research_requests": research_usage["requests"] if research_usage else 0,
+            "reliability": reliability,
             "agent_paused": agent["paused"] or agent["archived"], "timeline": timeline,
             "evidence": evidence, "motivations": brain.motivations(settings, history, goal),
             "usage": usage or {"attempts": 0, "reserved_tokens": 0, "reported_attempts": 0,

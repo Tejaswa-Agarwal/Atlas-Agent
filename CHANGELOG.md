@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added provider-aware cognitive output validation, bounded corrections, fallback deadlines, search readiness and per-route action reliability.
+
 Fixed SearXNG availability in tool-enabled managed chats and improved connection, output and engine failure messages.
 
 Show the running Atlas version in the navigation footer.

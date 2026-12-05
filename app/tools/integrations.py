@@ -76,6 +76,17 @@ async def search(client, endpoint, args):
         raise SearchUnavailable("SearXNG did not return search JSON. Check the endpoint and JSON output settings.",
                                 kind="configuration") from None
     results = []
+    # Engines such as Wikipedia may return a sourced infobox in place of
+    # ordinary result rows. Apply the same URL and size checks to those.
+    infoboxes = obj.get("infoboxes")
+    if isinstance(infoboxes, list):
+        hits = hits + [
+            {"url": reference.get("url"), "title": box.get("title") or box.get("infobox") or reference.get("title"),
+             "content": box.get("content", "")}
+            for box in infoboxes if isinstance(box, dict) and isinstance(box.get("urls"), list)
+            for reference in box["urls"][:3] if isinstance(reference, dict)
+        ]
+    seen = set()
     for hit in hits:
         if not isinstance(hit, dict):
             continue
@@ -86,7 +97,9 @@ async def search(client, endpoint, args):
             parsed = urlsplit(url)
         except ValueError:
             continue
-        if parsed.scheme in {"https", "http"} and parsed.hostname and parsed.username is None and parsed.password is None:
+        if (parsed.scheme in {"https", "http"} and parsed.hostname and parsed.username is None
+                and parsed.password is None and url not in seen):
+            seen.add(url)
             results.append({"title": str(hit.get("title", ""))[:200], "url": url[:1024],
                             "snippet": str(hit.get("content", ""))[:400]})
         if len(results) == 5:

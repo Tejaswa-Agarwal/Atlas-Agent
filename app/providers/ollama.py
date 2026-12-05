@@ -94,12 +94,15 @@ class OllamaProvider:
 
     async def stream(self, messages, tools=()):
         truncated = False
+        thought = False
         try:
             async with asyncio.timeout(self.config.timeout_seconds):
                 if self.model not in await self.models():
                     raise ProviderError("not_found")
                 payload = {"model": self.model, "messages": native_messages(messages), "stream": True,
                            "options": {"num_predict": self.config.max_tokens}}
+                if self.config.decision_schema:
+                    payload["format"] = self.config.decision_schema
                 if tools:
                     payload["tools"] = tools
                 async with self.client.stream("POST", self.config.base_url + "/api/chat",
@@ -110,6 +113,7 @@ class OllamaProvider:
                         if frame.get("error"):
                             raise ProviderError("server")
                         message = frame.get("message", {})
+                        thought |= bool(message.get("thinking"))
                         content = message.get("content", "")
                         if not isinstance(content, str):
                             raise ValueError("Invalid Ollama message")
@@ -128,7 +132,8 @@ class OllamaProvider:
                     else:
                         raise ProviderError("interrupted")
             if calls or self.config.decision_mode:
-                yield AssistantTurn(tool_calls=calls, truncated=truncated)
+                yield AssistantTurn(tool_calls=calls, truncated=truncated, reasoning_only=thought,
+                                    finish_reason="length" if truncated else "stop")
         except (TimeoutError, httpx.TimeoutException):
             raise ProviderError("timeout") from None
         except httpx.RequestError:
@@ -142,7 +147,7 @@ class OllamaProvider:
         async with aclosing(self.stream(messages, tools)) as stream:
             async for item in stream:
                 if isinstance(item, AssistantTurn):
-                    return item.model_copy(update={"content": "".join(parts) or None})
+                    return item.model_copy(update={"content": "".join(parts) or None, "reasoning_only": item.reasoning_only and not parts})
                 size += len(item)
                 if size > 64000:
                     raise ProviderError("protocol")

@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 30 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 31 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
 
 The navigation footer displays the running controller’s Atlas version for signed-in users, including in the collapsed sidebar and mobile navigation drawer.
 
@@ -37,6 +37,10 @@ The model selectors show only AI Horde models with active chat workers and displ
 The automatic selector passed the production build, 164 backend tests and Chromium at seven viewport widths. At 390px the browser verified automatic AI Horde discovery, refresh, saved selection and connection testing using provider fixtures. Nine opt-in hosted inference checks were skipped.
 
 ## Cognitive inference controls
+
+Schema 31 adds native decision formatting, strict extraction, one bounded corrective attempt, fallback time allocation and per-agent route reliability. Search readiness is checked before research-dependent goal selection. The timeline exposes sanitized validation, provider and timeout diagnostics. Cognitive actions continue to recheck authorization before execution.
+
+The ordinary suite passed 185 tests and skipped ten opt-in live cases. The production build, 32 focused SQLite 3.37.2 checks, and Chromium at seven viewport widths passed. The separate live qualification used real NVIDIA Nemotron 3.5 Lightning and SearXNG in a disposable installation. The agent independently selected an approved goal, researched it, saved a sourced note, recorded an evidence-linked lesson and selected a second goal in eight inference attempts, without a browser session. OpenRouter and AI Horde cognition were exercised with fixtures. Deployment and qualification of Blaze remain pending.
 
 Owners can configure total output, thinking, reasoning tokens, attempt timeouts and the overall deadline for each tier and agent. NVIDIA Nemotron 3.5 Lightning’s documented maximum and default appear alongside Atlas’s actual route limit. The worker records sanitized failure reasons per attempt so a successful fallback does not hide the earlier failure. The settings use the existing per-agent JSON, with the provider caps, daily reservations and interactive preemption kept in effect.
 

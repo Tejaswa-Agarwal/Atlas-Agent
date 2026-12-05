@@ -44,7 +44,7 @@ def serve(fd):
                 return httpx.Response(200, json={"results": [{"title": "Museum sundial exhibit",
                     "url": "https://museum.example/sundials", "content": "Exhibit catalog."}]})
             assert request.url.params["q"] == "weather"
-            return httpx.Response(200, json={"results": []})
+            return httpx.Response(200, json={"results": [{"url": "https://example.org/weather"}]})
         if request.url.host == "api.github.com":
             assert request.url.path == "/repos/github/docs"
             assert "authorization" not in request.headers

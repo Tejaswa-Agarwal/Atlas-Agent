@@ -13,6 +13,15 @@ MAX_OUTPUT = 16_384
 MAX_BODY = 2 * 1024 * 1024
 CLIENT_AGENT = "Atlas:0.9.3:github.com/Tejaswa-Agarwal/Atlas-Agent"
 POLL_SECONDS = 1.0
+HORDEREJECTIONS = {
+    "NoEligibleWorker": ("not_found", "No eligible worker"),
+    "UnknownChatModel": ("not_found", "Unknown chat model"),
+    "UnsupportedChatParameter": ("unsupported", "Unsupported chat parameter"),
+    "ChatRequestConflict": ("unsupported", "Conflicting chat fields"),
+    "ChatPromptTooLong": ("decision_rejected", "Prompt exceeds the eligible worker context"),
+    "InvalidAPIKey": ("credentials", "Invalid API key"),
+    "KudosUpfront": ("billing", "Insufficient kudos for submission"),
+}
 CHAT_ERRORS = {
     "not_found": "AI Horde has no eligible worker for this request. Choose another model or try Automatic route.",
     "queue_timeout": "AI Horde timed out waiting for a reply. Try another model or Automatic route.",
@@ -67,10 +76,11 @@ class AIHordeProvider:
                             rc = json.loads(data).get("rc")
                         except (ValueError, AttributeError):
                             rc = None
-                        if rc in ("NoEligibleWorker", "UnknownChatModel"):
-                            raise ProviderError("not_found")
-                        if rc in ("UnsupportedChatParameter", "ChatRequestConflict"):
-                            raise ProviderError("unsupported")
+                        if isinstance(rc, str) and rc in HORDEREJECTIONS:
+                            kind, detail = HORDEREJECTIONS[rc]
+                            raise ProviderError(kind, detail=f"AI Horde {method} HTTP {response.status_code}: {detail}.")
+                    if self.config.decision_mode and response.status_code in (400, 413, 422):
+                        raise ProviderError("decision_rejected", detail=f"AI Horde {method} returned HTTP {response.status_code}.")
                     raise failure(response.status_code, retry_delay(response.headers.get("Retry-After", "")))
                 return json.loads(data)
         except httpx.TimeoutException:
@@ -102,6 +112,7 @@ class AIHordeProvider:
                                  "tools": "tools" in features if isinstance(features, list) else None},
                 "availability": {"workers": workers, "queued_jobs": catalog_count(item.get("jobs")),
                                  "eta_seconds": catalog_count(item.get("eta"))},
+                "json_schema": isinstance(features, list) and "json_schema" in features,
             }
         return models
 
@@ -114,8 +125,12 @@ class AIHordeProvider:
             message = generation["message"]
             if message.get("role") != "assistant":
                 raise ValueError
+            reason = generation["finish_reason"]
+            actual = generation.get("model")
             turn = AssistantTurn(content=message.get("content"), tool_calls=message.get("tool_calls") or [],
-                                 truncated=generation["finish_reason"] == "length")
+                                 truncated=reason == "length", finish_reason=reason if reason in ("stop", "length", "tool_calls") else None,
+                                 actual_model=actual if isinstance(actual, str) and "://" not in actual and ai_horde_route(actual) else None,
+                                 reasoning_only=not message.get("content") and bool(message.get("reasoning_content")))
             if turn.tool_calls and (not tools or len({call.id for call in turn.tool_calls}) != len(turn.tool_calls)):
                 raise ValueError
             counts = (generation.get("prompt_tokens"), generation.get("completion_tokens"))
@@ -135,8 +150,11 @@ class AIHordeProvider:
                 queued = await self.request("POST", "/generate/chat/async", submit=True, json={
                     "model": self.model, "messages": messages, "max_tokens": min(self.config.max_tokens, MAX_OUTPUT),
                     "horde": {"operation_key": str(uuid4()), "trusted_workers": True,
-                              "validated_backends": True, "context_fit": "reject", "availability_mode": "wait",
+                              "validated_backends": True, "context_fit": "grow" if self.config.decision_mode else "reject", "availability_mode": "wait",
                               "include_reasoning": False},
+                    **({"response_format": {"type": "json_schema", "json_schema": {
+                        "name": "atlas_decision", "schema": self.config.decision_schema, "strict": True}}}
+                       if self.config.decision_schema else {}),
                     **({"tools": tools} if tools else {}),
                 })
                 path = "/generate/chat/status/" + str(UUID(queued["id"]))
@@ -150,7 +168,7 @@ class AIHordeProvider:
                         continue
                     if status.get("faulted") is True:
                         done = True
-                        raise ProviderError("worker_fault")
+                        raise ProviderError("worker_fault", detail="AI Horde reported a terminal worker fault.")
                     if status.get("done") is True:
                         done = True
                         turn = self.final(status, tools)
@@ -161,10 +179,11 @@ class AIHordeProvider:
                                 raise ProviderError("empty")
                         return turn
                     if status.get("is_possible") is False and status.get("impossible_reason") and not status.get("processing"):
-                        raise ProviderError("not_found")
+                        raise ProviderError("not_found", detail="No active AI Horde worker met the request’s capability or context requirements.")
                     await asyncio.sleep(POLL_SECONDS)
         except TimeoutError:
-            raise ProviderError("queue_timeout" if path else "interrupted") from None
+            raise ProviderError("queue_timeout" if path else "interrupted",
+                                detail="AI Horde queue/generation deadline." if path else "AI Horde submission deadline.") from None
         except (KeyError, AttributeError, ValueError, TypeError):
             raise ProviderError("protocol") from None
         finally:
