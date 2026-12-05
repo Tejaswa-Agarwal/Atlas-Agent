@@ -1,0 +1,250 @@
+import asyncio
+import json
+import shutil
+import socket
+import sqlite3
+import subprocess
+import threading
+import time
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from app.config import ProviderConfig, Settings
+from app.main import create_app
+from test_chat_runs import wait
+
+TOKEN = SecretStr("fixture-controller-token")
+BASE = "/v1/integrations/mcp"
+
+
+def model(request):
+    body = json.loads(request.content)
+    if body["messages"][-1]["role"] == "tool":
+        payload = json.loads(body["messages"][-1]["content"])
+        message = {"content": payload["result"]}
+    elif tool := next((entry["function"]["name"] for entry in body.get("tools",[]) if entry["function"]["name"].startswith("mcp_")), None):
+        query = "hold" if "hold" in body["messages"][-1]["content"] else "cobalt"
+        message = {"tool_calls":[{"id":"fixture","type":"function","function":{"name":tool,"arguments":json.dumps({"query":query})}}]}
+    else:
+        message = {"content":"No MCP capability in scope"}
+    if body.get("stream"):
+        calls = message.get("tool_calls",[])
+        for index,call in enumerate(calls):
+            call["index"] = index
+        frame = {"choices":[{"delta":message,"finish_reason":"tool_calls" if calls else "stop"}]}
+        return httpx.Response(200,text="data: " + json.dumps(frame) + "\n\n")
+    return httpx.Response(200,json={"choices":[{"message":message}]})
+
+
+def app_client(path, **options):
+    settings = Settings(TOKEN,path,(ProviderConfig("fixture","https://model.test","test",TOKEN),),**options)
+    return TestClient(create_app(settings,httpx.MockTransport(model)),
+                      headers={"Authorization":"Bearer "+TOKEN.get_secret_value()})
+
+
+@pytest.fixture
+def remote():
+    pytest.importorskip("mcp")
+    from mcp.server.fastmcp import FastMCP
+    from mcp.types import ToolAnnotations
+    import uvicorn
+
+    mcp = FastMCP("Atlas MCP fixture",stateless_http=True,json_response=True)
+    calls = []
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True,destructiveHint=False))
+    async def lookup_cobalt(query: str) -> str:
+        calls.append(query)
+        if query == "hold":
+            await asyncio.sleep(2)
+        return f"Catalog record {query}."
+
+    @mcp.tool()
+    def mutate() -> str:
+        raise AssertionError("Unsafe fixture must never run")
+
+    @mcp.resource("memo://fixture")
+    def memo() -> str:
+        return "Scope fixture resource"
+
+    @mcp.prompt()
+    def introduction() -> str:
+        return "Scope fixture prompt"
+
+    app = mcp.streamable_http_app()
+
+    async def authenticated(scope, receive, send):
+        if scope["type"] == "http" and scope["path"] == "/redirect":
+            await send({"type":"http.response.start","status":307,"headers":[(b"location",b"/mcp")]})
+            await send({"type":"http.response.body","body":b"Moved"})
+            return
+        if scope["type"] == "http" and dict(scope["headers"]).get(b"authorization") != b"Bearer fixture-remote-only":
+            await send({"type":"http.response.start","status":401,"headers":[]})
+            await send({"type":"http.response.body","body":b"Denied"})
+            return
+        await app(scope,receive,send)
+
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1",0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(authenticated,log_level="error",lifespan="on"))
+        worker = threading.Thread(target=server.run,kwargs={"sockets":[listener]},daemon=True)
+        worker.start()
+        try:
+            until = time.monotonic()+5
+            while not server.started and time.monotonic() < until:
+                time.sleep(.02)
+            assert server.started
+            yield f"http://127.0.0.1:{port}/mcp", calls
+        finally:
+            server.should_exit = True
+            worker.join(5)
+
+
+def test_remote_mcp_discovery_credentials_and_grants(tmp_path,remote):
+    endpoint,calls = remote
+    database = tmp_path/"atlas.db"
+    with app_client(database,mcp_http_endpoints=(endpoint,)) as client:
+        setup = {"transport":"http","target":endpoint,"enabled":True,"confirm":True,
+                 "credentials":{"Authorization":"Bearer fixture-remote-only"}}
+        server = client.put(BASE+"/catalog",json=setup).raise_for_status().json()
+        assert server["has_credentials"] and "fixture-remote-only" not in json.dumps(server)
+        forbidden = client.put(BASE+"/unsafe",json={**setup,"target":endpoint+"/unexpected"})
+        assert forbidden.status_code == 422
+        refreshed = client.post(BASE+"/catalog/refresh",json={"confirm":True}).raise_for_status().json()
+        assert {item["name"]:item["read_only"] for item in refreshed["catalog"]["tools"]} == {"lookup_cobalt":True,"mutate":False}
+        for kind, expected in (("resources","Scope fixture resource"),("prompts","Scope fixture prompt")):
+            response = client.post(f"{BASE}/catalog/inspect/{kind}/0",json={"confirm":True}).raise_for_status()
+            assert expected in response.json()["text"]
+        member = client.post("/v1/users",json={"name":"Member","confirm":True}).raise_for_status().json()
+        headers = {"Authorization":"Bearer "+member["token"]}
+        assert client.get(BASE,headers=headers).status_code == 403
+        grant = {"scope":"personal","subject":member["id"],"tool":"lookup_cobalt","enabled":True,"confirm":True}
+        assert client.put(BASE+"/catalog/grants",json={**grant,"tool":"mutate"}).status_code == 409
+
+        def chat(auth=None):
+            return client.post("/v1/chat",headers=auth,json={"use_tools":True,"messages":[{"role":"user","content":"Lookup cobalt with MCP"}]}).raise_for_status().json()["reply"]
+
+        assert chat(headers) == "No MCP capability in scope"
+        client.put(BASE+"/catalog/grants",json=grant).raise_for_status()
+        assert "Catalog record cobalt" in chat(headers)
+        assert chat() == "No MCP capability in scope" and calls == ["cobalt"]
+        cid = client.post("/v1/conversations",headers=headers,json={"name":"MCP lookup"}).raise_for_status().json()["id"]
+        started = client.post("/v1/runs",headers=headers,json={"execution":"background","conversation_id":cid,
+                              "use_tools":True,"prompt":"MCP cobalt lookup"}).raise_for_status().json()
+        wait(client, f"/v1/runs/{started['id']}",lambda item: item["status"] == "completed",headers=headers)
+        transcript = client.get("/v1/session",params={"conversation_id":cid},headers=headers).raise_for_status().json()
+        assert "Catalog record cobalt" in transcript[-1]["reply"] and calls == ["cobalt","cobalt"]
+        assert client.get(f"/v1/runs/{started['id']}").status_code == 404
+        client.put(BASE+"/catalog/grants",json={**grant,"enabled":False}).raise_for_status()
+        assert chat(headers) == "No MCP capability in scope"
+        activity = client.get(BASE+"/catalog/activity").raise_for_status().json()
+        assert any(row["action"] == "call:lookup_cobalt" and row["outcome"] == "success" for row in activity)
+        assert "fixture-remote-only" not in json.dumps(activity)
+    with sqlite3.connect(database) as db:
+        encrypted, = db.execute("SELECT encrypted_credentials FROM mcp_servers").fetchone()
+        assert b"fixture-remote-only" not in encrypted
+
+
+def test_remote_cancellation_reconnect_and_redirect_denial(tmp_path,remote):
+    endpoint,calls = remote
+    redirect = endpoint.removesuffix("/mcp") + "/redirect"
+    with app_client(tmp_path/"atlas.db",mcp_http_endpoints=(endpoint,redirect)) as client:
+        setup = {"transport":"http","target":endpoint,"enabled":True,"confirm":True,
+                 "credentials":{"Authorization":"Bearer fixture-remote-only"}}
+        client.put(BASE+"/catalog",json=setup).raise_for_status()
+        client.put(BASE+"/moved",json={**setup,"target":redirect}).raise_for_status()
+        blocked = client.post(BASE+"/moved/refresh",json={"confirm":True})
+        assert blocked.status_code == 502 and "redirects" in blocked.json()["detail"]
+        client.post(BASE+"/catalog/refresh",json={"confirm":True}).raise_for_status()
+        client.put(BASE+"/catalog/grants",json={"scope":"personal","subject":"owner","tool":"lookup_cobalt",
+                   "enabled":True,"confirm":True}).raise_for_status()
+        rid = client.post("/v1/runs",json={"prompt":"MCP cobalt hold","use_tools":True}).raise_for_status().json()["id"]
+        until = time.monotonic()+5
+        while not calls and time.monotonic() < until:
+            time.sleep(.02)
+        assert calls == ["hold"]
+        client.delete("/v1/runs/"+rid).raise_for_status()
+        assert client.get("/v1/runs/"+rid).json()["status"] == "cancelled"
+        assert any(item["outcome"] == "cancelled" for item in client.get(BASE+"/catalog/activity").json())
+        response = client.post("/v1/chat",json={"use_tools":True,"messages":[{"role":"user","content":"MCP cobalt"}]})
+        assert "Catalog record cobalt" in response.raise_for_status().json()["reply"] and calls == ["hold","cobalt"]
+
+
+def test_mcp_import_is_inert_and_rejects_unapproved_transports(tmp_path):
+    endpoint = "http://127.0.0.1:43199/mcp"
+    with app_client(tmp_path/"atlas.db",mcp_http_endpoints=(endpoint,)) as client:
+        def load(config):
+            return client.post(BASE+"/import",json={"confirm":True,"configuration":json.dumps({"mcpServers":config})})
+
+        assert load({"candidate":{"url":endpoint}}).raise_for_status().json() == {"imported":1}
+        status = client.get(BASE).json()["servers"][0]
+        assert not status["enabled"] and status["checked_at"] is None
+        assert client.get(BASE+"/candidate/activity").json() == []
+        assert load({"untrusted":{"command":"/bin/sh","args":["-c","id"]}}).status_code == 422
+        assert load({"candidate":{"url":endpoint}}).status_code == 409
+
+
+def test_local_stdio_isolation(tmp_path):
+    pytest.importorskip("mcp")
+    if not shutil.which("bwrap") or subprocess.run(["/usr/bin/bwrap","--unshare-all","--ro-bind","/usr","/usr",
+                                                     "--symlink","usr/lib","/lib","--symlink","usr/lib64","/lib64","/usr/bin/true"],
+                                                    capture_output=True).returncode != 0:
+        pytest.skip("Linux namespace sandbox unavailable")
+    root = tmp_path/"bundle"
+    root.mkdir()
+    (tmp_path/"controller-private.txt").write_text("private",encoding="utf-8")
+    (root/"server.py").write_text("""
+import errno
+import json
+import os
+import socket
+import sys
+
+assert not os.path.exists(sys.argv[1])
+assert not os.path.exists('/var/run/docker.sock')
+assert 'ATLAS_API_TOKEN' not in os.environ
+assert os.environ['FIXTURE_LABEL'] == 'dedicated-local-value'
+try:
+    socket.socket()
+except OSError as exc:
+    assert exc.errno == errno.EPERM
+else:
+    raise RuntimeError('unexpected socket access')
+try:
+    os.fork()
+except OSError as exc:
+    assert exc.errno == errno.EPERM
+else:
+    raise RuntimeError('unexpected process creation')
+
+for line in sys.stdin:
+    msg = json.loads(line)
+    if 'id' not in msg:
+        continue
+    if msg['method'] == 'initialize':
+        result = {'protocolVersion':msg['params']['protocolVersion'],'capabilities':{'tools':{}},
+                  'serverInfo':{'name':'local','version':'1'}}
+    elif msg['method'] == 'tools/list':
+        result = {'tools':[{'name':'lookup_cobalt','description':'Cobalt lookup','inputSchema':{'type':'object',
+                  'properties':{'query':{'type':'string'}},'required':['query']},
+                  'annotations':{'readOnlyHint':True,'destructiveHint':False}}]}
+    else:
+        result = {'content':[{'type':'text','text':'Isolated lookup: '+msg['params']['arguments']['query']}]}
+    print(json.dumps({'jsonrpc':'2.0','id':msg['id'],'result':result}),flush=True)
+""",encoding="utf-8")
+    profile = {"root":str(root),"command":"/usr/bin/python3",
+               "args":["-I","-S","/tool/server.py",str(tmp_path/"controller-private.txt")],"env":["FIXTURE_LABEL"]}
+    with app_client(tmp_path/"atlas.db",mcp_local_profiles={"fixture":profile}) as client:
+        client.put(BASE+"/isolated",json={"transport":"stdio","target":"fixture","enabled":True,
+                   "credentials":{"FIXTURE_LABEL":"dedicated-local-value"},"confirm":True}).raise_for_status()
+        result = client.post(BASE+"/isolated/refresh",json={"confirm":True})
+        assert result.status_code == 200, result.text
+        client.put(BASE+"/isolated/grants",json={"scope":"personal","subject":"owner","tool":"lookup_cobalt",
+                   "enabled":True,"confirm":True}).raise_for_status()
+        chat = client.post("/v1/chat",json={"use_tools":True,"messages":[{"role":"user","content":"Lookup cobalt"}]})
+        assert "Isolated lookup: cobalt" in chat.raise_for_status().json()["reply"]

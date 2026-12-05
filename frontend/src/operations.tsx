@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
+import { McpConnections } from './mcp-connections';
 
 type Props = {api: Api; user: User};
 const timestamp = (value: number) => new Date(value * 1000).toLocaleString();
@@ -104,7 +105,7 @@ export function Memory({api,user}: Props) {
   </Screen>;
 }
 
-type Proposal = {id:string; name:string; expires:number; request_id:string; project_id:string | null};
+type Proposal = {id:string; name:string; expires:number; request_id:string; project_id:string | null; kind?: 'file' | 'tool'};
 type ProposalDetail = Omit<Proposal, 'request_id'> & {content:string; original_content:string | null; status:string};
 
 export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: string; returnTo: string}) {
@@ -121,7 +122,7 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
     setError('');setBusy(true);
     try {
       const result = await api<{status:string}>('write-proposals/'+selected+'/decision','POST',{approve,confirm:true});
-      setNotice(result.status==='applied' ? 'Workspace change applied.' : 'Proposal rejected.');
+      setNotice(result.status==='applied' ? review.value?.kind === 'tool' ? 'Operation approved.' : 'Workspace change applied.' : 'Proposal rejected.');
       proposals.reload();setSelected('');setConfirmation(undefined);
     } catch (failure) {
       setError(errorText(failure));setConfirmation(undefined);review.reload();
@@ -153,10 +154,10 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
           {review.value && <>
             <div className="review-summary"><strong>{review.value.name}</strong><span className="mono muted">{review.value.status}</span></div>
             <div className="review-comparison">
-              <section><h3>Original content</h3>{review.value.original_content===null
+              {review.value.kind !== 'tool' && <section><h3>Original content</h3>{review.value.original_content===null
                 ? <p className="muted">New file</p>
-                : <pre className="file-content">{review.value.original_content}</pre>}</section>
-              <section><h3>Proposed content</h3><pre className="file-content">{review.value.content}</pre></section>
+                : <pre className="file-content">{review.value.original_content}</pre>}</section>}
+              <section><h3>{review.value.kind === 'tool' ? 'Requested operation' : 'Proposed content'}</h3><pre className="file-content">{review.value.content}</pre></section>
             </div>
             <ErrorNotice message={error}/>
             {review.value.status==='pending' && <div className="command-row">
@@ -168,12 +169,12 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
       </section>
     </div>
     <p className="muted">Skill administration is unavailable in this Atlas version.</p>
-    {confirmation!==undefined && review.value && <Modal title={confirmation ? 'Approve workspace change' : 'Reject workspace change'}
+    {confirmation!==undefined && review.value && <Modal title={review.value.kind === 'tool' ? 'Review tool operation' : confirmation ? 'Approve workspace change' : 'Reject workspace change'}
       close={() => {if (!busy) setConfirmation(undefined);}}>
-      <p>{confirmation ? `Apply the proposed change to ${review.value.name}?` : `Reject the proposed change to ${review.value.name}?`}</p>
+      <p>{review.value.kind === 'tool' ? `${confirmation ? 'Approve' : 'Reject'} ${review.value.name}?` : confirmation ? `Apply the proposed change to ${review.value.name}?` : `Reject the proposed change to ${review.value.name}?`}</p>
       <div className="command-row mt-3">
         <Button disabled={busy} onClick={() => setConfirmation(undefined)}>Cancel</Button>
-        <Button className="primary" disabled={busy} onClick={() => void decide(confirmation)}>{confirmation ? 'Apply change' : 'Reject proposal'}</Button>
+        <Button className="primary" disabled={busy} onClick={() => void decide(confirmation)}>{confirmation ? review.value.kind === 'tool' ? 'Approve once' : 'Apply change' : 'Reject proposal'}</Button>
       </div>
     </Modal>}
   </Screen>;
@@ -482,6 +483,7 @@ export function Integrations({api,user}: Props) {
   }
   return <Screen title="Integrations & Connectors" description="Manage workspace connections.">
     {toolConnectors.map(connector => <ToolIntegration key={connector.endpoint} api={api} canTest={canManage} policy={policy} connector={connector}/>)}
+    {user.role === 'owner' && <McpConnections api={api}/>}
     <section className="policy-panel" aria-label="Discord">
       <h2>Discord</h2>
       {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}

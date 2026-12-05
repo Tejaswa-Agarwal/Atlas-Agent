@@ -52,7 +52,8 @@ async def initialize(state):
         state.claim_path.unlink(missing_ok=True)
     keyfile = Path(str(config.database) + ".key")
     existing = await row(state.db, """SELECT 1 FROM managed_providers WHERE encrypted_key IS NOT NULL
-        UNION ALL SELECT 1 FROM discord_integration WHERE encrypted_token IS NOT NULL LIMIT 1""")
+        UNION ALL SELECT 1 FROM discord_integration WHERE encrypted_token IS NOT NULL
+        UNION ALL SELECT 1 FROM mcp_servers WHERE encrypted_credentials IS NOT NULL LIMIT 1""")
     state.vault = Fernet(private_file(keyfile,Fernet.generate_key,create=not existing))
 
 

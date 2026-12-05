@@ -349,3 +349,83 @@ def test_manual_retry_uses_saved_tool_result(controller):
         assert len(final_attempts) == 2 and final_attempts[0] == final_attempts[1]
         transcript = client.get("/v1/session", params={"conversation_id":cid}).json()
         assert [turn["reply"] for turn in transcript] == ["Recovered response."]
+
+
+def test_protected_extension_approval_survives_restart_and_ambiguous_call_is_not_repeated(controller, monkeypatch):
+    from app.tools.registry import NoArguments, Tool, TOOLS
+
+    _, start = controller
+    invoked = threading.Event()
+    effects = []
+
+    async def handler(_):
+        effects.append("requested")
+        invoked.set()
+        await asyncio.sleep(60)
+
+    monkeypatch.setitem(TOOLS, "protected_fixture", Tool(
+        "protected_fixture", "Test fixture for reviewable effects.", NoArguments, "files.propose",
+        handler, review=lambda _: "One test action", version="effect-v1",
+    ))
+
+    def upstream(request):
+        history = json.loads(request.content)["messages"]
+        if history[-1]["role"] == "tool":
+            assert "prior tool outcome is unknown" in history[-1]["content"]
+            return frame("The operation could not be confirmed.")
+        return frame(tool="protected_fixture", arguments={})
+
+    with start(upstream) as client:
+        _, rid = begin(client, "Run a protected operation", tools=True)
+        observe(client, rid, lambda task: task["status"] == "waiting_approval")
+        proposal = client.get("/v1/write-proposals", params={"request_id": rid}).json()[0]
+        assert proposal["kind"] == "tool" and not effects
+
+    with start(upstream) as client:
+        url = f"/v1/write-proposals/{proposal['id']}/decision"
+        approval = {"approve": True, "confirm": True}
+        client.post(url, json=approval).raise_for_status()
+        client.post(url, json=approval).raise_for_status()
+        assert invoked.wait(5)
+
+    with start(upstream) as client:
+        status = observe(client,rid,lambda task: task["status"] == "succeeded")
+        assert status["progress"] == "Completed with warnings"
+        assert effects == ["requested"] and status["calls"] == 1
+
+
+def test_revoked_extension_result_never_reaches_provider_after_resume(controller, monkeypatch):
+    from app.tools.registry import NoArguments, Tool, ToolFailure, TOOLS
+
+    _, start = controller
+    reached = threading.Event()
+    granted = True
+
+    async def guard(_):
+        if not granted:
+            raise ToolFailure("Grant revoked")
+
+    async def handler(_):
+        return "Scoped result"
+
+    monkeypatch.setitem(TOOLS, "scoped_fixture", Tool(
+        "scoped_fixture", "Read fixture data.", NoArguments, "files.read", handler, authorize=guard,
+    ))
+
+    async def before(request):
+        if json.loads(request.content)["messages"][-1]["role"] == "tool":
+            reached.set()
+            await asyncio.sleep(60)
+        return frame(tool="scoped_fixture", arguments={})
+
+    with start(before) as client:
+        _, rid = begin(client, "Read scoped fixture data", tools=True)
+        assert reached.wait(5)
+    granted = False
+
+    def unexpected(_):
+        pytest.fail("A revoked result reached the provider")
+
+    with start(unexpected) as client:
+        status = observe(client,rid,lambda task: task["status"] == "failed")
+        assert status["error"] == "Tool access changed since the checkpoint."

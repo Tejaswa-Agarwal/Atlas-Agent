@@ -26,10 +26,10 @@ from app.providers.router import Unavailable
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import current_grants, tool_policy
 from app.core.team import row
-from app.tools import artifact_batch, job_documents
+from app.tools import artifact_batch, job_documents, mcp
 from app.tools.document_sections import bind_documents
 from app.tools.integrations import search_tool
-from app.core.executor import execute, ExecutionLimit
+from app.core.executor import authorize_checkpoint, execute, ExecutionLimit
 from app.tools.scoped import bind
 from app.tools.registry import ApprovalPending, TOOLS
 from app.workers.queue import ACCESS, one
@@ -381,6 +381,8 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
     ceiling = policy.background if job else policy.interactive
     timeout = max(0.01, job["deadline"] - time.time()) if job else policy.interactive_timeout
     warnings = set()
+    answer_history = []
+    answer_tools = {}
     original_grants = set(json.loads(job["permission_checkpoint"])) if job and job["permission_checkpoint"] else None
     admitted = monotonic()
 
@@ -394,10 +396,10 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
         if agent and "files.propose" not in (await agents.lookup(db, agent["id"], actor.id, available=True))["grants"]:
             raise HTTPException(403, "Managed agent file permissions changed")
 
-    async def effective_grants():
-        live = await current_grants(state, actor, data.project_id)
+    async def effective_grants(db=None):
+        live = await current_grants(state, actor, data.project_id, db=db)
         if agent:
-            fresh = await agents.lookup(state.db, agent["id"], actor.id, available=True)
+            fresh = await agents.lookup(state.db if db is None else db, agent["id"], actor.id, available=True)
             return live.intersection(fresh["grants"])
         return live
 
@@ -409,6 +411,7 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
         return await current_limits(state.db, actor.id, data.project_id, limit)
 
     async def finalize(db):
+        await authorize_checkpoint(answer_history, answer_tools, await effective_grants(db), db=db)
         if job:
             changed = await row(db, f"""UPDATE jobs SET status='succeeded',progress=?,finished_at=?,result=answer_checkpoint
                 WHERE id=? AND status='running' AND lease=? AND deadline>? AND {ACCESS} RETURNING id""",
@@ -535,14 +538,9 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
                                        max_retries=state.execution.retries)
 
     async def generate(messages, _, *, introduction=None):
-        nonlocal original_grants
+        nonlocal original_grants, answer_history, answer_tools
         if original_grants is not None and not original_grants <= await effective_grants():
             raise HTTPException(403, "Tool access changed since the task checkpoint")
-        if job and job["answer_checkpoint"]:
-            saved = json.loads(job["answer_checkpoint"])
-            warnings.update(saved.get("warnings", []))
-            await stage_document()
-            return ChatResponse(request_id=rid, **{key: saved[key] for key in ("provider", "model", "reply")})
         if introduction is not None:
             await event("text", introduction)
             reply = ChatResponse.introduction(rid, introduction)
@@ -561,6 +559,8 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
             tools = bind(state, actor, data.project_id, rid, proposals, durable=job is not None,
                          interactive_review=job is None and data.wait_for_approval,
                          personal_create=job is not None) if grants and data.use_tools else {}
+            if data.use_tools and "mcp.read" in grants:
+                tools.update(await mcp.bind(state,actor,data.project_id,data.prompt))
         if "files.read" in grants and data.conversation_id:
             tools.update(bind_documents(state, actor, data.project_id, data.conversation_id, data.file_id))
         if "files.propose" in grants and job:
@@ -572,15 +572,27 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
                 tools[copy.name] = copy
                 export = staged.export_tool(state, actor, data.project_id, data.conversation_id)
                 tools[export.name] = export
+        if job and job["answer_checkpoint"]:
+            answer_history = json.loads(job["checkpoint"] or "[]")
+            answer_tools = tools
+            await authorize_checkpoint(answer_history, answer_tools, await effective_grants())
+            saved = json.loads(job["answer_checkpoint"])
+            warnings.update(saved.get("warnings", []))
+            await stage_document()
+            return ChatResponse(request_id=rid, **{key: saved[key] for key in ("provider", "model", "reply")})
         async def tool_event(name, outcome):
             await event("tool", name + " · " + outcome)
+
+        async def capture_answer(history):
+            nonlocal answer_history, answer_tools
+            answer_history, answer_tools = history, tools
         durable_options = {}
         if job:
             from dataclasses import replace
             if original_grants is None:
                 original_grants = set(grants) & await effective_grants()
                 await queue.checkpoint(job, permissions=sorted(original_grants))
-            tools = {name: replace(tool, handler=queue.journaled(rid, tool, chat=True)) for name, tool in tools.items()}
+            tools = {name: replace(tool, handler=queue.journaled(job, tool, chat=True)) for name, tool in tools.items()}
             durable_options = dict(
                 used_turns=job["turns"], used_calls=job["calls"],
                 saved_history=json.loads(job["checkpoint"]) if job["checkpoint"] else None,
@@ -591,7 +603,7 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
                                         current_grants=effective_grants, current_limits=effective_limits,
                                         max_turns=ceiling[0], max_calls=ceiling[1], timeout=timeout,
                                         tool_timeout=policy.tool_timeout, strict_output=True, tool_warnings=warnings,
-                                        before_batch=maybe_promote,
+                                        before_batch=maybe_promote, before_answer=capture_answer,
                                         **durable_options)
         answer = ChatResponse(request_id=rid,provider=provider.name,model=provider.model,reply=reply,write_proposals=proposals)
         if job:

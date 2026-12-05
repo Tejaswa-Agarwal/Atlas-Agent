@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added durable, versioned tool reviews, lease-fenced receipts and guarded checkpoint replay. Added optional owner-managed MCP connections with scoped read-only tools over Streamable HTTP and sandboxed stdio.
+
 Added owner-controlled execution ceilings, checkpointed background chat tasks, paused approval deadlines, and restart-safe generation of PDF and Word from the same saved source.
 
 Added first-batch background promotion, durable artifact sources and draft downloads, bounded inference retries, and last-attempt model diagnostics.

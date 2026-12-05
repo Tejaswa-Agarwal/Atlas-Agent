@@ -14,11 +14,13 @@ action=${1:-check}
 if (( $# )); then shift; fi
 discord=no
 worker=no
+mcp=no
 while (( $# )); do
     case "$1" in
         --discord) discord=yes ;;
         --worker) worker=yes ;;
-        *) fail "Unknown option $1. Use check, check-updates, install or update with optional --discord and --worker." ;;
+        --mcp) mcp=yes ;;
+        *) fail "Unknown option $1. Use check, check-updates, install or update with optional --discord, --worker and --mcp." ;;
     esac
     shift
 done
@@ -85,6 +87,7 @@ else
     }
     if [[ -f $root/current/.discord ]]; then discord=yes; fi
     if [[ -f $root/current/.worker ]]; then worker=yes; fi
+    if [[ -f $root/current/.mcp ]]; then mcp=yes; fi
 fi
 
 install -d -m 0755 "$root" "$root/releases"
@@ -95,6 +98,7 @@ git_checkout archive "$revision" | tar --no-same-owner -xf - -C "$candidate"
 deps=(-r "$candidate/requirements.txt")
 if [[ $discord == yes ]]; then deps+=(-r "$candidate/requirements-discord.txt"); touch "$candidate/.discord"; fi
 if [[ $worker == yes ]]; then deps+=(-r "$candidate/requirements-worker.txt"); touch "$candidate/.worker"; fi
+if [[ $mcp == yes ]]; then deps+=(-r "$candidate/requirements-mcp.txt"); touch "$candidate/.mcp"; fi
 "$candidate/.venv/bin/python" -m pip install "${deps[@]}"
 npm ci --ignore-scripts --prefix "$candidate/frontend"
 npm run build --prefix "$candidate/frontend"

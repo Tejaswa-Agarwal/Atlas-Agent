@@ -486,7 +486,7 @@ function TaskProgress({task, runId, control, active}: {task: Task; runId: string
   </section>;
 }
 
-type Review = {id: string; name: string; content: string; original_content: string | null; status: string};
+type Review = {id: string; name: string; content: string; original_content: string | null; status: string; kind?: 'file' | 'tool'};
 
 function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: string; revision: number; writable: boolean}) {
   const pending = useResource<Pick<Review, 'id' | 'name'>[]>(api, 'write-proposals' + query({request_id: runId}), revision);
@@ -515,7 +515,7 @@ function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: str
         <ErrorNotice message={review.error || error}/>
         {review.value && <>
           {review.value.original_content !== null && <><h3>Original</h3><pre>{review.value.original_content}</pre></>}
-          <h3>{review.value.original_content === null ? 'New file' : 'Proposed change'}</h3><pre>{review.value.content}</pre>
+          <h3>{review.value.kind === 'tool' ? 'Requested operation' : review.value.original_content === null ? 'New file' : 'Proposed change'}</h3><pre>{review.value.content}</pre>
           {writable && review.value.status === 'pending' && <div className="command-row">
             <Button disabled={busy} onClick={() => void decide(false)}>Deny</Button>
             <Button className="primary" disabled={busy} onClick={() => void decide(true)}>Approve once</Button>

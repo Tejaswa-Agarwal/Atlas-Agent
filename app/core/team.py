@@ -103,8 +103,8 @@ class Team:
             else:
                 await db.execute("DELETE FROM project_members WHERE project_id=? AND user_id=?", (pid, uid))
 
-    async def access(self, uid, pid):
-        record = await row(self.db, """
+    async def access(self, uid, pid, *, db=None):
+        record = await row(self.db if db is None else db, """
             SELECT role FROM users WHERE id=? AND (? IS NULL OR EXISTS
             (SELECT 1 FROM project_members WHERE user_id=users.id AND project_id=?))
         """, (uid,pid,pid))

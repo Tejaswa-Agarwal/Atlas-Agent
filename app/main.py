@@ -1,4 +1,3 @@
-from app.core import controller_limits
 from contextlib import AsyncExitStack, asynccontextmanager
 import sqlite3
 import time
@@ -12,7 +11,7 @@ from app.workers.queue import Queue
 from app.api.jobs import routes as job_routes, internal as worker_routes
 from app.core.web_identity import initialize
 from app.api import admin, browser, conversations, provider_setup, runs, workspace
-from app.api import agent_documents, agent_settings, agents, cognition, integrations, redesign
+from app.api import agent_documents, agent_settings, agents, cognition, integrations, mcp, redesign
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api.writes import routes as write_routes
@@ -20,6 +19,7 @@ from app.api.chat import routes
 from app.api.memory import routes as memory_routes
 from app.api.team import routes as team_routes
 from app.core.team import Team
+from app.core import controller_limits
 from app.core.discord_connection import DiscordConnection, configuration as discord_configuration
 from app.config import Settings
 from app.database.store import open_database
@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             app.state.started = time.monotonic()
             app.state.routing_lock = asyncio.Lock()
             app.state.document_processing = asyncio.Lock()
+            app.state.mcp_slots = asyncio.Semaphore(2)
             await initialize(app.state)
             await admin.load_preferences(app.state)
             app.state.execution = await controller_limits.load(app.state)
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     app.include_router(agents.routes)
     app.include_router(cognition.routes)
     app.include_router(integrations.routes)
+    app.include_router(mcp.routes)
     app.include_router(redesign.routes)
     app.include_router(admin.routes)
     app.include_router(routes)

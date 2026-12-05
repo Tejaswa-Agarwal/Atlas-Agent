@@ -6,7 +6,7 @@ import json
 import logging
 import math
 import time
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
@@ -152,7 +152,10 @@ class Queue:
             user.require("owner","admin","member")
             permissions = self.state.settings.tool_permissions if spec["use_tools"] else frozenset()
             tools = bind(self.state, user, job["project_id"], jid, [], durable=True) if permissions else {}
-            tools = {name: replace(tool, handler=self.journaled(jid, tool)) for name,tool in tools.items()}
+            if "mcp.read" in permissions:
+                from app.tools import mcp
+                tools.update(await mcp.bind(self.state,user,job["project_id"],spec["prompt"]))
+            tools = {name: replace(tool, handler=self.journaled(job, tool)) for name,tool in tools.items()}
 
             saved_history = json.loads(job["checkpoint"]) if job["checkpoint"] else None
             messages = []
@@ -237,12 +240,41 @@ class Queue:
              math.ceil(time.time())+delay,now,job["id"],job["lease"],policy.retries,policy.background_turns,now))
         return bool(queued)
 
-    def journaled(self, jid, tool, *, chat=False):
+    async def require_lease(self, job):
+        live = await one(self.db, f"""SELECT id FROM jobs WHERE id=? AND lease=? AND status='running'
+            AND deadline>CAST(strftime('%s','now') AS INTEGER) AND {ACCESS}""", (job["id"],job["lease"]))
+        if not live:
+            raise ToolFailure("The task stopped or its access changed.")
+
+    async def tool_review(self, job, tool, args, arguments):
+        identifier = uuid5(NAMESPACE_URL, json.dumps([job["id"], tool.name, tool.version, arguments])).hex
+        existing = await one(self.db, "SELECT status,expires FROM write_proposals WHERE id=?", (identifier,))
+        if not existing:
+            summary = tool.review(args)
+            if not isinstance(summary, str) or not summary.strip() or len(summary) > 3500:
+                raise ToolFailure("This operation cannot be reviewed safely.")
+            await self.db.execute("""INSERT OR IGNORE INTO write_proposals
+                (id,request_id,owner_id,project_id,name,content,expires,kind,permission)
+                VALUES(?,?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER)+600,'tool',?)""",
+                (identifier,job["id"],job["owner_id"],job["project_id"],tool.name,summary,tool.permission))
+            raise ApprovalPending(identifier)
+        if existing["expires"] <= time.time() or existing["status"] == "declined":
+            raise ToolFailure("Tool approval was denied or expired.")
+        if existing["status"] == "pending":
+            raise ApprovalPending(identifier)
+
+    def journaled(self, job, tool, *, chat=False):
+        jid = job["id"]
         async def run(args):
+            await self.require_lease(job)
             key = (jid, tool.name, json.dumps(args.model_dump(mode="json"),sort_keys=True))
+            if tool.review:
+                await self.tool_review(job, tool, args, key[-1])
             claimed = await one(self.db, f"""INSERT INTO job_tool_calls(job_id,name,arguments)
-                SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM jobs WHERE id=? AND status='running' AND {ACCESS})
-                ON CONFLICT DO NOTHING RETURNING job_id""", (*key,jid))
+                SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM jobs WHERE id=? AND lease=? AND status='running'
+                AND deadline>CAST(strftime('%s','now') AS INTEGER) AND {ACCESS})
+                ON CONFLICT DO NOTHING RETURNING job_id""", (*key,jid,job["lease"]))
+            await self.require_lease(job)
             if tool.name == "file_write":
                 if claimed:
                     await tool.handler(args)
@@ -261,8 +293,9 @@ class Queue:
                 if saved and saved["result"] is not None:
                     return saved["result"]
                 if not saved or tool.name not in {"save_document_section", "export_task_document", "create_chat_file", "file_create"}:
-                    raise RuntimeError("Tool outcome unknown")
+                    raise ToolFailure("The prior tool outcome is unknown. Atlas did not repeat the operation.")
             result = await tool.handler(args)
+            await self.require_lease(job)
             await self.db.execute("UPDATE job_tool_calls SET result=? WHERE job_id=? AND name=? AND arguments=?",
                                   (result,*key))
             return result

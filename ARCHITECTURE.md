@@ -6,6 +6,14 @@ An administrator installs Atlas, opens its web address, claims the installation,
 
 This is the target architecture. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for current capabilities and [ROADMAP.md](ROADMAP.md) for delivery order.
 
+## Extensible execution and MCP
+
+Schema 35 extends the existing review records with a tool kind. A protected extension supplies a fixed definition version and a safe review summary. Atlas binds approval to the job, tool version and canonical arguments. Only the durable queue exposes protected extensions. It rechecks the lease and access, reserves a tool receipt, executes once and stores any confirmed result. Recovery reports an ambiguous receipt as unknown. It can repeat only specifically supported idempotent local operations. Scoped extensions supply live and transactional authorization callbacks. Guarded results must pass those checks on reuse and when the transcript commits.
+
+Schema 34 stores MCP connections, personal and project tool grants and bounded operational history. The optional SDK handles negotiation and RPC. Atlas binds Fernet credentials to their saved connection. Outbound HTTP pins approved HTTPS endpoints to validated public addresses or exact explicitly approved loopback addresses. The transport rejects redirects and caps response bytes. Local profiles run with Bubblewrap namespaces, a read-only bundle, isolated temporary storage, a seccomp policy that denies sockets and process creation, and operating-system resource limits. Local execution fails closed if the namespace or seccomp policy cannot load.
+
+Catalog matching exposes at most four relevant MCP tools to a conversation. Every tool requires an explicit owner grant, a currently compatible read-only annotation and locally validated input and output schemas. Results carry untrusted-data labeling and a grant version in their tool identity. The connection is opened per bounded operation. It closes on cancellation. The queue preserves its normal receipt semantics rather than retrying an ambiguous remote invocation.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

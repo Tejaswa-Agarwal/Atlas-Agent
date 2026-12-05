@@ -10,6 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.tools.scoped import bind
+from app.tools import mcp
 from app.core.web_identity import cookie_user
 from app.core.team import User, digest, principal
 from app.core.execution_limits import current_limits
@@ -79,6 +80,9 @@ async def generate(state, messages, use_tools, *, user, pid=None, introduction=N
     try:
         permissions = state.settings.tool_permissions if use_tools else frozenset()
         tools = bind(state, user, pid, request_id, proposals) if permissions else {}
+        if "mcp.read" in permissions:
+            prompt = next((message.content for message in reversed(messages) if message.role == "user"), "")
+            tools.update(await mcp.bind(state,user,pid,prompt))
         policy = state.execution
         async with controller_limits.slot(state):
             provider, reply = await execute(SimpleNamespace(chat=partial(controller_limits.complete, state, on_attempt=attempt)), messages, request_id, permissions, tools,

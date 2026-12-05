@@ -2,13 +2,36 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 33. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 35. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
+### Execution-engine audit for extensible tools
+
+| Requirement | Status | Verified behavior or remaining work |
+| --- | --- | --- |
+| Owner and scoped limits | Completed | Controller limits bound time, turns, tool calls, text input, output, retries and concurrency. User, project and agent limits can narrow them. Text input uses a conservative estimate. |
+| Durable background execution, checkpointing and recovery | Completed for supported tasks | Named chats use the SQLite queue and preserve context, attachments, route selection, consumed budgets, tool outcomes and approval waits. Completed replies and artifacts are committed together. |
+| Persistent approvals and duplicate action prevention | Completed as an execution interface | Protected extensions request approval for a versioned tool and specific arguments. The decision grants permission. Dispatch claims a durable receipt under the active lease. Restart never repeats an ambiguous external call. Existing file review is preserved. |
+| Cancellation and revocation | Completed for the local executor and current MCP adapter | Stop and pause invalidate the active lease. Guarded results are rechecked before cache reuse, provider replay and browser transcript publication. An already accepted remote request may continue on its server after Atlas cancels it. |
+| Provider and state diagnostics | Implemented on supported routes | Background retries and fallback preserve checkpoint data. Truncation, rate limits, timeouts, partial output and the last attempted model are visible. |
+| Interactive promotion | Partial | Atlas can promote before first dispatch or before the first eligible tool batch. Once tool effects have run, promotion into a durable job remains unavailable. |
+| Broad artifact recovery | Deferred to document processing | Large PDF/Word drafts and short file sources recover. Streamed copy and ZIP staging keep their existing interactive paths. |
+| Exact provider token accounting and production performance | Deferred | Provider accounting belongs to priority 6. Production memory, load and deployment qualification belong to priorities 10 and 12. |
+
+### MCP first checkpoint
+
+Owners can configure multiple preapproved Streamable HTTP endpoints or sandboxed local stdio profiles in **Integrations & Connectors → MCP connections**. The optional official MCP SDK negotiates capabilities. Owners can test connections, browse tools, read resources, inspect argument-free prompts, manage personal or project read grants, and view sanitized activity. Imported configurations start disabled. The host policy blocks redirects and unapproved addresses. Chat and its background queue select up to four relevant tools from explicitly granted read-only capabilities. Revoking a grant or changing a definition fences in-flight and saved results.
+
+The execution foundation now supports this read-only slice. Before enabling protected external adapters, qualify each adapter's effects, safe review summaries and resume-time authorization. Legacy SSE, MCP write tools, managed-agent MCP grants, custom tools and skill installation remain open. The local sandbox currently runs approved single-process MCP bundles. General-purpose shell and Python workers remain open.
+
+The offline suite passed 202 cases with ten opt-in live checks skipped. The separate MCP and protected extension checks passed, including cancellation and reconnect on a disposable HTTP server and filesystem, socket and subprocess isolation on a disposable stdio profile. SQLite 3.37.2 passed 17 targeted checks. The production build and Chromium MCP management checks at 390px and 1440px passed. Production performance was outside this qualification.
+
+### Prior execution checkpoint
+
 **First milestone: long-running execution and task recovery.** Owners can set controller limits for time, turns, tools, input, output, retries and concurrent executions. Chat can explicitly queue a background task. It automatically queues larger PDF and Word requests with page counts and can promote an eligible first tool batch before dispatch. The SQLite queue checkpoints authorized context, turns, tool batches, approvals, document sections and generated-file source. In-chat controls pause, resume, stop or retry eligible work. Drafts stay available for download, and a completed job publishes its reply and completed files together. Clearing a chat also clears its linked task state.
 
-Deterministic tests cover a ten-page PDF and a DOCX from the same resumed draft, durable artifacts, protected and personal writes, interrupted-provider fallback, pause and resume with an attachment, rate limits, truncation, permission revocation and installation limits. Ordinary interactive runs still surface an interruption after controller restart. Interactive ZIP, attachment copy and incremental arbitrary artifact tools have separate staging. Exact token metering and production resource qualification remain open. Work stays within this milestone before MCP development.
+Deterministic tests cover a ten-page PDF and a DOCX from the same resumed draft, durable artifacts, protected and personal writes, interrupted-provider fallback, pause and resume with an attachment, rate limits, truncation, permission revocation and installation limits. Ordinary interactive runs still surface an interruption after controller restart. Interactive ZIP, attachment copy and incremental arbitrary artifact tools have separate staging.
 
 Validation passed with 196 offline suite cases and a separate manual-retry regression. Ten opt-in live checks were skipped. SQLite 3.37.2 passed 32 targeted cases and the same separate retry regression. The production frontend build, seven-width Chromium dashboard sweep, and focused 390px and 1280px workflows passed. The focused checks included saving controller limits, pausing and resuming a background run, PDF download and protected approval in chat. Vite retains its main chunk size warning.
 

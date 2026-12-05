@@ -34,10 +34,16 @@ class Tool:
     permission: str
     handler: Callable[..., Awaitable[str]]
     timeout: float | None = None
+    # An extension supplies a live guard and a versioned review summary for protected operations.
+    authorize: Callable[..., Awaitable[None]] | None = None
+    review: Callable[..., str] | None = None
+    version: str = "1"
+    input_schema: dict | None = None
+    authorize_commit: Callable[..., Awaitable[None]] | None = None
 
     def definition(self):
         return {"type": "function", "function": {"name": self.name, "description": self.description,
-                "parameters": self.schema.model_json_schema()}}
+                "parameters": self.input_schema if self.input_schema is not None else self.schema.model_json_schema()}}
 
 
 TOOLS = {
@@ -61,8 +67,8 @@ class ToolFailure(Exception):
 class Dispatcher:
     """One instance per task. Cache terminal outcomes, including ambiguous failures."""
 
-    def __init__(self, tools: dict[str, Tool], permissions: frozenset[str], *, timeout=None):
-        self.allowed = {name: t for name, t in tools.items() if t.permission in permissions}
+    def __init__(self, tools: dict[str, Tool], permissions: frozenset[str], *, timeout=None, durable=False):
+        self.allowed = {name: t for name, t in tools.items() if t.permission in permissions and (durable or not t.review)}
         self.results: dict[tuple[str, str], tuple[str, str]] = {}
         self.ids: dict[str, tuple[str, str]] = {}
         self.timeout = timeout
@@ -79,13 +85,19 @@ class Dispatcher:
         if self.ids.setdefault(call.id, key) != key:
             return "invalid", "Call ID already used for different arguments."
         if key in self.results:
+            if not await self.access(tool, args):
+                return "denied", "Tool access changed."
             return "reused", self.results[key][1]
         try:
             timeout = self.timeout if self.timeout is not None else 30
             if tool.timeout is not None:
                 timeout = min(timeout, tool.timeout)
             async with asyncio.timeout(timeout):
+                if not await self.access(tool, args):
+                    return "denied", "Tool access changed."
                 result = await tool.handler(args)
+                if not await self.access(tool, args):
+                    return "denied", "Tool access changed."
             outcome = ("success", result)
         except ApprovalPending:
             raise
@@ -97,3 +109,12 @@ class Dispatcher:
             outcome = ("failed", "Tool execution failed.")
         self.results[key] = outcome
         return outcome
+
+    @staticmethod
+    async def access(tool, args):
+        if tool.authorize is not None:
+            try:
+                await tool.authorize(args)
+            except Exception:
+                return False
+        return True

@@ -16,12 +16,14 @@ async def tool_policy(db, config, role, uid=None, pid=None):
             sources.append("role")
         if grant == "web.search" and not config.search_url:
             sources.append("search configuration")
+        if grant == "mcp.read" and not (config.mcp_http_endpoints or config.mcp_local_profiles):
+            sources.append("MCP deployment configuration")
     for grant, user, project in restrictions:
         reasons[grant].append("project" if project else "personal" if user else "installation")
     return reasons
 
 
-async def current_grants(state, user, pid):
-    current = await state.team.access(user.id, pid)
-    reasons = await tool_policy(state.db, state.settings, current.role, user.id, pid)
+async def current_grants(state, user, pid, *, db=None):
+    current = await state.team.access(user.id, pid, db=db)
+    reasons = await tool_policy(state.db if db is None else db, state.settings, current.role, user.id, pid)
     return {grant for grant, sources in reasons.items() if not sources}

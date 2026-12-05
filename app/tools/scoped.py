@@ -1,5 +1,6 @@
 """Bind request identity and project server-side, outside model-controlled arguments."""
 import asyncio
+from dataclasses import replace
 from functools import partial
 import json
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -86,7 +87,7 @@ def bind(state, user, pid, request_id, proposals, *, durable=False, interactive_
             else:
                 current.require("owner", "admin", "member")
             return await tool.handler(args)
-        return Tool(tool.name, tool.description, tool.schema, tool.permission, invoke, tool.timeout)
+        return replace(tool, handler=invoke)
 
     tools = [*TOOLS.values(),
              Tool("file_list", "List up to 100 text files in this session's workspace.", NoArguments, "files.read", listing),

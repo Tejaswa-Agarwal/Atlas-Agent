@@ -51,6 +51,20 @@ Click **Browse models** beside the route selector to search current models by ID
 
 API clients create and list named conversations at `/v1/conversations`. Pass `conversation_id` to the existing `GET` or `POST /v1/session` endpoints, together with `project_id` for shared conversations. History returns the latest 15 turns. For earlier turns, pass the oldest returned turn ID as `before`.
 
+## Connect MCP servers
+
+Install the optional SDK in the controller environment.
+
+```sh
+.venv/bin/python -m pip install -r requirements-mcp.txt
+```
+
+Set `ATLAS_MCP_HTTP_ENDPOINTS` to a JSON list of exact HTTPS endpoints, or exact literal loopback URLs for an MCP service on the controller host. Keep these endpoints dedicated to Atlas. Requests to unapproved destinations, public names that resolve to private addresses, and redirects fail closed. Add `mcp.read` if the deployment specifies `ATLAS_TOOL_PERMISSIONS` explicitly.
+
+For stdio on Linux, install Bubblewrap, `prlimit` from util-linux, and libseccomp2. Use `ATLAS_MCP_LOCAL_PROFILES` to map each name to a dedicated read-only bundle and a fixed executable and argv. For example, set it to `{"inventory":{"root":"/opt/atlas-mcp/inventory","command":"/usr/bin/python3","args":["-I","/tool/server.py"],"env":["INVENTORY_TOKEN"]}}`. Keep the bundle in a deployment-controlled directory outside Atlas state. The server runs without networking or child processes and sees only the bundle, limited system runtime paths and temporary space. Preflight namespace availability from the service account. If initialization fails, use a supported host configuration or a dedicated approved Streamable HTTP endpoint.
+
+Open **Integrations & Connectors → MCP connections** as owner. Add or import a configuration, supply dedicated credentials when needed, test discovery, enable the server and explicitly grant a read-only tool to a user or project. Imported configurations start disabled. Credentials stay encrypted and are never returned through management APIs. With **Tools** enabled in Chat, mention the intended capability or MCP server. Atlas uses a small catalog match and rechecks the grant when calling it. Review capability descriptions and results as external data. The management view can read resources and inspect prompts that require no arguments. Protected external tool invocation, legacy SSE and managed-agent grants are outside this checkpoint.
+
 ## Manage Atlas agents
 
 Open **Assistant → Manage Agents** as the platform owner. Create a private agent and set its name, avatar, purpose, identity, persona and shared knowledge. Choose a primary and fallback from enabled routes, or inherit installation ordering. Set the execution and output-token limits under **Tools and limits**. An agent may use clock, calendar and authorized attachment tools only within the caller’s existing grants.
@@ -310,7 +324,7 @@ sudo ./scripts/deploy.sh install --discord
 curl -fsS http://127.0.0.1:8000/health
 ```
 
-Omit `--discord` for API-only use. Add `--worker` to install optional worker dependencies. The worker is a separate service with its own configuration. The installer keeps releases under `/opt/atlas-managed`, writes a mode-0600 `/etc/atlas.env`, and stores Atlas state under `/var/lib/atlas`. Set any additional configuration in `/etc/atlas.env` and restart `atlas.service`.
+Omit `--discord` for API-only use. Add `--worker` to install optional worker dependencies or `--mcp` to install the MCP SDK. Optional installations carry forward on installer-managed updates. The worker is a separate service with its own configuration. The installer keeps releases under `/opt/atlas-managed`, writes a mode-0600 `/etc/atlas.env`, and stores Atlas state under `/var/lib/atlas`. Set any additional configuration in `/etc/atlas.env` and restart `atlas.service`.
 
 ### Update an installer-managed service
 

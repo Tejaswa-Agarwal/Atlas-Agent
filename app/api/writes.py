@@ -23,7 +23,7 @@ class Decision(Approval):
 @routes.get("")
 async def pending(request: Request, actor: Actor, request_id: str | None = Query(None, max_length=64)):
     async with request.app.state.db.execute(f"""
-        SELECT id,request_id,project_id,name,expires FROM write_proposals
+        SELECT id,request_id,project_id,name,expires,kind FROM write_proposals
         WHERE {VISIBLE} AND (? IS NULL OR request_id=?) AND status='pending'
         AND (NOT {INTERACTIVE} OR {ACTIVE}) AND expires>CAST(strftime('%s','now') AS INTEGER)
         ORDER BY rowid DESC LIMIT 50
@@ -35,7 +35,7 @@ async def pending(request: Request, actor: Actor, request_id: str | None = Query
 @routes.get("/{proposal_id}")
 async def review(proposal_id: str, request: Request, actor: Actor):
     async with request.app.state.db.execute(f"""
-        SELECT id,name,content,original_content,project_id,status,expires FROM write_proposals WHERE id=? AND {VISIBLE}
+        SELECT id,name,content,original_content,project_id,status,expires,kind FROM write_proposals WHERE id=? AND {VISIBLE}
     """, (proposal_id,actor.id)) as cursor:
         item = await cursor.fetchone()
         if not item:
@@ -50,13 +50,13 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
         await db.execute("BEGIN IMMEDIATE")
         async with db.execute(f"""
             SELECT name,content,original_content,project_id,status,expires<=CAST(strftime('%s','now') AS INTEGER),
-                   (SELECT role FROM users WHERE id=owner_id), {INTERACTIVE}, {ACTIVE}
+                   (SELECT role FROM users WHERE id=owner_id), {INTERACTIVE}, {ACTIVE}, kind, permission
             FROM write_proposals WHERE id=? AND {VISIBLE}
         """, (proposal_id, actor.id)) as cursor:
             item = await cursor.fetchone()
         if not item:
             raise HTTPException(404, "Proposal not found")
-        name, content, original, pid, status, expired, role, interactive, active_run = item
+        name, content, original, pid, status, expired, role, interactive, active_run, kind, permission = item
         target = "applied" if decision.approve else "declined"
         if status == target:
             return {"status": status}
@@ -77,6 +77,12 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
                 turn_limit, call_limit = await current_limits(db, actor.id, pid, request.app.state.execution.background)
                 if turns >= turn_limit or calls > call_limit:
                     raise HTTPException(409, "The background job reached its execution limit")
+            if kind == "tool":
+                if not job_budget or (await tool_policy(db, config, role, actor.id, pid)).get(permission, ["unknown"]):
+                    raise HTTPException(403, "Tool permission changed")
+                await db.execute("UPDATE write_proposals SET status=? WHERE id=?", (target,proposal_id))
+                await db.commit()
+                return {"status": target}
             if (await tool_policy(db, config, role, actor.id, pid))["files.propose"]:
                 raise HTTPException(403, "File creation denied")
 
