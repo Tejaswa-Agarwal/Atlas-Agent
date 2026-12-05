@@ -29,7 +29,7 @@ class ConversationSettings(Approval):
 @routes.get("")
 async def conversations(request: Request, actor: Actor, project_id: str | None = None,
                         q: str = Query("", max_length=100), archived: bool = False,
-                        offset: int = Query(0, ge=0)):
+                        offset: int = Query(0, ge=0), recent: bool = False):
     team = request.app.state.team
     await team.access(actor.id, project_id)
     async with team.db.execute(f"""
@@ -41,8 +41,10 @@ async def conversations(request: Request, actor: Actor, project_id: str | None =
             AND (instr(lower(t.prompt),lower(:q))>0 OR instr(lower(t.reply),lower(:q))>0)))
         AND ((c.project_id IS NULL AND c.creator=:actor) OR EXISTS
              (SELECT 1 FROM project_members WHERE project_id=c.project_id AND user_id=:actor))
-        ORDER BY c.name COLLATE NOCASE,c.id LIMIT 50 OFFSET :offset
-    """, {"project": project_id, "archived": archived, "q": q, "actor": actor.id, "offset": offset}) as cur:
+        ORDER BY CASE WHEN :recent THEN (SELECT max(t.id) FROM session_turns t WHERE t.conversation_id=c.id) END DESC,
+            CASE WHEN :recent THEN c.rowid END DESC, c.name COLLATE NOCASE,c.id LIMIT 50 OFFSET :offset
+    """, {"project": project_id, "archived": archived, "q": q, "actor": actor.id, "offset": offset,
+          "recent": recent}) as cur:
         return [{"id": cid, "name": name, **({"agent_name": agent} if agent else {})}
                 for cid, name, agent in await cur.fetchall()]
 
@@ -70,6 +72,45 @@ async def create(data: NewConversation, request: Request, actor: Actor):
 @routes.get("/attachment-capabilities")
 async def attachment_capabilities(request: Request, actor: Actor):
     return {"image_resize": image_preview.available(), "upload_limit_bytes": request.app.state.settings.attachment_limit_bytes}
+
+
+@routes.get("/earlier-history")
+async def earlier_history(request: Request, actor: Actor, project_id: str | None = None,
+                          q: str = Query("", max_length=100)):
+    team = request.app.state.team
+    await team.access(actor.id, project_id)
+    present = await row(team.db, """SELECT 1 FROM session_turns WHERE conversation_id IS NULL AND project_id IS ?
+        AND (project_id IS NOT NULL OR author=?)
+        AND (?='' OR instr(lower(prompt),lower(?))>0 OR instr(lower(reply),lower(?))>0) LIMIT 1""",
+        (project_id, actor.id, q, q, q))
+    return {"available": bool(present)}
+
+
+@routes.post("/clear-history")
+async def clear_history(data: Approval, request: Request, actor: Actor, conversation_id: str | None = None):
+    team = request.app.state.team
+    async with team.change(actor, "clear_history", conversation_id or actor.id, ("owner", "admin", "member")) as db:
+        if conversation_id:
+            if not await row(db, "SELECT 1 FROM conversations WHERE id=? AND creator=? AND project_id IS NULL",
+                             (conversation_id, actor.id)):
+                raise HTTPException(404, "Private conversation not found")
+            await agents.conversation_agent(db, conversation_id, actor.id)
+        scope = "project_id IS NULL AND conversation_id IS ? AND author=?"
+        args = (conversation_id, actor.id)
+        if await row(db, f"SELECT 1 FROM chat_runs WHERE {scope} AND status='running' LIMIT 1", args):
+            raise HTTPException(409, "Stop the active generation first")
+        await decline_run_reviews(db, scope, args)
+        await db.execute(f"DELETE FROM chat_runs WHERE {scope}", args)
+        await db.execute(f"DELETE FROM session_turns WHERE {scope}", args)
+        if conversation_id:
+            await db.execute("DELETE FROM conversation_summaries WHERE conversation_id=?", (conversation_id,))
+            await db.execute("DELETE FROM chat_files WHERE conversation_id=?", (conversation_id,))
+    return {"cleared": True}
+
+
+async def decline_run_reviews(db, scope, args):
+    await db.execute(f"""UPDATE write_proposals SET status='declined' WHERE status='pending'
+        AND request_id IN (SELECT id FROM chat_runs WHERE {scope})""", args)
 
 
 @routes.get("/route-options")
@@ -133,6 +174,7 @@ async def modify(team, actor, cid, settings):
             cur = await db.execute("UPDATE conversations SET name=?, archived=?" + where,
                                    (settings.name, settings.archived, *args))
         else:
+            await decline_run_reviews(db, "conversation_id=?", (cid,))
             cur = await db.execute("DELETE FROM conversations" + where, args)
         if not cur.rowcount:
             raise HTTPException(404, "Manageable conversation not found")

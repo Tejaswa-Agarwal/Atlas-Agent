@@ -2,11 +2,17 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3 remains on schema 31. The chat-first update adds first-send titles, sidebar and mobile history, private history clearing, role-grouped navigation, and an in-chat approval flow. `frontend/src/chat-history.tsx` owns history controls, `app/api/conversations.py` owns scopes and clear, and `app/tools/scoped.py` and `app/api/writes.py` validate the new-personal-file grant and review waits. Existing null-conversation transcripts stay accessible under Earlier chats, with no schema rewrite. Explicit `ATLAS_TOOL_PERMISSIONS` lists need the optional `files.create` grant to enable direct personal creation.
+
+The deployed app was viewed in mobile and desktop Chromium through sign-in. The authenticated checks used disposable accounts, mocked inference and a real PDF renderer. The production build passed with the existing Vite bundle warning. The full Python suite passed 187 tests with ten opt-in live checks skipped. The 27 SQLite 3.37.2 checks, 390px/1280px chat workflows, seven-width dashboard sweep and owner setup passed. The broader browser fixture retains its no-image-resize configuration. A first focused run omitted optional PDF libraries from the fixture subprocess. Passing through the test environment fixed that. A first dashboard sweep exposed a fixture that assumed every model request carried plain text. It now handles image messages too.
+
+Next, qualify recovery for user-requested jobs across a controller restart. Inline approval already resumes live browser runs, and an interrupted controller still ends that run. Start with the durable job regression noted below. Build with `npm run build --prefix frontend` and run `.venv/bin/python scripts/check_chat_browser.py` with reportlab installed for PDF verification. Follow the README to deploy. Autonomy development remains frozen.
+
+## Earlier checkpoints
+
 Atlas v0.9.3, SQLite schema 31. Development now follows the [v1.0 assistant roadmap](ROADMAP.md#development-order-for-v10) and targets a single lightweight controller on approximately 1 GB RAM. The latest task updated priorities and status. Autonomous agents, experimental cognition, self-directed goals, motivation systems, independent research loops and proactive heartbeat are frozen until explicitly requested. Existing runtime behavior, schema, records and owner controls carry forward. The current checkpoint was validated as documentation only. The most recent runtime verification is below.
 
 Next, review user-requested agent job restart recovery in `app/workers/queue.py`, `app/core/executor.py`, `app/core/execution_limits.py`, `app/api/jobs.py` and `tests/test_jobs.py`. Start with a regression that restarts the controller after a committed tool action and verifies preserved quota counters and a single durable side effect. Compare with interrupted chat-run handling in `app/api/runs.py`. Run `.venv/bin/python -m pytest -q tests/test_jobs.py tests/test_executor.py` for the first runtime slice. Use the README upgrade procedure for deployment and backup.
-
-## Earlier checkpoints
 
 Atlas v0.9.3 and schema 31 harden cognitive decision generation and recovery. `app/core/decision_format.py` defines action schemas and validates responses locally. `app/workers/cognition.py` allocates time across routes, allows one corrective attempt, records provider responses separately from validated decisions and committed actions, and cools down routes after repeated invalid outputs. `migrations/031_cognitive_route_reliability.sql` is additive. The cognition dashboard displays route reliability and sanitized diagnostics. SearXNG readiness and authorization gate search-dependent planning.
 

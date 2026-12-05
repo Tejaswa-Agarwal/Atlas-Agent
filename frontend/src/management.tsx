@@ -6,7 +6,7 @@ import { hordeAvailability, type ModelAvailability } from './model-availability'
 
 type Props = {api: Api; user: User};
 type Resource<T> = {value?: T; error: string; reload: () => void};
-export function useResource<T>(api: Api, path: string): Resource<T> {
+export function useResource<T>(api: Api, path: string, refresh = 0): Resource<T> {
   const [result, setResult] = useState<{path: string; value?: T; error: string}>();
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useResource<T>(api: Api, path: string): Resource<T> {
       if (!controller.signal.aborted) setResult({path, error: errorText(error)});
     });
     return () => controller.abort();
-  }, [api, path, revision]);
+  }, [api, path, revision, refresh]);
   return {...(result?.path === path ? result : {error: ''}), reload: () => setRevision(value => value + 1)};
 }
 export function Screen({title, description, action, children}: {title: string; description?: string; action?: ReactNode; children: ReactNode}) {

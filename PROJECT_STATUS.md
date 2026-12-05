@@ -8,7 +8,13 @@ Atlas v0.9.3 uses SQLite schema 31. The active goal is a stable, lightweight, mu
 
 **First milestone: long-running execution and task recovery.** Atlas already has scoped turn and tool limits, a durable SQLite job queue, persisted model history and tool-call receipts for eligible jobs, cancellation, and browser replay of chat events. Unfinished interactive runs are marked interrupted on restart. The first slice will verify and improve recovery for user-requested jobs across a controller restart. Follow-on slices cover configurable execution deadlines and clear status for interrupted and resumable work.
 
-**Autonomy development is frozen.** Autonomous agents, experimental cognition, self-directed goals, motivation systems, independent research loops and proactive heartbeat are on hold until explicitly requested. Existing implementations, records, configurations and experimental functionality remain available under current policies. User-driven tasks, ordinary search and explicit schedules remain in scope. This checkpoint updates the development plan. Runtime validation results below are from the existing release.
+**Autonomy development is frozen.** Autonomous agents, experimental cognition, self-directed goals, motivation systems, independent research loops and proactive heartbeat are on hold until explicitly requested. Existing implementations, records, configurations and experimental functionality remain available under current policies. User-driven tasks, ordinary search and explicit schedules remain in scope.
+
+## Chat workflow simplification
+
+New chats open without a naming step and take a local title from the first message. The sidebar and mobile drawer handle active and archived history, search and authorized project scopes. Existing API and Discord history appears under Earlier chats. Owners of private chats can clear messages, files, run events and generated downloads while retaining the chat. Protected file reviews appear in chat and resume the active run on a valid decision. The central approval queue remains available. A dedicated grant permits new personal workspace files. The role-aware Administration menu contains installation settings.
+
+The production dashboard returned HTTP 200 and rendered the sign-in flow at 390px and 1440px. Signed-in workflows were exercised against a disposable local installation with mocked inference and real file generation. The ordinary suite passed 187 tests with ten opt-in checks skipped. SQLite 3.37.2 passed 27 focused checks. Chromium passed the seven-width dashboard sweep and owner setup, and the 390px and 1280px chat workflows verified chat lifecycle, PDF download without review, protected review and continuation, and reconnect. Inline review waits are bounded and end if the controller restarts. Durable job recovery remains the next execution milestone.
 
 ## Implemented baseline
 

@@ -29,17 +29,17 @@ Programmatic clients send a messages array to `POST /v1/chat` with an Authorizat
 
 ## Control console
 
-Sign-in opens Chat. Use the sidebar for Overview, Providers, Team & projects, Jobs, and Logs when your role permits them. Use **Go to page** or Ctrl/Cmd+K to search available pages. **Controls** in the session toolbar opens conversation settings. These controls hold the scope, routing preference, attachments, and your job activity. On phones, open the menu for navigation, theme, and refresh. The clock, plus, and overflow buttons in the chat header open history, create a conversation, and show conversation controls.
+Sign-in opens Chat. The sidebar and phone navigation drawer combine chat history with Workspace, Assistant and role-appropriate Administration links. Use Ctrl/Cmd+K to find a page. Use **Conversation settings** to manage a saved chat and **Execution details** to inspect a response. Model selection, attachments and Tools are available beside the composer.
 
 Use **Memory** to manage personal, team, or project notes and exchange Atlas JSON archives of up to 1,000 memories. Imports use the selected scope and current write permissions. Use **Files** for scoped workspace text files with extensions `.txt`, `.md`, `.csv`, and `.json`, up to 16 KiB each.
 
-## Named conversations
+## Conversations
 
 Change dark, light, system appearance and the palette in **Account settings → Appearance**.
 
-In **Chat**, select a private or project scope and choose **New conversation**. Each conversation has its own transcript. **Browse conversations** searches names in the selected scope and opens active or archived chats. The browser remembers the selected conversation across reloads in the same tab. **Open default chat** returns to the history used by existing API and Discord clients. Named conversations use the same personal, team and project memory scopes as default chat.
+Start typing in Chat or choose **New chat**. Atlas saves a conversation on the first send and makes a short title from the message. **Search chats** searches titles and messages in the chosen scope. Open the archive beside the search field to find archived chats. **Earlier chats** appears when the current scope has history from connected clients or older versions of Atlas. Existing API and Discord transcripts stay accessible, and selected chat URLs survive reloads.
 
-Project members can read shared conversations. Members with a writable role can contribute. The creator can rename, archive, restore or permanently delete a conversation under **Conversation settings** while they have write access to its scope. Archiving keeps history readable and prevents additional replies. Deletion removes its transcript. Independently saved memories, files, approvals and jobs retain their existing lifecycles.
+Project members can read shared conversations, and writable members can contribute. Creators can rename, archive, restore or delete a conversation under **Conversation settings** while they retain scope access. Use **Clear history** to remove messages, run records and conversation attachments from your own private chat while keeping its title. Earlier private history has its own clear action. Separately saved memories, personal workspace files, approval records and jobs have independent lifecycles.
 
 Use **Inference route** in the chat composer to choose an enabled provider and model. A conversation creator can save its default route. Other writable project members can choose a route for their own messages while the chat is open. The default chat also offers a message-level choice. A managed agent offers only the routes allowed by its owner. **Automatic route** uses the applicable fallback chain.
 
@@ -99,7 +99,7 @@ Send the following JSON to the same authenticated `POST /v1/chat` endpoint. Plai
 
 The model selects registered tools using native function calls. The executor validates each call against the server's grants and its Pydantic argument schema, then sends the result back to the model. It carries the assistant calls and their matching results together across provider fallback. Within one request, repeated calls with equivalent validated arguments reuse their first outcome. An independent HTTP request starts a fresh execution.
 
-Interactive tasks have a maximum of eight model turns, ten requested calls, 30 seconds per tool and 180 seconds overall. A batch that exceeds the remaining budget is rejected before execution. The last turn must produce the answer. Tool errors are available to the model for recovery. Budget exhaustion returns HTTP 422 and a task deadline returns HTTP 504. The request ID correlates the SQLite request record with turn and tool outcome logs on the server.
+Interactive tasks have a maximum of eight model turns, ten requested calls and 180 seconds overall. Ordinary tools have a 30-second ceiling. An inline approval can wait up to 110 seconds within the overall limit. A batch that exceeds the remaining budget is rejected before execution. Tool errors are available to the model for recovery. Budget exhaustion returns HTTP 422 and a task deadline returns HTTP 504 on synchronous endpoints. Browser runs surface failures inline.
 
 ### Tool access
 
@@ -109,6 +109,7 @@ Each tool-enabled request gets the tools allowed by the operator's grants, the c
 | --- | --- | --- |
 | utc_now, offset_date | clock.read, calendar.calculate | Read UTC time and add days to a date |
 | file_list, file_read | files.read | List up to 100 files and read UTF-8 text up to 16 KiB in the current workspace |
+| file_create | files.create | Create a new text file in the personal workspace from the browser chat flow without a review |
 | file_write | files.propose | Propose a new file or an edit of up to 3,500 characters |
 | github_repository | github.read | Look up metadata for one public repository on api.github.com, subject to GitHub's anonymous API limit |
 | web_search | web.search | Query the operator's SearXNG endpoint and return up to five titles, links and snippets |
@@ -117,7 +118,9 @@ Each tool-enabled request gets the tools allowed by the operator's grants, the c
 
 Private chats have a per-user workspace. Project members share that project's workspace. Atlas derives the directory from the authenticated identity and project and stores files under `workspaces/` beside the database. Include this directory in backups and preserve the database filename when restoring. Model-supplied filenames are flat and use the extensions .txt, .md, .csv or .json. File access rejects links and special files.
 
-**Approve a file.** Ask a tool-enabled session to create `agenda.md`. The response includes `write_proposals` IDs. Discord also includes them in its reply. Using the same user's bearer token:
+**Approve a file in Chat.** When Atlas proposes an existing-file edit or shared workspace write, open **Review change**, inspect the text and choose **Approve once** or **Deny**. The in-flight chat continues with the decision. The separate Approvals page shows requests across your work. The controller must still be running the chat. Stop, timeout or restart ends the wait. Owners can grant or withhold permission for new personal files through `files.create` and installation tool restrictions. Add the grant explicitly if your deployment sets a custom `ATLAS_TOOL_PERMISSIONS` list. The grant covers only new personal files. Authorized file reads, search, calculations and downloadable artifacts run without an extra approval.
+
+**Review through an existing client.** Synchronous session and Discord responses include `write_proposals` IDs. Using the same user's bearer token:
 
 1. List pending items with `GET /v1/write-proposals` or inspect one with `GET /v1/write-proposals/{id}`. The detail includes the exact filename, proposed text, original text for edits, and destination project.
 2. Submit `POST /v1/write-proposals/{id}/decision` with `{"approve":true,"confirm":true}` to create the reviewed file. Set `approve` to false to decline.
@@ -378,13 +381,12 @@ npm run build --prefix frontend
 .venv/bin/python -m pip install playwright
 .venv/bin/python scripts/check_chat_browser.py
 .venv/bin/python scripts/check_stitch_browser.py --screenshots /tmp/atlas-dashboard
-.venv/bin/python scripts/check_stitch_approvals.py --screenshots /tmp/atlas-approvals
 .venv/bin/python -m pytest -q
 ```
 
 Open `/dashboard/` for the ClawUI-based console. Existing `/dashboard/next/` links still work, and `/dashboard/legacy/` redirects to the current console. The browser checks use Playwright, system Chromium and a disposable installation with mock inference. Keep streaming response buffering disabled for `/v1/runs/*/stream` in the deployment proxy and use HTTPS for remote sign-in. [Frontend attribution](THIRD_PARTY_NOTICES.md)
 
-In the redesigned console, open History to search private or project conversations. Use Next for older result pages. You can bookmark a named thread or approval review and reopen it with an authorized account.
+Use **Search chats** in the sidebar or drawer to find private or project conversations. Use **Next** for older result pages. Bookmark a saved chat or approval review to reopen it with an authorized account. PDF browser verification requires the optional reportlab library.
 
 ## Inspect model capabilities
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The web console now starts a titled chat on first send, moves searchable history to the sidebar and mobile drawer, and supports clearing private history. Protected file reviews can resume an active chat. A separate owner-controlled grant permits new personal workspace files.
+
 Added provider-aware cognitive output validation, bounded corrections, fallback deadlines, search readiness and per-route action reliability.
 
 Fixed SearXNG availability in tool-enabled managed chats and improved connection, output and engine failure messages.

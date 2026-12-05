@@ -9,19 +9,21 @@ function savedGroups(): Record<string, boolean> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem('atlas.navigation.groups') || '{}');
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
-      return Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'boolean'));
+      return {Administration: true, ...Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'boolean'))};
     }
   } catch { /* Start with expanded groups for an invalid local preference. */ }
-  return {};
+  return {Administration: true};
 }
 
-export function Shell({active, title, groups, version, navigate, search, children}: {
+export function Shell({active, title, groups, version, navigate, search, history, children}: {
   active: string; title: string; groups: NavigationGroup[]; version?: string;
-  navigate: (page: string) => void; search: () => void; children: ReactNode;
+  navigate: (page: string) => void; search: () => void; history: (open: (page: string) => void) => ReactNode; children: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [content, setContent] = useState<Element>();
   const contentRef = useCallback((element?: Element) => setContent(element), []);
+  const [historyHost, setHistoryHost] = useState<Element>();
+  const historyRef = useCallback((element?: Element) => setHistoryHost(element), []);
   const [compact, setCompact] = useState(() => matchMedia(compactViewport).matches);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('atlas.navigation.collapsed') === 'true');
   const [drawer, setDrawer] = useState(false);
@@ -43,11 +45,16 @@ export function Shell({active, title, groups, version, navigate, search, childre
     requestAnimationFrame(() => host.current?.querySelector<HTMLButtonElement>('.topbar-nav-toggle')?.focus());
   }
 
+  function openPage(page: string) {
+    setDrawer(false); navigate(page);
+    if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());
+  }
+
   useLayoutEffect(() => {
     if (!host.current) return;
     render(renderShell({
       active, title, groups, groupCollapsed, collapsed: !compact && collapsed, compact, drawer, version,
-      navigate: page => {setDrawer(false); navigate(page); if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());},
+      navigate: openPage,
       toggleGroup: label => setGroupCollapsed(previous => {
         const next = {...previous, [label]: !previous[label]};
         localStorage.setItem('atlas.navigation.groups', JSON.stringify(next));
@@ -61,7 +68,7 @@ export function Shell({active, title, groups, version, navigate, search, childre
           setCollapsed(!collapsed);
         }
       },
-      closeDrawer, search, contentRef,
+      closeDrawer, search, contentRef, historyRef,
     }), host.current);
   });
 
@@ -74,7 +81,7 @@ export function Shell({active, title, groups, version, navigate, search, childre
         event.preventDefault();
         closeDrawer();
       } else if (event.key === 'Tab') {
-        const items = Array.from(nav?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]') ?? [])
+        const items = Array.from(nav?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)') ?? [])
           .filter(element => element.getClientRects().length > 0);
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1];
@@ -86,5 +93,5 @@ export function Shell({active, title, groups, version, navigate, search, childre
     return () => document.removeEventListener('keydown', trap);
   }, [open]);
 
-  return <><div className="atlas-shell-host" ref={host}/>{content && createPortal(children, content)}</>;
+  return <><div className="atlas-shell-host" ref={host}/>{historyHost && createPortal(history(openPage), historyHost)}{content && createPortal(children, content)}</>;
 }

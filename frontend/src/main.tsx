@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bot, Folder, FolderOpen, MessageSquare, Network, Search, Settings, Server, Brain, Cable, Shield, Users, Activity, User as UserIcon } from 'lucide-react';
 import { Access } from './access';
 import { Chat } from './chat';
+import { ChatHistory } from './chat-history';
 import { Files, Projects, Providers, Screen } from './management';
 import { Brand, Button, ErrorNotice, Modal } from './components';
 import { client, errorText, query, type Session } from './api';
@@ -35,9 +36,8 @@ const pages = [
 
 const navigation: Record<string, Record<string, NavigationItem['icon']>> = {
   Workspace: {chat: 'messageSquare', projects: 'folder', files: 'fileText', memory: 'brain'},
-  Assistant: {'agent-directory': 'terminal', 'manage-agents': 'wrench', cognition: 'brain', agents: 'settings', 'agent-documents': 'fileText'},
-  Workflows: {automations: 'zap', tools: 'wrench'},
-  Settings: {providers: 'radio', integrations: 'link', team: 'globe', infrastructure: 'barChart', account: 'settings'},
+  Assistant: {'agent-directory': 'terminal', agents: 'settings', automations: 'zap', tools: 'wrench', account: 'settings'},
+  Administration: {'manage-agents': 'wrench', 'agent-documents': 'fileText', cognition: 'brain', providers: 'radio', integrations: 'link', team: 'globe', infrastructure: 'barChart'},
 };
 
 function App() {
@@ -48,6 +48,8 @@ function App() {
   const [page, setPage] = useState(() => location.hash.slice(1) || 'chat');
   const [search, setSearch] = useState(false);
   const [command, setCommand] = useState('');
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const refreshHistory = useCallback(() => setHistoryRevision(value => value + 1), []);
   const [invite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
   useEffect(() => {
@@ -86,7 +88,7 @@ function App() {
   function navigate(target: string) {location.hash = target; setPage(target); setSearch(false); setCommand('');}
   const admin=['admin','owner'].includes(user.role);
   const visiblePages=pages.filter(([id])=>['agent-documents', 'manage-agents', 'cognition'].includes(id) ? user.role === 'owner' :
-    admin || !['providers','team','infrastructure'].includes(id));
+    admin || !['providers','integrations','team','infrastructure'].includes(id));
   const params=new URLSearchParams(page.split('?')[1]);
   const screen=page.split('?')[0];
   const searchTerm = command.trim().toLowerCase();
@@ -99,20 +101,23 @@ function App() {
       const item = visiblePages.find(([pageId]) => pageId === id);
       return item ? [{id, icon, label: item[1]}] : [];
     }),
-  }));
+  })).filter(group => group.items.length);
   return <>
     <Shell active={screen} title={label} groups={groups} version={session.version}
-      navigate={navigate} search={() => setSearch(true)}>
+      navigate={navigate} search={() => setSearch(true)}
+      history={open => <ChatHistory key={params.get('project') ?? ''} api={api} project={params.get('project') ?? ''}
+        thread={params.get('thread') ?? ''} earlier={params.get('earlier') === '1'} writable={user.role !== 'viewer'} revision={historyRevision} open={open}/> }>
       <div className="view">
       <Suspense fallback={<div className="loading-feed" role="status">Loading {label}…</div>}>
-      {screen === 'chat' ? <Chat key={page} api={api} user={user} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}/> :
+      {screen === 'chat' ? <Chat key={page} api={api} user={user} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}
+        earlierHistory={params.get('earlier') === '1'} historyChanged={refreshHistory}/> :
        screen === 'projects' ? <Projects api={api} user={user} openChat={(project,thread) => navigate('chat?'+new URLSearchParams({project,thread:thread ?? ''}))}/> :
        screen === 'files' ? <Files api={api} user={user}/> :
        screen === 'providers' && admin ? <Providers api={api} user={user}/> :
        screen === 'memory' ? <Memory api={api} user={user}/> :
        screen === 'tools' ? <Approvals key={page} api={api} user={user} requestId={params.get('run') ?? undefined} returnTo={'#chat'+query({project:params.get('project') ?? '',thread:params.get('thread') ?? ''})}/> :
        screen === 'automations' ? <Automations api={api} user={user}/> :
-       screen === 'integrations' ? <Integrations api={api} user={user}/> :
+       screen === 'integrations' && admin ? <Integrations api={api} user={user}/> :
        screen === 'team' && admin ? <Team api={api} user={user}/> :
        screen === 'infrastructure' && admin ? <Infrastructure api={api} user={user}/> :
        screen === 'agent-directory' ? <AgentDirectory api={api} user={user} open={thread => navigate('chat'+query({thread}))}/> :
@@ -124,14 +129,10 @@ function App() {
           <div className="account-layout">
             <section className="account-primary">
               <div className="account-identity"><span className="account-avatar"><UserIcon size={21}/></span>
-                <div><strong>Current operator</strong><p className="mono muted">{user.id}</p></div>
+                <div><strong>Your account</strong></div>
                 <span className="mono account-role">{user.role}</span>
               </div>
               <DiscordAccountLink api={api} user={user}/>
-              <section className="policy-panel"><h2>CLI &amp; Personal Access Tokens</h2>
-                <p className="muted">Personal token management is unavailable.</p></section>
-              <section className="policy-panel"><h2>Hardware Security Keys &amp; WebAuthn</h2>
-                <p className="muted">Security key registration is unavailable.</p></section>
             </section>
             <section className="account-options">
               <div className="policy-panel"><h2>Appearance</h2><p className="muted">Choose a theme for this browser.</p>

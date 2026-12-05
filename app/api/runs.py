@@ -76,7 +76,8 @@ async def recent(request: Request, actor: Actor, project_id: str | None = None, 
 async def events(rid: str, request: Request, actor: Actor, after: int = Query(0, ge=0, le=2**63-1)):
     state = request.app.state
     author, _, _, status = await record(state, actor, rid)
-    async with state.db.execute("SELECT id,kind,value FROM chat_events WHERE run_id=? AND id>? ORDER BY id LIMIT 128",
+    async with state.db.execute("""SELECT id,kind,value FROM chat_events
+        WHERE run_id=? AND id>? AND kind!='approval_wait' ORDER BY id LIMIT 128""",
                                 (rid, after)) as cur:
         rows = await cur.fetchall()
     await record(state, actor, rid)
@@ -127,6 +128,7 @@ class RunPrompt(Prompt):
     route: RoutePreference | None = None
     source_turn: int | None = Field(None, ge=1)
     file_id: str | None = Field(None, max_length=64)
+    wait_for_approval: bool = False
 
 
 class ImageRouteUnavailable(Exception):
@@ -326,7 +328,7 @@ async def produce(state, rid, actor, data):
             if "web.search" in grants and (search := search_tool(state)):
                 tools[search.name] = search
         else:
-            tools = bind(state, actor, data.project_id, rid, proposals) if grants else {}
+            tools = bind(state, actor, data.project_id, rid, proposals, interactive_review=data.wait_for_approval) if grants else {}
         if "files.read" in grants and data.conversation_id:
             tools.update(bind_documents(state, actor, data.project_id, data.conversation_id, data.file_id))
         if "files.propose" in grants:
@@ -357,7 +359,7 @@ async def produce(state, rid, actor, data):
         status = "completed"
     except asyncio.CancelledError:
         status = "cancelled"
-    except ExecutionLimit:
+    except (ExecutionLimit, TimeoutError):
         await event("limit", "Execution limit reached.")
     except AgentBudgetExceeded:
         await event("limit", "This agent's daily output-token budget has been reached.")

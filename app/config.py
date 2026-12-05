@@ -9,7 +9,7 @@ import os
 from dotenv import dotenv_values
 from pydantic import SecretStr
 
-TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.propose",
+TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.create", "files.propose",
                          "github.read", "web.search", "system.read", "terminal.diagnostic"})
 
 DEFAULTS = {

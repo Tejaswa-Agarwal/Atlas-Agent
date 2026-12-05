@@ -187,6 +187,21 @@ def serve(fd):
             return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
         if body["messages"][-1]["role"] == "tool" and "Staged report.docx" in content:
             return httpx.Response(200, stream=Tokens("Your Word document is ready."))
+        if isinstance(content, str) and content.startswith(("Generate a PDF for ", "Save a protected file for ")):
+            pdf = content.startswith("Generate a PDF for ")
+            name = "create_chat_file" if pdf else "file_write"
+            assert name in [tool["function"]["name"] for tool in body["tools"]]
+            call = {"index": 0, "id": "ux-tool", "function": {"name": name, "arguments": json.dumps({
+                "name": "summary.pdf" if pdf else "protected-" + content.rsplit(" ", 1)[-1] + ".md",
+                "content": "Approved workflow content.",
+                **({"replace_existing": True} if not pdf else {}),
+            })}}
+            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and "The user approved the change" in content:
+            return httpx.Response(200, stream=Tokens("Continued after approval."))
+        if body["messages"][-1]["role"] == "tool" and "Staged summary.pdf" in content:
+            return httpx.Response(200, stream=Tokens("Your PDF is ready."))
         if isinstance(content, list):
             assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
             content = "Image route verified"
@@ -301,14 +316,11 @@ def exercise(browser, url, token, width):
     page.keyboard.press("Control+k")
     search.fill("Chat")
     search.press("Enter")
-    page.get_by_role("button", name="New conversation").click()
     name = f"Conversation recovery {width}"
-    page.get_by_label("Conversation name").fill(name)
-    page.get_by_role("button", name="Create conversation").click()
-    expect(page.locator(".session-name")).to_have_text(name)
     message = page.get_by_label("Message", exact=True)
-    message.fill("First draft")
+    message.fill(name)
     message.press("Enter")
+    expect(page.locator(".session-name")).to_have_text(name)
     expect(page.locator(".markdown strong")).to_have_count(1)
     page.get_by_role("button", name="Edit and resend").click()
     message.fill("Revised draft")
@@ -316,6 +328,30 @@ def exercise(browser, url, token, width):
     expect(page.get_by_role("button", name="Regenerate")).to_have_count(2)
     page.get_by_role("button", name="Regenerate").last.click()
     expect(page.get_by_role("button", name="Regenerate")).to_have_count(3)
+
+    message.fill(f"Generate a PDF for {width}")
+    tools.click()
+    expect(tools).to_have_attribute("aria-pressed", "true")
+    message.press("Enter")
+    pdf = page.get_by_role("link", name="Download summary.pdf")
+    with page.expect_download() as saved:
+        pdf.click()
+    assert saved.value.path().read_bytes().startswith(b"%PDF")
+    expect(page.get_by_role("region", name="Workspace approval")).to_have_count(0)
+    headers = {"Authorization": "Bearer " + token}
+    assert page.request.put(url + f"/v1/workspace/protected-{width}.md", headers=headers,
+                            data={"content": "Workspace original.", "confirm": True}).ok
+    message.fill(f"Save a protected file for {width}")
+    message.press("Enter")
+    request = page.get_by_role("region", name="Workspace approval")
+    expect(request).to_be_visible()
+    page.reload()
+    request.get_by_role("button", name="Review change").click()
+    expect(request.get_by_text("Workspace original.", exact=True)).to_be_visible()
+    expect(request.get_by_text("Approved workflow content.", exact=True)).to_be_visible()
+    request.get_by_role("button", name="Approve once").click()
+    expect(page.locator(".assistant-message .markdown").last).to_contain_text("Continued after approval.")
+    assert page.url.split("#")[-1].startswith("chat?thread=")
 
     page.context.add_cookies([{"name": "atlas_fixture_disconnect", "value": "1", "url": url}])
     message.fill("Stop this run")
@@ -333,21 +369,57 @@ def exercise(browser, url, token, width):
     expect(partial).to_have_text("Received", use_inner_text=True)
     page.get_by_role("button", name="Stop generation").click()
     expect(page.get_by_text("Generation cancelled", exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="Regenerate")).to_have_count(3)
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(5)
 
     page.get_by_role("button", name="Conversation settings").click()
     page.get_by_role("checkbox", name="Archived").check()
     page.get_by_role("button", name="Save conversation").click()
     expect(page.get_by_text("Archived", exact=True)).to_be_visible()
     expect(message).to_have_count(0)
+    if width <= 1100:
+        page.get_by_role("button", name="Open navigation").click()
+    history = page.get_by_role("region", name="Chat history")
+    history.get_by_role("button", name="Archived chats").click()
+    history.get_by_role("link", name=name).click()
+    expect(page.locator(".session-name")).to_have_text(name)
+    page.get_by_role("button", name="Conversation settings").click()
+    page.get_by_role("button", name="Clear history").click()
+    page.get_by_role("button", name="Clear permanently").click()
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(0)
     page.get_by_role("button", name="Conversation settings").click()
     page.get_by_role("button", name="Delete conversation").click()
     page.get_by_role("button", name="Delete permanently").click()
     expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    if width == 390:
+        assert page.request.post(url + "/v1/session", headers=headers, data={"prompt": "Who are you?"}).ok
+        page.reload()
+        page.get_by_role("button", name="Open navigation").click()
+        history.get_by_role("link", name="Earlier chats").click()
+        expect(page.get_by_text("Who are you?", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Clear history").click()
+        page.get_by_role("dialog").get_by_role("button", name="Clear permanently").click()
+        expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+        registration = page.request.post(url + "/v1/users", headers=headers, data={"name": "Browser member", "confirm": True})
+        assert registration.ok
+        member = browser.new_page(viewport={"width": width, "height": 850})
+        try:
+            member.goto(url + "/dashboard/")
+            member.get_by_label("Access method").select_option("token")
+            member.get_by_label("Bearer token", exact=True).fill(registration.json()["token"])
+            member.get_by_role("button", name="Continue").click()
+            member.get_by_role("button", name="Open navigation").click()
+            navigation = member.get_by_role("dialog", name="Navigation")
+            expect(navigation.get_by_role("button", name="New chat")).to_be_visible()
+            expect(navigation.get_by_role("button", name="Administration")).to_have_count(0)
+            member.keyboard.press("Escape")
+            member.evaluate("location.hash = 'providers'")
+            expect(member.get_by_role("heading", name="Page unavailable")).to_be_visible()
+        finally:
+            member.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
     page.close()
-    print(f"{width}px · navigation, persistence, resend, regenerate, SSE reconnect, stop, archive and delete")
+    print(f"{width}px · chat creation, PDF download, in-chat approval, resume, SSE reconnect, archive, clear and delete")
 
 
 def browser_check():
@@ -357,8 +429,9 @@ def browser_check():
         listener.bind(("127.0.0.1",0))
         listener.listen()
         url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        python_path = os.pathsep.join(filter(None, [str(ROOT), os.environ.get("PYTHONPATH")]))
         process = subprocess.Popen([ROOT/".venv/bin/python",__file__,"--serve",str(listener.fileno())],
-            pass_fds=(listener.fileno(),), cwd=ROOT, env={**os.environ,"PYTHONPATH":str(ROOT),"ATLAS_BROWSER_TEST_TOKEN":token})
+            pass_fds=(listener.fileno(),), cwd=ROOT, env={**os.environ,"PYTHONPATH":python_path,"ATLAS_BROWSER_TEST_TOKEN":token})
         try:
             for _ in range(50):
                 try:

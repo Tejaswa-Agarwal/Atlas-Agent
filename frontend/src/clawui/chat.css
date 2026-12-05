@@ -339,3 +339,22 @@ img.chat-avatar {
     transform: translateY(0);
   }
 }
+
+/* Conversation history lives in the shared sidebar and mobile drawer. */
+.chat-history { display: grid; gap: .45rem; padding: .2rem .4rem .8rem; min-width: 0; }
+.chat-history__heading, .chat-history__search, .chat-history__pages { display: flex; align-items: center; gap: .4rem; }
+.chat-history__heading { justify-content: space-between; }
+.chat-history__heading h2 { margin: 0; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.chat-history__search { padding-inline: .45rem; }
+.chat-history__search input { width: 100%; min-width: 0; padding-block: .4rem; background: transparent; }
+.chat-history__scope { width: 100%; min-width: 0; font-size: .8rem; }
+.chat-history__list { max-height: min(30vh, 20rem); overflow: auto; }
+.recent-chat, .new-chat { display: block; max-width: 100%; padding: .45rem .55rem; color: inherit; text-decoration: none; border-radius: .45rem; }
+.recent-chat { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .85rem; }
+.new-chat { display: flex; align-items: center; justify-content: flex-start; gap: .45rem; min-height: 2.5rem; }
+.recent-chat:hover, .recent-chat[aria-current=page] { background: var(--secondary); }
+.chat-history__list p { margin: .35rem .55rem; font-size: .8rem; }
+.chat-approval { border-inline-start: 2px solid var(--accent); padding: .25rem .75rem; margin-block: .75rem; }
+.chat-approval__review { margin-block: .5rem; min-width: 0; }
+.chat-approval__review h3 { font-size: .85rem; }
+.chat-approval__review pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }

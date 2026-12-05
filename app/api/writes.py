@@ -1,7 +1,7 @@
 import asyncio
 
 import aiosqlite
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.api.team import Actor, Approval
 from app.core.execution_limits import current_limits
@@ -11,6 +11,9 @@ from app.tools.workspace import directory, publish
 routes = APIRouter(prefix="/v1/write-proposals", tags=["File approvals"])
 VISIBLE = """owner_id=? AND (project_id IS NULL OR EXISTS
     (SELECT 1 FROM project_members WHERE user_id=owner_id AND project_id=write_proposals.project_id))"""
+INTERACTIVE = """EXISTS(SELECT 1 FROM chat_events WHERE run_id=write_proposals.request_id
+    AND kind='approval_wait' AND value=write_proposals.id)"""
+ACTIVE = """EXISTS(SELECT 1 FROM chat_runs WHERE id=write_proposals.request_id AND status='running')"""
 
 
 class Decision(Approval):
@@ -18,11 +21,13 @@ class Decision(Approval):
 
 
 @routes.get("")
-async def pending(request: Request, actor: Actor):
+async def pending(request: Request, actor: Actor, request_id: str | None = Query(None, max_length=64)):
     async with request.app.state.db.execute(f"""
         SELECT id,request_id,project_id,name,expires FROM write_proposals
-        WHERE {VISIBLE} AND status='pending' AND expires>CAST(strftime('%s','now') AS INTEGER) ORDER BY rowid DESC LIMIT 50
-    """, (actor.id,)) as cursor:
+        WHERE {VISIBLE} AND (? IS NULL OR request_id=?) AND status='pending'
+        AND (NOT {INTERACTIVE} OR {ACTIVE}) AND expires>CAST(strftime('%s','now') AS INTEGER)
+        ORDER BY rowid DESC LIMIT 50
+    """, (actor.id, request_id, request_id)) as cursor:
         keys = [c[0] for c in cursor.description]
         return [dict(zip(keys, row)) for row in await cursor.fetchall()]
 
@@ -45,18 +50,20 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
         await db.execute("BEGIN IMMEDIATE")
         async with db.execute(f"""
             SELECT name,content,original_content,project_id,status,expires<=CAST(strftime('%s','now') AS INTEGER),
-                   (SELECT role FROM users WHERE id=owner_id)
+                   (SELECT role FROM users WHERE id=owner_id), {INTERACTIVE}, {ACTIVE}
             FROM write_proposals WHERE id=? AND {VISIBLE}
         """, (proposal_id, actor.id)) as cursor:
             item = await cursor.fetchone()
         if not item:
             raise HTTPException(404, "Proposal not found")
-        name, content, original, pid, status, expired, role = item
+        name, content, original, pid, status, expired, role, interactive, active_run = item
         target = "applied" if decision.approve else "declined"
         if status == target:
             return {"status": status}
         if status != "pending" or expired:
             raise HTTPException(409, "Proposal expired or already decided")
+        if interactive and not active_run:
+            raise HTTPException(409, "The conversation run is no longer active")
         if decision.approve:
             async with db.execute("""SELECT j.turns,j.calls,
                 j.status IN ('running','waiting_approval','queued') AND j.deadline>CAST(strftime('%s','now') AS INTEGER)

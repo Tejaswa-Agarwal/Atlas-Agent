@@ -24,7 +24,7 @@ type Preferences = {
 
 const toolNames: Record<string, string> = {
   'clock.read': 'Current time', 'calendar.calculate': 'Calendar calculations', 'files.read': 'Read workspace files',
-  'files.propose': 'Propose file changes', 'github.read': 'Public repository metadata', 'web.search': 'Web search',
+  'files.create': 'Create new personal files', 'files.propose': 'Propose file changes', 'github.read': 'Public repository metadata', 'web.search': 'Web search',
   'system.read': 'System information', 'terminal.diagnostic': 'System diagnostics',
 };
 

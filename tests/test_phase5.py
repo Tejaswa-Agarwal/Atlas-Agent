@@ -276,3 +276,103 @@ def test_reviewed_edits_and_stale_approval(scenario):
     approve(a).raise_for_status()
     assert approve(b).status_code == 409
     assert tool("file_read",{"name":"notes.md"})[0]["result"] == "second"
+
+
+def test_browser_risk_policy_and_inline_review(scenario):
+    import time
+
+    client, _, plan, _ = scenario
+    member = client.post("/v1/users", json={"name": "Another user", "confirm": True}).json()
+    other = {"Authorization": "Bearer " + member["token"]}
+    thread = client.post("/v1/conversations", json={"name": "Personal files"}).json()["id"]
+
+    def start(tool, args):
+        plan.calls.append((tool, args))
+        response = client.post("/v1/runs", json={
+            "prompt": "Run file tool", "conversation_id": thread, "use_tools": True, "wait_for_approval": True,
+        })
+        return response.raise_for_status().json()["id"]
+
+    def pending(rid):
+        for _ in range(100):
+            result = client.get("/v1/write-proposals", params={"request_id": rid}).json()
+            if result:
+                return result[0]["id"]
+            time.sleep(.015)
+        pytest.fail("The run did not request review")
+
+    def completed(rid):
+        return wait(client, "/v1/runs/" + rid, lambda value: value["status"] != "running")["status"] == "completed"
+
+    name = "draft.md"
+    rid = start("file_create", {"name": name, "content": "Original"})
+    assert completed(rid)
+    assert client.get("/v1/write-proposals", params={"request_id": rid}).json() == []
+    assert client.get("/v1/workspace/" + name).json()["content"] == "Original"
+
+    rid = start("file_create", {"name": name, "content": "Attempt overwrite"})
+    assert completed(rid)
+    assert client.get("/v1/workspace/" + name).json()["content"] == "Original"
+
+    client.put("/v1/agent-settings/tools/files.create?scope=installation",
+               json={"confirm": True, "restricted": True}).raise_for_status()
+    rid = start("file_create", {"name": "blocked.md", "content": "Blocked"})
+    assert completed(rid)
+    assert "file_create" not in plan.definitions
+    assert client.get("/v1/workspace/blocked.md").status_code == 404
+
+    args = {"name": name, "content": "Updated", "replace_existing": True}
+    rid = start("file_write", args)
+    proposal = pending(rid)
+    review = f"/v1/write-proposals/{proposal}"
+    assert client.get("/v1/runs/" + rid).json()["status"] == "running"
+    assert client.get(review).json()["original_content"] == "Original"
+    assert client.get(review, headers=other).status_code == 404
+    decision = {"approve": True, "confirm": True}
+    assert client.post(review + "/decision", json=decision, headers=other).status_code == 404
+    assert client.post(review + "/decision", json=decision).json() == {"status": "applied"}
+    assert completed(rid)
+    assert client.get("/v1/workspace/" + name).json()["content"] == "Updated"
+    reply = client.get("/v1/session", params={"conversation_id": thread}).json()[-1]["reply"]
+    assert "The user approved the change" in reply
+
+    rid = start("file_write", {**args, "content": "Declined"})
+    review = "/v1/write-proposals/" + pending(rid)
+    assert client.post(review + "/decision", json={**decision, "approve": False}).json() == {"status": "declined"}
+    assert completed(rid)
+    assert client.get("/v1/workspace/" + name).json()["content"] == "Updated"
+
+    rid = start("file_write", {**args, "content": "Cancelled"})
+    review = "/v1/write-proposals/" + pending(rid)
+    client.delete("/v1/runs/" + rid).raise_for_status()
+    assert client.post(review + "/decision", json=decision).status_code == 409
+    assert client.get("/v1/workspace/" + name).json()["content"] == "Updated"
+
+
+def test_clearing_private_chat_keeps_other_scopes_and_existing_client_contract(scenario):
+    client, _, _, _ = scenario
+    member = client.post("/v1/users", json={"name": "Other account", "confirm": True}).json()
+    other = {"Authorization": "Bearer " + member["token"]}
+    private = client.post("/v1/conversations", json={"name": "My thread"}).json()["id"]
+    project = client.post("/v1/projects", json={"name": "Shared team", "confirm": True}).json()["id"]
+    shared = client.post("/v1/conversations", json={"name": "Shared thread", "project_id": project}).json()["id"]
+    old = "/v1/conversations/earlier-history"
+    for scope, auth in (({}, None), ({}, other), ({"conversation_id": private}, None),
+                        ({"conversation_id": shared, "project_id": project}, None)):
+        client.post("/v1/session", json={"prompt": "Who are you?", **scope}, headers=auth).raise_for_status()
+    assert client.get(old, params={"q": "who are"}).json() == {"available": True}
+    assert client.get(old, params={"q": "not present"}).json() == {"available": False}
+    client.post(f"/v1/conversations/{private}/files?name=notes.txt", content=b"private").raise_for_status()
+    clear = "/v1/conversations/clear-history"
+    confirmation = {"confirm": True}
+    assert client.post(clear, params={"conversation_id": private}, json=confirmation, headers=other).status_code == 404
+    assert client.post(clear, params={"conversation_id": shared}, json=confirmation).status_code == 404
+    client.post(clear, params={"conversation_id": private}, json=confirmation).raise_for_status()
+    assert client.get("/v1/session", params={"conversation_id": private}).json() == []
+    assert client.get(f"/v1/conversations/{private}").json()["name"] == "My thread"
+    assert client.get(f"/v1/conversations/{private}/files").json() == []
+    assert client.get(old).json() == {"available": True}
+    client.post(clear, json=confirmation).raise_for_status()
+    assert client.get(old).json() == {"available": False}
+    assert client.get(old, headers=other).json() == {"available": True}
+    assert len(client.get("/v1/session", params={"project_id": project, "conversation_id": shared}).json()) == 1

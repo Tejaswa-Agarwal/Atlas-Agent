@@ -12,6 +12,7 @@ type ShellState = {
   navigate: (page: string) => void; toggleGroup: (label: string) => void; toggleNav: () => void;
   closeDrawer: () => void; search: () => void;
   contentRef: (element?: Element) => void;
+  historyRef: (element?: Element) => void;
 };
 
 function renderTab(item: NavigationItem, state: ShellState) {
@@ -71,6 +72,7 @@ export function renderShell(state: ShellState) {
               </button>
             </div>
             <div class="sidebar-shell__body">
+              ${state.collapsed ? nothing : html`<div class="sidebar-history" ${ref(state.historyRef)}></div>`}
               <nav class="sidebar-nav" aria-label="Workspace">
                 ${state.groups.map(group => {
                   const show = state.collapsed || group.items.some(item => item.id === state.active) || !state.groupCollapsed[group.label];

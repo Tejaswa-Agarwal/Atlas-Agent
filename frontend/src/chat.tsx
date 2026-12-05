@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, History, Paperclip, Plus, Search, Settings2, Square, Workflow, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUp, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -22,12 +22,27 @@ const fileActivity: Record<string, string> = {
   append_chat_file: 'Writing a file…',
   copy_chat_text: 'Copying authorized text…',
   zip_chat_files: 'Packaging files…',
+  web_search: 'Searching the web…',
+  file_read: 'Reading a workspace file…',
+  file_create: 'Saving a personal file…',
+  file_write: 'Preparing a change for review…',
 };
 type JobEvent = {id:number; job:string; description:string};
 type Detail = Thread & {creator: string; archived: boolean; agent?: AgentProfile};
-export function Chat({api, user, initialProject, initialThread}: {api: Api; user: User; initialProject: string; initialThread: string}) {
+function titleFrom(prompt: string) {
+  const first = prompt.trim().split(/\n+/)[0].replace(/^[#>* -]+/, '').replace(/\s+/g, ' ').trim();
+  const text = Array.from(first || 'New chat');
+  if (text.length <= 72) return text.join('');
+  const prefix = text.slice(0, 71).join('');
+  return (prefix.replace(/\s+\S*$/, '') || prefix) + '…';
+}
+
+export function Chat({api, user, initialProject, initialThread, earlierHistory, historyChanged}: {
+  api: Api; user: User; initialProject: string; initialThread: string; earlierHistory: boolean; historyChanged: () => void;
+}) {
   const project = initialProject;
   const thread = initialThread;
+  const savedChat = Boolean(thread || earlierHistory);
   const [projects, setProjects] = useState<Project[]>([]);
   const [detail, setDetail] = useState<Detail>();
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -50,7 +65,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [attachmentNotice, setAttachmentNotice] = useState('');
-  const [dialog, setDialog] = useState<'history' | 'new' | 'settings' | 'delete' | 'attachments' | 'model' | 'catalog'>();
+  const [dialog, setDialog] = useState<'settings' | 'clear' | 'delete' | 'attachments' | 'model' | 'catalog'>();
   const [inspector, setInspector] = useState(false);
   const [older, setOlder] = useState(true);
   const [fetchingHistory, setFetchingHistory] = useState(false);
@@ -64,9 +79,9 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const managementQuery = query({project_id: project});
   const approvalScope = {project, thread};
   const identity = useResource<{name: string}>(api, 'agent-settings/identity' + managementQuery);
-  const directory = useResource<Directory>(api, !project && (!thread || dialog === 'new') ? 'agents' : '');
+  const directory = useResource<Directory>(api, !project && !savedChat ? 'agents' : '');
   const platformAgent = directory.value?.default ?? 'atlas';
-  const landingAgent = !project && !thread && !turns.length
+  const landingAgent = !project && !savedChat && !turns.length
     ? directory.value?.agents.find(agent => agent.id === platformAgent && agent.id !== 'atlas') : undefined;
   const assistantName = detail?.agent?.name ?? landingAgent?.name ?? identity.value?.name ?? 'Atlas';
   const capabilities = useResource<{image_resize: boolean; upload_limit_bytes: number}>(api, 'conversations/attachment-capabilities');
@@ -75,7 +90,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const displayLimit = uploadLimit % 1_000_000 === 0 ? (uploadLimit / 1_000_000) + ' MB' :
     uploadLimit.toLocaleString() + ' bytes';
   const writable = user.role !== 'viewer' && !detail?.archived;
-  const defaultRoutes = useResource<RouteOptions>(api, !thread && (project || directory.value || directory.error)
+  const defaultRoutes = useResource<RouteOptions>(api, !thread && (earlierHistory || project || directory.value || directory.error)
     ? 'conversations/route-options' + query({project_id: project, agent_id: !project && platformAgent !== 'atlas' ? platformAgent : ''}) : '');
   const routes = thread ? savedRoutes : defaultRoutes.value;
   const canSaveRoute = Boolean(thread && detail?.creator === user.id && !routes?.managed);
@@ -86,7 +101,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   const runningMessage = lastAttempt?.value.startsWith('aihorde / ') ? 'Waiting for AI Horde…' : 'Running…';
   const lastTool = latestEvents.find(event => event.kind === 'tool');
   const [toolName, toolStatus] = lastTool?.value.split(' · ') ?? [];
-  const fileProgress = toolStatus === 'started' ? fileActivity[toolName] : undefined;
+  const fileProgress = toolStatus === 'started' ? fileActivity[toolName] || 'Using tools…' : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,8 +120,8 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     }
     const signal = controller.signal;
     Promise.all([
-      api<Turn[]>('session' + query({project_id: project, conversation_id: thread, include_ids: 'true'}),'GET',undefined,signal),
-      api<Run[]>('runs' + suffix,'GET',undefined,signal),
+      savedChat ? api<Turn[]>('session' + query({project_id: project, conversation_id: thread, include_ids: 'true'}),'GET',undefined,signal) : [],
+      savedChat ? api<Run[]>('runs' + suffix,'GET',undefined,signal) : [],
       thread ? api<Detail>('conversations/' + thread + managementQuery,'GET',undefined,signal) : undefined,
       thread ? api<RouteOptions>('conversations/' + thread + '/routes' + query({project_id: project, include_capabilities: 'true'}),'GET',undefined,signal) : undefined,
       thread ? api<Attachment[]>('conversations/' + thread + '/files' + managementQuery,'GET',undefined,signal) : [],
@@ -126,7 +141,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     })
       .finally(() => { if (!signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [api, managementQuery, project, revision, suffix, thread]);
+  }, [api, managementQuery, project, revision, savedChat, suffix, thread]);
   useEffect(() => {
     if (!active || !run) return;
     const controller = new AbortController();
@@ -140,32 +155,27 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       if (event.kind === 'text') setOutput(value => value + event.value);
       else setEvents(value => [...value, event]);
     });
-    stream.addEventListener('terminal', () => {stream.close(); setRevision(value => value + 1);});
+    stream.addEventListener('terminal', () => {stream.close(); setRevision(value => value + 1); historyChanged();});
     stream.addEventListener('revoked', () => {stream.close(); setRevision(value => value + 1);});
     stream.onerror = () => { if (stream.readyState === EventSource.CLOSED) setError('Disconnected from generation. Reload to reconnect.'); };
     return () => {controller.abort(); stream.close();};
-  }, [active, api, run]);
+  }, [active, api, historyChanged, run]);
   useEffect(() => {
     if (feed.current && follow.current) feed.current.scrollTop = feed.current.scrollHeight;
   }, [turns, output, run]);
   function select(id: string, pid = project) {
-    if (id === thread && pid === project) {setDialog(undefined); return;}
     location.hash = 'chat' + query({project: pid, thread: id});
-  }
-  async function newThread(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const name = fields.get('name');
-    const agent_id = fields.get('agent_id') || null;
-    try { const created = await api<Thread>('conversations','POST',{name, project_id: project || null, agent_id}); select(created.id); }
-    catch (failure) { setError(errorText(failure)); }
   }
   async function startThread(title: string) {
     const created = await api<Thread>('conversations', 'POST', {
-      name: title.trim().replace(/\s+/g, ' ').slice(0, 80) || 'New conversation',
+      name: titleFrom(title),
       project_id: project || null, agent_id: project ? null : platformAgent,
     });
     uploadThread.current = created.id;
+    historyChanged();
+    if (localRoute?.[0] && (project || platformAgent === 'atlas')) {
+      await api('conversations/' + created.id + '/routes' + managementQuery, 'PUT', {provider: localRoute[0], model: localRoute[1]});
+    }
     return created.id;
   }
   async function uploadFile(upload: File, title: string) {
@@ -188,7 +198,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     finally {setSending(false);}
   }
   async function send(prompt = draft, sourceTurn = source, existing = stored, upload: File | null | undefined = file) {
-    if (!prompt.trim() || sending || active || loading || savingRoute || (!project && !thread && !directory.value && !directory.error)) return;
+    if (!prompt.trim() || sending || active || loading || savingRoute || (!project && !savedChat && !directory.value && !directory.error)) return;
     const attachment = upload ?? files.find(item => item.id === existing);
     if (attachment && isImage(attachment.name) && attachment.size > MODEL_IMAGE_BYTES && !canResizeImages) return;
     setSending(true); setError(''); setAttachmentNotice('');
@@ -200,12 +210,12 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         target = result.target;
         fileId = result.saved.id;
         setStored(fileId);
-      } else if (!target && !project && platformAgent !== 'atlas') {
+      } else if (!target && !earlierHistory) {
         target = await startThread(prompt);
       }
       const started = await api<{id: string}>('runs','POST',{
         prompt: prompt.trim(), project_id: project || null, conversation_id: target || null,
-        use_tools: tools, file_id: fileId || null, source_turn: target === thread ? sourceTurn ?? null : null,
+        use_tools: tools, wait_for_approval: true, file_id: fileId || null, source_turn: target === thread ? sourceTurn ?? null : null,
         ...(localRoute ? {route: {provider: localRoute[0], model: localRoute[1]}} : {}),
       });
       if (target !== thread) {select(target); return;}
@@ -247,7 +257,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     const [provider, model] = JSON.parse(value) as [string, string];
     void applyRoute(provider, model).catch(failure => setError(errorText(failure)));
   }
-  const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name ?? 'Project chat' : 'Private chat');
+  const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name ?? 'Project chat' : earlierHistory ? 'Earlier chats' : 'New chat');
   const selectedAttachment = file ?? files.find(item => item.id === stored);
   const attachmentName = selectedAttachment?.name;
   const imageAttached = Boolean(attachmentName && isImage(attachmentName));
@@ -267,7 +277,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
       onChange={event => setDraft(event.target.value)} maxLength={16000}
       onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/></div>
     <div className="composer-actions chat-compose__actions">
-      <IconButton label="Attachments" disabled={loading || sending || (!project && !thread && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
+      <IconButton label="Attachments" disabled={loading || sending || (!project && !savedChat && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
       {(!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools')) &&
         <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>}
       {routes ? <select aria-label="Inference route" title={canSaveRoute ? 'Conversation route' : 'Route for your messages in this chat'}
@@ -284,7 +294,7 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
         aria-haspopup="dialog" onClick={() => setDialog('catalog')}><Search size={16}/></IconButton>}
       {active ? <IconButton label="Stop generation" className="primary ml-auto chat-send-btn" disabled={!canStop}
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
-        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || savingRoute || !draft.trim() || oversizedImage || detail?.agent?.paused || (!project && !thread && !directory.value && !directory.error)}><ArrowUp size={17}/></IconButton>}
+        : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || savingRoute || !draft.trim() || oversizedImage || detail?.agent?.paused || (!project && !savedChat && !directory.value && !directory.error)}><ArrowUp size={17}/></IconButton>}
     </div>
     {oversizedImage && <p className="muted" role="status">Save this image for download. Model analysis accepts images up to 1 MiB.</p>}
     {imageAttached && largeAttachment && canResizeImages &&
@@ -303,18 +313,17 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
   </form>;
 
   return <div className="chat">
-    <div className="session-bar chat-header">
+    {(savedChat || project) && <div className="session-bar chat-header">
       <div className="session-identification">
         {turns.length || active ? <h1 className="session-name">{title}</h1> : <span className="session-name">{title}</span>}
         {detail?.archived && <span className="session-archive">Archived</span>}
       </div>
-      <div><Button disabled={sending || fetchingHistory} aria-expanded={dialog === 'history'} onClick={() => setDialog(dialog === 'history' ? undefined : 'history')}><History size={15}/>History</Button>
-      {writable && <IconButton label="New conversation" disabled={sending || fetchingHistory} onClick={() => setDialog('new')}><Plus size={16}/></IconButton>}
-      {detail?.creator===user.id && user.role!=='viewer' && <IconButton label="Conversation settings" onClick={() => setDialog('settings')}><Settings2 size={16}/></IconButton>}
-      <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton></div>
-    </div>
+      <div>{writable && savedChat && <IconButton label="New conversation" disabled={sending} onClick={() => select('')}><Plus size={16}/></IconButton>}
+      {((detail?.creator===user.id && user.role!=='viewer') || (earlierHistory && !project && writable)) &&
+        <IconButton label={detail ? "Conversation settings" : "Clear history"} disabled={!detail && active} onClick={() => setDialog(detail ? 'settings' : 'clear')}><Settings2 size={16}/></IconButton>}
+      {savedChat && <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton>}</div>
+    </div>}
     <div className={inspector ? 'chat-body with-inspector' : 'chat-body'}>
-      {dialog === 'history' && <ConversationHistory api={api} projects={projects} project={project} select={select} close={() => setDialog(undefined)}/>}
       <section className="chat-center">
         <ErrorNotice message={error}/>
         {loading ? <div className="loading-feed" role="status">Loading conversation…</div> :
@@ -331,14 +340,16 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
                   {turn.run_id && turn.artifacts?.map(item =>
                     <a className="chat-artifact" key={item.id}
                       href={'/v1/runs/' + turn.run_id + '/artifacts/' + item.id}>Download {item.name}</a>)}
+                  {run && run.id === turn.run_id && !active && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
                 <div className="assistant-message chat-group assistant">
-                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming"><MessageMarkdown>{output || fileProgress || runningMessage}</MessageMarkdown></div>
-                    {output && fileProgress && <p className="muted" role="status">{fileProgress}</p>}</div>
+                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{fileProgress || runningMessage}</span>}</div>
+                    {output && fileProgress && <p className="muted" role="status">{fileProgress}</p>}
+                    {events.some(event => event.kind === 'approval') && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
                 </div></>}
             </div>
             <div className="pinned-composer">{composer}</div>
@@ -363,7 +374,9 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
             setDialog(undefined);
             return;
           }
-          setError('');setAttachmentNotice('');setFile(upload);setStored('');setDialog(undefined);
+          setError('');setAttachmentNotice('');setFile(upload);setStored('');
+          if (!isImage(upload.name) && (!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools'))) setTools(true);
+          setDialog(undefined);
         }}/></Field>
         {!files.length && <p className="muted">No saved attachments in this conversation.</p>}
         {files.map(item=><div className="command-row" key={item.id}>
@@ -394,70 +407,66 @@ export function Chat({api, user, initialProject, initialThread}: {api: Api; user
     {dialog === 'settings' && detail && <Modal title="Conversation settings" close={() => setDialog(undefined)}>
       <ActionForm action="Save conversation" onSubmit={async data => {
         await api('conversations/'+thread,'PUT',{name:data.get('name'),archived:data.has('archive'),confirm:true});
-        setDialog(undefined);setRevision(value=>value+1);
+        setDialog(undefined);setRevision(value=>value+1);historyChanged();
       }}>
         <Field name="Conversation name"><input required maxLength={100} name="name" defaultValue={detail.name}/></Field>
         <label><input type="checkbox" name="archive" defaultChecked={detail.archived}/> Archived</label>
+        {!project && <Button disabled={active} onClick={() => setDialog('clear')}>Clear history</Button>}
         <Button disabled={active} onClick={() => setDialog('delete')}>Delete conversation</Button>
       </ActionForm></Modal>}
     {dialog === 'delete' && detail && <Modal title="Delete conversation" close={() => setDialog(undefined)}>
       <ActionForm action="Delete permanently" onSubmit={async () => {
-        await api('conversations/'+thread,'DELETE',{confirm:true});select('');
+        await api('conversations/'+thread,'DELETE',{confirm:true});historyChanged();select('');
       }}><p>Permanently delete {detail.name} and its conversation history?</p></ActionForm></Modal>}
-    {dialog === 'new' && <Modal title="New conversation" close={() => setDialog(undefined)}>
-      <form className="stack" onSubmit={newThread}><Field name="Conversation name"><input name="name" maxLength={100} required autoFocus/></Field>
-        {!project && directory.value && <Field name="Agent"><select name="agent_id"
-          defaultValue={directory.value.agents.some(agent => agent.id === directory.value?.default && agent.available !== false)
-            ? directory.value.default : 'atlas'}>
-          {directory.value.agents.map(agent => <option value={agent.id} key={agent.id}
-            disabled={agent.paused || agent.available === false}>{agent.name}</option>)}
-        </select></Field>}
-        {!project && <ErrorNotice message={directory.error}/>}
-        <ErrorNotice message={error}/><Button className="primary" type="submit"
-          disabled={!project && !directory.value && !directory.error}>Create conversation</Button></form>
+    {dialog === 'clear' && <Modal title="Clear history" close={() => setDialog(undefined)}>
+      <ActionForm action="Clear permanently" onSubmit={async () => {
+        await api('conversations/clear-history' + query({conversation_id:thread}), 'POST', {confirm:true});
+        historyChanged(); setDialog(undefined); setRevision(value => value + 1);
+        if (!thread) select('');
+      }}><p>{thread ? 'Remove all messages and attachments from this chat?' :
+        'Remove your earlier private chat history, including messages from connected clients?'}</p><p>Saved memories remain in Memory.</p></ActionForm>
     </Modal>}
   </div>;
 }
 
-function ConversationHistory({api, projects, project, select, close}: {
-  api: Api; projects: Project[]; project: string; select: (id: string, scope: string) => void; close: () => void;
-}) {
-  const [scope, setScope] = useState(project);
-  const [search, setSearch] = useState('');
-  const [archived, setArchived] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [compact, setCompact] = useState(() => matchMedia('(max-width: 767px)').matches);
-  useEffect(() => {
-    const viewport = matchMedia('(max-width: 767px)');
-    const resize = () => setCompact(viewport.matches);
-    viewport.addEventListener('change', resize);
-    return () => viewport.removeEventListener('change', resize);
-  }, []);
-  const results = useResource<Thread[]>(api, 'conversations' + query({
-    project_id: scope, q: search, archived: String(archived), offset: String(offset),
-  }));
-  const fields = <div className="stack">
-    <Field name="Scope"><select value={scope} onChange={event => {setScope(event.target.value); setOffset(0);}}>
-      <option value="">Private chat</option>
-      {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select></Field>
-    <Field name="Search names and messages"><input type="search" maxLength={100} value={search}
-      onChange={event => {setSearch(event.target.value); setOffset(0);}}/></Field>
-    <label><input type="checkbox" checked={archived} onChange={event => {setArchived(event.target.checked); setOffset(0);}}/> Archived</label>
-    <Button onClick={() => select('', scope)}>Open default chat</Button>
-    <ErrorNotice message={results.error}/>
-    {!results.error && !results.value && <p role="status">Loading conversations…</p>}
-    {results.value?.length === 0 && <p className="muted">No matching conversations.</p>}
-    {results.value?.map(item => <Button key={item.id} onClick={() => select(item.id, scope)}>{item.name}</Button>)}
-    {(offset > 0 || results.value?.length === 50) && <nav aria-label="History pages">
-      <Button disabled={!offset} onClick={() => setOffset(offset - 50)}>Previous</Button>
-      <Button disabled={results.value?.length !== 50} onClick={() => setOffset(offset + 50)}>Next</Button>
-    </nav>}
-  </div>;
-  return compact ? <Modal title="Conversations" close={close}>{fields}</Modal> :
-    <aside className="conversation-history" aria-label="Conversations">
-      <header><h2>Conversations</h2><IconButton label="Close" onClick={close}><X size={16}/></IconButton></header>{fields}
-    </aside>;
+type Review = {id: string; name: string; content: string; original_content: string | null; status: string};
+
+function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: string; revision: number; writable: boolean}) {
+  const pending = useResource<Pick<Review, 'id' | 'name'>[]>(api, 'write-proposals' + query({request_id: runId}), revision);
+  const [selected, setSelected] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const review = useResource<Review>(api, selected ? 'write-proposals/' + selected : '');
+  async function decide(approve: boolean) {
+    setBusy(true); setError('');
+    try {
+      await api('write-proposals/' + selected + '/decision', 'POST', {approve, confirm: true});
+      setNotice(approve ? 'Change approved.' : 'Change denied.');
+      setSelected(''); pending.reload();
+    } catch (failure) {setError(errorText(failure));}
+    finally {setBusy(false);}
+  }
+  if (!pending.value?.length && !notice && !pending.error) return null;
+  return <section className="chat-approval" aria-label="Workspace approval">
+    <ErrorNotice message={pending.error}/>
+    {notice && <p role="status">{notice}</p>}
+    {pending.value?.map(item => <div key={item.id}>
+      <p><strong>Approval needed</strong> · {item.name}</p>
+      <Button aria-expanded={selected === item.id} onClick={() => {setSelected(selected === item.id ? '' : item.id); setError('');}}>Review change</Button>
+      {selected === item.id && <div className="chat-approval__review">
+        <ErrorNotice message={review.error || error}/>
+        {review.value && <>
+          {review.value.original_content !== null && <><h3>Original</h3><pre>{review.value.original_content}</pre></>}
+          <h3>{review.value.original_content === null ? 'New file' : 'Proposed change'}</h3><pre>{review.value.content}</pre>
+          {writable && review.value.status === 'pending' && <div className="command-row">
+            <Button disabled={busy} onClick={() => void decide(false)}>Deny</Button>
+            <Button className="primary" disabled={busy} onClick={() => void decide(true)}>Approve once</Button>
+          </div>}
+        </>}
+      </div>}
+    </div>)}
+  </section>;
 }
 
 function RunDetails({api,id,scope}: {api: Api; id: string; scope: {project:string;thread:string}}) {
