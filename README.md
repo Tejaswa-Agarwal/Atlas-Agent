@@ -65,6 +65,22 @@ For stdio on Linux, install Bubblewrap, `prlimit` from util-linux, and libseccom
 
 Open **Integrations & Connectors → MCP connections** as owner. Add or import a configuration, supply dedicated credentials when needed, test discovery, enable the server and explicitly grant a read-only tool to a user or project. Imported configurations start disabled. Credentials stay encrypted and are never returned through management APIs. With **Tools** enabled in Chat, mention the intended capability or MCP server. Atlas uses a small catalog match and rechecks the grant when calling it. Review capability descriptions and results as external data. The management view can read resources and inspect prompts that require no arguments. Protected external tool invocation, legacy SSE and managed-agent grants are outside this checkpoint.
 
+## Install assistant skills
+
+As owner, open **Integrations & Connectors → Assistant skills**. Import a ZIP with a root `SKILL.md` and optional plain-text references or templates. Imported skills start disabled. Inspect the contents, enable the skill, and grant it to a user or project. If the deployment sets `ATLAS_TOOL_PERMISSIONS` explicitly, add `skills.read` to allow skill retrieval. Five bundled guides are available when Tools and that permission are enabled. Mention the relevant skill in chat to help Atlas match it.
+
+A minimal `SKILL.md` uses this format:
+
+```markdown
+---
+name: quarterly-review
+description: Prepare a quarterly review from project notes.
+---
+Summarize decisions and link to the source notes.
+```
+
+An optional `required-permissions` field takes a comma-separated list of existing Atlas tool permissions. Those permissions must already be granted to the caller. Skill content is treated as untrusted. Git imports and execution of packaged scripts are pending.
+
 ## Manage Atlas agents
 
 Open **Assistant → Manage Agents** as the platform owner. Create a private agent and set its name, avatar, purpose, identity, persona and shared knowledge. Choose a primary and fallback from enabled routes, or inherit installation ordering. Set the execution and output-token limits under **Tools and limits**. An agent may use clock, calendar and authorized attachment tools only within the caller’s existing grants.

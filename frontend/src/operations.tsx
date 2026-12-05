@@ -3,6 +3,7 @@ import { Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
 import { McpConnections } from './mcp-connections';
+import { SkillCatalog } from './skill-catalog';
 
 type Props = {api: Api; user: User};
 const timestamp = (value: number) => new Date(value * 1000).toLocaleString();
@@ -168,7 +169,6 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
         </>}
       </section>
     </div>
-    <p className="muted">Skill administration is unavailable in this Atlas version.</p>
     {confirmation!==undefined && review.value && <Modal title={review.value.kind === 'tool' ? 'Review tool operation' : confirmation ? 'Approve workspace change' : 'Reject workspace change'}
       close={() => {if (!busy) setConfirmation(undefined);}}>
       <p>{review.value.kind === 'tool' ? `${confirmation ? 'Approve' : 'Reject'} ${review.value.name}?` : confirmation ? `Apply the proposed change to ${review.value.name}?` : `Reject the proposed change to ${review.value.name}?`}</p>
@@ -484,6 +484,7 @@ export function Integrations({api,user}: Props) {
   return <Screen title="Integrations & Connectors" description="Manage workspace connections.">
     {toolConnectors.map(connector => <ToolIntegration key={connector.endpoint} api={api} canTest={canManage} policy={policy} connector={connector}/>)}
     {user.role === 'owner' && <McpConnections api={api}/>}
+    {user.role === 'owner' && <SkillCatalog api={api}/>}
     <section className="policy-panel" aria-label="Discord">
       <h2>Discord</h2>
       {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}

@@ -155,6 +155,9 @@ class Queue:
             if "mcp.read" in permissions:
                 from app.tools import mcp
                 tools.update(await mcp.bind(self.state,user,job["project_id"],spec["prompt"]))
+            if "skills.read" in permissions:
+                from app.tools import skills
+                tools.update(await skills.bind(self.state,user,job["project_id"],spec["prompt"]))
             tools = {name: replace(tool, handler=self.journaled(job, tool)) for name,tool in tools.items()}
 
             saved_history = json.loads(job["checkpoint"]) if job["checkpoint"] else None

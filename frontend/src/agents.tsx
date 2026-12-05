@@ -27,6 +27,7 @@ const toolNames: Record<string, string> = {
   'files.create': 'Create new personal files', 'files.propose': 'Propose file changes', 'github.read': 'Public repository metadata', 'web.search': 'Web search',
   'system.read': 'System information', 'terminal.diagnostic': 'System diagnostics',
   'mcp.read': 'Read through MCP tools',
+  'skills.read': 'Read assistant skills',
 };
 
 function ToolRestrictions({api, settingsQuery, scope, policy, editable, reload}: {

@@ -14,6 +14,8 @@ Schema 34 stores MCP connections, personal and project tool grants and bounded o
 
 Catalog matching exposes at most four relevant MCP tools to a conversation. Every tool requires an explicit owner grant, a currently compatible read-only annotation and locally validated input and output schemas. Results carry untrusted-data labeling and a grant version in their tool identity. The connection is opened per bounded operation. It closes on cancellation. The queue preserves its normal receipt semantics rather than retrying an ambiguous remote invocation.
 
+Schema 36 stores skills, text assets and personal or project grants. Bundled guides require the existing `skills.read` permission. Imported ZIP packages start disabled and require an explicit grant after enablement. Replacing an imported skill invalidates old grants and versioned tool results. Atlas validates archive limits and paths in memory and never materializes them on disk. Matching inspects bounded catalog metadata and advertises at most three relevant read tools. An invoked tool returns only the guide or one requested text asset, labeled as untrusted. The executor rechecks installation policy and current scoped access before checkpoint replay and publication. Skills cannot install tools, run scripts or add privileges.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.
