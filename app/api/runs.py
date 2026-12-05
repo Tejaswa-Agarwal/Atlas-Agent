@@ -223,6 +223,7 @@ class RunPrompt(Prompt):
     source_turn: int | None = Field(None, ge=1)
     file_id: str | None = Field(None, max_length=64)
     wait_for_approval: bool = False
+    skill_id: str | None = Field(None, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
     execution: Literal["interactive", "auto", "background"] = "interactive"
 
 
@@ -312,6 +313,11 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
         raise HTTPException(409, "Conversation is archived")
     agent = await agents.conversation_agent(state.db, data.conversation_id, actor.id, available=True)
     agent_id = agent["id"] if agent else None
+    if data.skill_id:
+        if not data.use_tools or agent:
+            raise HTTPException(422, "Skill selection requires tools in a standard chat")
+        if not await skills.select(state, actor, data.project_id, data.skill_id):
+            raise HTTPException(404, "Skill unavailable in this chat")
     if data.route is not None:
         await select_providers(state, data.conversation_id, agent=agent, route=data.route)
     if data.source_turn:
@@ -561,7 +567,13 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
                          personal_create=job is not None) if grants and data.use_tools else {}
             if data.use_tools and "mcp.read" in grants:
                 tools.update(await mcp.bind(state,actor,data.project_id,data.prompt))
-            if data.use_tools and "skills.read" in grants:
+            if data.skill_id:
+                selected = await skills.select(state, actor, data.project_id, data.skill_id)
+                if not selected:
+                    raise ExecutionLimit("The selected skill is no longer available.")
+                tool = skills.extension(state,actor,data.project_id,selected)
+                tools[tool.name] = tool
+            elif data.use_tools and "skills.read" in grants:
                 tools.update(await skills.bind(state,actor,data.project_id,data.prompt))
             if job is not None and data.use_tools and custom_http.PERMISSION in grants:
                 tools.update(await custom_http.bind(state,actor,data.project_id,data.prompt))

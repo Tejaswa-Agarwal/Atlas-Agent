@@ -56,6 +56,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const [draft, setDraft] = useState('');
   const [source, setSource] = useState<number>();
   const [tools, setTools] = useState(false);
+  const [skill, setSkill] = useState('');
   const [background, setBackground] = useState(false);
   const [task, setTask] = useState<Task>();
   const [file, setFile] = useState<File>();
@@ -88,6 +89,10 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const platformAgent = directory.value?.default ?? 'atlas';
   const landingAgent = !project && !savedChat && !turns.length
     ? directory.value?.agents.find(agent => agent.id === platformAgent && agent.id !== 'atlas') : undefined;
+  const canChooseSkill = tools && !(detail?.agent || landingAgent) && !(thread && !detail);
+  const skills = useResource<{id: string; description: string}[]>(api,
+    canChooseSkill ? 'skills' + managementQuery : '');
+  const effectiveSkill = canChooseSkill && skills.value?.some(item => item.id === skill) ? skill : '';
   const assistantName = detail?.agent?.name ?? landingAgent?.name ?? identity.value?.name ?? 'Atlas';
   const capabilities = useResource<{image_resize: boolean; upload_limit_bytes: number}>(api, 'conversations/attachment-capabilities');
   const canResizeImages = capabilities.value?.image_resize === true;
@@ -107,7 +112,8 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const runningMessage = lastAttempt?.value.startsWith('aihorde / ') ? 'Waiting for AI Horde…' : 'Running…';
   const lastTool = latestEvents.find(event => event.kind === 'tool');
   const [toolName, toolStatus] = lastTool?.value.split(' · ') ?? [];
-  const fileProgress = toolStatus === 'started' ? fileActivity[toolName] || 'Using tools…' : undefined;
+  const toolProgress = toolName?.startsWith('skill_') ? 'Loading skill guidance…' : fileActivity[toolName] || 'Using tools…';
+  const fileProgress = toolStatus === 'started' ? toolProgress : undefined;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -237,10 +243,12 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       }
       const started = await api<{id: string; background?: boolean}>('runs','POST',{
         prompt: prompt.trim(), project_id: project || null, conversation_id: target || null,
+        ...(effectiveSkill ? {skill_id: effectiveSkill} : {}),
         use_tools: tools, wait_for_approval: true, execution: earlierHistory ? 'interactive' : background ? 'background' : 'auto',
         file_id: fileId || null, source_turn: target === thread ? sourceTurn ?? null : null,
         ...(localRoute ? {route: {provider: localRoute[0], model: localRoute[1]}} : {}),
       });
+      setSkill('');
       if (target !== thread) {select(target); return;}
       follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
       setRun({...started, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');setBackground(false);
@@ -330,6 +338,13 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
         : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || savingRoute || !draft.trim() || oversizedImage || detail?.agent?.paused || (!project && !savedChat && !directory.value && !directory.error)}><ArrowUp size={17}/></IconButton>}
     </div>
+    {canChooseSkill && Boolean(skills.value?.length) && <label className="chat-skill muted">
+      <span>Skill</span>
+      <select aria-label="Select a skill" value={effectiveSkill} onChange={event => setSkill(event.target.value)} disabled={active || sending}>
+        <option value="">Match automatically</option>
+        {skills.value?.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
+      </select>
+    </label>}
     {oversizedImage && <p className="muted" role="status">Save this image for download. Model analysis accepts images up to 1 MiB.</p>}
     {imageAttached && largeAttachment && canResizeImages &&
       <p className="muted" role="status">Atlas prepares a smaller image for the model and keeps the original.</p>}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added explicit per-message skill selection in standard chat, with on-demand retrieval and the same scope controls as automatic discovery.
+
 Added protected custom HTTP POST tools with owner-controlled grants, credential binding and inline approve-once review.
 
 Added five built-in assistant guides, owner-managed text-only skill ZIP import and scoped on-demand skill retrieval.

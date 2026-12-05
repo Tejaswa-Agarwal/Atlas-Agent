@@ -363,3 +363,16 @@ img.chat-avatar {
 .task-progress > button { margin-inline-start: .45rem; }
 .task-progress details { margin-block-start: .2rem; }
 .task-progress p { margin: .25rem 0; }
+
+.chat-skill {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: 0 .5rem .4rem;
+  font-size: .8rem;
+}
+
+.chat-skill select {
+  min-width: 0;
+  max-width: min(100%, 15rem);
+}

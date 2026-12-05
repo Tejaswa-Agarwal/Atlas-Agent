@@ -106,3 +106,36 @@ def test_inert_skill_load_is_on_demand_and_personally_scoped(tmp_path):
         client.put(skill+"/grants",json=grant).raise_for_status()
         client.post(url+"&replace=true",content=data).raise_for_status()
         assert chat(auth) == "No imported skill in scope."
+
+
+def test_explicit_skill_selection_overrides_matching_and_checks_access(tmp_path):
+    from test_durable_chat_tasks import frame, observe
+    definitions = []
+
+    def upstream(request):
+        body = json.loads(request.content)
+        offered = {entry["function"]["name"] for entry in body.get("tools", [])}
+        names = {name for name in offered if name.startswith("skill_")}
+        definitions.append(names)
+        assert len(names) == 1
+        key = next(iter(names))
+        assert key.startswith("skill_scopebook_")
+        if body["messages"][-1]["role"] == "tool":
+            assert "Use cobalt sources" in body["messages"][-1]["content"]
+            return frame("Selected skill loaded.")
+        return frame(tool=key, arguments={})
+
+    with fixture_client(tmp_path, upstream) as client:
+        data = package(("SKILL.md","---\nname: scopebook\ndescription: Cobalt drafting.\n---\nUse cobalt sources."))
+        client.post("/v1/skills/import?confirm=true",content=data).raise_for_status()
+        path = "/v1/skills/manage/scopebook"
+        client.put(path,json={"confirm":True,"enabled":True}).raise_for_status()
+        payload = {"prompt":"Review software tests", "use_tools":True, "skill_id":"scopebook"}
+        assert client.post("/v1/runs",json=payload).status_code == 404
+        client.put(path+"/grants",json={"confirm":True,"enabled":True,"scope":"personal","subject":"owner"}).raise_for_status()
+        assert client.post("/v1/runs",json={**payload,"use_tools":False}).status_code == 422
+        cid = client.post("/v1/conversations",json={"name":"Skill choice"}).raise_for_status().json()["id"]
+        response = client.post("/v1/runs",json={**payload,"conversation_id":cid,"execution":"background"})
+        rid = response.raise_for_status().json()["id"]
+        assert observe(client,rid,lambda task: task["status"] == "succeeded")
+        assert len(definitions) == 2

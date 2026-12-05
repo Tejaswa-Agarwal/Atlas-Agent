@@ -150,6 +150,10 @@ def alias(item):
     return "skill_" + item["id"].replace("-","_") + "_" + identity
 
 
+async def select(state, actor, project, skill_id):
+    return next((item for item in await accessible(state, actor, project) if item["id"] == skill_id), None)
+
+
 async def bind(state, actor, project, prompt):
     words = set(WORDS.findall(prompt.lower())) - COMMON
     matches = []
