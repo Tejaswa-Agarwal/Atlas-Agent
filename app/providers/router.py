@@ -70,7 +70,7 @@ class Router:
                     if cognitive and exc.kind in {"rejected", "decision_rejected", "invalid_json", "invalid_decision", "disallowed_action",
                                                   "empty", "reasoning_only", "truncated", "timeout", "queue_timeout"}:
                         break
-                    if exc.kind == "unsupported" or (provider.name == "aihorde" and exc.kind in {
+                    if exc.kind in {"unsupported", "truncated", "empty"} or (provider.name == "aihorde" and exc.kind in {
                         "not_found", "queue_timeout", "worker_fault", "truncated", "empty",
                     }):
                         break

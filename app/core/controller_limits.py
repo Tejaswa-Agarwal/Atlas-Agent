@@ -9,6 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.providers.base import ProviderError
 
+ACTIVE_EXECUTIONS = """(SELECT count(*) FROM chat_runs r WHERE r.status='running' AND NOT EXISTS(
+    SELECT 1 FROM jobs j WHERE j.chat_run=r.id AND j.status!='running')) +
+    (SELECT count(*) FROM jobs WHERE kind='agent' AND status='running' AND chat_run IS NULL)"""
+
 
 class Limits(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -48,8 +52,7 @@ async def slot(state):
     from fastapi import HTTPException
 
     async with state.execution_admission:
-        async with state.db.execute("""SELECT count(*) FROM chat_runs r WHERE r.status='running' AND NOT EXISTS(
-            SELECT 1 FROM jobs j WHERE j.chat_run=r.id AND j.status!='running')""") as cursor:
+        async with state.db.execute(f"SELECT {ACTIVE_EXECUTIONS}") as cursor:
             active, = await cursor.fetchone()
         if active + state.direct_executions >= state.execution.concurrency:
             raise HTTPException(409, "The controller is busy. Try again shortly.")
@@ -89,7 +92,10 @@ async def complete(state, messages, request_id, tools, *, on_attempt=None):
             await on_attempt(capped)
         try:
             async with asyncio.timeout(capped.config.timeout_seconds):
-                return await capped.complete(messages, tools)
+                reply = await capped.complete(messages, tools)
+            if reply.truncated or (not reply.tool_calls and not (reply.content or "").strip()):
+                raise ProviderError("truncated" if reply.truncated else "empty")
+            return reply
         except TimeoutError:
             raise ProviderError("timeout") from None
 

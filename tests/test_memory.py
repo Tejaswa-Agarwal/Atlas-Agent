@@ -96,7 +96,7 @@ def test_memory_persists_after_restart(team):
         result = restarted.get("/v1/memories",params={"q":'cafe" ) OR *'},headers=alice)
         assert result.json()[0]["content"] == "Café budget"
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (32,)
+        assert db.execute("PRAGMA user_version").fetchone() == (33,)
 
 
 @pytest.mark.parametrize("prefix,kind",[("Remember","fact"),("Preference","preference"),("Result","result"),
@@ -136,7 +136,7 @@ def test_v2_upgrade_retains_transcript_without_backfill(tmp_path):
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT prompt FROM session_turns").fetchone() == ("Remember: old note",)
         assert db.execute("SELECT count(*) FROM memories").fetchone() == (0,)
-        assert db.execute("PRAGMA user_version").fetchone() == (32,)
+        assert db.execute("PRAGMA user_version").fetchone() == (33,)
 
 
 def test_memory_archive_update_and_scope_authorization(team):

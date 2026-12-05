@@ -20,7 +20,7 @@ async def execute(router: Router, messages: tuple[Message, ...], request_id: str
                   permissions: frozenset[str], tools: dict[str, Tool], *, max_turns=None, max_calls=None,
                   timeout=None, progress=None, saved_history=None, checkpoint=None, tool_event=None, current_grants=None,
                   current_limits=None, used_turns=0, used_calls=0, tool_timeout=None,
-                  strict_output=False, tool_warnings=None):
+                  strict_output=False, tool_warnings=None, before_batch=None):
     history = saved_history or [message.model_dump() for message in messages]
     dispatcher = Dispatcher(tools, permissions, timeout=tool_timeout)
 
@@ -83,6 +83,8 @@ async def execute(router: Router, messages: tuple[Message, ...], request_id: str
                 if strict_output and (turn.truncated or not (turn.content or "").strip()):
                     raise ProviderError("truncated" if turn.truncated else "empty")
                 return provider, turn.content
+            if before_batch is not None and not call_count:
+                await before_batch(history, turn, turn_count)
             await check_budget(len(turn.tool_calls))
             if progress and not checkpoint:
                 await progress(0, len(turn.tool_calls))

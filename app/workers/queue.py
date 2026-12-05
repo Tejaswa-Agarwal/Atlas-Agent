@@ -105,8 +105,7 @@ class Queue:
             AND {ACCESS} AND (status='queued' OR
             (kind='text_stats' AND status='running' AND lease_until<=? AND attempts<3))
             AND (kind!='agent' OR NOT EXISTS (SELECT 1 FROM cognitive_goals WHERE lease IS NOT NULL))
-            AND (chat_run IS NULL OR (SELECT count(*) FROM chat_runs r WHERE r.status='running' AND NOT EXISTS
-                (SELECT 1 FROM jobs j WHERE j.chat_run=r.id AND j.status!='running')) < ?)
+            AND (kind!='agent' OR {controller_limits.ACTIVE_EXECUTIONS} < ?)
             AND (agent_id IS NULL OR (
                 NOT EXISTS (SELECT 1 FROM chat_runs WHERE status='running')
                 AND EXISTS (SELECT 1 FROM agents a WHERE a.id=jobs.agent_id AND a.paused=0
@@ -175,7 +174,12 @@ class Queue:
             policy = self.state.execution
             from functools import partial
             from types import SimpleNamespace
-            provider, result = await execute(SimpleNamespace(chat=partial(controller_limits.complete, self.state)), tuple(messages),
+
+            async def attempt(provider):
+                await self.db.execute("INSERT INTO job_events(job_id,description) VALUES(?,?)",
+                                      (jid, "Provider attempt · " + provider.name + " / " + provider.model))
+
+            provider, result = await execute(SimpleNamespace(chat=partial(controller_limits.complete, self.state, on_attempt=attempt)), tuple(messages),
                 jid, permissions, tools, max_turns=policy.background_turns, max_calls=policy.background_calls,
                 used_turns=job["turns"], used_calls=job["calls"],
                 timeout=remaining, progress=lambda turns, calls: self.checkpoint(job, turns=turns, calls=calls),
@@ -230,7 +234,7 @@ class Queue:
             active_remaining=max(0,deadline-?),deadline=NULL,retries=retries+1 WHERE id=? AND status='running'
             AND lease=? AND {ACCESS} AND retries<? AND turns<? AND deadline>? RETURNING id""",
             ("Rate limited" if failure and failure.kind == "rate_limit" else "Recovering after provider interruption",
-             now+delay,now,job["id"],job["lease"],policy.retries,policy.background_turns,now))
+             math.ceil(time.time())+delay,now,job["id"],job["lease"],policy.retries,policy.background_turns,now))
         return bool(queued)
 
     def journaled(self, jid, tool, *, chat=False):
@@ -256,7 +260,7 @@ class Queue:
                                  AND arguments=?""",key)
                 if saved and saved["result"] is not None:
                     return saved["result"]
-                if not saved or tool.name not in {"save_document_section", "export_task_document"}:
+                if not saved or tool.name not in {"save_document_section", "export_task_document", "create_chat_file", "file_create"}:
                     raise RuntimeError("Tool outcome unknown")
             result = await tool.handler(args)
             await self.db.execute("UPDATE job_tool_calls SET result=? WHERE job_id=? AND name=? AND arguments=?",

@@ -14,7 +14,7 @@ def proposal_key(request_id, args):
     return uuid5(NAMESPACE_URL, request_id + "/" + args.model_dump_json()).hex
 
 
-def bind(state, user, pid, request_id, proposals, *, durable=False, interactive_review=False):
+def bind(state, user, pid, request_id, proposals, *, durable=False, interactive_review=False, personal_create=False):
     async def files(action, name=None):
         def perform():
             with workspace.directory(state.settings.database, user.id, pid) as fd:
@@ -95,7 +95,7 @@ def bind(state, user, pid, request_id, proposals, *, durable=False, interactive_
                   workspace.FileWrite, "files.propose", propose, 115 if interactive_review else 30),
              Tool("github_repository", "Read public GitHub repository metadata.", integrations.Repository, "github.read",
                   partial(integrations.repository, state.tool_client))]
-    if interactive_review and pid is None:
+    if (interactive_review or personal_create) and pid is None:
         tools.append(Tool("file_create", "Create a new text file in the personal workspace. Never replaces existing content. Use file_write for edits.",
                           workspace.FileWrite, "files.create", create_personal))
     if search := integrations.search_tool(state):

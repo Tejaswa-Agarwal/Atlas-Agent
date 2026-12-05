@@ -343,7 +343,7 @@ function RuntimeRecords({api,owner}: {api: Api; owner: boolean}) {
     {resource.value?.length===0 && <p className="resource-empty">No {tab} on this page.</p>}
     <div className="data-panel">
       {tab==='requests' ? requests.value?.map(row => <div className="record-row" key={row.id}>
-        <div><strong>{row.model ?? 'Unassigned model'}</strong>{row.provider && <p className="mono muted">{row.provider}</p>}</div>
+        <div><strong>{row.model ?? 'No model attempted'}</strong>{row.provider && <p className="mono muted">{row.provider}</p>}</div>
         <span>{row.outcome}</span><span className="mono muted">{row.duration_ms} ms</span><span className="mono muted">{row.created_at}</span>
       </div>) : tab==='jobs' ? jobs.value?.map(row => <div className="record-row" key={row.id}>
         <div><strong>{row.kind}</strong><p className="mono muted">{row.id}</p></div>

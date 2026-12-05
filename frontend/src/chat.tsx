@@ -101,6 +101,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const canSaveRoute = Boolean(thread && detail?.creator === user.id && !routes?.managed);
   const selectedRoute = localRoute ?? (routes?.preferred[0] ? routes.preferred : ['', '']);
   const active = run?.status === 'running';
+  const durableRun = Boolean(run?.background || events.some(event => event.kind === 'background'));
   const latestEvents = [...events].reverse();
   const lastAttempt = latestEvents.find(event => event.kind === 'attempt');
   const runningMessage = lastAttempt?.value.startsWith('aihorde / ') ? 'Waiting for AI Horde…' : 'Running…';
@@ -166,7 +167,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     return () => {controller.abort(); stream.close();};
   }, [active, api, historyChanged, run]);
   useEffect(() => {
-    if (!run?.background) {setTask(undefined); return;}
+    if (!run || !durableRun) {setTask(undefined); return;}
     const controller = new AbortController();
     const id = run.id;
     let timer: ReturnType<typeof setTimeout>;
@@ -180,7 +181,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     }
     void refresh();
     return () => {controller.abort(); clearTimeout(timer);};
-  }, [active, api, run?.background, run?.id]);
+  }, [active, api, durableRun, run?.id]);
   useEffect(() => {
     if (feed.current && follow.current) feed.current.scrollTop = feed.current.scrollHeight;
   }, [turns, output, run]);
@@ -242,7 +243,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       });
       if (target !== thread) {select(target); return;}
       follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
-      setRun({...started, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');
+      setRun({...started, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');setBackground(false);
     } catch (failure) { setError(errorText(failure)); }
     finally { setSending(false); }
   }
@@ -374,16 +375,16 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
                     <a className="chat-artifact" key={item.id}
                       href={'/v1/runs/' + turn.run_id + '/artifacts/' + item.id}>Download {item.name}</a>)}
                   {run && run.id === turn.run_id && !active && <><InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>
-                    {task?.progress === 'Completed with warnings' && <p role="status">Completed with warnings. See execution details.</p>}</>}
+                    {(run.warning || task?.progress === 'Completed with warnings') && <p role="status">Completed with warnings. See execution details.</p>}</>}
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
                 <div className="assistant-message chat-group assistant">
-                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{run.background ? task?.progress ?? 'Queued' : fileProgress || runningMessage}</span>}</div>
+                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{durableRun ? task?.progress ?? 'Queued' : fileProgress || runningMessage}</span>}</div>
                     {output && fileProgress && <p className="muted" role="status">{fileProgress}</p>}
-                    {task && <TaskProgress task={task} control={control} active/>}
+                    {task && <TaskProgress task={task} runId={run.id} control={control} active/>}
                     {events.some(event => event.kind === 'approval') && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
                 </div></>}
             </div>
@@ -393,7 +394,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
           </div>}
         {run && !active && run.status !== 'completed' && <div className="run-notice">
           <p role="status">{run.error || 'Generation ' + run.status}</p>
-          {task && <TaskProgress task={task} control={control} active={false}/>}
+          {task && <TaskProgress task={task} runId={run.id} control={control} active={false}/>}
           {run.background && <RunDetails api={api} id={run.id} scope={approvalScope} showPartial/>}
         </div>}
       </section>
@@ -468,7 +469,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   </div>;
 }
 
-function TaskProgress({task, control, active}: {task: Task; control: (action: 'pause' | 'resume' | 'retry') => Promise<void>; active: boolean}) {
+function TaskProgress({task, runId, control, active}: {task: Task; runId: string; control: (action: 'pause' | 'resume' | 'retry') => Promise<void>; active: boolean}) {
   return <section className="task-progress" aria-label="Background task">
     {active && <>
       <span>Background task{task.sections > 0 && ' · ' + task.sections + ' saved sections'}</span>
@@ -480,6 +481,7 @@ function TaskProgress({task, control, active}: {task: Task; control: (action: 'p
     <details><summary>Task limits and progress</summary>
       <p>{task.turns} of {task.turn_limit} model turns · {task.calls} of {task.call_limit} tool calls</p>
       <p>{task.timeout}s active time limit · {task.retries} retries{task.model && ' · ' + task.model}</p>
+      {task.sections > 0 && <a href={'/v1/runs/' + runId + '/task/draft'}>Download saved draft</a>}
     </details>
   </section>;
 }
@@ -533,18 +535,19 @@ function RunDetails({api,id,scope,showPartial}: {api: Api; id: string; scope: {p
       let after = 0;
       const collected: RunEvent[] = [];
       let output = '';
+      let previousOutput = '';
       for (;;) {
         const result = await api<{events: RunEvent[]}>('runs/'+id+query({after:String(after)}));
         collected.push(...result.events.filter(event => event.kind !== 'text'));
         if (showPartial) for (const event of result.events) {
-          if (event.kind === 'attempt') output = '';
+          if (event.kind === 'attempt') {previousOutput = output || previousOutput; output = '';}
           if (event.kind === 'text') output += event.value;
         }
         if (result.events.length < 128) break;
         after = result.events[result.events.length-1].id;
       }
       setEvents(collected);
-      setPartial(output);
+      setPartial(output || previousOutput);
     } catch (failure) {setError(errorText(failure));}
   }
   return <details onToggle={event => {if (event.currentTarget.open) void load();}}><summary>Execution details</summary>

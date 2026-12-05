@@ -69,14 +69,19 @@ async def generate(state, messages, use_tools, *, user, pid=None, introduction=N
         )
         return answer
     provider = None
+    attempted = None
     proposals = []
     error = None
+
+    async def attempt(selected):
+        nonlocal attempted
+        attempted = selected
     try:
         permissions = state.settings.tool_permissions if use_tools else frozenset()
         tools = bind(state, user, pid, request_id, proposals) if permissions else {}
         policy = state.execution
         async with controller_limits.slot(state):
-            provider, reply = await execute(SimpleNamespace(chat=partial(controller_limits.complete, state)), messages, request_id, permissions, tools,
+            provider, reply = await execute(SimpleNamespace(chat=partial(controller_limits.complete, state, on_attempt=attempt)), messages, request_id, permissions, tools,
                                             max_turns=policy.turns, max_calls=policy.calls, timeout=policy.interactive_timeout,
                                             tool_timeout=policy.tool_timeout, strict_output=True,
                                             current_grants=lambda: current_grants(state, user, pid),
@@ -93,9 +98,10 @@ async def generate(state, messages, use_tools, *, user, pid=None, introduction=N
         outcome = "unavailable"
         error = HTTPException(504, "Interactive task timed out", headers={"X-Request-ID": request_id})
     duration = round((monotonic() - start) * 1000)
+    route = provider or attempted
     await state.db.execute(
         "INSERT INTO chat_requests(id, outcome, provider, model, duration_ms) VALUES (?, ?, ?, ?, ?)",
-        (request_id, outcome, provider.name if provider else None, provider.model if provider else None, duration),
+        (request_id, outcome, route.name if route else None, route.model if route else None, duration),
     )
     logger.info("request=%s outcome=%s duration_ms=%d", request_id, outcome, duration)
     if error:

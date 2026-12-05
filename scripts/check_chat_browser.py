@@ -319,6 +319,19 @@ def exercise(browser, url, token, width):
     expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
     expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
 
+    if width == 390:
+        page.evaluate("location.hash = 'agents?scope=installation'")
+        page.get_by_role("button", name="Tools & limits").click()
+        page.get_by_text("Controller execution limits", exact=True).click()
+        limit = page.get_by_label("Concurrent chat executions")
+        limit.fill("4")
+        page.get_by_role("button", name="Save controller limits").click()
+        expect(page.get_by_text("Controller limits saved.", exact=True)).to_be_visible()
+        page.reload()
+        page.get_by_role("button", name="Tools & limits").click()
+        page.get_by_text("Controller execution limits", exact=True).click()
+        expect(limit).to_have_value("4")
+
     page.keyboard.press("Control+k")
     search.fill("Chat")
     search.press("Enter")
@@ -357,6 +370,7 @@ def exercise(browser, url, token, width):
     expect(request.get_by_text("Approved workflow content.", exact=True)).to_be_visible()
     request.get_by_role("button", name="Approve once").click()
     expect(page.locator(".assistant-message .markdown").last).to_contain_text("Continued after approval.")
+    expect(page.get_by_role("button", name="Stop generation")).to_have_count(0)
     assert page.url.split("#")[-1].startswith("chat?thread=")
 
     page.context.add_cookies([{"name": "atlas_fixture_disconnect", "value": "1", "url": url}])

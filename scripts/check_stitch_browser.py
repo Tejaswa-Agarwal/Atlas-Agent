@@ -863,7 +863,7 @@ def exercise(browser, url, token, _):
             page.evaluate("location.hash = 'chat'")
             page.get_by_label("Message", exact=True).fill("Trigger fixture rate limit")
             page.get_by_role("button", name="Send message").click()
-            expect(page.get_by_text("Generation failed", exact=True)).to_be_visible()
+            expect(page.get_by_text("Provider rate limit reached", exact=True)).to_be_visible()
             page.evaluate("location.hash = 'providers'")
             rate_limits = page.get_by_role("region", name="Provider rate limits")
             expect(rate_limits.get_by_text("Rate limited on openrouter/free", exact=False)).to_be_visible()

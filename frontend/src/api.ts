@@ -3,7 +3,7 @@ export type Session = {setup: boolean; user: User | null; csrf?: string; version
 export type Thread = {id: string; name: string};
 export type Project = Thread;
 export type Turn = {id: number; author: string; prompt: string; reply: string; run_id?: string; file_id?: string; artifacts?: {id: string; name: string}[]};
-export type Run = {id: string; status: string; prompt?: string; error?: string; background?: boolean};
+export type Run = {id: string; status: string; prompt?: string; error?: string; background?: boolean; warning?: boolean};
 export type RunEvent = {id: number; kind: string; value: string};
 
 export const query = (values: Record<string, string>) => {

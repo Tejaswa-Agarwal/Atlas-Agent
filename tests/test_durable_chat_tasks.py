@@ -2,6 +2,7 @@ import asyncio
 import json
 import sqlite3
 import threading
+import time
 from dataclasses import replace
 from io import BytesIO
 from zipfile import ZipFile
@@ -51,8 +52,13 @@ def begin(client, prompt, *, cid=None, project=None, auth=None, mode="background
 
 
 def observe(client, rid, condition, *, auth=None):
-    data = wait(client, f"/v1/runs/{rid}/task", lambda item: condition(item["task"]), headers=auth)
-    return data["task"]
+    expires = time.monotonic() + 8
+    while time.monotonic() < expires:
+        task = client.get(f"/v1/runs/{rid}/task", headers=auth).raise_for_status().json()["task"]
+        if condition(task):
+            return task
+        time.sleep(.04)
+    pytest.fail(str(task))
 
 
 def test_ten_page_document_recovers_after_restart(controller):
@@ -85,6 +91,11 @@ def test_ten_page_document_recovers_after_restart(controller):
     with start(first) as client:
         cid, rid = begin(client, "Write a 10-page story in PDF and DOCX", mode="auto")
         assert interrupted.wait(5)
+        draft_url = f"/v1/runs/{rid}/task/draft"
+        draft = client.get(draft_url).raise_for_status().text
+        assert "Chapter 3 marker" in draft and "Chapter 4 marker" not in draft
+        member = client.post("/v1/users",json={"name":"Draft isolation","confirm":True}).json()
+        assert client.get(draft_url,headers={"Authorization":"Bearer " + member["token"]}).status_code == 404
     with start(reply) as client:
         result = observe(client, rid, lambda task: task["status"] in {"failed", "succeeded"})
         assert result["status"] == "succeeded", result
@@ -216,3 +227,125 @@ def test_owner_limits_and_project_revocation(controller):
         assert client.get(LIMITS).json() == policy
         assert observe(client,rid,lambda task: task["status"] == "failed")["error"] == "Access revoked"
         assert client.get("/v1/session",params={"conversation_id":cid,"project_id":project}).json() == []
+
+
+def test_auto_promotes_before_first_large_tool_batch(controller):
+    _, start = controller
+    requests = []
+
+    def upstream(request):
+        messages = json.loads(request.content)["messages"]
+        requests.append(messages)
+        if messages[-1]["role"] == "tool":
+            assert len([item for item in messages if item["role"] == "tool"]) == 3
+            return frame("The three calculations are complete.")
+        calls = [{"index": index, "id": f"date-{index}", "function": {"name": "offset_date",
+                  "arguments": json.dumps({"start":"2026-01-01","days":index})}} for index in range(3)]
+        packet = {"choices":[{"delta":{"tool_calls":calls},"finish_reason":"tool_calls"}]}
+        return httpx.Response(200, text=f"data: {json.dumps(packet)}\n\n")
+
+    with start(upstream) as client:
+        cid = client.post("/v1/conversations",json={"name":"Check dates"}).json()["id"]
+        rid = client.post("/v1/runs",json={"conversation_id":cid,"prompt":"Calculate three dates",
+                                          "execution":"auto","use_tools":True}).raise_for_status().json()["id"]
+        wait(client,f"/v1/runs/{rid}/task",lambda result: result["task"] is not None)
+        result = observe(client,rid,lambda task: task["status"] == "succeeded")
+        assert result["calls"] == 3 and result["turns"] == 2
+        assert len(requests) == 2
+        events = client.get(f"/v1/runs/{rid}").json()["events"]
+        assert [item["kind"] for item in events[:2]] == ["attempt","background"]
+
+
+def test_saved_artifact_source_resumes_and_clears_with_chat(controller):
+    config, start = controller
+    interrupted = threading.Event()
+
+    async def first(request):
+        history = json.loads(request.content)["messages"]
+        if history[-1]["role"] == "tool":
+            interrupted.set()
+            await asyncio.sleep(60)
+        return frame(tool="create_chat_file", arguments={"name":"notes.txt","content":"Durable source"})
+
+    with start(first) as client:
+        cid, rid = begin(client,"Create a text file",tools=True)
+        assert interrupted.wait(5)
+    def second(request):
+        assert len([item for item in json.loads(request.content)["messages"] if item["role"] == "tool"]) == 1
+        return frame("The file is ready.")
+    with start(second) as client:
+        assert observe(client,rid,lambda task: task["status"] == "succeeded")["calls"] == 1
+        history = client.get("/v1/session",params={"conversation_id":cid,"include_ids":True}).json()
+        fid = history[0]["artifacts"][0]["id"]
+        file = f"/v1/runs/{rid}/artifacts/{fid}"
+        assert client.get(file).content == b"Durable source"
+        client.post("/v1/conversations/clear-history",params={"conversation_id":cid},json={"confirm":True}).raise_for_status()
+        assert client.get(file).status_code == 404
+        assert client.get(f"/v1/jobs/{rid}").status_code == 404
+    with sqlite3.connect(config.database) as db:
+        assert db.execute("SELECT count(*) FROM job_artifact_sources WHERE job_id=?", (rid,)).fetchone() == (0,)
+
+
+def test_controller_concurrency_and_scoped_cancellation(controller):
+    _, start = controller
+    in_flight = threading.Event()
+
+    async def pause_provider(_):
+        in_flight.set()
+        await asyncio.sleep(60)
+
+    with start(pause_provider) as client:
+        policy = client.get(LIMITS).json()
+        client.put(LIMITS,json={"confirm":True,"policy":{**policy,"concurrency":1}}).raise_for_status()
+        _, rid = begin(client,"Occupy the controller")
+        assert in_flight.wait(5)
+        assert client.post("/v1/chat",json={"messages":[{"role":"user","content":"Another chat"}]}).status_code == 409
+        assert client.post("/v1/runs",json={"prompt":"Another browser chat"}).status_code == 409
+        member = client.post("/v1/users",json={"name":"Other person","confirm":True}).json()
+        auth = {"Authorization":"Bearer "+member["token"]}
+        assert client.delete(f"/v1/runs/{rid}",headers=auth).status_code == 404
+        client.delete(f"/v1/runs/{rid}").raise_for_status()
+        assert observe(client,rid,lambda task: task["status"] == "cancelled")["turns"] == 1
+
+
+def test_new_personal_file_needs_no_approval_in_background(controller):
+    _, start = controller
+
+    def upstream(request):
+        history = json.loads(request.content)["messages"]
+        if history[-1]["role"] == "tool":
+            assert "personal workspace" in history[-1]["content"]
+            return frame("The personal note was saved.")
+        return frame(tool="file_create", arguments={"name":"personal.md","content":"Private note"})
+
+    with start(upstream) as client:
+        _, rid = begin(client,"Save a new personal note",tools=True)
+        status = observe(client,rid,lambda task: task["status"] == "succeeded")
+        assert status["calls"] == 1
+        assert client.get("/v1/write-proposals",params={"request_id":rid}).json() == []
+        assert client.get("/v1/workspace/personal.md").json()["content"] == "Private note"
+
+
+def test_manual_retry_uses_saved_tool_result(controller):
+    _, start = controller
+    final_attempts = []
+
+    def upstream(request):
+        history = json.loads(request.content)["messages"]
+        if history[-1]["role"] != "tool":
+            return frame(tool="utc_now", arguments={})
+        final_attempts.append(history[-1]["content"])
+        if len(final_attempts) == 1:
+            return frame("Incomplete response", finish="length")
+        return frame("Recovered response.")
+
+    with start(upstream) as client:
+        cid, rid = begin(client, "Get the current time", tools=True)
+        result = observe(client, rid, lambda task: task["status"] == "failed")
+        assert result["can_retry"] and result["calls"] == 1
+        client.post(f"/v1/runs/{rid}/task/retry").raise_for_status()
+        completed = observe(client, rid, lambda task: task["status"] == "succeeded")
+        assert completed["turns"] == 3 and completed["calls"] == 1 and completed["retries"] == 1
+        assert len(final_attempts) == 2 and final_attempts[0] == final_attempts[1]
+        transcript = client.get("/v1/session", params={"conversation_id":cid}).json()
+        assert [turn["reply"] for turn in transcript] == ["Recovered response."]
