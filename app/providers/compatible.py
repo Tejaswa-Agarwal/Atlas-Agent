@@ -133,6 +133,7 @@ class CompatibleProvider:
                 if not response.is_success:
                     raise failure(response.status_code, retry_delay(response.headers.get("retry-after", "")))
                 finished = False
+                truncated = False
                 async for line in response.aiter_lines():
                     if not line.startswith("data:"):
                         continue
@@ -161,8 +162,11 @@ class CompatibleProvider:
                             raise ProviderError("protocol")
                         yield delta
                     finished |= choice.get("finish_reason") in ("stop", "length", "tool_calls")
+                    truncated |= choice.get("finish_reason") == "length"
                 if not finished:
                     raise ProviderError("interrupted")
+                if truncated:
+                    raise ProviderError("truncated")
                 if fragments:
                     turn = AssistantTurn(tool_calls=[fragments[i] for i in sorted(fragments)])
                     if not tools or len({c.id for c in turn.tool_calls}) != len(turn.tool_calls):

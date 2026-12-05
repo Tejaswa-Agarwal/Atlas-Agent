@@ -1,6 +1,8 @@
 import logging
+from functools import partial
 from secrets import compare_digest
 from time import monotonic
+from types import SimpleNamespace
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -13,6 +15,7 @@ from app.core.team import User, digest, principal
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
+from app.core import controller_limits
 from app.providers.base import Message, ProviderError
 from app.providers.router import Unavailable
 
@@ -71,9 +74,13 @@ async def generate(state, messages, use_tools, *, user, pid=None, introduction=N
     try:
         permissions = state.settings.tool_permissions if use_tools else frozenset()
         tools = bind(state, user, pid, request_id, proposals) if permissions else {}
-        provider, reply = await execute(state.router, messages, request_id, permissions, tools,
-                                        current_grants=lambda: current_grants(state, user, pid),
-                                        current_limits=lambda: current_limits(state.db, user.id, pid))
+        policy = state.execution
+        async with controller_limits.slot(state):
+            provider, reply = await execute(SimpleNamespace(chat=partial(controller_limits.complete, state)), messages, request_id, permissions, tools,
+                                            max_turns=policy.turns, max_calls=policy.calls, timeout=policy.interactive_timeout,
+                                            tool_timeout=policy.tool_timeout, strict_output=True,
+                                            current_grants=lambda: current_grants(state, user, pid),
+                                            current_limits=lambda: current_limits(state.db, user.id, pid, state.execution.interactive))
         outcome = "success"
     except Unavailable:
         outcome = "unavailable"

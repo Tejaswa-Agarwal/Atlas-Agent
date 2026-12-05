@@ -160,10 +160,10 @@ class Team:
                 turns.append(turn)
             return turns
 
-    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False, finalize=None, model_limit=None, document_access=False, managed_agent=None):
+    async def converse(self, user, pid, prompt, use_tools, generate, cid=None, before=None, run_id=None, *, has_attachment=False, finalize=None, model_limit=None, document_access=False, managed_agent=None, timeout=TASK_TIMEOUT):
         lock = self.locks[hash(cid or pid or user.id) % len(self.locks)]
         try:
-            async with asyncio.timeout(TASK_TIMEOUT), lock:
+            async with asyncio.timeout(timeout), lock:
                 return await self._turn(user.id, pid, prompt, use_tools, generate, cid, before, run_id, has_attachment, finalize, model_limit, document_access, managed_agent)
         except TimeoutError:
             raise HTTPException(504, "Session request timed out") from None

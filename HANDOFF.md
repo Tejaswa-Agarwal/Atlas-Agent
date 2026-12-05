@@ -2,13 +2,19 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3, schema 32. User-requested jobs and browser chat share the SQLite queue. Read `app/api/runs.py`, `app/workers/queue.py`, `app/core/controller_limits.py` and `app/tools/job_documents.py`. The controller saves initial context and atomically reserves tool batches. The approval wait preserves active time. Publication of a durable reply, job success and generated artifacts is transactional. The experimental worker and its APIs were outside this work.
+
+The production build and 390px/1280px chat workflows passed. The full offline suite passed 192 tests with ten opt-in live cases skipped. The first SQLite 3.37.2 run used the Python 3.12 optional library directory with Python 3.13, so ReportLab could not load Pillow. Use a Python-3.13-compatible optional library directory for that runtime. Run `npm run build --prefix frontend` and `.venv/bin/python -m pytest -q tests/test_durable_chat_tasks.py tests/test_jobs.py` to check execution, with ReportLab and pypdf installed for PDF coverage.
+
+Next, implement promotion before the first eligible tool batch has started, and preserve more generated artifact formats across restart. Keep Milestone 1 active and apply the README backup and upgrade instructions before deploying.
+
+## Earlier checkpoints
+
 Atlas v0.9.3 remains on schema 31. The chat-first update adds first-send titles, sidebar and mobile history, private history clearing, role-grouped navigation, and an in-chat approval flow. `frontend/src/chat-history.tsx` owns history controls, `app/api/conversations.py` owns scopes and clear, and `app/tools/scoped.py` and `app/api/writes.py` validate the new-personal-file grant and review waits. Existing null-conversation transcripts stay accessible under Earlier chats, with no schema rewrite. Explicit `ATLAS_TOOL_PERMISSIONS` lists need the optional `files.create` grant to enable direct personal creation.
 
 The deployed app was viewed in mobile and desktop Chromium through sign-in. The authenticated checks used disposable accounts, mocked inference and a real PDF renderer. The production build passed with the existing Vite bundle warning. The full Python suite passed 187 tests with ten opt-in live checks skipped. The 27 SQLite 3.37.2 checks, 390px/1280px chat workflows, seven-width dashboard sweep and owner setup passed. The broader browser fixture retains its no-image-resize configuration. A first focused run omitted optional PDF libraries from the fixture subprocess. Passing through the test environment fixed that. A first dashboard sweep exposed a fixture that assumed every model request carried plain text. It now handles image messages too.
 
 Next, qualify recovery for user-requested jobs across a controller restart. Inline approval already resumes live browser runs, and an interrupted controller still ends that run. Start with the durable job regression noted below. Build with `npm run build --prefix frontend` and run `.venv/bin/python scripts/check_chat_browser.py` with reportlab installed for PDF verification. Follow the README to deploy. Autonomy development remains frozen.
-
-## Earlier checkpoints
 
 Atlas v0.9.3, SQLite schema 31. Development now follows the [v1.0 assistant roadmap](ROADMAP.md#development-order-for-v10) and targets a single lightweight controller on approximately 1 GB RAM. The latest task updated priorities and status. Autonomous agents, experimental cognition, self-directed goals, motivation systems, independent research loops and proactive heartbeat are frozen until explicitly requested. Existing runtime behavior, schema, records and owner controls carry forward. The current checkpoint was validated as documentation only. The most recent runtime verification is below.
 

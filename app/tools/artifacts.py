@@ -22,11 +22,13 @@ class Draft(NoArguments):
     content: str = Field(min_length=1, max_length=16000)
 
 
-def word_document(text):
-    paragraphs = "".join(
-        f'<w:p><w:r><w:t xml:space="preserve">{escape(line)}</w:t></w:r></w:p>'
-        for line in text.splitlines()
-    )
+def word_document(text, *, pages=None):
+    def page(content):
+        return "".join(
+            f'<w:p><w:r><w:t xml:space="preserve">{escape(line)}</w:t></w:r></w:p>'
+            for line in content.splitlines()
+        )
+    paragraphs = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'.join(map(page, pages or [text]))
     output = BytesIO()
     with ZipFile(output, "w", ZIP_DEFLATED) as package:
         package.writestr("[Content_Types].xml", f'<Types xmlns="{PACKAGE_NS}/content-types">'

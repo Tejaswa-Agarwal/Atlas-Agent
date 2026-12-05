@@ -81,6 +81,35 @@ function ExecutionLimits({api, settingsQuery, limits, editable, reload}: {
 
 type Section = 'behavior' | 'tools';
 
+const controllerFields = {
+  turns: ['Interactive model turns', 1, 32], calls: ['Interactive tool calls', 0, 64],
+  background_turns: ['Background model turns', 1, 32], background_calls: ['Background tool calls', 0, 64],
+  interactive_timeout: ['Interactive timeout in seconds', 5, 600], background_timeout: ['Background timeout in seconds', 5, 3600],
+  tool_timeout: ['Tool timeout in seconds', 1, 120], provider_timeout: ['Provider attempt timeout in seconds', 1, 120],
+  input_tokens: ['Input token budget', 1024, 262144], output_tokens: ['Output token budget per attempt', 128, 32768],
+  retries: ['Retry limit', 0, 4], concurrency: ['Concurrent chat executions', 1, 16],
+} as const;
+
+function ControllerLimits({api, onSaved}: {api: Api; onSaved: () => void}) {
+  const endpoint = 'agent-settings/controller-limits';
+  const settings = useResource<Record<string, number>>(api, endpoint);
+  const [saved, setSaved] = useState(false);
+  return <details className="policy-panel mt-3"><summary>Controller execution limits</summary>
+    <ResourceStatus resource={settings}/>
+    {settings.value && <ActionForm action="Save controller limits" onSubmit={async data => {
+      setSaved(false);
+      const policy = Object.fromEntries(Object.keys(controllerFields).map(key => [key, Number(data.get(key))]));
+      await api(endpoint, 'PUT', {policy, confirm: true});
+      settings.reload(); onSaved(); setSaved(true);
+    }}>
+      <p className="muted">Installation ceilings apply before narrower settings. The controller runs one background task at a time.</p>
+      <div className="agent-layout">{Object.entries(controllerFields).map(([key, [label, min, max]]) =>
+        <Field key={key} name={label}><input type="number" min={min} max={max} required name={key} defaultValue={settings.value?.[key]}/></Field>)}</div>
+    </ActionForm>}
+    {saved && <p role="status">Controller limits saved.</p>}
+  </details>;
+}
+
 function PreferenceEditor({api, settingsQuery, scope, section, approvals}: {
   api: Api; settingsQuery: string; scope: string; section: Section; approvals: () => void;
 }) {
@@ -138,6 +167,7 @@ function PreferenceEditor({api, settingsQuery, scope, section, approvals}: {
         <ExecutionLimits api={api} settingsQuery={settingsQuery} limits={value.limits} editable={value.can_edit} reload={settings.reload}/>
         <ToolRestrictions api={api} settingsQuery={settingsQuery} scope={scope} policy={value.tools} editable={value.can_edit} reload={settings.reload}/>
       </div>
+      {scope === 'installation' && value.can_edit && <ControllerLimits api={api} onSaved={settings.reload}/>}
       <Button className="mt-3" onClick={approvals}>Review pending approvals</Button>
     </>)}
   </>;

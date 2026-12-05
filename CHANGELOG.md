@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added owner-controlled execution ceilings, checkpointed background chat tasks, paused approval deadlines, and restart-safe generation of PDF and Word from the same saved source.
+
 The web console now starts a titled chat on first send, moves searchable history to the sidebar and mobile drawer, and supports clearing private history. Protected file reviews can resume an active chat. A separate owner-controlled grant permits new personal workspace files.
 
 Added provider-aware cognitive output validation, bounded corrections, fallback deadlines, search readiness and per-route action reliability.

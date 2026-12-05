@@ -4,13 +4,14 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 import json
 import logging
+import math
 import time
 from uuid import uuid4
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
-from app.core import agents, cognition
+from app.core import agents, cognition, controller_limits
 from app.core.execution_limits import current_limits
 from app.core.agent_settings import identity_reply, resolve
 from app.memory import automatic, context
@@ -18,7 +19,7 @@ from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
 from app.providers.base import ProviderError
 from app.providers.router import Unavailable
-from app.tools.registry import ApprovalPending
+from app.tools.registry import ApprovalPending, ToolFailure
 from app.tools.scoped import bind, proposal_key
 
 log = logging.getLogger("uvicorn.error.atlas.jobs")
@@ -73,9 +74,13 @@ class Queue:
             SELECT 1 FROM agents WHERE id=agent_id AND paused=0 AND archived=0 AND deleted=0))""", (now,now))
         await self.db.execute("""UPDATE jobs SET status='failed',error='Job deadline or retry limit reached',
             progress='Failed',finished_at=? WHERE status IN ('queued','running','waiting_approval') AND
-            (deadline<=? OR (kind='text_stats' AND lease_until<=? AND attempts>=3))""", (now,now,now))
+            (deadline<=? OR active_remaining<=0 OR (kind='text_stats' AND lease_until<=? AND attempts>=3))""", (now,now,now))
         await self.db.execute(f"""UPDATE jobs SET status='failed',error='Access revoked',progress='Failed',
             finished_at=? WHERE status IN ('queued','running','waiting_approval') AND NOT {ACCESS}""", (now,))
+        if self.task and not self.task.done() and self.active_id:
+            live = await one(self.db, "SELECT status FROM jobs WHERE id=?", (self.active_id,))
+            if not live or live["status"] in {"failed", "cancelled"}:
+                self.task.cancel()
         if self.task is None or self.task.done():
             job = await self.claim("agent")
             if job:
@@ -86,19 +91,29 @@ class Queue:
             self.delivery = asyncio.create_task(self.notify())
 
     async def claim(self, kind):
+        async with self.state.execution_admission:
+            return await self.claim_available(kind)
+
+    async def claim_available(self, kind):
         now = int(time.time())
+        policy = self.state.execution
         return await one(self.db, f"""UPDATE jobs SET status='running',attempts=attempts+1,
-            progress='Starting',deadline=coalesce(deadline,?),lease=?,lease_until=?
+            progress='Starting',deadline=min(coalesce(deadline, ? + coalesce(active_remaining,?)),?+?),
+            active_remaining=NULL,lease=?,lease_until=?
             WHERE id=(SELECT id FROM jobs WHERE kind=? AND run_at<=? AND
-            (deadline IS NULL OR deadline>?) AND {ACCESS} AND (status='queued' OR
+            (deadline IS NULL OR deadline>?) AND coalesce(active_remaining,1)>0 AND paused=0
+            AND {ACCESS} AND (status='queued' OR
             (kind='text_stats' AND status='running' AND lease_until<=? AND attempts<3))
             AND (kind!='agent' OR NOT EXISTS (SELECT 1 FROM cognitive_goals WHERE lease IS NOT NULL))
+            AND (chat_run IS NULL OR (SELECT count(*) FROM chat_runs r WHERE r.status='running' AND NOT EXISTS
+                (SELECT 1 FROM jobs j WHERE j.chat_run=r.id AND j.status!='running')) < ?)
             AND (agent_id IS NULL OR (
                 NOT EXISTS (SELECT 1 FROM chat_runs WHERE status='running')
                 AND EXISTS (SELECT 1 FROM agents a WHERE a.id=jobs.agent_id AND a.paused=0
                             AND a.archived=0 AND a.deleted=0)
             )) ORDER BY agent_id IS NOT NULL,run_at,rowid LIMIT 1) RETURNING *""",
-            (now+self.state.settings.job_timeout,uuid4().hex,now+30,kind,now,now,now))
+            (now,policy.background_timeout,now,policy.background_timeout,uuid4().hex,now+30,kind,now,now,now,
+             policy.concurrency-self.state.direct_executions))
 
     async def finish(self, job, result=None, error=None):
         status = "failed" if error else "succeeded"
@@ -119,9 +134,12 @@ class Queue:
     async def agent(self, job):
         spec = json.loads(job["spec"])
         jid = job["id"]
-        cfg = self.state.settings
         try:
             user = await self.state.team.access(job["owner_id"],job["project_id"])
+            if job["chat_run"]:
+                from app.api.runs import durable
+                await durable(self.state, self, job, user, spec)
+                return
             if job["agent_id"] is not None:
                 user.require("owner")
                 managed = await agents.lookup(self.db, job["agent_id"], user.id, available=True)
@@ -133,24 +151,9 @@ class Queue:
                                                    "reply": turn.content}))
                 return
             user.require("owner","admin","member")
-            permissions = cfg.tool_permissions if spec["use_tools"] else frozenset()
+            permissions = self.state.settings.tool_permissions if spec["use_tools"] else frozenset()
             tools = bind(self.state, user, job["project_id"], jid, [], durable=True) if permissions else {}
             tools = {name: replace(tool, handler=self.journaled(jid, tool)) for name,tool in tools.items()}
-
-            async def progress(turns, calls):
-                changed = await one(self.db, f"""UPDATE jobs SET turns=turns+?,calls=calls+?,
-                    progress=? WHERE id=? AND status='running' AND {ACCESS} AND
-                    turns+?<=? AND calls+?<=? RETURNING id""",
-                    (turns,calls,"Calling provider" if turns else "Executing tools",jid,
-                     turns,cfg.job_turns,calls,cfg.job_calls))
-                if not changed:
-                    raise ExecutionLimit
-
-            async def checkpoint(history):
-                updated = await one(self.db, """UPDATE jobs SET checkpoint=? WHERE id=? AND
-                    status='running' AND lease=? RETURNING id""",(json.dumps(history),jid,job["lease"]))
-                if not updated:
-                    raise ExecutionLimit
 
             saved_history = json.loads(job["checkpoint"]) if job["checkpoint"] else None
             messages = []
@@ -160,7 +163,8 @@ class Queue:
                 if introduction is not None:
                     await self.finish(job, json.dumps({"provider": "atlas", "model": "identity", "reply": introduction}))
                     return
-                budget = context.route_budget(provider.config for provider in self.state.router.providers)
+                budget = min(self.state.execution.input_tokens,
+                             context.route_budget(provider.config for provider in self.state.router.providers) or self.state.execution.input_tokens)
                 document_access = spec["use_tools"] and "files.read" in await current_grants(
                     self.state, user, job["project_id"])
                 messages = await context.build(self.db, user.id, job["project_id"], values, spec["prompt"],
@@ -168,24 +172,68 @@ class Queue:
             remaining = job["deadline"] - time.time()
             if remaining <= 0:
                 raise TimeoutError
-            provider, result = await execute(self.state.router, tuple(messages),
-                jid, permissions, tools, max_turns=cfg.job_turns, max_calls=cfg.job_calls,
+            policy = self.state.execution
+            from functools import partial
+            from types import SimpleNamespace
+            provider, result = await execute(SimpleNamespace(chat=partial(controller_limits.complete, self.state)), tuple(messages),
+                jid, permissions, tools, max_turns=policy.background_turns, max_calls=policy.background_calls,
                 used_turns=job["turns"], used_calls=job["calls"],
-                timeout=remaining, progress=progress, checkpoint=checkpoint,
+                timeout=remaining, progress=lambda turns, calls: self.checkpoint(job, turns=turns, calls=calls),
+                checkpoint=lambda history, calls: self.checkpoint(job, history=history, calls=calls),
                 current_grants=lambda: current_grants(self.state, user, job["project_id"]),
-                current_limits=lambda: current_limits(self.db, user.id, job["project_id"], (cfg.job_turns, cfg.job_calls)),
-                saved_history=saved_history)
+                current_limits=lambda: current_limits(self.db, user.id, job["project_id"], self.state.execution.background),
+                saved_history=saved_history, tool_timeout=policy.tool_timeout, strict_output=True)
             await self.finish(job, json.dumps({"provider":provider.name,"model":provider.model,"reply":result}))
         except ApprovalPending as wait:
-            await self.db.execute("""UPDATE jobs SET status='waiting_approval',progress='Awaiting file review',
-                waiting_for=? WHERE id=? AND status='running' AND lease=?""",(wait.proposal_id,jid,job["lease"]))
+            await self.await_review(job, wait.proposal_id)
         except (Unavailable, ProviderError, ExecutionLimit, TimeoutError, HTTPException) as exc:
             await self.finish(job, error=type(exc).__name__)
         except Exception:
             log.exception("Job %s failed", jid)
             await self.finish(job, error="Internal job error")
 
-    def journaled(self, jid, tool):
+    async def checkpoint(self, job, *, turns=0, calls=0, history=None, answer=None, permissions=None):
+        policy = self.state.execution
+        changed = await one(self.db, f"""UPDATE jobs SET turns=turns+?,calls=calls+?,
+            progress=coalesce(?,progress), checkpoint=coalesce(?,checkpoint),
+            answer_checkpoint=coalesce(?,answer_checkpoint),permission_checkpoint=coalesce(?,permission_checkpoint)
+            WHERE id=? AND status='running'
+            AND lease=? AND {ACCESS} AND turns+?<=? AND calls+?<=? RETURNING id""",
+            (turns, calls, "Waiting for provider" if turns else "Executing tools" if calls else None,
+             json.dumps(history) if history is not None else None, answer,
+             json.dumps(permissions) if permissions is not None else None, job["id"], job["lease"],
+             turns, policy.background_turns, calls, policy.background_calls))
+        if not changed:
+            raise ExecutionLimit("Task access, lease or execution budget changed")
+
+    async def await_review(self, job, proposal):
+        await self.db.execute("""UPDATE jobs SET status='waiting_approval',progress='Awaiting file review',
+            active_remaining=max(0,deadline-?),deadline=NULL,waiting_for=?
+            WHERE id=? AND status='running' AND lease=?""", (int(time.time()),proposal,job["id"],job["lease"]))
+
+    async def fail_chat(self, job, error):
+        await self.db.execute("""UPDATE jobs SET status='failed',progress='Failed',error=?,finished_at=?
+            WHERE id=? AND status='running' AND lease=?""", (error,int(time.time()),job["id"],job["lease"]))
+
+    async def retry_chat(self, job, providers, failure):
+        if not providers or (failure and failure.kind not in {
+            "network", "server", "timeout", "rate_limit", "interrupted", "queue_timeout", "worker_fault",
+        }):
+            return False
+        delays = [max(0, self.state.router.cooldowns.get(provider.name, 0) - time.monotonic()) for provider in providers]
+        delay = max(1, math.ceil(min(delays)), math.ceil(failure.retry_after) if failure else 0)
+        policy = self.state.execution
+        now = int(time.time())
+        if delay > 3600:
+            return False
+        queued = await one(self.db, f"""UPDATE jobs SET status='queued',progress=?,run_at=?,
+            active_remaining=max(0,deadline-?),deadline=NULL,retries=retries+1 WHERE id=? AND status='running'
+            AND lease=? AND {ACCESS} AND retries<? AND turns<? AND deadline>? RETURNING id""",
+            ("Rate limited" if failure and failure.kind == "rate_limit" else "Recovering after provider interruption",
+             now+delay,now,job["id"],job["lease"],policy.retries,policy.background_turns,now))
+        return bool(queued)
+
+    def journaled(self, jid, tool, *, chat=False):
         async def run(args):
             key = (jid, tool.name, json.dumps(args.model_dump(mode="json"),sort_keys=True))
             claimed = await one(self.db, f"""INSERT INTO job_tool_calls(job_id,name,arguments)
@@ -200,13 +248,16 @@ class Queue:
                     raise RuntimeError("Write proposal outcome unknown")
                 if proposal["status"] == "pending" and proposal["expires"] > time.time():
                     raise ApprovalPending(proposal_id)
+                if chat and proposal["status"] != "applied":
+                    raise ToolFailure("File review: " + ("expired" if proposal["status"] == "pending" else proposal["status"]))
                 return "File review: " + ("expired" if proposal["status"] == "pending" else proposal["status"])
             if not claimed:
                 saved = await one(self.db, """SELECT result FROM job_tool_calls WHERE job_id=? AND name=?
                                  AND arguments=?""",key)
-                if not saved or saved["result"] is None:
+                if saved and saved["result"] is not None:
+                    return saved["result"]
+                if not saved or tool.name not in {"save_document_section", "export_task_document"}:
                     raise RuntimeError("Tool outcome unknown")
-                return saved["result"]
             result = await tool.handler(args)
             await self.db.execute("UPDATE job_tool_calls SET result=? WHERE job_id=? AND name=? AND arguments=?",
                                   (result,*key))

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { ArrowUp, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -29,6 +29,9 @@ const fileActivity: Record<string, string> = {
 };
 type JobEvent = {id:number; job:string; description:string};
 type Detail = Thread & {creator: string; archived: boolean; agent?: AgentProfile};
+type Task = {status: string; progress: string; paused: number; error?: string; can_control: boolean; can_retry: boolean;
+  turns: number; calls: number; retries: number; turn_limit: number; call_limit: number; sections: number; timeout: number;
+  model?: string; partial: number};
 function titleFrom(prompt: string) {
   const first = prompt.trim().split(/\n+/)[0].replace(/^[#>* -]+/, '').replace(/\s+/g, ' ').trim();
   const text = Array.from(first || 'New chat');
@@ -53,6 +56,8 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const [draft, setDraft] = useState('');
   const [source, setSource] = useState<number>();
   const [tools, setTools] = useState(false);
+  const [background, setBackground] = useState(false);
+  const [task, setTask] = useState<Task>();
   const [file, setFile] = useState<File>();
   const [stored, setStored] = useState('');
   const [files, setFiles] = useState<Attachment[]>([]);
@@ -161,6 +166,22 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     return () => {controller.abort(); stream.close();};
   }, [active, api, historyChanged, run]);
   useEffect(() => {
+    if (!run?.background) {setTask(undefined); return;}
+    const controller = new AbortController();
+    const id = run.id;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const result = await api<{task: Task}>('runs/' + id + '/task', 'GET', undefined, controller.signal);
+        if (controller.signal.aborted) return;
+        setTask(result.task);
+        if (active) timer = setTimeout(refresh, 1200);
+      } catch (failure) {if (!controller.signal.aborted) setError(errorText(failure));}
+    }
+    void refresh();
+    return () => {controller.abort(); clearTimeout(timer);};
+  }, [active, api, run?.background, run?.id]);
+  useEffect(() => {
     if (feed.current && follow.current) feed.current.scrollTop = feed.current.scrollHeight;
   }, [turns, output, run]);
   function select(id: string, pid = project) {
@@ -213,16 +234,26 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       } else if (!target && !earlierHistory) {
         target = await startThread(prompt);
       }
-      const started = await api<{id: string}>('runs','POST',{
+      const started = await api<{id: string; background?: boolean}>('runs','POST',{
         prompt: prompt.trim(), project_id: project || null, conversation_id: target || null,
-        use_tools: tools, wait_for_approval: true, file_id: fileId || null, source_turn: target === thread ? sourceTurn ?? null : null,
+        use_tools: tools, wait_for_approval: true, execution: earlierHistory ? 'interactive' : background ? 'background' : 'auto',
+        file_id: fileId || null, source_turn: target === thread ? sourceTurn ?? null : null,
         ...(localRoute ? {route: {provider: localRoute[0], model: localRoute[1]}} : {}),
       });
       if (target !== thread) {select(target); return;}
       follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
-      setRun({id: started.id, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');
+      setRun({...started, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');
     } catch (failure) { setError(errorText(failure)); }
     finally { setSending(false); }
+  }
+  async function control(action: 'pause' | 'resume' | 'retry') {
+    if (!run) return;
+    try {
+      await api('runs/' + run.id + '/task/' + action, 'POST');
+      if (action === 'retry') {setOutput(''); setEvents([]); setRevision(value => value + 1);}
+      else setTask((await api<{task: Task}>('runs/' + run.id + '/task')).task);
+      setError('');
+    } catch (failure) {setError(errorText(failure));}
   }
   async function earlier() {
     if (!turns.length || fetchingHistory) return;
@@ -280,6 +311,8 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       <IconButton label="Attachments" disabled={loading || sending || (!project && !savedChat && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
       {(!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools')) &&
         <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>}
+      {!earlierHistory && <IconButton label="Run in background" title="Run the next request in the background" aria-pressed={background}
+        disabled={active || sending} onClick={() => setBackground(!background)}><Clock3 size={16}/></IconButton>}
       {routes ? <select aria-label="Inference route" title={canSaveRoute ? 'Conversation route' : 'Route for your messages in this chat'}
         disabled={routeBusy} value={JSON.stringify(selectedRoute)} onChange={event => routeChange(event.target.value)}>
         <option value={'["",""]'}>{routes.managed ? 'Agent default route' : 'Automatic route'}</option>
@@ -340,15 +373,17 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
                   {turn.run_id && turn.artifacts?.map(item =>
                     <a className="chat-artifact" key={item.id}
                       href={'/v1/runs/' + turn.run_id + '/artifacts/' + item.id}>Download {item.name}</a>)}
-                  {run && run.id === turn.run_id && !active && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}
+                  {run && run.id === turn.run_id && !active && <><InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>
+                    {task?.progress === 'Completed with warnings' && <p role="status">Completed with warnings. See execution details.</p>}</>}
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
                 <div className="assistant-message chat-group assistant">
-                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{fileProgress || runningMessage}</span>}</div>
+                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{run.background ? task?.progress ?? 'Queued' : fileProgress || runningMessage}</span>}</div>
                     {output && fileProgress && <p className="muted" role="status">{fileProgress}</p>}
+                    {task && <TaskProgress task={task} control={control} active/>}
                     {events.some(event => event.kind === 'approval') && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
                 </div></>}
             </div>
@@ -356,7 +391,11 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
           </> : <div className="empty-chat"><h1>{writable ? 'Start a conversation' : 'No messages yet'}</h1>
             {composer}
           </div>}
-        {run && !active && run.status !== 'completed' && <p className="run-notice mono" role="status">{run.error || 'Generation ' + run.status}</p>}
+        {run && !active && run.status !== 'completed' && <div className="run-notice">
+          <p role="status">{run.error || 'Generation ' + run.status}</p>
+          {task && <TaskProgress task={task} control={control} active={false}/>}
+          {run.background && <RunDetails api={api} id={run.id} scope={approvalScope} showPartial/>}
+        </div>}
       </section>
       {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
         <a className="button" href={'#agents' + query({project})}>Assistant settings</a>
@@ -429,6 +468,22 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   </div>;
 }
 
+function TaskProgress({task, control, active}: {task: Task; control: (action: 'pause' | 'resume' | 'retry') => Promise<void>; active: boolean}) {
+  return <section className="task-progress" aria-label="Background task">
+    {active && <>
+      <span>Background task{task.sections > 0 && ' · ' + task.sections + ' saved sections'}</span>
+      {task.can_control && (task.status === 'queued' || task.status === 'running') &&
+        <Button onClick={() => void control(task.paused ? 'resume' : 'pause')}>{task.paused ? 'Resume task' : 'Pause task'}</Button>}
+    </>}
+    {!active && task.status === 'failed' && (task.sections > 0 || task.partial !== 0) && <p>Partial progress was saved.</p>}
+    {task.can_retry && <Button onClick={() => void control('retry')}>Retry from checkpoint</Button>}
+    <details><summary>Task limits and progress</summary>
+      <p>{task.turns} of {task.turn_limit} model turns · {task.calls} of {task.call_limit} tool calls</p>
+      <p>{task.timeout}s active time limit · {task.retries} retries{task.model && ' · ' + task.model}</p>
+    </details>
+  </section>;
+}
+
 type Review = {id: string; name: string; content: string; original_content: string | null; status: string};
 
 function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: string; revision: number; writable: boolean}) {
@@ -469,24 +524,32 @@ function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: str
   </section>;
 }
 
-function RunDetails({api,id,scope}: {api: Api; id: string; scope: {project:string;thread:string}}) {
+function RunDetails({api,id,scope,showPartial}: {api: Api; id: string; scope: {project:string;thread:string}; showPartial?: boolean}) {
   const [events,setEvents] = useState<RunEvent[]>([]);
   const [error,setError] = useState('');
+  const [partial,setPartial] = useState('');
   async function load() {
     try {
       let after = 0;
       const collected: RunEvent[] = [];
+      let output = '';
       for (;;) {
         const result = await api<{events: RunEvent[]}>('runs/'+id+query({after:String(after)}));
         collected.push(...result.events.filter(event => event.kind !== 'text'));
+        if (showPartial) for (const event of result.events) {
+          if (event.kind === 'attempt') output = '';
+          if (event.kind === 'text') output += event.value;
+        }
         if (result.events.length < 128) break;
         after = result.events[result.events.length-1].id;
       }
       setEvents(collected);
+      setPartial(output);
     } catch (failure) {setError(errorText(failure));}
   }
   return <details onToggle={event => {if (event.currentTarget.open) void load();}}><summary>Execution details</summary>
     <ErrorNotice message={error}/>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}
+    {partial && <><h3>Partial response</h3><MessageMarkdown>{partial}</MessageMarkdown></>}
     {events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:id,...scope})}>Review workspace approvals</a>}
   </details>;
 }

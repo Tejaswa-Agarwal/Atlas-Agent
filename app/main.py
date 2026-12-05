@@ -1,3 +1,4 @@
+from app.core import controller_limits
 from contextlib import AsyncExitStack, asynccontextmanager
 import sqlite3
 import time
@@ -48,6 +49,10 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             app.state.document_processing = asyncio.Lock()
             await initialize(app.state)
             await admin.load_preferences(app.state)
+            app.state.execution = await controller_limits.load(app.state)
+            app.state.direct_executions = 0
+            app.state.execution_admission = asyncio.Lock()
+            app.state.execution_policy_lock = asyncio.Lock()
             app.state.team = Team(db, config.database)
             async with AsyncExitStack() as stack:
                 await stack.enter_async_context(runs.running(app.state))

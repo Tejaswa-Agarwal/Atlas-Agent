@@ -42,7 +42,8 @@ async def may_deliver(state, discord_id, channel_id, in_guild, uid, pid):
 async def ask_scoped(state, user, pid, prompt, tools):
     if not prompt.strip() or len(prompt) > 16000:
         raise HTTPException(422, "Enter a prompt of 1 to 16,000 characters.")
-    answer = await state.team.converse(user, pid, prompt.strip(), tools, partial(generate, state, user=user, pid=pid))
+    answer = await state.team.converse(user, pid, prompt.strip(), tools, partial(generate, state, user=user, pid=pid),
+                                       model_limit=state.execution.input_tokens, timeout=state.execution.interactive_timeout)
     if answer.write_proposals:
         return answer.reply + "\nReview file proposals in Atlas: " + ", ".join(answer.write_proposals)
     return answer.reply

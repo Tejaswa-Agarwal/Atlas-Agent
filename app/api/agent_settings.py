@@ -5,7 +5,8 @@ from pydantic import Field
 
 from app.api.team import Actor, Approval
 from app.core.agent_settings import assistant_name, identity_document, resolve, soul_document
-from app.core.execution_limits import INTERACTIVE, resolve_limits
+from app.core.execution_limits import resolve_limits
+from app.core.controller_limits import Limits as ControllerLimits
 from app.core.team import row
 from app.core.tool_policy import tool_policy
 from app.config import TOOL_GRANTS
@@ -64,6 +65,28 @@ class Limits(Approval):
     calls: int | None = Field(ge=0, le=2**31 - 1)
 
 
+class SaveControllerLimits(Approval):
+    policy: ControllerLimits
+
+
+@routes.get("/controller-limits")
+async def get_controller_limits(request: Request, actor: Actor):
+    actor.require("owner")
+    return request.app.state.execution
+
+
+@routes.put("/controller-limits")
+async def save_controller_limits(data: SaveControllerLimits, request: Request, actor: Actor):
+    actor.require("owner")
+    state = request.app.state
+    async with state.execution_policy_lock:
+        async with state.team.change(actor, "controller_execution_limits", "installation", ("owner",)) as db:
+            await db.execute("""INSERT INTO controller_execution_limits VALUES(1,?)
+                ON CONFLICT(id) DO UPDATE SET policy=excluded.policy""", (data.policy.model_dump_json(),))
+        state.execution = data.policy
+    return state.execution
+
+
 @routes.put("/limits")
 async def save_limits(data: Limits, request: Request, actor: Actor, scope: Scope, project_id: str | None = None):
     uid = actor.id if scope == "personal" else None
@@ -71,7 +94,8 @@ async def save_limits(data: Limits, request: Request, actor: Actor, scope: Scope
     async with state.team.change(actor, "execution_limits", project_id or uid or "installation", EDIT_ROLES[scope]) as db:
         if not await permissions(db, actor, scope, project_id):
             raise HTTPException(403, "Settings are read-only")
-        ceilings = (max(INTERACTIVE[0], state.settings.job_turns), max(INTERACTIVE[1], state.settings.job_calls))
+        policy = state.execution
+        ceilings = (max(policy.turns, policy.background_turns), max(policy.calls, policy.background_calls))
         if any(value is not None and value > cap for value, cap in zip((data.turns, data.calls), ceilings, strict=True)):
             raise HTTPException(422, "Limit exceeds the controller ceiling")
         await db.execute("DELETE FROM execution_limits WHERE user_id IS ? AND project_id IS ?", (uid, project_id))
@@ -113,9 +137,9 @@ async def get_settings(request: Request, response: Response, actor: Actor, scope
     settings = await resolve(db, actor.id if scope == "personal" else None, project_id)
     tools = await tool_policy(db, request.app.state.settings, actor.role, actor.id if scope == "personal" else None, project_id)
     uid = actor.id if scope == "personal" else None
-    cfg = request.app.state.settings
-    overrides, interactive = await resolve_limits(db, uid, project_id, INTERACTIVE)
-    _, jobs = await resolve_limits(db, uid, project_id, (cfg.job_turns, cfg.job_calls))
+    policy = request.app.state.execution
+    overrides, interactive = await resolve_limits(db, uid, project_id, policy.interactive)
+    _, jobs = await resolve_limits(db, uid, project_id, policy.background)
     limits = {"overrides": overrides, "interactive": interactive, "jobs": jobs}
     if project_id is not None:
         await request.app.state.team.access(actor.id, project_id)

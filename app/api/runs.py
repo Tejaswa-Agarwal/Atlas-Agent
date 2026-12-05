@@ -1,7 +1,11 @@
 import asyncio
 import base64
+import json
+import re
+import time
+from typing import Literal
 from types import SimpleNamespace
-from app.core import agents, attachments, image_preview
+from app.core import agents, attachments, controller_limits, image_preview
 from app.memory.context import route_budget
 from pydantic import Field
 from contextlib import aclosing, asynccontextmanager
@@ -21,12 +25,13 @@ from app.providers.router import Unavailable
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import current_grants, tool_policy
 from app.core.team import row
-from app.tools import artifact_batch
+from app.tools import artifact_batch, job_documents
 from app.tools.document_sections import bind_documents
 from app.tools.integrations import search_tool
 from app.core.executor import execute, ExecutionLimit
 from app.tools.scoped import bind
-from app.tools.registry import TOOLS
+from app.tools.registry import ApprovalPending, TOOLS
+from app.workers.queue import ACCESS, one
 
 routes = APIRouter(prefix="/v1/runs", tags=["Conversation runs"])
 
@@ -34,7 +39,8 @@ routes = APIRouter(prefix="/v1/runs", tags=["Conversation runs"])
 @asynccontextmanager
 async def running(state):
     state.run_tasks = {}
-    await state.db.execute("UPDATE chat_runs SET status='interrupted' WHERE status='running'")
+    await state.db.execute("""UPDATE chat_runs SET status='interrupted' WHERE status='running' AND NOT EXISTS
+        (SELECT 1 FROM jobs WHERE chat_run=chat_runs.id AND status IN ('queued','running','waiting_approval'))""")
     try:
         yield
     finally:
@@ -64,12 +70,13 @@ async def recent(request: Request, actor: Actor, project_id: str | None = None, 
     state = request.app.state
     await access(state, actor, project_id, conversation_id)
     async with state.db.execute("""SELECT id,status,prompt,
-        (SELECT value FROM chat_events WHERE run_id=chat_runs.id AND kind IN ('limit','image_route','provider_error') ORDER BY id DESC LIMIT 1)
+        (SELECT value FROM chat_events WHERE run_id=chat_runs.id AND kind IN ('limit','image_route','provider_error','task_ended') ORDER BY id DESC LIMIT 1)
+        , EXISTS(SELECT 1 FROM jobs WHERE chat_run=chat_runs.id)
         FROM chat_runs WHERE project_id IS ? AND conversation_id IS ?
         AND (project_id IS NOT NULL OR author=?) ORDER BY rowid DESC LIMIT 1""",
         (project_id, conversation_id, actor.id)) as cur:
-        return [dict(id=i, status=s, prompt=p if s=="running" else None, **({"error": error} if error else {}))
-                for i, s, p, error in await cur.fetchall()]
+        return [dict(id=i, status=s, prompt=p if s=="running" else None, **({"error": error} if error else {}),
+                     **({"background": True} if background else {})) for i, s, p, error, background in await cur.fetchall()]
 
 
 @routes.get("/{rid}")
@@ -83,6 +90,59 @@ async def events(rid: str, request: Request, actor: Actor, after: int = Query(0,
     await record(state, actor, rid)
     return {"status": status, "can_stop": author == actor.id,
             "events": [dict(id=i,kind=k,value=v) for i,k,v in rows]}
+
+
+RETRYABLE_FAILURES = {"Providers unavailable", "Provider output truncated", "Provider returned an invalid response"}
+
+
+@routes.get("/{rid}/task")
+async def task_status(rid: str, request: Request, actor: Actor):
+    state = request.app.state
+    author, pid, _, _ = await record(state, actor, rid)
+    task = await one(state.db, """SELECT status,progress,paused,turns,calls,attempts,retries,error,
+        active_remaining,deadline,run_at,(SELECT count(*) FROM job_drafts WHERE job_id=jobs.id) AS sections,
+        (SELECT value FROM chat_events WHERE run_id=jobs.chat_run AND kind='attempt' ORDER BY id DESC LIMIT 1) AS model,
+        EXISTS(SELECT 1 FROM chat_events WHERE run_id=jobs.chat_run AND kind='text') AS partial
+        FROM jobs WHERE chat_run=?""", (rid,))
+    if task:
+        task["can_control"] = author == actor.id and actor.role != "viewer"
+        task["can_retry"] = task["can_control"] and task["status"] == "failed" and task["error"] in RETRYABLE_FAILURES and task["retries"] < state.execution.retries
+        task["turn_limit"], task["call_limit"] = await current_limits(state.db, author, pid, state.execution.background)
+        task["timeout"] = state.execution.background_timeout
+    return {"task": task}
+
+
+@routes.post("/{rid}/task/{action}")
+async def change_task(rid: str, action: Literal["pause", "resume", "retry"], request: Request, actor: Actor):
+    state = request.app.state
+    author, pid, cid, _ = await record(state, actor, rid)
+    if author != actor.id:
+        raise HTTPException(403, "Only the sender can control this task")
+    now = int(time.time())
+    async with state.team.change(actor, "chat_task_" + action, rid, ("owner", "admin", "member")) as db:
+        task = await one(db, f"SELECT * FROM jobs WHERE chat_run=? AND {ACCESS}", (rid,))
+        if not task:
+            raise HTTPException(404, "Task not found")
+        await agents.conversation_agent(db, cid, actor.id, available=True)
+        if action == "pause" and task["status"] in {"running", "queued"} and not task["paused"]:
+            await db.execute("""UPDATE jobs SET paused=1,status='queued',progress='Paused',
+                active_remaining=coalesce(max(0,deadline-?),active_remaining),deadline=NULL WHERE chat_run=?""", (now,rid))
+        elif action == "resume" and task["status"] == "queued" and task["paused"]:
+            await db.execute("UPDATE jobs SET paused=0,progress='Queued',run_at=max(?,run_at) WHERE chat_run=?", (now,rid))
+        elif action == "retry" and task["status"] == "failed" and task["error"] in RETRYABLE_FAILURES and task["retries"] < state.execution.retries:
+            if await row(db, "SELECT 1 FROM chat_runs WHERE conversation_id=? AND status='running'", (cid,)):
+                raise HTTPException(409, "Wait for the active run or stop it first")
+            turns, calls = await current_limits(db, actor.id, pid, state.execution.background)
+            if task["turns"] >= turns or task["calls"] > calls or not task["deadline"] or task["deadline"] <= now:
+                raise HTTPException(409, "The task has no execution budget remaining")
+            await db.execute("UPDATE chat_runs SET status='running' WHERE id=? AND result_turn IS NULL", (rid,))
+            await db.execute("""UPDATE jobs SET status='queued',progress='Retry queued',retries=retries+1,
+                error=NULL,finished_at=NULL,run_at=? WHERE chat_run=?""", (now,rid))
+        else:
+            raise HTTPException(409, "That action is unavailable in the current task state")
+    if action == "pause" and state.jobs.active_id == rid and state.jobs.task:
+        state.jobs.task.cancel()
+    return {"updated": True}
 
 
 @routes.get("/{rid}/artifacts/{artifact_id}")
@@ -116,6 +176,10 @@ async def stop(rid: str, request: Request, actor: Actor):
     author, _, _, _ = await record(state, actor, rid)
     if actor.id != author:
         raise HTTPException(403, "Only the sender can stop this run")
+    task_row = await one(state.db, """UPDATE jobs SET status='cancelled',progress='Cancelled',finished_at=?
+        WHERE chat_run=? AND status IN ('queued','running','waiting_approval') RETURNING id""", (int(time.time()),rid))
+    if task_row and state.jobs.active_id == rid and state.jobs.task:
+        state.jobs.task.cancel()
     task = state.run_tasks.get(rid)
     if task:
         task.cancel()
@@ -129,6 +193,18 @@ class RunPrompt(Prompt):
     source_turn: int | None = Field(None, ge=1)
     file_id: str | None = Field(None, max_length=64)
     wait_for_approval: bool = False
+    execution: Literal["interactive", "auto", "background"] = "interactive"
+
+
+def background_requested(data):
+    if data.execution == "background":
+        return True
+    return data.execution == "auto" and long_document(data.prompt)
+
+
+def long_document(prompt):
+    return bool(re.search(r"\b(?:[5-9]|[1-9][0-9]|ten|twelve|twenty)[ -]+pages?\b", prompt, re.I)
+                and re.search(r"\b(?:pdf|docx|word document)\b", prompt, re.I))
 
 
 class ImageRouteUnavailable(Exception):
@@ -139,12 +215,12 @@ class AgentBudgetExceeded(Exception):
     pass
 
 
-async def select_providers(state, cid, *, image=False, agent=None, route=None):
+async def select_providers(state, cid, *, image=False, agent=None, route=None, inherit_preference=True):
     providers = agents.providers_for(state.router, agent) if agent else state.router.providers
     preferred = None
     if route is not None:
         preferred = (route.provider, route.model)
-    elif cid and not agent:
+    elif cid and not agent and inherit_preference:
         async with state.db.execute("SELECT preferred_provider,preferred_model FROM conversations WHERE id=?", (cid,)) as cur:
             preferred = await cur.fetchone()
     selected = bool(preferred and any(preferred))
@@ -208,30 +284,73 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
             except ImageRouteUnavailable as exc:
                 raise HTTPException(422, str(exc)) from None
     rid = uuid4().hex
-    inserted = await state.db.execute("""INSERT INTO chat_runs(id,author,project_id,conversation_id,prompt,source_turn,file_id)
-        SELECT ?,?,?,?,?,?,? WHERE (SELECT count(*) FROM chat_runs WHERE status='running') +
+    background = background_requested(data)
+    if background and not data.conversation_id:
+        raise HTTPException(422, "Open a conversation before starting a background task")
+    if background and data.route is None and not agent:
+        preferred = await row(state.db, "SELECT preferred_provider,preferred_model FROM conversations WHERE id=?",
+                              (data.conversation_id,))
+        if preferred and all(preferred):
+            data = data.model_copy(update={"route": RoutePreference(provider=preferred[0],model=preferred[1])})
+    sql = """INSERT INTO chat_runs(id,author,project_id,conversation_id,prompt,source_turn,file_id)
+        SELECT ?,?,?,?,?,?,? WHERE (? OR (SELECT count(*) FROM chat_runs r WHERE status='running'
+        AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.chat_run=r.id AND (j.status!='running' OR j.paused=1))) +
         (SELECT count(*) FROM jobs WHERE agent_id IS NOT NULL AND status='running') < 16
+        AND (SELECT count(*) FROM chat_runs r WHERE status='running' AND NOT EXISTS (SELECT 1 FROM jobs j
+            WHERE j.chat_run=r.id AND (j.status!='running' OR j.paused=1))) < ?)
         AND NOT EXISTS (SELECT 1 FROM chat_runs WHERE status='running' AND project_id IS ?
         AND conversation_id IS ? AND (project_id IS NOT NULL OR author=?))
         AND (? IS NULL OR (SELECT count(*) FROM chat_runs r JOIN conversations c ON c.id=r.conversation_id
             WHERE c.agent_id=? AND r.status='running') +
         (SELECT count(*) FROM jobs WHERE agent_id=? AND status='running') <
-        (SELECT concurrency FROM agents WHERE id=?))""",
-        (rid,actor.id,data.project_id,data.conversation_id,data.prompt,data.source_turn,data.file_id,data.project_id,data.conversation_id,actor.id,agent_id,agent_id,agent_id,agent_id))
-    if not inserted.rowcount:
-        raise HTTPException(409, "A generation is already active or the controller is busy")
+        (SELECT concurrency FROM agents WHERE id=?))"""
+    async with state.execution_admission, state.team.change(actor, "queue_chat_task" if background else "start_chat_run", rid,
+                                 ("owner", "admin", "member")) as db:
+        if background and await row(db, """SELECT 1 WHERE (SELECT count(*) FROM jobs WHERE chat_run IS NOT NULL
+            AND status IN ('queued','running','waiting_approval'))>=32 OR (SELECT count(*) FROM jobs WHERE chat_run IS NOT NULL
+            AND owner_id=? AND status IN ('queued','running','waiting_approval'))>=4""", (actor.id,)):
+            raise HTTPException(409, "The background chat queue is full")
+        inserted = await db.execute(sql, (rid,actor.id,data.project_id,data.conversation_id,data.prompt,data.source_turn,data.file_id,background,
+            state.execution.concurrency-state.direct_executions,data.project_id,data.conversation_id,actor.id,agent_id,agent_id,agent_id,agent_id))
+        if not inserted.rowcount:
+            raise HTTPException(409, "A generation is already active or the controller is busy")
+        if background:
+            await db.execute("""INSERT INTO jobs(id,owner_id,project_id,kind,spec,run_at,chat_run)
+                VALUES(?,?,?,'agent',?,?,?)""", (rid,actor.id,data.project_id,data.model_dump_json(),int(time.time()),rid))
     state.cognition.prioritize_chat()
+    if background:
+        return {"id": rid, "background": True}
     task = asyncio.create_task(produce(state, rid, actor, data))
     state.run_tasks[rid] = task
     task.add_done_callback(lambda _: state.run_tasks.pop(rid, None))
     return {"id": rid}
 
 
-async def produce(state, rid, actor, data):
+async def durable(state, queue, job, actor, spec):
+    await produce(state, job["chat_run"], actor, RunPrompt.model_validate(spec), queue=queue, job=job)
+
+
+async def produce(state, rid, actor, data, *, queue=None, job=None):
     staged = artifact_batch.Batch(state.settings.database.parent, state.settings.artifact_limit_bytes)
     agent = None
     horde_failure = None
+    last_failure = None
     configs = []
+    policy = state.execution
+    ceiling = policy.background if job else policy.interactive
+    timeout = max(0.01, job["deadline"] - time.time()) if job else policy.interactive_timeout
+    warnings = set()
+    original_grants = set(json.loads(job["permission_checkpoint"])) if job and job["permission_checkpoint"] else None
+
+    async def ensure_writable(db):
+        role = await row(db, "SELECT role FROM users WHERE id=?", (actor.id,))
+        if not role or (await tool_policy(db, state.settings, role[0], actor.id, data.project_id))["files.propose"]:
+            raise HTTPException(403, "Generated file permissions changed")
+        if data.project_id and not await row(db, "SELECT 1 FROM project_members WHERE project_id=? AND user_id=?",
+                                             (data.project_id,actor.id)):
+            raise HTTPException(403, "Project access changed")
+        if agent and "files.propose" not in (await agents.lookup(db, agent["id"], actor.id, available=True))["grants"]:
+            raise HTTPException(403, "Managed agent file permissions changed")
 
     async def effective_grants():
         live = await current_grants(state, actor, data.project_id)
@@ -241,18 +360,27 @@ async def produce(state, rid, actor, data):
         return live
 
     async def effective_limits():
+        limit = state.execution.background if job else state.execution.interactive
         if agent:
             fresh = await agents.lookup(state.db, agent["id"], actor.id, available=True)
-            return await current_limits(state.db, actor.id, data.project_id, (fresh["turns"], fresh["calls"]))
-        return await current_limits(state.db, actor.id, data.project_id)
+            limit = (min(limit[0], fresh["turns"]), min(limit[1], fresh["calls"]))
+        return await current_limits(state.db, actor.id, data.project_id, limit)
 
     async def finalize(db):
-        if not staged.files:
-            return
-        role, = await row(db, "SELECT role FROM users WHERE id=?", (actor.id,))
-        policy = await tool_policy(db, state.settings, role, actor.id, data.project_id)
-        if not policy["files.propose"]:
-            await staged.persist(db, rid, state.settings.artifact_storage_bytes)
+        if job:
+            changed = await row(db, f"""UPDATE jobs SET status='succeeded',progress=?,finished_at=?,result=answer_checkpoint
+                WHERE id=? AND status='running' AND lease=? AND deadline>? AND {ACCESS} RETURNING id""",
+                ("Completed with warnings" if warnings else "Completed", int(time.time()), job["id"], job["lease"], int(time.time())))
+            if not changed:
+                raise HTTPException(409, "The task stopped before publication")
+        if staged.files:
+            if job:
+                await ensure_writable(db)
+                await staged.persist(db, rid, state.settings.artifact_storage_bytes)
+            else:
+                role, = await row(db, "SELECT role FROM users WHERE id=?", (actor.id,))
+                if not (await tool_policy(db, state.settings, role, actor.id, data.project_id))["files.propose"]:
+                    await staged.persist(db, rid, state.settings.artifact_storage_bytes)
 
     async def event(kind, value):
         await state.db.execute("INSERT INTO chat_events(run_id,kind,value) VALUES(?,?,?)", (rid,kind,value))
@@ -261,6 +389,8 @@ async def produce(state, rid, actor, data):
 
     async def route(history, request_id, definitions):
         nonlocal prepared
+        if original_grants is not None and not original_grants <= await effective_grants():
+            raise HTTPException(403, "Tool access changed since the task checkpoint")
         mime = None
         if data.file_id:
             if prepared is None:
@@ -272,16 +402,20 @@ async def produce(state, rid, actor, data):
             history = [dict(item) for item in history]
             last = next(item for item in reversed(history) if item["role"] == "user")
             if mime is None:
-                last["content"] += "\n\nAttached file " + name + ":\n" + content
+                excerpt = content if state.execution.input_tokens >= 131072 else content[:state.execution.input_tokens // 4]
+                last["content"] += "\n\nAttached file " + name + ":\n" + excerpt
             else:
                 url = "data:" + mime + ";base64," + base64.b64encode(content).decode("ascii")
                 last["content"] = [{"type": "text", "text": last["content"]},
                                    {"type": "image_url", "image_url": {"url": url}}]
-        providers = await select_providers(state, data.conversation_id, image=mime is not None, agent=agent, route=data.route)
+        controller_limits.check_input(history, state.execution.input_tokens)
+        providers = await select_providers(state, data.conversation_id, image=mime is not None, agent=agent, route=data.route,
+                                           inherit_preference=job is None)
 
         async def complete(provider):
-            nonlocal horde_failure
+            nonlocal horde_failure, last_failure
             horde_failure = None
+            provider = controller_limits.cap_provider(provider, state.execution)
             (await state.team.access(actor.id, data.project_id)).require("owner", "admin", "member")
             if agent:
                 await agents.lookup(state.db, agent["id"], actor.id, available=True)
@@ -292,10 +426,12 @@ async def produce(state, rid, actor, data):
             size = 0
             try:
                 # The queued adapter owns its deadline and cancels timed-out jobs.
-                timeout = None if provider.name == "aihorde" else provider.config.timeout_seconds
-                async with asyncio.timeout(timeout), aclosing(provider.stream(history, definitions)) as stream:
+                attempt_timeout = None if provider.name == "aihorde" else provider.config.timeout_seconds
+                async with asyncio.timeout(attempt_timeout), aclosing(provider.stream(history, definitions)) as stream:
                     async for delta in stream:
                         if isinstance(delta, AssistantTurn):
+                            if delta.truncated:
+                                raise ProviderError("truncated")
                             return delta
                         size += len(delta)
                         if size > 64000:
@@ -308,6 +444,7 @@ async def produce(state, rid, actor, data):
                 return AssistantTurn(content=reply)
             except (ProviderError, TimeoutError) as error:
                 exc = error if isinstance(error, ProviderError) else ProviderError("timeout")
+                last_failure = exc
                 await event("attempt_failed", exc.kind)
                 if provider.name == "aihorde":
                     horde_failure = exc.kind
@@ -315,23 +452,40 @@ async def produce(state, rid, actor, data):
                     raise ProviderError("interrupted", exc.retry_after) from None
                 raise exc
 
-        return await state.router.chat(history, request_id, definitions, providers=providers, complete=complete)
+        return await state.router.chat(history, request_id, definitions, providers=providers, complete=complete,
+                                       max_retries=state.execution.retries)
 
     async def generate(messages, _, *, introduction=None):
+        nonlocal original_grants
+        if original_grants is not None and not original_grants <= await effective_grants():
+            raise HTTPException(403, "Tool access changed since the task checkpoint")
+        if job and job["answer_checkpoint"]:
+            saved = json.loads(job["answer_checkpoint"])
+            warnings.update(saved.get("warnings", []))
+            await stage_document()
+            return ChatResponse(request_id=rid, **{key: saved[key] for key in ("provider", "model", "reply")})
         if introduction is not None:
             await event("text", introduction)
-            return ChatResponse.introduction(rid, introduction)
+            reply = ChatResponse.introduction(rid, introduction)
+            if job:
+                await queue.checkpoint(job, answer=reply.model_dump_json())
+            return reply
         proposals = []
         grants = (await effective_grants() if agent else state.settings.tool_permissions) if data.use_tools else frozenset()
+        if job and not data.use_tools and long_document(data.prompt):
+            grants = frozenset({"files.propose"}) & await effective_grants()
         if agent:
             tools = {name: tool for name, tool in TOOLS.items() if tool.permission in grants}
             if "web.search" in grants and (search := search_tool(state)):
                 tools[search.name] = search
         else:
-            tools = bind(state, actor, data.project_id, rid, proposals, interactive_review=data.wait_for_approval) if grants else {}
+            tools = bind(state, actor, data.project_id, rid, proposals, durable=job is not None,
+                         interactive_review=job is None and data.wait_for_approval) if grants and data.use_tools else {}
         if "files.read" in grants and data.conversation_id:
             tools.update(bind_documents(state, actor, data.project_id, data.conversation_id, data.file_id))
-        if "files.propose" in grants:
+        if "files.propose" in grants and job:
+            tools.update(job_documents.tools(state, job, actor, ensure_writable))
+        if "files.propose" in grants and not job:
             tools.update(staged.tools())
             if "files.read" in grants and data.conversation_id:
                 copy = staged.copy_tool(state, actor, data.project_id, data.conversation_id)
@@ -340,42 +494,99 @@ async def produce(state, rid, actor, data):
                 tools[export.name] = export
         async def tool_event(name, outcome):
             await event("tool", name + " · " + outcome)
+        durable_options = {}
+        if job:
+            from dataclasses import replace
+            if original_grants is None:
+                original_grants = set(grants) & await effective_grants()
+                await queue.checkpoint(job, permissions=sorted(original_grants))
+            tools = {name: replace(tool, handler=queue.journaled(rid, tool, chat=True)) for name, tool in tools.items()}
+            durable_options = dict(
+                used_turns=job["turns"], used_calls=job["calls"],
+                saved_history=json.loads(job["checkpoint"]) if job["checkpoint"] else None,
+                checkpoint=lambda history,calls: queue.checkpoint(job, history=history, calls=calls),
+                progress=lambda turns,calls: queue.checkpoint(job, turns=turns, calls=calls),
+            )
         provider, reply = await execute(SimpleNamespace(chat=route), messages, rid, grants, tools, tool_event=tool_event,
                                         current_grants=effective_grants, current_limits=effective_limits,
-                                        max_turns=agent["turns"] if agent else None,
-                                        max_calls=agent["calls"] if agent else None)
-        return ChatResponse(request_id=rid,provider=provider.name,model=provider.model,reply=reply,write_proposals=proposals)
+                                        max_turns=ceiling[0], max_calls=ceiling[1], timeout=timeout,
+                                        tool_timeout=policy.tool_timeout, strict_output=True, tool_warnings=warnings,
+                                        **durable_options)
+        answer = ChatResponse(request_id=rid,provider=provider.name,model=provider.model,reply=reply,write_proposals=proposals)
+        if job:
+            async with state.db.execute("""SELECT value FROM chat_events WHERE run_id=? AND kind='tool'
+                AND substr(value,instr(value,' · ')+3) NOT IN ('success','reused','started')""", (rid,)) as cursor:
+                warnings.update(value.split(' · ',1)[0] for value, in await cursor.fetchall())
+            await stage_document()
+            await queue.checkpoint(job, answer=json.dumps({**answer.model_dump(), "warnings": sorted(warnings)}))
+        return answer
+
+    async def stage_document():
+        if not await row(state.db, "SELECT 1 FROM job_drafts WHERE job_id=?", (rid,)):
+            return
+        if "files.propose" not in await effective_grants():
+            raise HTTPException(403, "Generated file permissions changed")
+        try:
+            if await job_documents.stage(state.db, rid, staged):
+                warnings.add("Document draft is incomplete")
+        except (ImportError, ValueError):
+            warnings.add("Document export unavailable for the saved text or format")
 
     status = "failed"
     started = monotonic()
     answer = None
     try:
         agent = await agents.conversation_agent(state.db, data.conversation_id, actor.id, available=True)
-        configs = await select_providers(state, data.conversation_id, agent=agent, route=data.route)
+        configs = await select_providers(state, data.conversation_id, agent=agent, route=data.route, inherit_preference=job is None)
         document_access = not agent and data.use_tools and "files.read" in await effective_grants()
         answer = await state.team.converse(actor,data.project_id,data.prompt,False,generate,cid=data.conversation_id,before=data.source_turn,run_id=rid,has_attachment=data.file_id is not None,finalize=finalize,
-                                           model_limit=route_budget(provider.config for provider in configs),
-                                           document_access=document_access, managed_agent=agent["id"] if agent else None)
+                                           model_limit=min(policy.input_tokens, route_budget(provider.config for provider in configs) or policy.input_tokens),
+                                           document_access=document_access, managed_agent=agent["id"] if agent else None, timeout=timeout)
         status = "completed"
+        if warnings:
+            await event("warning", "Some tools or document exports could not complete.")
+    except ApprovalPending as wait:
+        if job:
+            await queue.await_review(job, wait.proposal_id)
+        return
     except asyncio.CancelledError:
+        if job:
+            raise
         status = "cancelled"
-    except (ExecutionLimit, TimeoutError):
-        await event("limit", "Execution limit reached.")
+    except (ExecutionLimit, TimeoutError) as exc:
+        await event("limit", str(exc) or "Execution limit reached.")
+        if job:
+            await queue.fail_chat(job, str(exc) or "Execution budget exhausted")
     except AgentBudgetExceeded:
         await event("limit", "This agent's daily output-token budget has been reached.")
+        if job:
+            await queue.fail_chat(job, "Agent output budget exhausted")
     except artifact_batch.StorageLimit:
         await event("limit", "Generated-file storage quota reached. Remove unneeded conversation files before retrying.")
+        if job:
+            await queue.fail_chat(job, "Generated-file storage quota reached")
     except (ImageRouteUnavailable, image_preview.ImagePreparationError) as exc:
         await event("image_route", str(exc))
-    except (ProviderError, HTTPException, Unavailable):
+        if job:
+            await queue.fail_chat(job, str(exc))
+    except (ProviderError, HTTPException, Unavailable) as exc:
         if horde_failure or (len(configs) == 1 and configs[0].name == "aihorde"):
             await event("provider_error", horde_chat_error(horde_failure))
+        if job:
+            error = exc if isinstance(exc, ProviderError) else last_failure
+            if isinstance(exc, HTTPException):
+                await queue.fail_chat(job, "Task access, route or execution deadline changed")
+            elif not await queue.retry_chat(job, configs, error):
+                kind = error.kind if error else None
+                await queue.fail_chat(job, {"truncated": "Provider output truncated", "protocol": "Provider returned an invalid response",
+                                           "empty": "Provider returned an invalid response"}.get(kind, "Providers unavailable"))
     finally:
         staged.close()
-        await state.db.execute("UPDATE chat_runs SET status=? WHERE id=? AND status='running'", (status,rid))
-        await state.db.execute("INSERT INTO chat_requests(id,outcome,provider,model,duration_ms) VALUES(?,?,?,?,?)",
-            (rid,"success" if answer else "unavailable",answer.provider if answer else None,
-             answer.model if answer else None,round((monotonic()-started)*1000)))
+        if not job or status == "completed":
+            await state.db.execute("UPDATE chat_runs SET status=? WHERE id=? AND status='running'", (status,rid))
+            await state.db.execute("INSERT OR IGNORE INTO chat_requests(id,outcome,provider,model,duration_ms) VALUES(?,?,?,?,?)",
+                (rid,"success" if answer else "unavailable",answer.provider if answer else None,
+                 answer.model if answer else None,round((monotonic()-started)*1000)))
 
 
 @routes.get("/{rid}/stream")
@@ -414,7 +625,7 @@ async def subscribe(rid: str, request: Request, actor: Actor, after: int = Query
             if monotonic()-heartbeat >= 10:
                 yield ": keep-alive\n\n"
                 heartbeat = monotonic()
-            await asyncio.sleep(.15)
+            await asyncio.sleep(.25)
 
     return StreamingResponse(frames(),media_type="text/event-stream",
                              headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})

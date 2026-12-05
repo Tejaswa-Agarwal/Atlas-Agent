@@ -23,19 +23,21 @@ def serve(fd):
     from app.main import create_app
 
     class Tokens(httpx.AsyncByteStream):
-        def __init__(self, prompt):
+        def __init__(self, prompt, delay=None):
             self.prompt = prompt
+            self.delay = delay
 
         async def __aiter__(self):
             for text, finish in [("**Received** ", None), (self.prompt, "stop")]:
                 frame = {"choices":[{"delta":{"content":text},"finish_reason":finish}]}
                 yield ("data: "+json.dumps(frame)+"\n\n").encode()
                 if finish is None:
-                    await asyncio.sleep(25 if self.prompt=="Stop this run" else .25)
+                    await asyncio.sleep(self.delay if self.delay is not None else 25 if self.prompt=="Stop this run" else .25)
             yield b"data: [DONE]\n\n"
 
     horde_model = "koboldcpp/Fixture-Chat"
     horde_job = "00000000-0000-4000-8000-000000000001"
+    background_attempts = set()
 
     def transport(request):
         if request.url.host == "searxng.fixture.invalid":
@@ -159,6 +161,10 @@ def serve(fd):
             return httpx.Response(200, stream=Tokens("The old decision was to stage the blue release."))
         if content == "Trigger fixture rate limit":
             return httpx.Response(429, headers={"Retry-After": "45"})
+        if isinstance(content, str) and content.startswith("Background browser task"):
+            first = content not in background_attempts
+            background_attempts.add(content)
+            return httpx.Response(200, stream=Tokens("Background work completed", 30 if first else .25))
         if content == "Search the web for the fixture sundial exhibit":
             assert "web_search" in [tool["function"]["name"] for tool in body["tools"]]
             call = {"index": 0, "id": "search", "function": {"name": "web_search",
@@ -390,6 +396,16 @@ def exercise(browser, url, token, width):
     page.get_by_role("button", name="Delete conversation").click()
     page.get_by_role("button", name="Delete permanently").click()
     expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    page.get_by_role("button", name="Run in background").click()
+    message.fill(f"Background browser task {width}")
+    message.press("Enter")
+    expect(page.locator(".chat-bubble.streaming .markdown")).to_have_text("Received", use_inner_text=True)
+    progress = page.get_by_role("region", name="Background task")
+    progress.get_by_role("button", name="Pause task").click()
+    expect(progress.get_by_role("button", name="Resume task")).to_be_visible()
+    page.reload()
+    progress.get_by_role("button", name="Resume task").click()
+    expect(page.locator(".assistant-message .markdown").last).to_contain_text("Background work completed")
     if width == 390:
         assert page.request.post(url + "/v1/session", headers=headers, data={"prompt": "Who are you?"}).ok
         page.reload()
@@ -419,7 +435,7 @@ def exercise(browser, url, token, width):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
     page.close()
-    print(f"{width}px · chat creation, PDF download, in-chat approval, resume, SSE reconnect, archive, clear and delete")
+    print(f"{width}px · chat, PDF, inline approval, task pause/resume, SSE reconnect and history controls")
 
 
 def browser_check():

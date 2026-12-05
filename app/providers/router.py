@@ -50,9 +50,9 @@ class Router:
             })
         return results
 
-    async def chat(self, messages: list[dict], request_id: str, tools: list[dict], *, providers=None, complete=None, cognitive=False):
+    async def chat(self, messages: list[dict], request_id: str, tools: list[dict], *, providers=None, complete=None, cognitive=False, max_retries=None):
         revisions = self._provider_revisions.copy()
-        retries = 0 if cognitive else self.retries
+        retries = 0 if cognitive else self.retries if max_retries is None else min(self.retries, max_retries)
         for provider in self.providers if providers is None else providers:
             revision = revisions.get(provider.name, 0)
             for attempt in range(retries + 1):

@@ -358,3 +358,8 @@ img.chat-avatar {
 .chat-approval__review { margin-block: .5rem; min-width: 0; }
 .chat-approval__review h3 { font-size: .85rem; }
 .chat-approval__review pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
+
+.task-progress { margin-block: .45rem; font-size: .82rem; color: var(--muted); }
+.task-progress > button { margin-inline-start: .45rem; }
+.task-progress details { margin-block-start: .2rem; }
+.task-progress p { margin: .25rem 0; }

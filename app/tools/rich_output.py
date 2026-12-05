@@ -4,24 +4,26 @@ from io import BytesIO, StringIO
 import textwrap
 
 
-def pdf(text):
+def pdf(text, *, pages=None):
     from reportlab.lib.pagesizes import letter
     from reportlab.pdfgen.canvas import Canvas
 
-    # The standard Courier font has a bounded character repertoire.
-    text.encode("cp1252")
     output = BytesIO()
     page = Canvas(output, pagesize=letter, pageCompression=0)
-    page.setFont("Courier", 10)
-    y = 744
-    for paragraph in text.splitlines():
-        for line in textwrap.wrap(paragraph, width=83) or [""]:
-            if y < 48:
-                page.showPage()
-                page.setFont("Courier", 10)
-                y = 744
-            page.drawString(54, y, line)
-            y -= 14
+    for content in pages or [text]:
+        # The standard Courier font has a bounded character repertoire.
+        content.encode("cp1252")
+        page.setFont("Courier", 10)
+        y = 744
+        for paragraph in content.splitlines():
+            for line in textwrap.wrap(paragraph, width=83) or [""]:
+                if y < 48:
+                    page.showPage()
+                    page.setFont("Courier", 10)
+                    y = 744
+                page.drawString(54, y, line)
+                y -= 14
+        page.showPage()
     page.save()
     return output.getvalue()
 

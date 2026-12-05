@@ -35,6 +35,10 @@ Use **Memory** to manage personal, team, or project notes and exchange Atlas JSO
 
 ## Conversations
 
+Use **Run in background** beside the composer to queue an extended request in the current chat. Atlas also queues requests for larger PDF or Word documents when they include a page count. The task keeps running with the browser closed. Open **Task limits and progress** to inspect the saved work, attempts and consumed limits. You can pause or stop a task, resume a paused task, and retry an eligible provider failure from its last checkpoint. Protected writes can wait for review in the same conversation. The wait keeps the available active time, and it survives a restart until the proposal expires.
+
+For a larger document, ask for one source and the formats you need, such as “Write a 10-page story and attach the PDF and DOCX.” Atlas can save the source in sections and format both outputs from that source. PDF formatting needs the optional reportlab dependency. The browser shows incomplete or failed work with a recovery state. Ordinary interactive runs are interrupted by a controller restart.
+
 Change dark, light, system appearance and the palette in **Account settings → Appearance**.
 
 Start typing in Chat or choose **New chat**. Atlas saves a conversation on the first send and makes a short title from the message. **Search chats** searches titles and messages in the chosen scope. Open the archive beside the search field to find archived chats. **Earlier chats** appears when the current scope has history from connected clients or older versions of Atlas. Existing API and Discord transcripts stay accessible, and selected chat URLs survive reloads.
@@ -99,7 +103,7 @@ Send the following JSON to the same authenticated `POST /v1/chat` endpoint. Plai
 
 The model selects registered tools using native function calls. The executor validates each call against the server's grants and its Pydantic argument schema, then sends the result back to the model. It carries the assistant calls and their matching results together across provider fallback. Within one request, repeated calls with equivalent validated arguments reuse their first outcome. An independent HTTP request starts a fresh execution.
 
-Interactive tasks have a maximum of eight model turns, ten requested calls and 180 seconds overall. Ordinary tools have a 30-second ceiling. An inline approval can wait up to 110 seconds within the overall limit. A batch that exceeds the remaining budget is rejected before execution. Tool errors are available to the model for recovery. Budget exhaustion returns HTTP 422 and a task deadline returns HTTP 504 on synchronous endpoints. Browser runs surface failures inline.
+The owner can set ceilings in **Assistant Settings → Installation defaults → Tools & limits → Controller execution limits**. The default interactive limits are eight model turns, ten requested calls and 180 seconds. The background defaults are 24 model turns, 32 calls and 300 active seconds. Tool-specific and route-specific limits can further narrow the controller policy. A batch that exceeds the remaining budget is rejected before execution. Tool errors are available to the model for recovery. Budget exhaustion returns HTTP 422 and a task deadline returns HTTP 504 on synchronous endpoints. Browser runs surface failures inline.
 
 ### Tool access
 
@@ -265,8 +269,8 @@ Environment variables override the repository-root `.env` file when started ther
 | ATLAS_WORKER_TOKEN | Optional shared internal worker credential, distinct from the owner token, minimum 32 printable non-space ASCII characters |
 | ATLAS_CONTROLLER_URL | Worker-side private HTTPS base URL or loopback HTTP tunnel |
 | ATLAS_JOB_TIMEOUT_SECONDS | Background wall-clock budget starting at first claim, default 300, range 1–3600 seconds |
-| ATLAS_JOB_MAX_TURNS | Model-turn budget across background attempts, default 8, range 1–32 |
-| ATLAS_JOB_MAX_CALLS | Tool-call budget across background attempts, default 10, range 1–64 |
+| ATLAS_JOB_MAX_TURNS | Initial model-turn limit across background attempts, default 24, range 1–32 |
+| ATLAS_JOB_MAX_CALLS | Initial tool-call limit across background attempts, default 32, range 1–64 |
 | ATLAS_DB_PATH | SQLite file, default `data/atlas.sqlite3`. Relative paths resolve from the working directory |
 | DISCORD_BOT_TOKEN | Optional Discord gateway credential. Leave empty for API-only operation |
 | ATLAS_LIVE_TESTS | Set to `1` only when running the opt-in provider tests |

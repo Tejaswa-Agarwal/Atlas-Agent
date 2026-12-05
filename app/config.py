@@ -115,8 +115,8 @@ class Settings:
 
     worker_token: SecretStr | None = None
     job_timeout: int = 300
-    job_turns: int = 8
-    job_calls: int = 10
+    job_turns: int = 24
+    job_calls: int = 32
     custom_free_routes: dict[str, tuple[str, str]] = field(default_factory=dict)
     ollama_route: tuple[str, str] | None = None
     gemini_free_tier: bool = False
@@ -207,7 +207,7 @@ class Settings:
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
-                   bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64),
+                   bound("ATLAS_JOB_MAX_TURNS", 24, 32), bound("ATLAS_JOB_MAX_CALLS", 32, 64),
                    parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama, gemini_tier == "1", groq_plan == "1",
                    bound("ATLAS_ARTIFACT_LIMIT_BYTES", 50_000_000, 100_000_000),
                    bound("ATLAS_ARTIFACT_STORAGE_BYTES", 500_000_000, 10_000_000_000),

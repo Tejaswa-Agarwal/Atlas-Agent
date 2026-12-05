@@ -19,9 +19,10 @@ class ExecutionLimit(Exception):
 async def execute(router: Router, messages: tuple[Message, ...], request_id: str,
                   permissions: frozenset[str], tools: dict[str, Tool], *, max_turns=None, max_calls=None,
                   timeout=None, progress=None, saved_history=None, checkpoint=None, tool_event=None, current_grants=None,
-                  current_limits=None, used_turns=0, used_calls=0):
+                  current_limits=None, used_turns=0, used_calls=0, tool_timeout=None,
+                  strict_output=False, tool_warnings=None):
     history = saved_history or [message.model_dump() for message in messages]
-    dispatcher = Dispatcher(tools, permissions)
+    dispatcher = Dispatcher(tools, permissions, timeout=tool_timeout)
 
     async def grants():
         return await current_grants() if dispatcher.allowed and current_grants else permissions
@@ -33,14 +34,18 @@ async def execute(router: Router, messages: tuple[Message, ...], request_id: str
 
     async def check_budget(add_calls=0):
         turns, calls = await current_limits() if current_limits else (turn_limit, call_limit)
-        if turn_count >= min(turns, turn_limit) or call_count + add_calls > min(calls, call_limit):
-            raise ExecutionLimit
+        if turn_count >= min(turns, turn_limit):
+            raise ExecutionLimit("Model turn budget exhausted")
+        if call_count + add_calls > min(calls, call_limit):
+            raise ExecutionLimit("Tool call budget exhausted")
         return min(calls, call_limit) - call_count
 
     async with asyncio.timeout(TASK_TIMEOUT if timeout is None else timeout):
         pending = []
         if saved_history and history[-1].get("tool_calls"):
             pending = [ToolCall.model_validate(call) for call in history[-1]["tool_calls"]]
+        if checkpoint and saved_history is None:
+            await checkpoint(history, 0)
         while True:
             # Checkpoint complete batches. The durable dispatcher reconciles any partial batch.
             for call in pending:
@@ -56,11 +61,13 @@ async def execute(router: Router, messages: tuple[Message, ...], request_id: str
                         status, result = "denied", "Tool unavailable or permission denied."
                 if tool_event:
                     await tool_event(call.function.name, status)
+                if tool_warnings is not None and status not in ("success", "reused"):
+                    tool_warnings.add(call.function.name)
                 logger.info("request=%s tool=%s outcome=%s", request_id, call.function.name, status)
                 history.append({"role": "tool", "tool_call_id": call.id,
                                 "content": json.dumps({"outcome": status, "result": result})})
             if pending and checkpoint:
-                await checkpoint(history)
+                await checkpoint(history, 0)
             calls_remaining = await check_budget()
             if progress:
                 await progress(1, 0)
@@ -73,12 +80,14 @@ async def execute(router: Router, messages: tuple[Message, ...], request_id: str
             logger.info("request=%s turn=%d provider=%s calls=%d", request_id,
                         turn_count, provider.name, len(turn.tool_calls))
             if not turn.tool_calls:
+                if strict_output and (turn.truncated or not (turn.content or "").strip()):
+                    raise ProviderError("truncated" if turn.truncated else "empty")
                 return provider, turn.content
             await check_budget(len(turn.tool_calls))
-            if progress:
+            if progress and not checkpoint:
                 await progress(0, len(turn.tool_calls))
             history.append({"role": "assistant", **turn.model_dump()})
             pending = turn.tool_calls
             call_count += len(pending)
             if checkpoint:
-                await checkpoint(history)
+                await checkpoint(history, len(pending))

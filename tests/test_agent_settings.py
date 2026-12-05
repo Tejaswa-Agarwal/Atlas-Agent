@@ -47,6 +47,11 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
         from app.database.store import MIGRATIONS
         db.executescript((MIGRATIONS / "012_agent_settings.sql").read_text())
         db.executemany("INSERT INTO agent_settings VALUES (?,?,?,?)", settings)
+        db.executescript("""DROP TRIGGER chat_task_terminal; DROP INDEX job_chat_run; DROP TABLE job_document_exports;
+            DROP TABLE job_drafts; DROP TABLE controller_execution_limits; ALTER TABLE jobs DROP COLUMN chat_run;
+            ALTER TABLE jobs DROP COLUMN active_remaining; ALTER TABLE jobs DROP COLUMN paused;
+            ALTER TABLE jobs DROP COLUMN retries; ALTER TABLE jobs DROP COLUMN answer_checkpoint;
+            ALTER TABLE jobs DROP COLUMN permission_checkpoint;""")
         db.executescript("""DROP TABLE cognitive_route_reliability; DROP TABLE cognitive_lessons; DROP TABLE cognitive_discoveries; DROP TABLE cognitive_research_usage; DROP TABLE cognitive_topics;
             DROP TABLE cognitive_write_proposals; DROP TABLE cognitive_workspace_files; DROP TABLE cognitive_profiles; DROP TABLE cognitive_usage; DROP TABLE cognitive_activity; DROP TABLE cognitive_evidence;
             DROP TABLE cognitive_goals; DROP TABLE cognitive_policies;""")
@@ -280,7 +285,7 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (31,)
+        assert db.execute("PRAGMA user_version").fetchone() == (32,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
 
@@ -376,7 +381,7 @@ def test_execution_limit_precedence_and_live_revocation(tmp_path):
         c.put(save + "personal", json={"turns": 8, "calls": None, "confirm": True}).raise_for_status()
         view = c.get(path + "?scope=personal").json()["limits"]
         assert view["interactive"]["turns"] == {"value": 3, "source": "installation"}
-        assert c.put(save + "personal", json={"turns": 9, "calls": None, "confirm": True}).status_code == 422
+        assert c.put(save + "personal", json={"turns": 25, "calls": None, "confirm": True}).status_code == 422
         assert c.post("/v1/session", json={"prompt": "Check the clock", "use_tools": True}).status_code == 422
         assert len(calls) == 1
         project_id = c.post("/v1/projects", json={"name": "Shared", "confirm": True}).json()["id"]

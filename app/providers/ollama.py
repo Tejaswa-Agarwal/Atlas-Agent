@@ -131,6 +131,8 @@ class OllamaProvider:
                             break
                     else:
                         raise ProviderError("interrupted")
+            if truncated and not self.config.decision_mode:
+                raise ProviderError("truncated")
             if calls or self.config.decision_mode:
                 yield AssistantTurn(tool_calls=calls, truncated=truncated, reasoning_only=thought,
                                     finish_reason="length" if truncated else "stop")

@@ -66,14 +66,15 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
             raise HTTPException(409, "The conversation run is no longer active")
         if decision.approve:
             async with db.execute("""SELECT j.turns,j.calls,
-                j.status IN ('running','waiting_approval','queued') AND j.deadline>CAST(strftime('%s','now') AS INTEGER)
+                j.status IN ('running','waiting_approval','queued') AND j.paused=0 AND
+                (j.deadline>CAST(strftime('%s','now') AS INTEGER) OR j.active_remaining>0)
                 FROM jobs j JOIN write_proposals p ON p.request_id=j.id WHERE p.id=?""", (proposal_id,)) as cursor:
                 job_budget = await cursor.fetchone()
             if job_budget:
                 turns, calls, active = job_budget
                 if not active:
                     raise HTTPException(409, "The background job is no longer active")
-                turn_limit, call_limit = await current_limits(db, actor.id, pid, (config.job_turns, config.job_calls))
+                turn_limit, call_limit = await current_limits(db, actor.id, pid, request.app.state.execution.background)
                 if turns >= turn_limit or calls > call_limit:
                     raise HTTPException(409, "The background job reached its execution limit")
             if (await tool_policy(db, config, role, actor.id, pid))["files.propose"]:

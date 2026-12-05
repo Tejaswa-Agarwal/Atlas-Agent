@@ -126,7 +126,8 @@ async def history(request: Request, actor: Actor, project_id: str | None = None,
 async def session(data: Prompt, request: Request, actor: Actor):
     state = request.app.state
     return await state.team.converse(actor, data.project_id, data.prompt, data.use_tools, partial(generate, state, user=actor, pid=data.project_id), cid=data.conversation_id,
-                                     model_limit=route_budget(provider.config for provider in state.router.providers))
+                                     model_limit=min(state.execution.input_tokens, route_budget(provider.config for provider in state.router.providers) or state.execution.input_tokens),
+                                     timeout=state.execution.interactive_timeout)
 
 
 @routes.get("/team/audit")
