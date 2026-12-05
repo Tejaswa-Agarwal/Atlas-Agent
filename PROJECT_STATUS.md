@@ -2,7 +2,15 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 31 and delivers the first Milestone 4 integration controls on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+Atlas v0.9.3 uses SQLite schema 31. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+
+## Current development priority
+
+**First milestone: long-running execution and task recovery.** Atlas already has scoped turn and tool limits, a durable SQLite job queue, persisted model history and tool-call receipts for eligible jobs, cancellation, and browser replay of chat events. Unfinished interactive runs are marked interrupted on restart. The first slice will verify and improve recovery for user-requested jobs across a controller restart. Follow-on slices cover configurable execution deadlines and clear status for interrupted and resumable work.
+
+**Autonomy development is frozen.** Autonomous agents, experimental cognition, self-directed goals, motivation systems, independent research loops and proactive heartbeat are on hold until explicitly requested. Existing implementations, records, configurations and experimental functionality remain available under current policies. User-driven tasks, ordinary search and explicit schedules remain in scope. This checkpoint updates the development plan. Runtime validation results below are from the existing release.
+
+## Implemented baseline
 
 The navigation footer displays the running controller’s Atlas version for signed-in users, including in the collapsed sidebar and mobile navigation drawer.
 
@@ -14,7 +22,7 @@ The navigation footer displays the running controller’s Atlas version for sign
 | Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants, scoped tool restrictions and execution ceilings, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Tool/skill policy and history screens, authorized custom capabilities. |
 | Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
 | Integrations | Browser-managed Discord configuration, installation controls and connection testing for public GitHub metadata and deployment-configured SearXNG. | Live Discord qualification, Telegram, MCP servers and broader connector management. |
-| Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Cron and timezones, worker heartbeat telemetry, notification settings and richer job results. |
+| Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Long-run deadlines and restart recovery qualification, then cron, timezones, worker health telemetry and richer job results. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
 
@@ -37,6 +45,8 @@ The model selectors show only AI Horde models with active chat workers and displ
 The automatic selector passed the production build, 164 backend tests and Chromium at seven viewport widths. At 390px the browser verified automatic AI Horde discovery, refresh, saved selection and connection testing using provider fixtures. Nine opt-in hosted inference checks were skipped.
 
 ## Cognitive inference controls
+
+This section records the existing experimental implementation and verification. Further work is subject to the autonomy freeze above.
 
 Schema 31 adds native decision formatting, strict extraction, one bounded corrective attempt, fallback time allocation and per-agent route reliability. Search readiness is checked before research-dependent goal selection. The timeline exposes sanitized validation, provider and timeout diagnostics. Cognitive actions continue to recheck authorization before execution.
 
