@@ -1,0 +1,48 @@
+name: Open source release audit
+on:
+  push:
+    branches: [oss-release-prep]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan all fetched Git history
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 git --redact=100 --log-opts="--all" /repo
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt -r requirements-documents.txt -r requirements-mcp.txt -r requirements-worker.txt
+      - run: python -m pytest -q --ignore=tests/test_live.py --ignore=tests/test_live_cognition.py
+      - name: Inventory Python licenses
+        if: always()
+        run: |
+          pip install pip-licenses
+          pip-licenses --format=markdown
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - name: Inventory npm licenses
+        if: always()
+        run: node -e 'const p=require("./frontend/package-lock.json").packages; for(const [k,v] of Object.entries(p)) if(k) console.log(k,v.license||"UNKNOWN")'
