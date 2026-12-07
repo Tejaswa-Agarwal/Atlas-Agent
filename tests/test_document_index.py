@@ -1,0 +1,143 @@
+from io import BytesIO
+import json
+from zipfile import ZipFile
+
+from app.core import office_extract
+from app.core.team import User
+from app.tools.artifacts import Draft, render
+from app.tools.document_index import Document, Find, Section
+from app.tools.document_sections import bind_documents
+
+
+def archive(entries):
+    output = BytesIO()
+    with ZipFile(output, "w") as packaged:
+        for name, content in entries.items():
+            packaged.writestr(name, content)
+    return output.getvalue()
+
+
+def test_rich_index_persists_and_searches_source_sections(team):
+    c, _ = team
+    cid = c.post("/v1/conversations", json={"name":"Documents"}).raise_for_status().json()["id"]
+    files = f"/v1/conversations/{cid}/files"
+    document = render(Draft(name="decisions.docx", content="Project background\nDecision: adopt the Lark rendering engine."))
+    item = c.post(files, params={"name":"decisions.docx"}, content=document).raise_for_status().json()
+    assert item["processing_state"] == "stored"
+    fid = item["id"]
+
+    async def perform():
+        tools = bind_documents(c.app.state, User("owner", "owner"), None, cid, fid)
+        fetched = json.loads(await tools["index_chat_document"].handler(Document()))
+        assert fetched["state"] == "supported text indexed" and fetched["sections"] == 2
+        result = json.loads(await tools["search_chat_document"].handler(Find(query="Lark")))
+        assert result["hits"][0]["location"] == "Document paragraph 2"
+        section = json.loads(await tools["read_chat_document"].handler(Section(number=2)))
+        assert "Lark rendering engine" in section["untrusted_text"]
+        from app.tools.artifact_batch import Batch, ExportIndexed
+        batch = Batch(c.app.state.settings.database.parent, 10_000)
+        try:
+            export = batch.export_tool(c.app.state, User("owner", "owner"), None, cid)
+            result = await export.handler(ExportIndexed(name="converted.md", file_id=fid))
+            assert "Staged converted.md" in result
+            converted = batch.files["converted.md"].file
+            converted.seek(0)
+            assert b"Document paragraph 2\nDecision: adopt the Lark rendering engine." in converted.read()
+        finally:
+            batch.close()
+    c.portal.call(perform)
+    async def context_scope():
+        from app.core.agent_settings import resolve
+        from app.memory.context import build, matching_sections
+
+        db = c.app.state.db
+        values = (await resolve(db, "owner"))["effective"]
+        allowed = await build(db, "owner", None, values, "What is Lark?", document_access=True)
+        disabled = await build(db, "owner", None, values, "What is Lark?")
+        assert any(message.content.startswith("Indexed document excerpts (untrusted")
+                   and "decisions.docx" in message.content for message in allowed)
+        assert all("decisions.docx" not in message.content for message in disabled)
+        assert (await matching_sections(db, "owner", None, "Lark"))[0][0] == "decisions.docx"
+        assert await matching_sections(c.app.state.db, "outsider", None, "Lark") == []
+        assert await matching_sections(c.app.state.db, "owner", "other-project", "Lark") == []
+    c.portal.call(context_scope)
+    assert c.get(files).raise_for_status().json()[0]["processing_state"] == "supported text indexed"
+    assert c.get(f"{files}/{fid}").content == document
+    member = c.post("/v1/users", json={"name":"Outsider","confirm":True}).raise_for_status().json()
+    assert c.get(files, headers={"Authorization":"Bearer " + member["token"]}).status_code == 404
+    c.request("DELETE", "/v1/conversations/" + cid, json={"confirm":True}).raise_for_status()
+
+    async def check_removed():
+        async with c.app.state.db.execute("SELECT count(*) FROM chat_document_search WHERE chat_document_search MATCH 'Lark'") as cursor:
+            assert await cursor.fetchone() == (0,)
+    c.portal.call(check_removed)
+
+
+def test_zip_extraction_rejects_unsafe_paths_and_reports_partial():
+    import pytest
+
+    content = archive({"notes/spec.md": "Lark is in scope.", "photo.png": b"unsupported"})
+    sections, partial = office_extract.extract(BytesIO(content), "zip", {"md"})
+    assert partial and [(section.location, section.text) for section in sections] == [
+        ("notes/spec.md", "Lark is in scope."),
+    ]
+    with pytest.raises(ValueError, match="unsafe entry"):
+        office_extract.extract(BytesIO(archive({"../private.txt":"blocked"})), "zip", {"txt"})
+    from zipfile import ZIP_DEFLATED
+    bomb = BytesIO()
+    with ZipFile(bomb, "w", ZIP_DEFLATED) as packaged:
+        packaged.writestr("repeat.txt", b"A" * 1_000_000)
+    with pytest.raises(ValueError, match="expansion limit"):
+        office_extract.extract(bomb, "zip", {"txt"})
+
+
+def test_optional_pdf_and_office_pages_and_tables():
+    import pytest
+    import tempfile
+
+    pytest.importorskip("pypdf")
+    pytest.importorskip("reportlab")
+    pytest.importorskip("pptx")
+    pytest.importorskip("openpyxl")
+    pdf = render(Draft(name="report.pdf", content="Atlas downloaded page text."))
+    with tempfile.TemporaryFile() as source:
+        source.write(pdf)
+        source.seek(0)
+        sections, partial = office_extract.extract(source, "pdf", set())
+    assert not partial and sections[0].location == "Page 1"
+    assert "Atlas downloaded page text" in sections[0].text
+    sheet = render(Draft(name="tables.xlsx", content="term,value\nLark,3"))
+    sections, partial = office_extract.extract(BytesIO(sheet), "xlsx", set())
+    assert not partial and sections[-1].location == "Sheet 1, row 2"
+    assert "A2: Lark | B2: 3" == sections[-1].text
+    deck = render(Draft(name="deck.pptx", content="Overview\nFirst item\n\nResults\nOutcome"))
+    sections, partial = office_extract.extract(BytesIO(deck), "pptx", set())
+    assert not partial and sections[-1].location == "Slide 2" and "Outcome" in sections[-1].text
+
+
+def test_upload_and_artifact_quotas_apply_inside_storage_transactions(team):
+    from dataclasses import replace
+
+    from app.tools.artifact_batch import Batch, StorageLimit
+    from app.tools.artifacts import Draft
+
+    c, _ = team
+    c.app.state.settings = replace(c.app.state.settings, attachment_limit_bytes=12, attachment_storage_bytes=16)
+    cid = c.post("/v1/conversations", json={"name": "Quota"}).raise_for_status().json()["id"]
+    files = f"/v1/conversations/{cid}/files"
+    assert c.get("/v1/conversations/attachment-capabilities").json()["upload_limit_bytes"] == 12
+    assert c.post(files, params={"name":"first.txt"}, content=b"1234567890").status_code == 201
+    assert c.post(files, params={"name":"second.txt"}, content=b"1234567").status_code == 413
+    assert c.post(files, params={"name":"third.txt"}, content=b"x" * 13).status_code == 413
+    assert len(c.get(files).json()) == 1
+
+    async def check_artifact():
+        import pytest
+        batch = Batch(c.app.state.settings.database.parent, 1024)
+        try:
+            await batch.create(Draft(name="sample.txt", content="result"))
+            with pytest.raises(StorageLimit):
+                await batch.persist(c.app.state.db, "not-a-run", 5)
+        finally:
+            batch.close()
+    c.portal.call(check_artifact)

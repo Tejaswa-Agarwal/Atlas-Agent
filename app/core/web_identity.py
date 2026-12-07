@@ -51,7 +51,9 @@ async def initialize(state):
     else:
         state.claim_path.unlink(missing_ok=True)
     keyfile = Path(str(config.database) + ".key")
-    existing = await row(state.db,"SELECT 1 FROM managed_providers WHERE encrypted_key IS NOT NULL LIMIT 1")
+    existing = await row(state.db, """SELECT 1 FROM managed_providers WHERE encrypted_key IS NOT NULL
+        UNION ALL SELECT 1 FROM discord_integration WHERE encrypted_token IS NOT NULL
+        UNION ALL SELECT 1 FROM mcp_servers WHERE encrypted_credentials IS NOT NULL LIMIT 1""")
     state.vault = Fernet(private_file(keyfile,Fernet.generate_key,create=not existing))
 
 
@@ -89,7 +91,7 @@ async def issue(request,response,user):
     await db.execute("INSERT INTO web_sessions VALUES(?,?,?)",(digest(raw),user.id,int(time.time())+LIFETIME))
     response.set_cookie(COOKIE,raw,max_age=LIFETIME,httponly=True,secure=request.url.scheme=="https",samesite="strict",path="/")
     response.headers["Cache-Control"]="no-store"
-    return {"id":user.id,"role":user.role,"csrf":csrf_value(raw)}
+    return {"id":user.id,"role":user.role,"csrf":csrf_value(raw),"version":request.app.version}
 
 
 async def verifier(state,password,salt):

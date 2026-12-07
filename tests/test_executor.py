@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.config import ProviderConfig, Settings
-from app.core import executor
 from app.tools.registry import TOOLS
 
 
@@ -96,5 +95,12 @@ def test_timeouts(run, monkeypatch):
         return response("timed out")
 
     assert run(upstream).status_code == 200
-    monkeypatch.setattr(executor, "TASK_TIMEOUT", 0.001)
+    from app.core import controller_limits
+    load = controller_limits.load
+
+    async def short_timeout(state):
+        policy = await load(state)
+        return policy.model_copy(update={"interactive_timeout": 0.001})
+
+    monkeypatch.setattr(controller_limits, "load", short_timeout)
     assert run(upstream).status_code == 504

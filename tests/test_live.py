@@ -1,4 +1,5 @@
 """Opt-in free-model live chat checks. Each test enables exactly one provider."""
+import json
 import os
 from dataclasses import replace
 
@@ -7,6 +8,25 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+
+
+def assert_completed_stream(client, run):
+    with client.stream("GET", f"/v1/runs/{run}/stream") as stream:
+        stream.raise_for_status()
+        event = ""
+        saw_text = False
+        terminal = None
+        for line in stream.iter_lines():
+            if line.startswith("event: "):
+                event = line.removeprefix("event: ")
+            elif line.startswith("data: "):
+                data = json.loads(line.removeprefix("data: "))
+                if event == "update" and data["kind"] == "text":
+                    saw_text = True
+                elif event == "terminal":
+                    terminal = data
+    assert terminal == "completed"
+    assert saw_text
 
 
 @pytest.mark.skipif(os.getenv("ATLAS_LIVE_TESTS") != "1", reason="requires explicit live inference opt-in")
@@ -87,21 +107,56 @@ def test_live_background_job(tmp_path):
 @pytest.mark.skipif(os.getenv("ATLAS_LIVE_TESTS") != "1", reason="requires explicit live inference opt-in")
 @pytest.mark.parametrize("name", ["nvidia","openrouter"])
 def test_live_streamed_conversation(name, tmp_path):
-    import time
     config = Settings.load()
-    providers = tuple(p for p in config.providers if p.name==name)
+    providers = tuple(p for p in config.providers if p.name == name)
     assert providers, f"Configure the free {name} route"
-    config = replace(config,database=tmp_path/"stream.sqlite3",providers=providers)
-    with TestClient(create_app(config),headers={"Authorization":"Bearer "+config.token.get_secret_value()}) as client:
-        response = client.post("/v1/runs",json={"prompt":"Reply with Ready."})
-        response.raise_for_status()
-        url = "/v1/runs/"+response.json()["id"]
-        deadline = time.monotonic()+180
-        while time.monotonic()<deadline:
-            result = client.get(url).json()
-            if result["status"]!="running":
-                break
-            time.sleep(.25)
-        assert result["status"]=="completed"
-        assert any(e["kind"]=="text" for e in result["events"])
+    config = replace(config, database=tmp_path / "stream.sqlite3", providers=providers, discord_token=None)
+    with TestClient(create_app(config), headers={"Authorization": "Bearer " + config.token.get_secret_value()}) as client:
+        response = client.post("/v1/runs", json={"prompt": "Reply with Ready."})
+        run = response.raise_for_status().json()["id"]
+        assert_completed_stream(client, run)
         assert client.get("/v1/session").json()[-1]["reply"]
+
+
+@pytest.mark.skipif(os.getenv("ATLAS_LIVE_TESTS") != "1", reason="requires explicit live inference opt-in")
+def test_live_streamed_image(tmp_path):
+    import secrets
+    import struct
+    import zlib
+
+    from app.api.provider_setup import eligible
+    from app.config import DEFAULTS
+
+    model = os.getenv("ATLAS_LIVE_IMAGE_MODEL")
+    if not model:
+        pytest.skip("Set ATLAS_LIVE_IMAGE_MODEL to an approved free vision model")
+    assert model != "openrouter/free" and eligible("openrouter", model), "Use a specific OpenRouter :free model"
+    config = Settings.load()
+    providers = tuple(p for p in config.providers if p.name == "openrouter")
+    assert providers, "Configure the free OpenRouter route"
+    config = replace(config, database=tmp_path / "image.sqlite3", providers=providers, discord_token=None)
+
+    # Neutral attachment name and prompt leave the PNG as the only source of its color.
+    color, rgb = secrets.choice((("red", b"\xff\x00\x00"), ("blue", b"\x00\x00\xff")))
+    def png_chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    size = 128
+    png = (b"\x89PNG\r\n\x1a\n"
+           + png_chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+           + png_chunk(b"IDAT", zlib.compress((b"\x00" + rgb * size) * size))
+           + png_chunk(b"IEND", b""))
+
+    headers = {"Authorization": "Bearer " + config.token.get_secret_value()}
+    with TestClient(create_app(config), headers=headers) as client:
+        client.put("/v1/provider-setup/openrouter", json={
+            "base_url": DEFAULTS["openrouter"][0], "model": model, "enabled": True, "confirm": True,
+        }).raise_for_status()
+        thread = client.post("/v1/conversations", json={"name": "Vision check"}).raise_for_status().json()["id"]
+        upload = client.post(f"/v1/conversations/{thread}/files", params={"name": "fixture.png"}, content=png)
+        run = client.post("/v1/runs", json={
+            "conversation_id": thread, "file_id": upload.raise_for_status().json()["id"],
+            "prompt": "What is the dominant color in the attached image? Reply with just the color.",
+        }).raise_for_status().json()["id"]
+        assert_completed_stream(client, run)
+        turns = client.get("/v1/session", params={"conversation_id": thread}).raise_for_status().json()
+        assert turns[-1]["reply"].lower().strip(" .\n") == color

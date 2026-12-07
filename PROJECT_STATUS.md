@@ -1,18 +1,199 @@
 # Atlas project status
 
-Atlas v0.9.3 uses SQLite schema 11 and delivers the first Milestone 3 features on top of the v0.9.0 conversation workflow. [Roadmap](ROADMAP.md)
+**ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
+
+Atlas v0.9.3 uses SQLite schema 37. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+
+## Current development priority
+
+### Execution-engine audit for extensible tools
+
+| Requirement | Status | Verified behavior or remaining work |
+| --- | --- | --- |
+| Owner and scoped limits | Completed | Controller limits bound time, turns, tool calls, text input, output, retries and concurrency. User, project and agent limits can narrow them. Text input uses a conservative estimate. |
+| Durable background execution, checkpointing and recovery | Completed for supported tasks | Named chats use the SQLite queue and preserve context, attachments, route selection, consumed budgets, tool outcomes and approval waits. Completed replies and artifacts are committed together. |
+| Persistent approvals and duplicate action prevention | Completed as an execution interface | Protected extensions request approval for a versioned tool and specific arguments. The decision grants permission. Dispatch claims a durable receipt under the active lease. Restart never repeats an ambiguous external call. Existing file review is preserved. |
+| Cancellation and revocation | Completed for the local executor and current MCP adapter | Stop and pause invalidate the active lease. Guarded results are rechecked before cache reuse, provider replay and browser transcript publication. An already accepted remote request may continue on its server after Atlas cancels it. |
+| Provider and state diagnostics | Implemented on supported routes | Background retries and fallback preserve checkpoint data. Truncation, rate limits, timeouts, partial output and the last attempted model are visible. |
+| Interactive promotion | Partial | Atlas can promote before first dispatch or before the first eligible tool batch. Once tool effects have run, promotion into a durable job remains unavailable. |
+| Broad artifact recovery | Deferred to document processing | Large PDF/Word drafts and short file sources recover. Streamed copy and ZIP staging keep their existing interactive paths. |
+| Exact provider token accounting and production performance | Deferred | Provider accounting belongs to priority 6. Production memory, load and deployment qualification belong to priorities 10 and 12. |
+
+### MCP first checkpoint
+
+Owners can configure multiple preapproved Streamable HTTP endpoints or sandboxed local stdio profiles in **Integrations & Connectors → MCP connections**. The optional official MCP SDK negotiates capabilities. Owners can test connections, browse tools, read resources, inspect argument-free prompts, manage personal or project read grants, and view sanitized activity. Imported configurations start disabled. The host policy blocks redirects and unapproved addresses. Chat and its background queue select up to four relevant tools from explicitly granted read-only capabilities. Revoking a grant or changing a definition fences in-flight and saved results.
+
+The execution foundation now supports this read-only slice. Before enabling protected external adapters, qualify each adapter's effects, safe review summaries and resume-time authorization. Legacy SSE, MCP write tools, managed-agent MCP grants and custom tools remain open. The local sandbox currently runs approved single-process MCP bundles. General-purpose shell and Python workers remain open.
+
+The offline suite passed 202 cases with ten opt-in live checks skipped. The separate MCP and protected extension checks passed, including cancellation and reconnect on a disposable HTTP server and filesystem, socket and subprocess isolation on a disposable stdio profile. SQLite 3.37.2 passed 17 targeted checks. The production build and Chromium MCP management checks at 390px and 1440px passed. Production performance was outside this qualification.
+
+### On-demand skills
+
+Schema 36 adds five bundled guides for documents, spreadsheets, software, research and workspace files. Owners can import disabled text-only ZIP packages, inspect the content, enable or disable packages and grant or revoke imported skills for a user or project. The assistant sees up to three matching tool descriptions and requests the guide and individual supporting files when needed. Skill contents are untrusted data and cannot add permissions. Guarded results use the existing checkpoint and publication checks. Standard chat also supports a per-message skill picker. The current grant and scope are rechecked when a queued request runs. The suite passed 210 tests with ten opt-in live checks skipped. SQLite 3.37.2 passed 16 focused checks. Chromium verified the picker in background chat at 390px and interactive chat at 1440px. Approved Git installation, managed-agent skill grants, scripts and general-purpose sandbox execution remain open.
+
+Chromium passed owner ZIP import, enable, grant and revoke at 390px and 1440px. Scoped catalog tests cover user grants, project membership removal, on-demand reference loading and rejection of unsafe archive entries. The full suite passed 205 checks and skipped ten opt-in live tests. SQLite 3.37.2 passed 19 focused checks. The production build passed with the existing Vite chunk-size warning.
+
+### Protected custom HTTP tools
+
+Owners can configure an exact deployment-approved POST endpoint, request and response schemas, encrypted authentication, a timeout and personal or project grants. Background chat can discover a matching tool and requests approval for that exact URL and body before dispatch. The requester can deny or approve once. Editing the tool or revoking its grant fences pending work. The executor preserves the no-repeat guarantee for an ambiguous receipt. The owner can review bounded activity without request bodies or credentials. Executable tools, general-purpose Python isolation, persistent approval grants and managed-agent custom tools remain open.
+
+Chromium at 390px and 1440px exercised tool creation, grants, approval in chat, a real disposable endpoint call, activity, revocation and deletion. The local fixture measured about 77 MiB peak RSS before browser activity and 87 MiB after two approved runs. This measures the test controller process, including fixture code, with deterministic inference. The full suite passed 209 tests with ten opt-in live checks skipped. SQLite 3.37.2 passed 23 focused checks for custom HTTP, MCP, skills and durable execution.
+
+### Prior execution checkpoint
+
+**First milestone: long-running execution and task recovery.** Owners can set controller limits for time, turns, tools, input, output, retries and concurrent executions. Chat can explicitly queue a background task. It automatically queues larger PDF and Word requests with page counts and can promote an eligible first tool batch before dispatch. The SQLite queue checkpoints authorized context, turns, tool batches, approvals, document sections and generated-file source. In-chat controls pause, resume, stop or retry eligible work. Drafts stay available for download, and a completed job publishes its reply and completed files together. Clearing a chat also clears its linked task state.
+
+Deterministic tests cover a ten-page PDF and a DOCX from the same resumed draft, durable artifacts, protected and personal writes, interrupted-provider fallback, pause and resume with an attachment, rate limits, truncation, permission revocation and installation limits. Ordinary interactive runs still surface an interruption after controller restart. Interactive ZIP, attachment copy and incremental arbitrary artifact tools have separate staging.
+
+Validation passed with 196 offline suite cases and a separate manual-retry regression. Ten opt-in live checks were skipped. SQLite 3.37.2 passed 32 targeted cases and the same separate retry regression. The production frontend build, seven-width Chromium dashboard sweep, and focused 390px and 1280px workflows passed. The focused checks included saving controller limits, pausing and resuming a background run, PDF download and protected approval in chat. Vite retains its main chunk size warning.
+
+**Autonomy development is frozen.** Autonomous agents, experimental cognition, self-directed goals, motivation systems, independent research loops and proactive heartbeat are on hold until explicitly requested. Existing implementations, records, configurations and experimental functionality remain available under current policies. User-driven tasks, ordinary search and explicit schedules remain in scope.
+
+## Chat workflow simplification
+
+New chats open without a naming step and take a local title from the first message. The sidebar and mobile drawer handle active and archived history, search and authorized project scopes. Existing API and Discord history appears under Earlier chats. Owners of private chats can clear messages, files, run events and generated downloads while retaining the chat. Protected file reviews appear in chat and resume the active run on a valid decision. The central approval queue remains available. A dedicated grant permits new personal workspace files. The role-aware Administration menu contains installation settings.
+
+The production dashboard returned HTTP 200 and rendered the sign-in flow at 390px and 1440px. Signed-in workflows were exercised against a disposable local installation with mocked inference and real file generation. The ordinary suite passed 187 tests with ten opt-in checks skipped. SQLite 3.37.2 passed 27 focused checks. Chromium passed the seven-width dashboard sweep and owner setup, and the 390px and 1280px chat workflows verified chat lifecycle, PDF download without review, protected review and continuation, and reconnect. Inline review waits are bounded and end if the controller restarts. Durable job recovery remains the next execution milestone.
+
+## Implemented baseline
+
+The navigation footer displays the running controller’s Atlas version for signed-in users, including in the collapsed sidebar and mobile navigation drawer.
 
 | Area | Implemented baseline | Gap to the amended requirements |
 | --- | --- | --- |
 | Web application | FastAPI serves the responsive static client. Fresh installations support a protected owner claim, expiring sessions and single-use invitations. Existing bearers also work for browser login. | Password recovery and broader accessibility qualification. |
-| Chat | Private and project chats use the existing scoped session service. Members can create named conversations, search by title or message text, page through history, rename, archive, restore and delete. Existing API and Discord conversations retain their default history. | Live provider qualification, richer Markdown and model capability discovery. |
-| Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Endpoints are pinned to the two supported providers. | Custom compatible endpoints, additional adapters, capability discovery and provider quota telemetry. |
-| Agent, tools and skills | Bounded async executor, tool registry, server grants, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search and fixed Linux diagnostics. | Editable agent behavior, scoped settings, tool/skill policy and history screens, authorized custom capabilities. |
+| Chat | Private and project chats use the existing scoped session service. Members can create named conversations, search by title or message text, page through history, rename, archive, restore and delete. The composer can search live catalogs for enabled providers. Existing API and Discord conversations retain their default history. | Live provider qualification and richer Markdown. |
+| Providers | Start without keys. Operators can configure, rotate, discover, test and enable free routes in the browser. Encrypted credentials, ordering and output limits persist. Bundled endpoints are pinned. Deployment-approved custom endpoints are supported. Settings show model limits and capabilities alongside the active Atlas output cap. | Additional native adapters and gateway-specific telemetry. |
+| Agent, tools and skills | Persistent scoped tone and system directives, bounded async executor, tool registry, server grants, scoped tool restrictions and execution ceilings, request replay handling, scoped files, human-reviewed writes, GitHub metadata, optional search, scoped read-only MCP tools, an on-demand skill catalog and fixed Linux diagnostics. | Protected MCP and custom capabilities, Git imports and sandbox workers. |
 | Memory and files | SQLite FTS5, scoped selective recall, browser memory management and JSON archives, and personal/project workspace file management. | Larger archives and richer workspace formats. |
-| Integrations | Optional Discord bot, public GitHub repository metadata and configurable SearXNG integration. | Browser connector management and operational status, Telegram, MCP servers and external API integrations. |
-| Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Browser scheduling, cron/timezones, heartbeat, notification settings, result inspection, cancellation/retry and approval decisions. Worker liveness requires actual heartbeat telemetry. |
+| Integrations | Browser-managed Discord configuration, installation controls and connection testing for public GitHub metadata and deployment-configured SearXNG. | Live Discord qualification, Telegram and broader connector management. |
+| Jobs and automation | SQLite queue, interval schedules, cancellation, recovery, review waits and optional Discord notifications. A separate authenticated worker can process text statistics. The console shows job metadata. | Long-run deadlines and restart recovery qualification, then cron, timezones, worker health telemetry and richer job results. |
 | Administration | Owner/admin/member/viewer roles, user provisioning, project membership, hashed member tokens, owner audit, team and project controls. | Full account/token lifecycle, usage limits and consolidated security/approval management. |
 | Operations | Health endpoint, seven-day interactive request metrics, request outcomes and durations, cooldown state and uptime. | Resource telemetry, live redacted logs, token/cost accounting, configuration portability, backup/restore and service controls. |
+
+## Member chat provider selection
+
+Writable members can use the composer’s **Inference route** picker in default chats and shared conversations made by someone else. The selected route applies to the sender’s runs while the chat is open. A managed agent exposes only the enabled routes in its configured chain. Creator-controlled conversation defaults and administrative provider settings retain their existing authorization.
+
+**Browse models** shows searchable catalogs for enabled providers, including OpenRouter free IDs and active AI Horde chat models on unpinned deployments. Exact-model providers and managed agents keep their approved choices. Catalog failures display per provider and keep its configured route in the picker. Provider catalog data in automated checks comes from fixtures.
+
+The production build, 164 backend tests and 31 focused SQLite 3.37.2 checks passed. Chromium checked the catalog at seven widths from 360px to 1920px and verified a regular member’s shared-chat selection at 390px. Nine live inference tests were skipped because they require explicit opt-in. The existing Vite main-chunk size warning remains.
+
+## AI Horde provider
+
+AI Horde appears in Model Providers by default and remains disabled until an owner or administrator enables it. The Model dropdown loads active chat models automatically on open and supports refresh and manual entry on unpinned installations. OpenRouter’s dropdown does the same for eligible free routes. Fixed integrations show the deployment-approved model. Providers that require a key load their catalog once the key is saved. The adapter polls the official native chat queue, returns completed text, and participates in fallback and cancellation. Generation, fallback and cancellation were verified with mocked upstream responses. Image routing excludes AI Horde and completed replies arrive together.
+
+AI Horde model changes reuse the existing key on the pinned official endpoint. Queue requests have a separate configurable 90-second deadline. Chat reports queue timeouts, unavailable workers, worker failures, empty replies and output limits using sanitized messages. The production build, 165 backend tests, 25 focused SQLite 3.37.2 checks and Chromium at seven viewport widths passed. Nine opt-in live inference tests were skipped.
+
+The model selectors show only AI Horde models with active chat workers and display the worker count, waiting jobs and model-wide queue ETA. The public metadata check returned 15 active models with both queue estimates available. Eligibility for a particular request is still decided by AI Horde. The production build, 165 backend tests, 25 SQLite 3.37.2 tests and seven Chromium widths passed. Nine opt-in live inference tests were skipped.
+
+The automatic selector passed the production build, 164 backend tests and Chromium at seven viewport widths. At 390px the browser verified automatic AI Horde discovery, refresh, saved selection and connection testing using provider fixtures. Nine opt-in hosted inference checks were skipped.
+
+## Cognitive inference controls
+
+This section records the existing experimental implementation and verification. Further work is subject to the autonomy freeze above.
+
+Schema 31 adds native decision formatting, strict extraction, one bounded corrective attempt, fallback time allocation and per-agent route reliability. Search readiness is checked before research-dependent goal selection. The timeline exposes sanitized validation, provider and timeout diagnostics. Cognitive actions continue to recheck authorization before execution.
+
+The ordinary suite passed 185 tests and skipped ten opt-in live cases. The production build, 32 focused SQLite 3.37.2 checks, and Chromium at seven viewport widths passed. The separate live qualification used real NVIDIA Nemotron 3.5 Lightning and SearXNG in a disposable installation. The agent independently selected an approved goal, researched it, saved a sourced note, recorded an evidence-linked lesson and selected a second goal in eight inference attempts, without a browser session. OpenRouter and AI Horde cognition were exercised with fixtures. Deployment and qualification of Blaze remain pending.
+
+Owners can configure total output, thinking, reasoning tokens, attempt timeouts and the overall deadline for each tier and agent. NVIDIA Nemotron 3.5 Lightning’s documented maximum and default appear alongside Atlas’s actual route limit. The worker records sanitized failure reasons per attempt so a successful fallback does not hide the earlier failure. The settings use the existing per-agent JSON, with the provider caps, daily reservations and interactive preemption kept in effect.
+
+The production build, 159 backend tests, 24 focused checks on SQLite 3.37.2, and Chromium at seven widths passed. The 390px and 1440px cases verified saved tier settings and their application to a cognitive draft request. Nine opt-in hosted checks were skipped. NVIDIA 32,768-token and Gemini reasoning requests were verified with mocked provider transport.
+
+## Cognitive workspace approvals
+
+An owner can authorize one workspace filename on a cognitive goal and enable drafts for its agent. The agent proposes text and waits for review. Owners compare the exact original and proposed text, approve or decline it, and view, download or remove the approved document from that agent's workspace. Schema 29 commits file changes and durable receipts together. Approvals recheck permissions and file revisions. Restart recovery and duplicate requests preserve the recorded outcome. Ordinary personal and project files use their existing approval path.
+
+The production build, 149 backend tests, 24 SQLite 3.37.2 checks, all seven Chromium widths, and focused chat and approval checks passed. The browser exercised drafting, approval and download at 390 and 1440 px. The database tests also forced a receipt write failure and verified that the file mutation rolled back. Nine opt-in hosted checks were skipped.
+
+## Persistent cognitive worker
+
+Owners can authorize an objective with a completion criterion, choose priority and dependencies, tune motivation and model routing, and activate cognition for an individual managed agent. The worker processes new owner evidence and optional scoped scheduled-job outcomes, checkpoints validated decisions, and returns to idle when it has no useful next action. It can create one subordinate goal, persist evidence, reflect, and call authorized clock and calendar tools. The dashboard shows real decisions, observations, model attempts, output-token reservations and reported input and output counts when available. Model assessments remain explicitly inferred. Owners can pause, resume, revise, disable and emergency-stop cognitive activity. An optional Discord notification sends a generic completion notice to the linked owner.
+
+The production build, 146 backend tests, 21 focused SQLite 3.37.2 checks, and desktop and mobile chat and approval checks passed. Chromium exercised the console at all seven widths and the cognitive workflow at 390 and 1440 px. Nine opt-in hosted checks were skipped. Vite retains its existing main bundle warning.
+
+Private experimental agents can select primary goals from approved topics, search those topics through SearXNG, and create or edit their own journal and research notes. SQLite evidence, action receipts and explicit inference labels distinguish recorded outcomes from model assessments. The dashboard shows planned wakeups, blocked providers, replans, source provenance and learned lessons. Core identity and owner-edited guidance remain under owner control. Direct page fetching, arbitrary external tools and writes, broader environmental events, monetary estimates and target-VPS measurements remain open.
+
+The production build, 170 backend tests, 24 focused SQLite 3.37.2 tests and Chromium at seven widths passed. Provider and search fixtures exercised the independent worker without a browser, including goal selection, research, notes, reflection, a second objective, resource limits, restart recovery and cancellation. Nine live inference checks were skipped.
+
+## Owner-controlled agents
+
+The owner can create, edit, duplicate, pause, resume, archive, restore, delete and publish managed agents. The directory enforces private, restricted and authenticated public visibility. The browser uses the published platform default for new private chats while existing conversations and legacy clients retain the original assistant. An agent has independent identity and shared knowledge, provider fallback, context and execution budgets, optional private notes, authorized attachment tools and a text-only recurring schedule. Activity shows running work, recent scheduled job status and output-token reservations. Existing database records are preserved by schema 27.
+
+Validation passed with the production build, 141 backend tests with optional document libraries loaded, 16 focused checks on SQLite 3.37.2, and Chromium at 360, 390, 430, 768, 1024, 1440 and 1920 px. Managed-agent browser workflows ran at 390 and 1440 px. Focused chat and approval checks passed at 390 and 1280 px. Nine opt-in hosted checks were skipped. Vite still reports the existing main bundle size warning.
+
+Managed chat currently uses private named threads. Event-driven and continuous autonomy, separate process sandboxing, agent workspaces and connectors, custom skills, and dollar spending limits remain open. Existing Atlas viewer permissions continue to allow discovery without chat. Hosted provider and VPS checks remain pending.
+
+## Automatic memory and context
+
+The first checkpoint adds local opt-in extraction, named updates and deduplication, source and retention metadata, review and recall controls, and scoped FTS5 ranking. Session chats, browser runs and new agent jobs share a context builder. The builder uses a conservative budget and compacts recent history into an extractive digest when space is limited. It retains the original transcript and job checkpoints. Eligible turns now queue in a restart-safe batch. Free-form semantic extraction, preservation of raw tool outputs and exact per-model token counts remain pending. The backend regression suite and 13 focused memory tests passed, as did the production build and Chromium at 390px and 1440px. Nine opt-in live tests were skipped.
+
+## Durable conversation summaries
+
+Named chats carry bounded extracts of important older turns across reloads and restarts. Schema 26 stores the source turn IDs, tool outcome labels and a cursor for incremental backfill. Summaries commit with successful replies. Edit and regenerate use a read-only earlier context and leave the current checkpoint intact. Raw tool output and persistent summaries for unnamed histories remain pending. The production build, 133 offline tests, 11 SQLite 3.37.2 checks, 15 focused checks with optional libraries, and all seven Chromium widths passed. The base suite skipped nine live provider tests and three optional-library checks. The browser cases at 390px and 1440px exercised older-decision recall and verified that the original turn remained accessible.
+
+## Attachment sections and streamed artifacts
+
+Atlas can search and read authorized text and source-code uploads beyond the initial excerpt. Schema 24 stores completed generated files in chunks. Tool execution can append TXT and Markdown, copy authorized text, and ZIP completed artifacts under configurable reply and installation limits. Optional libraries support local image preparation and PDF, XLSX and PPTX output. Existing download authorization and cancellation apply. The backend suite passed 126 tests with nine live and two optional checks skipped. The optional suite exercised library-generated files and image derivatives. A fixture verified a 50 MB attachment-to-artifact copy. Schema 25 adds bounded PDF, Word, spreadsheet, slide and ZIP text indexes with source locations, plus text export with provenance. FTS5 recalls relevant sections when Tools is enabled. PDF parsing is optional and isolated. OCR, layout-faithful Office conversion, and independent queued document processing remain pending.
+
+Final milestone validation passed with 130 backend tests, 12 targeted tests with all optional document libraries, 18 targeted SQLite 3.37.2 tests, a production build and Chromium at all seven widths. The base suite skipped nine opt-in hosted and three optional-library checks. The SQLite run skipped one optional test. Desktop and mobile chat and approval regression checks passed. Hosted provider and target VPS qualification remain pending.
+
+## Large uploads and assistant navigation
+
+Schema 22 stores new uploads in bounded chunks and streams full downloads. The chat composer distinguishes saving an original from sending it to a model. The dashboard groups Assistant Settings and Agent Documents together, places Memory in Workspace, and moves Automations and Approvals to Workflows. Assistant Settings has separate Behavior and Tools & limits sections. The production build, 121 Python tests, 12 targeted SQLite 3.37.2 tests, all seven Chromium widths, and the focused chat and approvals checks passed. Nine opt-in live tests were skipped. A loopback HTTP round trip through Uvicorn returned all 50,000,000 bytes with a matching SHA-256 digest. Production proxy limits remain unverified.
+
+## Agent documents and generated chat files
+
+Agent Documents is an owner-only library for six protected Markdown files and optional custom context. Chat accepts text, source code, CSV, JSON, PNG and JPEG uploads up to 50 MB, including the first attachment in a conversation. With tools and the effective file grant enabled, browser runs can attach TXT, Markdown, CSV, JSON and DOCX files. The files are saved with the reply and access is checked again on download. Schema 21 adds two tables. Document delivery to messaging channels remains pending. The production build, 119 Python tests, 18 targeted SQLite 3.37.2 tests, and all seven Chromium widths passed. The focused browser checks covered chat and approvals at 390px and 1280px, and the new library and Word download at 390px and 1440px. Nine opt-in live tests were skipped.
+
+## Provider model capabilities
+
+Model Providers shows the documented Gemini input and output limits, Groq context and output limits, and NVIDIA model context limit. It also shows published image, tool calling and streaming support for the pinned routes. On-demand OpenRouter discovery can supply limits for individual free models. Its automatic free route varies by request. Atlas's configured output cap is shown separately. Catalog data and model documentation are advisory. The production build, 117 Python tests, 13 targeted tests on SQLite 3.37.2, and seven Chromium viewports from 360px to 1920px passed. Focused chat and approval checks passed at 390px and 1280px. Browser checks used provider fixtures. Nine opt-in live tests were skipped. Vite continues to warn about the main chunk size.
+
+## Provider sampling
+
+Owners and admins can set or reset temperature and top-p on the approved Gemini and Groq routes. The controller validates values, stores them by exact route, and passes them to compatible requests and streams for that route. Unsupported routes retain their provider defaults. Each fallback uses its own settings. The production build, 117 Python tests and all seven Chromium viewport checks passed. Nine opt-in tests were skipped. Six targeted tests passed on SQLite 3.37.2. Fixture verification covered request fields, fallback isolation, persistence and clearing to restore defaults. Live sampling requests were outside this test run.
+
+## Scoped assistant identity
+
+Agents renders and exports `IDENTITY.md` from the effective name and purpose and `SOUL.md` from the effective tone and Markdown directives. Web chat, Discord, scoped API sessions and new agent jobs answer common standalone introductions with the saved assistant name, without provider inference. Other scoped provider requests include the two documents in system context. The browser shows the same scoped name. Earlier replies and resumed job checkpoints are retained. Stateless chat remains caller-controlled.
+
+The production build, 117 Python tests, 36 targeted SQLite 3.37.2 tests, all seven Chromium viewports, and focused desktop and mobile chat and approval checks passed. The 390px and 1440px checks verified Markdown downloads, the local reply and persistence after reload. Nine opt-in live tests were skipped. Direct introductions are deterministic for the supported standalone phrases. Other answers depend on the provider following the instruction. Live hosted inference and Discord were outside this verification run.
+
+## Chat interface refinement
+
+The dashboard uses a simpler navigation rail and warm neutral default palette. Chat has a single thread title, unframed assistant replies, an expanding composer, and a clear mobile drawer. Appearance controls live in Account settings. The public ChatGPT and Duck.ai start screens were reviewed alongside the Atlas fixture interface. The TypeScript/Vite build, all seven Chromium viewport checks, and focused desktop and mobile chat and approvals checks passed. Python reported 116 passed and nine opt-in tests skipped.
+
+## Discord account linking
+
+Existing accounts can link a Discord ID using a 10-minute, single-use code redeemed from that ID with `/atlas_link` in a bot DM. Atlas stores the code hash and keeps previous mappings. Account holders can disconnect and authorized operators can revoke links. Live Discord gateway and command delivery remain unverified. The production build, 116 Python tests and the seven-viewport Chromium sweep passed. Nine opt-in provider tests were skipped. Three targeted link and migration tests also passed on SQLite 3.37.2.
+
+## Discord message modes
+
+Discord can accept ordinary text DMs and mentions in linked project channels when an owner or administrator enables them. Mapped roles and project access still apply. Guild answers are delivered by DM. Natural messages support text, and tools and jobs remain slash-command features. Live Discord delivery is pending. The production build passed, along with 114 Python tests and all seven Chromium viewports. Nine opt-in provider tests were skipped. Eleven targeted tests also passed on SQLite 3.37.2. Mode selection and reset were exercised at 390px and 1280px against a Discord fixture.
+
+## Production stabilization
+
+Schema 16 upgrades legacy chat run defaults. The installation and update script targets systemd with one loopback controller and keeps a root-only pre-update backup. The Discord dashboard reports dependency and connection failures with bounded automatic retries. The full API suite passed with 112 tests and nine live tests skipped, on standard Python 3.12 and with a Python 3.13 runtime linked against SQLite 3.37.2 with JSON1 and FTS5. The targeted suite passed with SQLite 3.51.1. A legacy database written on 3.51.1 migrated and accepted a chat run on 3.37.2. An isolated Cloud run became healthy in 0.91 seconds and used about 55 MiB RSS after two idle seconds. VPS measurements, live systemd cutover, Discord gateway qualification and a full security audit remain open.
+
+The frontend type check and clean Vite build passed. Chromium passed all seven viewport sizes, including the Markdown table, clipboard and raw HTML checks, and the focused desktop and mobile chat and approval suites passed. The build still warns that the primary JavaScript chunk exceeds 500 KiB before gzip. The installer preflight and build commands passed in Cloud; the container does not run systemd.
+
+## SearXNG integration verification
+
+Managed chats now offer SearXNG search when the owner grants it and the installation permits it. The connector accepts a bare origin, skips malformed search hits, and reports actionable failures to the integration test, the chat tool, and cognitive activity. The production build, 174 Python tests, 22 SQLite 3.37.2 tests and Chromium at seven viewport widths passed. Browser checks at 390px and 1440px used search fixtures. Nine opt-in hosted inference tests were skipped. Production connector qualification remains pending.
+
+The production build passed. The Python suite reported 110 passed and nine opt-in tests skipped. The new coverage verifies role checks, tool withdrawal and restoration, missing configuration, rate limits and malformed upstream responses. A loopback HTTP fixture verified the real request path. Chromium passed all seven viewports, with SearXNG test, disable, reload and restore at 390px and 1440px. A live SearXNG deployment remains unverified.
+
+## GitHub integration verification
+
+The production build passed. The Python suite reported 109 passed and nine skipped. The integration regression covers role restrictions, tool withdrawal and restoration, rate limits and sanitized upstream errors. A disposable controller successfully tested the live anonymous GitHub API. The seven-width Chromium sweep passed. The GitHub connection test, disable, reload and restore flows passed at 390px and 1440px with fixture transport.
+
+## ClawUI cutover verification
+
+The TypeScript/Vite build and all 108 offline tests passed. Nine hosted-provider tests require explicit opt-in and were skipped. Chromium passed at 360, 390, 430, 768, 1024, 1440 and 1920 pixels with the real Atlas HTTP APIs and fixture inference. The sweep covered owner setup, invitations, role-gated settings, provider and routing controls, Discord management, conversation and attachment controls, workspace files, memory, schedules and runtime records. It tracked browser console errors and unexpected HTTP failures. Screenshots were captured for access, conversations, and management views. The desktop and mobile focused suites verified appearance persistence, navigation, recovered SSE cursors, edit and resend, regeneration, stop, archive and deletion. A separate desktop/mobile approval suite verified approval, rejection and cross-account denial.
+
+The build works with one FastAPI process and SQLite. The original ClawUI build emitted approximately 768 KiB, including multiple language font subsets. Live Discord delivery, real hosted streaming and vision, detailed telemetry, independently provisioned agents and configurable worker heartbeats remain outside this cutover.
 
 ## Verification baseline
 
@@ -38,7 +219,7 @@ The offline suite passed 58 tests, including a schema 6 upgrade with a pre-exist
 - The offline suite covered real SSE framing through HTTPX mock transports, interruption after partial output, explicit fallback, cursor replay, cancellation, project membership revocation, private run and attachment isolation, attachment validation, streamed tool calls, approval and job activity, and schema 8 upgrade preservation.
 - Chromium exercised conversation creation and search, keyboard send, rendered Markdown, edit and resend, regeneration, reload during a live run, Stop, attachment upload, route selection, sidebar collapse and themes on a disposable installation at 1280px and 390px.
 - The complete offline suite reported **69 passed**. Eight tests require explicit live inference opt-in and were skipped, including the two new hosted streaming checks. Existing Starlette TestClient and Discord audio deprecation warnings remain.
-- Conversation changes preserve previous answers and append revisions using context from before the selected turn. Attachments are limited to one per send, 1 MiB each and 16 per named conversation. Image inference depends on the chosen route accepting image input. Provider capability discovery, hosted image checks, and 1 GB VPS load and retention qualification remain open.
+- Conversation changes preserve previous answers and append revisions using context from before the selected turn. Attachments are limited to one per send and 16 per named conversation. Uploads can be up to 50 MB. Image inference requires a compatible route and an image up to 1 MiB. Text files above 1 MiB send a UTF-8-safe 64 KiB excerpt. Provider capability discovery, hosted image checks, and 1 GB VPS load and retention qualification remain open.
 - Markdown currently covers headings, emphasis, inline code and fenced code with simple keyword highlighting. Job activity refreshes from an authenticated cursor endpoint. Run deltas use SSE and survive a browser disconnect. Controller restart marks unfinished runs interrupted and leaves their recorded events available.
 
 Run the repeatable browser check with `python scripts/check_chat_browser.py` using Playwright, system Chromium and the project's installed `.venv`. The script starts its own temporary controller and mock provider.
@@ -55,3 +236,47 @@ The offline suite reported **72 passed** and eight hosted inference checks skipp
 The v0.9.2 interface gives chat the full session canvas. The page switcher searches navigation available to the signed-in role. Starter actions fill the composer for review before sending. Dark is the initial theme and an explicit theme choice persists.
 
 v0.9.3 consolidates phone chat navigation and actions into one row. The mobile drawer includes theme, refresh, and sign-out controls.
+
+## Stitch console checkpoint
+
+The Stitch redesign is staged at `/dashboard/next/`. React, TypeScript, Vite, compiled Tailwind, Lucide, Geist, and JetBrains Mono build locally. The initial browser smoke passed at 360, 390, 430, 768, 1024, 1440, and 1920 pixels with mock inference. It covered token login, named chat, streaming, execution inspector, conversation search, appearance, and logout. Existing Python coverage reported 72 passing and eight skipped hosted checks. Management screens and complete visual parity remain in progress.
+
+
+The staged console now includes all mapped screen routes. Existing APIs power named chat and streaming, projects, scoped text files, provider and routing configuration, memory, approval review, jobs and schedules, team invitations and roles, and available infrastructure status. Connector administration, account editing and security keys, and detailed telemetry are marked unavailable. Visual parity and legacy workflow parity are still open.
+
+
+Project access management and the Infrastructure runtime records are available in the staged console. Project administrators can grant and revoke existing users' access, including for administratively manageable workspaces they have not joined. The runtime records show reported model, outcome, elapsed time, job state, and attempts. Host resource telemetry remains unavailable.
+
+
+The Approvals screen now reviews live file proposals with a before-and-after panel and explicit confirmation. Browser checks verified approval, rejection, and cross-account denial. The staged console also restored the owner audit trail and administrator-created bearer members. The default dashboard remains the legacy console pending the remaining chat workflow parity checks.
+
+
+The staged chat console includes saved attachment reuse, custom free OpenRouter model entry, and job activity in the execution inspector. Attachments keep their existing conversation scope. The existing server validates custom free model eligibility and filters job activity to the signed-in account and accessible projects.
+
+The staged chat passed Chromium checks at all seven target widths for conversation reload, history navigation and highlighted code. Separate checks exercised clipboard contents, paging beyond 50 conversations, approval reload and the legacy drawer. The offline Python suite passed 72 tests with eight optional live checks skipped.
+
+Infrastructure now displays seven UTC days of request counts, success rate, enabled routes and current cooldown count. Chromium compared all seven daily rows with the administrator API at every target width.
+
+Scoped agent settings passed 76 offline tests across the full suite, with eight live checks skipped. Coverage includes provider payloads after restart, independent field inheritance, member/viewer denials, revocation and a populated schema-11 upgrade. Chromium exercised save/reload across seven widths and read-only project settings as a member.
+
+Tool restrictions were verified across seven browser widths. The offline suite passed 79 tests with eight optional live checks skipped. Tests include mid-request revocation, inherited and role-based denials, and blocked file approval after a job restart.
+
+Scoped model-turn and tool-call ceilings are available in Agents. The production build, all seven browser widths, and both desktop/mobile approval and legacy checks passed. The offline suite passed 81 tests with eight opt-in hosted checks skipped. Offline coverage includes changes during inference, permissions, project inheritance, and approval and dispatch after a waiting job restarts.
+
+The redesigned provider dialog reports catalog metadata for approved free models. The build passed, 81 offline tests passed, nine hosted tests were skipped, and browser checks passed at all seven target widths plus the approval and legacy flows. Tests cover missing and malformed metadata, exclusion of paid models, administrator-only access and redaction of unrelated provider fields. Hosted SSE and vision checks remain unverified without explicit live opt-in.
+
+Model Providers now shows observed provider rate limits, positive Retry-After waits and Atlas cooldowns. The build passed, 82 offline tests passed, and nine hosted checks were skipped. All seven browser widths passed, including a simulated streamed 429, and the desktop/mobile approval and legacy checks passed. Observations are per controller process and clear on restart or provider reconfiguration. Providers’ remaining account quotas and other gateway-level usage counters are still open.
+
+Model Providers can fetch the OpenRouter account’s daily free-model request limit, usage and remaining count through the saved key. The UI shows partial or unavailable fields explicitly. The production build passed, 87 offline tests passed, nine hosted tests were skipped, and Chromium passed all seven widths plus both approval and legacy workflows. The feature uses mock gateway coverage and has no NVIDIA, credit-balance or per-minute quota integration.
+
+Atlas can configure approved custom OpenAI-compatible routes using a dedicated credential, with discovery filtered to the deployment-approved model, connection tests and streamed chat. Arbitrary browser-entered outbound destinations and hosted testing remain outside this checkpoint. No schema change was required. The build passed, 94 offline tests passed, and Chromium passed seven widths plus the approval and legacy workflows. Nine hosted tests were skipped.
+
+The native Ollama adapter supports installed-model discovery, route selection, NDJSON streaming, native tools, and translation of inline image attachments. Fixtures cover stream framing, fallback, saved enablement, remote alias rejection and tool-message translation. The build passed, 101 offline tests passed, and Chromium passed all seven widths plus approval and legacy checks. Nine hosted tests were skipped. Real Ollama model inference remains unverified.
+
+Native Gemini Flash-Lite is implemented for deployments that opt in and supply a dedicated key from a free-tier project. Mock transport exercises SSE, redirects, fallback, image and tool message translation, and credential removal. The build and 104 offline tests passed. Chromium passed all seven widths plus the approval and legacy checks. Nine hosted tests were skipped. Google project billing and real Gemini inference remain unverified.
+
+Groq Llama 3.1 8B Instant is implemented behind deployment opt-in for a dedicated Free Plan key. Mock transport verifies model discovery, streamed chat, rate-limit fallback, redirect handling and credential removal. The build passed, 106 offline tests passed, and Chromium passed seven widths plus approval and legacy checks. Nine hosted tests were skipped. Live Groq inference and billing status remain unverified.
+
+Image-capable automatic routing uses documented support for pinned model IDs. Mock tests check text-only filtering, known-before-unknown fallback, pinned scope, and preservation of text requests. The build and 107 offline tests passed. Nine hosted tests were skipped. Chromium exercised all seven widths, route recovery on mobile, and approval and legacy flows. Hosted image inference remains unverified.
+
+Discord administration is implemented with encrypted setup, rotation, reconnect, enable/disable and deployment reset. The offline fixture covers invalid-token recovery, authorization, redaction and restart. The build and 108 offline tests passed, nine hosted checks were skipped, and Chromium passed all seven widths plus approval and legacy flows. Live Discord gateway delivery remains unverified.

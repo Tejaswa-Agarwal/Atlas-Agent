@@ -1,4 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from ipaddress import IPv6Address
+import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 import os
@@ -6,13 +9,79 @@ import os
 from dotenv import dotenv_values
 from pydantic import SecretStr
 
-TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.propose",
+TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.create", "files.propose", "mcp.read", "skills.read", "custom_http.call",
                          "github.read", "web.search", "system.read", "terminal.diagnostic"})
 
 DEFAULTS = {
     "nvidia": ("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b"),
     "openrouter": ("https://openrouter.ai/api/v1", "openrouter/free"),
 }
+
+GEMINI_ROUTE = ("https://generativelanguage.googleapis.com/v1beta", "gemini-2.5-flash-lite")
+GROQ_ROUTE = ("https://api.groq.com/openai/v1", "llama-3.1-8b-instant")
+AI_HORDE_BASE = "https://aihorde.net/api/v2"
+HOSTED_OPT_IN_ROUTES = {"gemini": GEMINI_ROUTE, "groq": GROQ_ROUTE}
+
+
+def ai_horde_route(model: str) -> tuple[str, str] | None:
+    if re.fullmatch(r"[A-Za-z0-9_.:/+-]{1,160}", model):
+        return AI_HORDE_BASE, model
+    return None
+
+
+def parse_custom_routes(raw: str) -> dict[str, tuple[str, str]]:
+    """Deployment-managed exact endpoint/model pairs approved for free inference."""
+    try:
+        routes = json.loads(raw)
+        if not isinstance(routes, dict) or len(routes) > 3:
+            raise ValueError
+        approved = {}
+        reserved_hosts = {urlsplit(base).hostname for base, _ in (*DEFAULTS.values(), *HOSTED_OPT_IN_ROUTES.values())}
+        reserved_hosts.add(urlsplit(AI_HORDE_BASE).hostname)
+        for name, entry in routes.items():
+            if not re.fullmatch(r"custom-[a-z0-9][a-z0-9-]{0,30}", name) or type(entry) is not dict or set(entry) != {"base_url", "model"}:
+                raise ValueError
+            base, model = entry["base_url"], entry["model"]
+            if not isinstance(base, str) or len(base) > 256 or not re.fullmatch(r"[!-~]+", base):
+                raise ValueError
+            url = urlsplit(base)
+            host = url.hostname
+            if host and ":" in host:
+                IPv6Address(host)
+            elif not host or len(host) > 253 or not all(
+                re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                for label in host.rstrip(".").split(".")
+            ):
+                raise ValueError
+            # Restrict custom aliases away from bundled hosts and keep a simple, canonical API path.
+            if (host.rstrip(".") in reserved_hosts or url.username is not None
+                    or url.password is not None or any(char in base for char in "\\?#%")
+                    or not re.fullmatch(r"(?:/[A-Za-z0-9_-]+)*/?", url.path)
+                    or (url.port is not None and not 1 <= url.port <= 65535)
+                    or not (url.scheme == "https" or (url.scheme == "http" and url.hostname in {"127.0.0.1", "::1"}))):
+                raise ValueError
+            if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,160}", model):
+                raise ValueError
+            approved[name] = (base.rstrip("/"), model)
+        return approved
+    except (ValueError, TypeError):
+        raise ValueError("Invalid ATLAS_CUSTOM_FREE_ROUTES") from None
+
+
+def local_ollama_route(base: str, model: str) -> tuple[str, str]:
+    try:
+        url = urlsplit(base)
+        if (url.scheme, url.hostname) not in {("http", "127.0.0.1"), ("http", "::1")}:
+            raise ValueError
+        if not re.fullmatch(r"http://(?:127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?/?", base):
+            raise ValueError
+        if url.port == 0 or len(model) > 160 or not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*(?::[A-Za-z0-9_.-]+)?", model):
+            raise ValueError
+        if model.endswith((":cloud", "-cloud")):
+            raise ValueError
+        return base.rstrip("/"), model if ":" in model else model + ":latest"
+    except ValueError:
+        raise ValueError("Configure Ollama with a literal loopback HTTP URL and a local model tag") from None
 
 
 @dataclass(frozen=True)
@@ -23,6 +92,13 @@ class ProviderConfig:
     key: SecretStr
     max_tokens: int = 1024
     timeout_seconds: int = 15
+    temperature: float | None = None
+    top_p: float | None = None
+    thinking: str = "provider"
+    reasoning_budget: int | None = None
+    decision_mode: bool = False
+    decision_schema: dict | None = None
+    decision_json_object: bool = False
 
 
 @dataclass(frozen=True)
@@ -39,8 +115,33 @@ class Settings:
 
     worker_token: SecretStr | None = None
     job_timeout: int = 300
-    job_turns: int = 8
-    job_calls: int = 10
+    job_turns: int = 24
+    job_calls: int = 32
+    custom_free_routes: dict[str, tuple[str, str]] = field(default_factory=dict)
+    ollama_route: tuple[str, str] | None = None
+    gemini_free_tier: bool = False
+    groq_free_plan: bool = False
+    artifact_limit_bytes: int = 50_000_000
+    artifact_storage_bytes: int = 500_000_000
+    attachment_limit_bytes: int = 50_000_000
+    attachment_storage_bytes: int = 1_000_000_000
+    document_text_limit: int = 1_000_000
+    ai_horde_model: str | None = None
+    ai_horde_timeout_seconds: int = 90
+    mcp_http_endpoints: tuple[str, ...] = ()
+    mcp_local_profiles: dict = field(default_factory=dict)
+    custom_http_endpoints: tuple[str, ...] = ()
+
+    @property
+    def credential_routes(self) -> dict[str, tuple[str, str]]:
+        routes = dict(self.custom_free_routes)
+        if self.gemini_free_tier:
+            routes["gemini"] = GEMINI_ROUTE
+        if self.groq_free_plan:
+            routes["groq"] = GROQ_ROUTE
+        if (horde := ai_horde_route(self.ai_horde_model or "")):
+            routes["aihorde"] = horde
+        return routes
 
     @classmethod
     def load(cls):
@@ -76,12 +177,16 @@ class Settings:
         ).split(",") if s.strip())
         if grants - TOOL_GRANTS:
             raise ValueError("Unknown ATLAS_TOOL_PERMISSIONS entry")
-        search_url = env.get("ATLAS_SEARCH_URL") or None
+        search_url = (env.get("ATLAS_SEARCH_URL") or "").strip() or None
         if search_url:
             url = urlsplit(search_url)
-            if (not url.hostname or url.username or url.query or url.fragment or
+            if (not url.hostname or url.username is not None or url.password is not None or url.query or url.fragment or
                     (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost","127.0.0.1","::1"}))):
                 raise ValueError("ATLAS_SEARCH_URL requires HTTPS or loopback HTTP")
+            if not url.path.strip("/"):
+                search_url = url._replace(path="/search").geturl()
+            elif url.path.endswith("/search/"):
+                search_url = url._replace(path=url.path.rstrip("/")).geturl()
         worker = env.get("ATLAS_WORKER_TOKEN") or None
         if worker and (worker == token or len(worker) < 32 or not all(33 <= ord(c) <= 126 for c in worker)):
             raise ValueError("Use a distinct ATLAS_WORKER_TOKEN of at least 32 printable ASCII characters")
@@ -90,7 +195,34 @@ class Settings:
             if not raw or not raw.isascii() or not raw.isdecimal() or not 1 <= int(raw) <= maximum:
                 raise ValueError(f"{key} must be between 1 and {maximum}")
             return int(raw)
+        ollama_model = (env.get("ATLAS_OLLAMA_MODEL") or "").strip()
+        ollama = local_ollama_route(env.get("ATLAS_OLLAMA_BASE_URL") or "http://127.0.0.1:11434",
+                                    ollama_model) if ollama_model else None
+        gemini_tier = env.get("ATLAS_GEMINI_FREE_TIER") or "0"
+        if gemini_tier not in {"0", "1"}:
+            raise ValueError("ATLAS_GEMINI_FREE_TIER must be 0 or 1")
+        groq_plan = env.get("ATLAS_GROQ_FREE_PLAN") or "0"
+        if groq_plan not in {"0", "1"}:
+            raise ValueError("ATLAS_GROQ_FREE_PLAN must be 0 or 1")
+        horde_model = env.get("ATLAS_AI_HORDE_MODEL", "").strip()
+        if horde_model and not ai_horde_route(horde_model):
+            raise ValueError("Invalid ATLAS_AI_HORDE_MODEL")
+        mcp_endpoints = json.loads(env.get("ATLAS_MCP_HTTP_ENDPOINTS") or "[]")
+        mcp_profiles = json.loads(env.get("ATLAS_MCP_LOCAL_PROFILES") or "{}")
+        if not isinstance(mcp_endpoints, list) or any(not isinstance(item, str) for item in mcp_endpoints) or not isinstance(mcp_profiles, dict):
+            raise ValueError("Invalid MCP deployment settings")
+        custom_endpoints = json.loads(env.get("ATLAS_CUSTOM_HTTP_ENDPOINTS") or "[]")
+        if (not isinstance(custom_endpoints, list) or len(custom_endpoints) > 20
+                or any(not isinstance(item, str) or len(item) > 480 for item in custom_endpoints)):
+            raise ValueError("Invalid ATLAS_CUSTOM_HTTP_ENDPOINTS")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
-                   bound("ATLAS_JOB_MAX_TURNS", 8, 32), bound("ATLAS_JOB_MAX_CALLS", 10, 64))
+                   bound("ATLAS_JOB_MAX_TURNS", 24, 32), bound("ATLAS_JOB_MAX_CALLS", 32, 64),
+                   parse_custom_routes(env.get("ATLAS_CUSTOM_FREE_ROUTES") or "{}"), ollama, gemini_tier == "1", groq_plan == "1",
+                   bound("ATLAS_ARTIFACT_LIMIT_BYTES", 50_000_000, 100_000_000),
+                   bound("ATLAS_ARTIFACT_STORAGE_BYTES", 500_000_000, 10_000_000_000),
+                   bound("ATLAS_ATTACHMENT_LIMIT_BYTES", 50_000_000, 50_000_000),
+                   bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
+                   bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
+                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints))

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=JetBrains+Mono:wght@100..900&display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "inverse-on-surface": "#313032", "tertiary-fixed": "#6ffbbe", "tertiary-container": "#00885d", "secondary": "#4cd7f6", "primary-fixed-dim": "#c0c1ff", "on-secondary-container": "#00424e", "primary-container": "#8083ff", "on-tertiary-fixed-variant": "#005236", "background": "#131315", "surface-bright": "#39393b", "on-surface": "#e5e1e4", "error-container": "#93000a", "on-secondary": "#003640", "surface-dim": "#131315", "inverse-surface": "#e5e1e4", "outline-variant": "#464554", "tertiary": "#4edea3", "on-surface-variant": "#c7c4d7", "on-primary-fixed": "#07006c", "secondary-container": "#03b5d3", "outline": "#908fa0", "surface-container-low": "#1c1b1d", "on-tertiary": "#003824", "surface-variant": "#353437", "on-secondary-fixed": "#001f26", "surface-tint": "#c0c1ff", "on-tertiary-fixed": "#002113", "secondary-fixed-dim": "#4cd7f6", "on-primary-container": "#0d0096", "inverse-primary": "#494bd6", "tertiary-fixed-dim": "#4edea3", "surface-container-lowest": "#0e0e10", "on-error": "#690005", "on-secondary-fixed-variant": "#004e5c", "on-primary-fixed-variant": "#2f2ebe", "on-error-container": "#ffdad6", "surface": "#131315", "error": "#ffb4ab", "primary-fixed": "#e1e0ff", "surface-container": "#201f22", "surface-container-high": "#2a2a2c", "surface-container-highest": "#353437", "on-primary": "#1000a9", "on-background": "#e5e1e4", "secondary-fixed": "#acedff", "on-tertiary-container": "#000703", "primary": "#c0c1ff" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "space-xl": "1.5rem", "gutter": "0.75rem", "margin": "0.75rem", "space-md": "0.75rem", "margin-desktop": "1.5rem", "space-lg": "1rem", "gutter-desktop": "1rem", "space-sm": "0.5rem", "space-xs": "0.25rem" }, "fontFamily": { "label-code-sm": ["JetBrains Mono"], "body-sm": ["Geist"], "label-caps": ["JetBrains Mono"], "headline-sm": ["Geist"], "headline-md": ["Geist"], "body-md": ["Geist"], "headline-lg": ["Geist"], "label-code-md": ["JetBrains Mono"], "body-lg": ["Geist"], "headline-xl": ["Geist"] }, "fontSize": { "label-code-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0em", "fontWeight": "400" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }], "label-caps": ["10px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" }], "headline-sm": ["15px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "headline-md": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.015em", "fontWeight": "500" }], "body-md": ["13px", { "lineHeight": "19px", "letterSpacing": "0em", "fontWeight": "400" }], "headline-lg": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "label-code-md": ["12px", { "lineHeight": "16px", "letterSpacing": "-0.01em", "fontWeight": "500" }], "body-lg": ["15px", { "lineHeight": "22px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "headline-xl": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "600" }] } } } };</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest border-r border-outline-variant/30 z-50 flex flex-col justify-between select-none"><div class="flex flex-col h-full overflow-hidden"><div class="h-14 px-space-md border-b border-outline-variant/20 flex items-center justify-between shrink-0"><div class="flex items-center gap-space-xs"><img alt="Atlas Logo" class="h-6 w-auto object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAjidM5SNCYGwUcOA3-7PzFbe-vBAqe-I1JiHTNCE6Fmv9k3w1YtOgBs2XXtdlJ_CL4TvlvS4Wu679uWMISnntJvbULCQca6jq6rrwmpib4xBZk1gYcyzgG9ETxkgErDZ0lN-z-sqGLSPPikqZVlAZVQMEJkTPZ5iiGcNa4nBbDUcF-5QDVgi-Q7bYUH1dM0_XES12vrZkisyHiD9YKP_zKpSL7hu9udf5YqEjhHSU"/><span class="font-headline-sm text-headline-sm font-semibold tracking-tight text-on-surface">Atlas</span><span class="font-label-code-sm text-label-code-sm px-1 py-0.5 rounded bg-surface-container text-tertiary ml-1">v2.4</span></div><div class="flex items-center text-outline hover:text-on-surface cursor-pointer"><span class="material-symbols-outlined text-[18px]">unfold_more</span></div></div><div class="p-space-xs shrink-0"><button class="w-full flex items-center justify-between px-space-sm py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-all text-left group"><div class="flex items-center gap-space-xs overflow-hidden"><span class="material-symbols-outlined text-[16px] text-primary shrink-0">hub</span><div class="truncate"><div class="font-label-code-sm text-label-code-sm text-on-surface font-medium truncate">Atlas Core / Dev</div><div class="font-label-caps text-label-caps text-outline uppercase">Cluster #01 • Local</div></div></div><span class="material-symbols-outlined text-[14px] text-outline group-hover:text-on-surface shrink-0">expand_more</span></button></div><div class="px-space-xs py-1 shrink-0"><button class="w-full flex items-center justify-between px-space-sm py-1.5 rounded bg-surface-container-low hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px]">search</span><span class="font-body-sm text-body-sm">Jump to...</span></div><kbd class="font-label-code-sm text-label-code-sm px-1 rounded bg-surface-container-highest text-on-surface-variant border border-outline-variant/30">⌘K</kbd></button></div><div class="flex-1 overflow-y-auto px-space-xs py-space-xs space-y-space-md"><nav class="space-y-0.5" data-active-classes="bg-surface-container-high text-on-surface font-medium border-l-2 border-primary"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Workspace</div><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="chat-and-execution-workspace" href="#"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[18px]">chat</span><span class="font-body-sm text-body-sm">Chat & Execution</span></div><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span></a><a class="flex items-center justify-between px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all" data-path="tools-skills-and-approvals" href="#"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[18px]">verified_user</span><span class="font-body-sm text-body-sm">Tools & Skills</span></div><span class="font-label-code-sm text-label-code-sm px-1.5 py-0.2 rounded bg-tertiary-container text-on-surface font-semibold">2</span></a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all gap-space-xs" data-path="memory-and-entity-graph" href="#"><span class="material-symbols-outlined text-[18px]">neurology</span><span class="font-body-sm text-body-sm">Memory Graph</span></a><a class="flex items-center px-space-sm py-1.5 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all gap-space-xs" data-path="infrastructure-and-settings" href="#"><span class="material-symbols-outlined text-[18px]">tune</span><span class="font-body-sm text-body-sm">Infrastructure</span></a></nav><div class="space-y-1"><div class="flex items-center justify-between px-space-sm py-1 text-outline"><span class="font-label-caps text-label-caps uppercase tracking-wider">Pinned Sessions</span><span class="material-symbols-outlined text-[14px] cursor-pointer hover:text-on-surface">add</span></div><div class="space-y-0.5"><a class="flex items-center gap-space-xs px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="session-refactor-auth" href="#"><span class="material-symbols-outlined text-[14px] text-outline shrink-0">terminal</span><span class="font-body-sm text-body-sm truncate">Refactor auth middleware</span></a><a class="flex items-center gap-space-xs px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="session-postgres-planner" href="#"><span class="material-symbols-outlined text-[14px] text-outline shrink-0">schema</span><span class="font-body-sm text-body-sm truncate">Postgres migration planner</span></a><a class="flex items-center gap-space-xs px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors truncate" data-path="session-cicd-security" href="#"><span class="material-symbols-outlined text-[14px] text-outline shrink-0">security</span><span class="font-body-sm text-body-sm truncate">CI/CD security scan agent</span></a></div></div><div class="space-y-1"><div class="px-space-sm py-1 font-label-caps text-label-caps text-outline uppercase tracking-wider">Active Projects</div><div class="space-y-0.5"><div class="flex items-center justify-between px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"><span class="font-body-sm text-body-sm truncate">Core Runtime</span><span class="font-label-code-sm text-label-code-sm text-outline">main</span></div><div class="flex items-center justify-between px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"><span class="font-body-sm text-body-sm truncate">Ollama Cluster</span><span class="font-label-code-sm text-label-code-sm text-tertiary">active</span></div><div class="flex items-center justify-between px-space-sm py-1 rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"><span class="font-body-sm text-body-sm truncate">Staging VPC</span><span class="font-label-code-sm text-label-code-sm text-outline">v1.12</span></div></div></div></div><div class="p-space-xs border-t border-outline-variant/20 bg-surface-container-lowest shrink-0"><div class="p-space-xs rounded bg-surface-container-low border border-outline-variant/30 space-y-1"><div class="flex items-center justify-between"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-ping"></span><span class="w-1.5 h-1.5 rounded-full bg-tertiary -ml-3"></span><span class="font-label-code-sm text-label-code-sm text-on-surface font-medium">Local Host</span></div><span class="font-label-code-sm text-label-code-sm text-tertiary">v0.5.11</span></div><div class="font-label-caps text-label-caps text-outline flex items-center justify-between"><span>48GB VRAM • 3 AGENTS</span><span class="text-tertiary">ONLINE</span></div></div></div></div></aside><div class="pl-64 flex flex-col min-h-screen bg-surface"><header class="fixed top-0 left-64 right-0 h-14 bg-surface/85 backdrop-blur-xl border-b border-outline-variant/20 z-40 flex items-center justify-between px-space-lg"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs font-body-sm text-body-sm text-outline"><span class="hover:text-on-surface cursor-pointer">Atlas</span><span class="text-[14px]">/</span><span class="hover:text-on-surface cursor-pointer">Orchestrator</span><span class="text-[14px]">/</span><span class="text-on-surface font-medium">Execution Node</span></div><div class="h-4 w-[1px] bg-outline-variant/40 hidden sm:block"></div><button class="hidden sm:flex items-center gap-space-xs px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-on-surface transition-all"><span class="material-symbols-outlined text-[15px] text-secondary">model_training</span><span class="font-label-code-sm text-label-code-sm font-medium">Claude 3.7 Sonnet</span><span class="font-label-caps text-label-caps px-1 py-0.2 rounded bg-surface-container-highest text-outline">HYBRID</span><span class="material-symbols-outlined text-[14px] text-outline">expand_more</span></button></div><div class="flex items-center gap-space-md"><div class="hidden md:flex items-center gap-space-xs px-2.5 py-1 rounded bg-surface-container-low border border-outline-variant/20 font-label-code-sm text-label-code-sm"><span class="text-tertiary flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">bolt</span>8.4k tok/s</span><span class="text-outline-variant">•</span><span class="text-on-surface-variant">$0.14 spent today</span></div><div class="flex items-center gap-1"><button class="p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">dark_mode</span></button><button class="relative p-1.5 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors"><span class="material-symbols-outlined text-[18px]">notifications</span><span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-secondary"></span></button></div><div class="h-4 w-[1px] bg-outline-variant/40"></div><div class="flex items-center gap-space-xs cursor-pointer group"><img alt="Alex R. Profile" class="w-7 h-7 rounded-full object-cover ring-1 ring-outline-variant/50 group-hover:ring-primary transition-all" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGE6Hu9pIJknOTRXDZ90i5Ng4gjumHuL4aNzo9VghqcmIHL8F-hc-FRcUvtFBig66YUutmok3EnnrBe4-eV4z-FAJW8MjPlhnOE5eBv0QvKP9KKo2zXpBMhsRz1N20_i1Isalh-4Xue5uU7_g1wQ1Mk3yvFctuTks7cZ1_gudXXNdDpR3sHtMRujHACmRElceYA8WJQfRmUjQg3EV9NfpxoEE45P52WxuPiLnXgpE"/><div class="hidden xl:flex flex-col text-left"><span class="font-body-sm text-body-sm text-on-surface font-medium leading-none group-hover:text-primary transition-colors">Alex R.</span><span class="font-label-caps text-label-caps text-outline leading-tight mt-0.5">System Admin</span></div></div></div></header><main class="w-full pt-14 bg-surface flex-1"><div class="flex flex-col w-full">
+<!-- Top Command & Session Strip -->
+<div class="sticky top-14 z-30 flex items-center justify-between px-space-lg py-space-sm bg-surface-container-lowest/90 backdrop-blur-md">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-tertiary animate-pulse"></span>
+<h1 class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate tracking-tight">Refactor auth middleware to JWT + WebAuthn passkeys</h1>
+</div>
+<div class="hidden xl:flex items-center gap-1.5 shrink-0">
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-surface-container text-secondary flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">smart_toy</span>Atlas-Dev-04
+        </span>
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-surface-container text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">verified_user</span>Safe Sandbox
+        </span>
+<span class="font-label-code-sm text-label-code-sm px-2 py-0.5 rounded bg-surface-container-low text-outline">
+          T+ 4m 12s
+        </span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="flex items-center gap-1 px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-code-sm text-label-code-sm transition-all">
+<span class="material-symbols-outlined text-[15px] text-tertiary">save</span>Export Run
+      </button>
+<button class="flex items-center gap-1 px-2 py-1 rounded bg-surface-container-low hover:bg-surface-container text-outline hover:text-on-surface transition-all" id="toggle-inspector">
+<span class="material-symbols-outlined text-[16px]">view_sidebar</span>
+</button>
+</div>
+</div>
+<!-- Main Multi-Pane Viewport -->
+<div class="flex w-full flex-1 min-h-[calc(100vh-7rem)]">
+<!-- Center Conversational Stream -->
+<div class="flex-1 flex flex-col max-w-5xl mx-auto px-space-md md:px-space-xl py-space-lg space-y-space-xl pb-48">
+<!-- User Input Prompt -->
+<div class="flex items-start gap-space-md group">
+<div class="relative shrink-0 mt-0.5">
+<img class="w-8 h-8 rounded-full object-cover shadow-sm ring-1 ring-surface-variant" data-alt="Cyberpunk high tech avatar of software lead engineer with dark graphite goggles and subtle neon violet rim lighting against terminal monitors" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBEHMsJDoxVeRgfpdd7ePRnZVWYqzv1niHQhRmlJ1mU83mfUuD9Ne7dQchY366rAMHpmhvoe4fN3QnFJKj3sKOFiuw7o53hwzIzU1TYx67FzdNidOwoU5gi18GQoSl602xDLkTAZiedVePgyznl19nMtCU03II5XRPWHM4GuX-EiiDpcIeadggmu4kVQ2xal8lgd6JYGui7k8ycdt29tovP4aLjgpaTbhOP3aF5txQ"/>
+<div class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-secondary ring-2 ring-surface"></div>
+</div>
+<div class="flex-1 space-y-1.5 min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-on-surface">Alex R.</span>
+<span class="font-label-caps text-label-caps text-outline">SYSTEM ADMIN • 14:28:10</span>
+</div>
+<div class="p-space-md rounded-xl bg-surface-container-low text-on-surface font-body-lg text-body-lg leading-relaxed shadow-sm">
+            Audit <span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-surface-container-high text-secondary">/src/auth/session.ts</span> and generate migration steps for WebAuthn passkeys with fallback to short-lived JWTs. Verify against local test suite.
+          </div>
+</div>
+</div>
+<!-- Agent Execution Node Message -->
+<div class="flex items-start gap-space-md">
+<div class="relative shrink-0 mt-0.5">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-primary shadow-sm ring-1 ring-primary/20">
+<span class="material-symbols-outlined text-[18px]">neurology</span>
+</div>
+<span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-tertiary"></span>
+</div>
+<div class="flex-1 space-y-space-md min-w-0">
+<!-- Metadata Bar -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-primary">Atlas Autonomous Node</span>
+<span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-primary-container/20 text-primary">EXEC-RUN #9281</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">14:28:13</span>
+</div>
+<div class="flex items-center gap-2 font-label-code-sm text-label-code-sm text-outline">
+<span class="text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">check_circle</span>Passkey Spec v2.1
+              </span>
+</div>
+</div>
+<!-- Thinking / Reasoning Disclosure Container -->
+<div class="rounded-xl bg-surface-container-lowest overflow-hidden shadow-sm">
+<button class="w-full flex items-center justify-between px-space-md py-2.5 bg-surface-container-low hover:bg-surface-container transition-colors text-left" id="toggle-thinking">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-primary transition-transform duration-200" id="thinking-chevron">expand_more</span>
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Thought Process (12 steps, 1.8s reasoning trace)</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-code-sm text-label-code-sm px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant">AST Checks: 100%</span>
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+</div>
+</button>
+<div class="p-space-md space-y-space-sm font-label-code-sm text-label-code-sm text-on-surface-variant bg-surface-container-lowest" id="thinking-content">
+<div class="flex items-start gap-2">
+<span class="text-primary font-bold">01</span>
+<div>Resolved AST dependencies in <code class="text-secondary">/src/auth/session.ts</code>; identified stateful Redis session stores tied to opaque cookies.</div>
+</div>
+<div class="flex items-start gap-2">
+<span class="text-primary font-bold">02</span>
+<div>Checked FIDO2 / WebAuthn W3C recommendation compliance level (L3). Synthesizing <code class="text-tertiary">PublicKeyCredentialCreationOptions</code>.</div>
+</div>
+<div class="flex items-start gap-2">
+<span class="text-primary font-bold">03</span>
+<div>Constructed short-lived ES256 asymmetric signature verification wrapper to fallback transparently if client lacks hardware authenticator.</div>
+</div>
+<div class="flex items-start gap-2">
+<span class="text-primary font-bold">04</span>
+<div>Generated dry-run execution profile in isolated sandbox node <code class="text-outline">sandbox-v8-isolated</code>.</div>
+</div>
+</div>
+</div>
+<!-- Conversational Synthesis Text -->
+<div class="font-body-md text-body-md text-on-surface leading-relaxed space-y-2">
+<p>I have analyzed your existing authentication handler. The legacy codebase relied on stateful session persistence and raw cookie digests. Below is the automated execution summary, the verified automated security test suite, and the resulting refactored code diff for review.</p>
+</div>
+<!-- Tool Execution 1: Bash Security Test Suite -->
+<div class="rounded-xl overflow-hidden bg-surface-container-lowest shadow-md">
+<div class="flex items-center justify-between px-space-md py-2 bg-surface-container-low">
+<div class="flex items-center gap-2">
+<span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-secondary-container/20 text-secondary font-semibold uppercase">Tool: Bash Runtime</span>
+<span class="font-label-code-sm text-label-code-sm text-on-surface-variant">$ npm run test:security</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-tertiary-container/30 text-tertiary flex items-center gap-1 font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>14 PASSED
+                </span>
+<span class="font-label-code-sm text-label-code-sm text-outline">412ms</span>
+</div>
+</div>
+<div class="p-space-md font-label-code-sm text-label-code-sm bg-surface-container-lowest text-on-surface overflow-x-auto space-y-1">
+<div class="text-outline">RUNS  src/auth/__tests__/session-jwt.spec.ts</div>
+<div class="text-outline">RUNS  src/auth/__tests__/webauthn-assertion.spec.ts</div>
+<div class="text-tertiary flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px]">check</span> ✓ [JWT Engine] Rejects expired asymmetric tokens (12ms)
+              </div>
+<div class="text-tertiary flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px]">check</span> ✓ [WebAuthn] Replay attack counter validation enforced (18ms)
+              </div>
+<div class="text-tertiary flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px]">check</span> ✓ [FIDO2] Attestation object binary unpack & signature verification (44ms)
+              </div>
+<div class="text-tertiary flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[14px]">check</span> ✓ [Fallback] Fallback route seamlessly delegates to 15-minute bearer token (8ms)
+              </div>
+<div class="pt-2 text-outline-variant flex items-center justify-between">
+<span>Test Suites: 2 passed, 2 total</span>
+<span>Tests: 14 passed, 14 total</span>
+<span class="text-tertiary">Coverage: 98.4%</span>
+</div>
+</div>
+</div>
+<!-- Tool Execution 2: Code Diff Viewer -->
+<div class="rounded-xl overflow-hidden bg-surface-container-lowest shadow-md">
+<div class="flex items-center justify-between px-space-md py-2 bg-surface-container-low">
+<div class="flex items-center gap-2">
+<span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-primary-container/20 text-primary font-semibold uppercase">Tool: Diff Engine</span>
+<span class="font-label-code-sm text-label-code-sm text-on-surface">src/auth/session.ts</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-code-sm text-label-code-sm text-error">-12</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary">+26</span>
+<button class="p-1 rounded hover:bg-surface-container text-outline hover:text-on-surface transition-colors" title="Copy raw diff">
+<span class="material-symbols-outlined text-[14px]">content_copy</span>
+</button>
+</div>
+</div>
+<div class="p-space-sm font-label-code-sm text-label-code-sm bg-surface-container-lowest overflow-x-auto space-y-0.5 select-text">
+<div class="text-outline px-2 py-0.5">@@ -42,12 +42,26 @@ export async function authenticateSession(req: Request) {</div>
+<!-- Red Diff lines -->
+<div class="bg-error-container/20 text-error px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">43</span>
+<span class="select-none">-</span>
+<code>const sessionCookie = req.cookies.get('atlas_legacy_session');</code>
+</div>
+<div class="bg-error-container/20 text-error px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">44</span>
+<span class="select-none">-</span>
+<code>if (!sessionCookie) return Unauthorized("No cookie present");</code>
+</div>
+<div class="bg-error-container/20 text-error px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">45</span>
+<span class="select-none">-</span>
+<code>return await redisStore.lookup(sessionCookie);</code>
+</div>
+<!-- Green Diff lines -->
+<div class="bg-tertiary-container/20 text-tertiary px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">43</span>
+<span class="select-none">+</span>
+<code>const authHeader = req.headers.get('authorization');</code>
+</div>
+<div class="bg-tertiary-container/20 text-tertiary px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">44</span>
+<span class="select-none">+</span>
+<code>if (req.headers.has('x-webauthn-assertion')) {</code>
+</div>
+<div class="bg-tertiary-container/20 text-tertiary px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">45</span>
+<span class="select-none">+</span>
+<code>  const assertion = parseAssertionHeader(req.headers.get('x-webauthn-assertion')!);</code>
+</div>
+<div class="bg-tertiary-container/20 text-tertiary px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">46</span>
+<span class="select-none">+</span>
+<code>  return await verifyPasskeyAssertion(assertion, { origin: env.ATLAS_HOST_ORIGIN });</code>
+</div>
+<div class="bg-tertiary-container/20 text-tertiary px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">47</span>
+<span class="select-none">+</span>
+<code>}</code>
+</div>
+<div class="bg-tertiary-container/20 text-tertiary px-2 py-0.5 flex items-start gap-3 rounded-xs">
+<span class="select-none text-outline-variant w-4 text-right">48</span>
+<span class="select-none">+</span>
+<code>return await verifyShortLivedJwt(authHeader);</code>
+</div>
+</div>
+</div>
+<!-- Human In The Loop Approval Card -->
+<div class="p-space-md rounded-xl bg-surface-container-low shadow-lg relative overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1.5 bg-secondary-container"></div>
+<div class="flex flex-col gap-space-sm pl-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-secondary">gavel</span>
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface">Pending Manual Approval</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-semibold">RISK LEVEL: LOW</span>
+<span class="font-label-code-sm text-label-code-sm text-outline">Sandbox Isolation #4</span>
+</div>
+</div>
+<div class="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                The agent is requesting write authority to configure native OS PAM stack for passkey credential caching:
+                <code class="font-label-code-sm text-label-code-sm text-secondary bg-surface-container-high px-1 py-0.5 rounded">/etc/pam.d/auth-service</code>.
+              </div>
+<div class="p-space-sm rounded bg-surface-container-lowest font-label-code-sm text-label-code-sm text-outline">
+<span class="text-tertiary">+ auth sufficient pam_fido2.so authfile=/etc/atlas/passkeys</span>
+</div>
+<div class="flex items-center justify-between pt-2">
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded bg-primary hover:bg-primary-container text-on-primary font-body-sm text-body-sm font-medium flex items-center gap-1.5 transition-all shadow-md active:scale-95">
+<span>Approve & Execute</span>
+<kbd class="font-label-code-sm text-label-code-sm bg-on-primary/20 px-1 rounded">↵</kbd>
+</button>
+<button class="px-3 py-1.5 rounded bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-body-sm text-body-sm transition-all">
+                    Reject / Edit Plan
+                  </button>
+</div>
+<span class="font-label-caps text-label-caps text-outline hidden sm:inline">SINGLE-KEYSTROKE HOTKEYS: [Y] APPROVE • [N] DENY</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Drawer: Inspector & Telemetry -->
+<aside class="w-80 2xl:w-96 bg-surface-container-lowest shrink-0 hidden lg:flex flex-col justify-between overflow-y-auto" id="inspector-drawer">
+<div class="p-space-md space-y-space-lg">
+<!-- Inspector Title -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-tertiary">monitoring</span>
+<span class="font-headline-sm text-headline-sm font-semibold text-on-surface">Telemetry & Context</span>
+</div>
+<span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-tertiary-container/30 text-tertiary">LIVE RUN</span>
+</div>
+<!-- Telemetry Metrics Grid -->
+<div class="grid grid-cols-2 gap-space-xs">
+<div class="p-space-sm rounded-lg bg-surface-container-low space-y-1">
+<div class="font-label-caps text-label-caps text-outline uppercase">VRAM / Mem</div>
+<div class="font-headline-sm text-headline-sm text-on-surface font-semibold">1.28 GB</div>
+<div class="w-full bg-surface-container-highest h-1 rounded-full overflow-hidden">
+<div class="bg-tertiary h-full w-[38%]"></div>
+</div>
+</div>
+<div class="p-space-sm rounded-lg bg-surface-container-low space-y-1">
+<div class="font-label-caps text-label-caps text-outline uppercase">Tokens Processed</div>
+<div class="font-headline-sm text-headline-sm text-secondary font-semibold">5,420</div>
+<div class="font-label-code-sm text-label-code-sm text-outline">4,280 in • 1,140 out</div>
+</div>
+</div>
+<!-- Inline SVG Sparkline for Execution Latency -->
+<div class="p-space-sm rounded-lg bg-surface-container-low space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase">Inference Latency (avg 38ms)</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary">22ms jitter</span>
+</div>
+<div class="h-12 w-full flex items-end">
+<svg class="w-full h-full text-primary" preserveaspectratio="none" viewbox="0 0 100 30">
+<defs>
+<lineargradient id="sparkline-grad" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="currentColor" stop-opacity="0.3"></stop>
+<stop offset="100%" stop-color="currentColor" stop-opacity="0.0"></stop>
+</lineargradient>
+</defs>
+<path d="M0,24 Q10,18 20,20 T40,12 T60,25 T80,8 T100,14 L100,30 L0,30 Z" fill="url(#sparkline-grad)"></path>
+<path d="M0,24 Q10,18 20,20 T40,12 T60,25 T80,8 T100,14" fill="none" stroke="currentColor" stroke-width="1.5"></path>
+</svg>
+</div>
+</div>
+<!-- Active Artifacts -->
+<div class="space-y-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase">Generated Artifacts (3)</span>
+<button class="font-label-code-sm text-label-code-sm text-primary hover:underline">Download All</button>
+</div>
+<div class="space-y-1.5">
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer group">
+<div class="flex items-center gap-2 truncate">
+<span class="material-symbols-outlined text-[16px] text-secondary">database</span>
+<span class="font-label-code-sm text-label-code-sm text-on-surface truncate">auth-migration.sql</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-outline group-hover:text-primary">3.2 KB</span>
+</div>
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer group">
+<div class="flex items-center gap-2 truncate">
+<span class="material-symbols-outlined text-[16px] text-tertiary">code</span>
+<span class="font-label-code-sm text-label-code-sm text-on-surface truncate">passkey-provider.ts</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-outline group-hover:text-primary">8.4 KB</span>
+</div>
+<div class="flex items-center justify-between p-2 rounded bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer group">
+<div class="flex items-center gap-2 truncate">
+<span class="material-symbols-outlined text-[16px] text-primary">description</span>
+<span class="font-label-code-sm text-label-code-sm text-on-surface truncate">audit-report.md</span>
+</div>
+<span class="font-label-code-sm text-label-code-sm text-outline group-hover:text-primary">12 KB</span>
+</div>
+</div>
+</div>
+<!-- Session Security Visual -->
+<div class="p-space-sm rounded-lg bg-surface-container-low space-y-2">
+<span class="font-label-caps text-label-caps text-outline uppercase">Sandbox Guardrails</span>
+<div class="flex items-center justify-between font-label-code-sm text-label-code-sm text-on-surface-variant">
+<span>Network Egress:</span>
+<span class="text-tertiary">Whitelisted (localhost)</span>
+</div>
+<div class="flex items-center justify-between font-label-code-sm text-label-code-sm text-on-surface-variant">
+<span>Root Escalation:</span>
+<span class="text-error">Blocked</span>
+</div>
+<div class="flex items-center justify-between font-label-code-sm text-label-code-sm text-on-surface-variant">
+<span>Filesystem Jail:</span>
+<span class="text-secondary">bwrap chroot</span>
+</div>
+</div>
+</div>
+<!-- Agent Status Footnote -->
+<div class="p-space-md bg-surface-container-low">
+<div class="flex items-center justify-between text-outline">
+<span class="font-label-caps text-label-caps">ORCHESTRATOR WORKER 04</span>
+<span class="font-label-code-sm text-label-code-sm text-tertiary font-mono">STANDBY</span>
+</div>
+</div>
+</aside>
+</div>
+<!-- Bottom Floating Command & Prompt Bar -->
+<div class="fixed bottom-3 left-64 right-0 z-40 px-space-md md:px-space-xl pointer-events-none">
+<div class="max-w-4xl mx-auto pointer-events-auto bg-surface-container-low/95 backdrop-blur-xl rounded-xl p-space-sm shadow-2xl">
+<!-- Input Textarea -->
+<div class="relative">
+<textarea class="w-full bg-transparent resize-none font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none px-2 py-1.5" placeholder="Send instruction or @mention tool, /command..." rows="2"></textarea>
+</div>
+<!-- Action & Control Bar -->
+<div class="flex flex-wrap items-center justify-between gap-space-xs pt-1.5">
+<div class="flex flex-wrap items-center gap-1.5">
+<!-- Model Picker Pill -->
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container-highest hover:bg-surface-variant text-on-surface font-label-code-sm text-label-code-sm transition-all">
+<span class="material-symbols-outlined text-[14px] text-secondary">psychology</span>
+<span>Claude 3.7 Sonnet (Thinking)</span>
+<span class="material-symbols-outlined text-[13px] text-outline">expand_more</span>
+</button>
+<!-- Active Tools Toggle -->
+<button class="flex items-center gap-1.5 px-2 py-1 rounded bg-surface-container-highest hover:bg-surface-variant text-on-surface-variant font-label-code-sm text-label-code-sm transition-all">
+<span class="material-symbols-outlined text-[14px] text-tertiary">build_circle</span>
+<span>Tools: 14 Active</span>
+</button>
+<!-- Context Tags -->
+<div class="hidden sm:flex items-center gap-1">
+<span class="flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-outline hover:text-on-surface font-label-code-sm text-label-code-sm cursor-pointer transition-colors">
+              @src/auth/session.ts
+            </span>
+<span class="flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-outline hover:text-on-surface font-label-code-sm text-label-code-sm cursor-pointer transition-colors">
+              @local-postgres
+            </span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<!-- Autonomy Mode Switcher -->
+<div class="flex items-center p-0.5 rounded bg-surface-container-highest">
+<button class="px-2 py-0.5 rounded bg-surface text-on-surface font-label-caps text-label-caps font-semibold shadow-sm">
+              SUPERVISED
+            </button>
+<button class="px-2 py-0.5 rounded text-outline hover:text-on-surface font-label-caps text-label-caps transition-colors">
+              FULL AUTO
+            </button>
+</div>
+<!-- Send Action Button -->
+<button class="flex items-center gap-1.5 px-3 py-1 rounded bg-primary hover:bg-primary-container text-on-primary font-body-sm text-body-sm font-semibold transition-all shadow-md active:scale-95">
+<span>Send</span>
+<kbd class="font-label-code-sm text-label-code-sm bg-on-primary/20 px-1 rounded">⌘↵</kbd>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Simple micro-interactions for expanding thinking trace & toggling right inspector
+  const thinkingBtn = document.getElementById('toggle-thinking');
+  const thinkingContent = document.getElementById('thinking-content');
+  const thinkingChevron = document.getElementById('thinking-chevron');
+
+  if (thinkingBtn && thinkingContent) {
+    thinkingBtn.addEventListener('click', () => {
+      const isHidden = thinkingContent.classList.toggle('hidden');
+      if (thinkingChevron) {
+        thinkingChevron.style.transform = isHidden ? 'rotate(-90deg)' : 'rotate(0deg)';
+      }
+    });
+  }
+
+  const toggleInspectorBtn = document.getElementById('toggle-inspector');
+  const inspectorDrawer = document.getElementById('inspector-drawer');
+
+  if (toggleInspectorBtn && inspectorDrawer) {
+    toggleInspectorBtn.addEventListener('click', () => {
+      inspectorDrawer.classList.toggle('hidden');
+    });
+  }
+</script></main></div></body></html>

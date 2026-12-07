@@ -8,8 +8,22 @@ import aiosqlite
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 
 
+async def check_sqlite():
+    if sqlite3.sqlite_version_info < (3, 35, 0):
+        raise RuntimeError(f"Atlas requires SQLite 3.35+ in its Python runtime; found {sqlite3.sqlite_version}. "
+                           "Install Python linked against a compatible SQLite library.")
+    try:
+        async with aiosqlite.connect(":memory:") as db:
+            await db.execute("CREATE VIRTUAL TABLE atlas_probe USING fts5(content)")
+            await db.execute("SELECT json_extract('{\"ok\":1}', '$.ok')")
+    except sqlite3.DatabaseError as error:
+        raise RuntimeError(f"SQLite {sqlite3.sqlite_version} must include FTS5 and JSON support. "
+                           "Install Python linked against SQLite with both features enabled.") from error
+
+
 @asynccontextmanager
 async def open_database(path: Path):
+    await check_sqlite()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     # Session text is private. Apply owner-only access on new files and v1 upgrades.
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
@@ -27,7 +41,7 @@ async def open_database(path: Path):
         await db.execute("PRAGMA busy_timeout=5000")
         async with db.execute("PRAGMA journal_mode=WAL") as cursor:
             if (await cursor.fetchone())[0] != "wal":
-                raise RuntimeError("SQLite WAL mode required")
+                raise RuntimeError("Atlas requires SQLite WAL. Put ATLAS_DB_PATH on a writable local filesystem.")
         await db.execute("BEGIN IMMEDIATE")
         async with db.execute("PRAGMA user_version") as cursor:
             version, = await cursor.fetchone()

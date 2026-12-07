@@ -1,0 +1,532 @@
+import { useEffect, useState } from 'react';
+import { Button, ErrorNotice, Field, Modal } from './components';
+import { errorText, query, type Api, type Project, type User } from './api';
+import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
+import { McpConnections } from './mcp-connections';
+import { HttpTools } from './http-tools';
+import { SkillCatalog } from './skill-catalog';
+
+type Props = {api: Api; user: User};
+const timestamp = (value: number) => new Date(value * 1000).toLocaleString();
+const admin = (user: User) => user.role === 'admin' || user.role === 'owner';
+
+type MemoryNote = {id:number; owner_id:string; kind:string; content:string;
+  category?:string; source_turn?:number | null; source_conversation?:string | null;
+  project_id?:string | null; active?:boolean; updated_at?:number; expires_at?:number};
+type MemoryPolicy = {enabled:boolean; frequency:number; context_tokens:number; max_memories:number; retention_days:number};
+
+function MemorySettings({api, close}: {api: Api; close: () => void}) {
+  const settings = useResource<MemoryPolicy>(api, 'memories/settings');
+  const fields = [
+    ['frequency', 'Process every N completed turns', 1, 20],
+    ['context_tokens', 'Context budget (estimated tokens)', 2048, 64000],
+    ['max_memories', 'Maximum recalled memories', 0, 20],
+    ['retention_days', 'Automatic memory retention (days)', 1, 365],
+  ] as const;
+  const value = settings.value;
+  return <Modal title="Memory settings" close={close}>
+    <ResourceStatus resource={settings}/>
+    {value && <ActionForm action="Save memory settings" onSubmit={async data => {
+      await api('memories/settings', 'PUT', {confirm:true, enabled:data.has('enabled'),
+        ...Object.fromEntries(fields.map(([name]) => [name, Number(data.get(name))]))});
+      close();
+    }}>
+      <label><input type="checkbox" name="enabled" defaultChecked={value.enabled}/> Capture durable statements automatically</label>
+      <p className="muted">Project statements can become visible to project members. Capture runs locally.</p>
+      {fields.map(([name, label, min, max]) => <Field key={name} name={label}>
+        <input type="number" name={name} min={min} max={max} defaultValue={value[name]} required/>
+      </Field>)}
+    </ActionForm>}
+  </Modal>;
+}
+export function Memory({api,user}: Props) {
+  const projects = useResource<Project[]>(api,'projects');
+  const [scope,setScope] = useState('personal');
+  const [search,setSearch] = useState('');
+  const [offset,setOffset] = useState(0);
+  const [selected,setSelected] = useState<MemoryNote | 'new' | 'import'>();
+  const [deleting,setDeleting] = useState(false);
+  const [memoryError,setMemoryError] = useState('');
+  const [showSettings,setShowSettings] = useState(false);
+  const project = !['personal','team'].includes(scope);
+  const values = {scope:project ? 'project' : scope,project_id:project ? scope : ''};
+  const suffix = query(values);
+  const notes = useResource<MemoryNote[]>(api,'memories'+query({...values,q:search,offset:String(offset)}));
+  const writable = user.role !== 'viewer' && (scope !== 'team' || admin(user));
+  return <Screen title="Memory & Knowledge" description="Search and maintain memory in your current scope."
+    action={<div className="command-row">
+      {user.role !== 'viewer' && <Button onClick={() => setShowSettings(true)}>Memory settings</Button>}
+      {writable && <Button className="primary" onClick={() => setSelected('new')}>New memory</Button>}
+    </div>}>
+    {showSettings && <MemorySettings api={api} close={() => setShowSettings(false)}/>}
+    <div className="command-row"><Field name="Scope"><select value={scope} onChange={event => {setScope(event.target.value);setOffset(0);}}>
+      <option value="personal">Personal</option><option value="team">Team</option>{projects.value?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+      <Field name="Search memory"><input type="search" value={search} maxLength={512} onChange={event => {setSearch(event.target.value);setOffset(0);}}/></Field>
+      <a className="button" href={'/v1/memories/export'+suffix}>Export JSON</a>{writable && <Button onClick={() => setSelected('import')}>Import JSON</Button>}</div>
+    <ResourceStatus resource={notes}/>
+    <div className="data-panel">{notes.value?.map(note => <article className="note-row" key={note.id}>
+      <div><span className="mono muted">{note.category ? note.category + ' · automatic' : note.kind}</span>
+        <p>{note.content}</p>
+        {note.updated_at && <small className="muted">{note.active ? 'Active' : 'Paused'} · {timestamp(note.updated_at)}
+          {note.source_turn && <> · <a href={'#chat' + query({project: note.project_id || '', thread: note.source_conversation || ''})}>
+            Source turn {note.source_turn}</a></>}
+          {note.expires_at ? ' · Expires ' + timestamp(note.expires_at) : ''}
+        </small>}
+      </div>
+      {writable && note.owner_id===user.id && <Button onClick={() => {setMemoryError('');setDeleting(false);setSelected(note);}}>Edit</Button>}
+    </article>)}{notes.value?.length===0 && <p className="resource-empty">No matching memories.</p>}</div>
+    <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-20)}>Previous</Button>
+      <Button disabled={notes.value?.length!==20} onClick={() => setOffset(offset+20)}>Next</Button></div>
+    {selected && <Modal title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'New memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
+      <ErrorNotice message={memoryError}/>
+      <ActionForm action={deleting ? 'Confirm deletion' : selected==='import' ? 'Import' : 'Save memory'} onSubmit={async data => {
+        if (selected==='import') {
+          const file=data.get('file');
+          if (!(file instanceof File) || file.size>12*1024*1024) throw new Error('Choose a JSON export up to 12 MiB.');
+          await api('memories/import'+suffix,'POST',JSON.parse(await file.text()));
+        } else if (deleting && typeof selected==='object') await api('memories/'+selected.id+'?confirm=true','DELETE');
+        else if (selected==='new') await api('memories','POST',{kind:data.get('kind'),content:data.get('content'),scope:values.scope,project_id:values.project_id||null});
+        else await api('memories/'+selected.id,'PUT',{kind:data.get('kind'),content:data.get('content')});
+        notes.reload();setSelected(undefined);setDeleting(false);
+      }}>
+        {deleting ? <p>Delete this memory permanently?</p> : selected==='import' ?
+          <Field name="Memory export"><input type="file" name="file" accept=".json" required/></Field> : <>
+            <Field name="Kind"><select name="kind" defaultValue={typeof selected==='object' ? selected.kind : 'fact'}>
+              {['fact','preference','decision','result','summary'].map(kind => <option key={kind}>{kind}</option>)}</select></Field>
+            <Field name="Memory text"><textarea name="content" maxLength={2000} rows={7} required defaultValue={typeof selected==='object' ? selected.content : ''}/></Field>
+            {typeof selected==='object' && <div className="command-row">
+              {selected.category && <Button onClick={() => void (async () => {
+                await api('memories/'+selected.id+'/activity', 'PUT', {active: !selected.active, confirm:true});
+                notes.reload();setSelected(undefined);
+              })().catch(failure => setMemoryError(errorText(failure)))}>{selected.active ? 'Pause recall' : 'Enable recall'}</Button>}
+              <Button onClick={() => setDeleting(true)}>Delete</Button>
+            </div>}
+          </>}
+      </ActionForm>
+    </Modal>}
+  </Screen>;
+}
+
+type Proposal = {id:string; name:string; expires:number; request_id:string; project_id:string | null; kind?: 'file' | 'tool'};
+type ProposalDetail = Omit<Proposal, 'request_id'> & {content:string; original_content:string | null; status:string};
+
+export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: string; returnTo: string}) {
+  const proposals = useResource<Proposal[]>(api,'write-proposals');
+  const [selected,setSelected] = useState('');
+  const review = useResource<ProposalDetail>(api,selected ? 'write-proposals/'+selected : '');
+  const [error,setError] = useState('');
+  const [notice,setNotice] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [confirmation,setConfirmation] = useState<boolean>();
+  const visible = proposals.value?.filter(item => !requestId || item.request_id===requestId);
+
+  async function decide(approve: boolean) {
+    setError('');setBusy(true);
+    try {
+      const result = await api<{status:string}>('write-proposals/'+selected+'/decision','POST',{approve,confirm:true});
+      setNotice(result.status==='applied' ? review.value?.kind === 'tool' ? 'Operation approved.' : 'Workspace change applied.' : 'Proposal rejected.');
+      proposals.reload();setSelected('');setConfirmation(undefined);
+    } catch (failure) {
+      setError(errorText(failure));setConfirmation(undefined);review.reload();
+    } finally {setBusy(false);}
+  }
+  function open(id: string) {
+    setSelected(id);setError('');setNotice('');setConfirmation(undefined);
+  }
+
+  return <Screen title="Approvals" description="Review workspace changes proposed by Atlas."
+    action={<Button onClick={proposals.reload}>Refresh queue</Button>}>
+    {requestId && <p className="mono muted">Showing approvals for the selected run. <a href={returnTo}>Back to conversation</a> · <a href="#tools">Show all</a></p>}
+    {notice && <p role="status" className="notice">{notice}</p>}
+    <div className="review-layout">
+      <section className="policy-panel">
+        <h2>Pending approvals</h2>
+        <ResourceStatus resource={proposals}/>
+        <div className="data-panel">{visible?.map(item => <Button className="data-row proposal-row" key={item.id}
+          aria-pressed={item.id===selected} onClick={() => open(item.id)}>
+          <span><strong>{item.name}</strong><small className="mono muted">{item.project_id ? 'Project workspace' : 'Personal workspace'}</small></span>
+          <span className="mono muted">{timestamp(item.expires)}</span>
+        </Button>)}
+        {visible?.length===0 && <p className="resource-empty">No pending approvals.</p>}</div>
+      </section>
+      <section className="policy-panel">
+        <h2>Workspace change review</h2>
+        {!selected ? <p className="muted">Select a request to review its file changes.</p> : <>
+          <ResourceStatus resource={review}/>
+          {review.value && <>
+            <div className="review-summary"><strong>{review.value.name}</strong><span className="mono muted">{review.value.status}</span></div>
+            <div className="review-comparison">
+              {review.value.kind !== 'tool' && <section><h3>Original content</h3>{review.value.original_content===null
+                ? <p className="muted">New file</p>
+                : <pre className="file-content">{review.value.original_content}</pre>}</section>}
+              <section><h3>{review.value.kind === 'tool' ? 'Requested operation' : 'Proposed content'}</h3><pre className="file-content">{review.value.content}</pre></section>
+            </div>
+            <ErrorNotice message={error}/>
+            {review.value.status==='pending' && <div className="command-row">
+              <Button disabled={busy || user.role==='viewer'} onClick={() => setConfirmation(false)}>Reject</Button>
+              <Button className="primary" disabled={busy || user.role==='viewer'} onClick={() => setConfirmation(true)}>Approve</Button>
+            </div>}
+          </>}
+        </>}
+      </section>
+    </div>
+    {confirmation!==undefined && review.value && <Modal title={review.value.kind === 'tool' ? 'Review tool operation' : confirmation ? 'Approve workspace change' : 'Reject workspace change'}
+      close={() => {if (!busy) setConfirmation(undefined);}}>
+      <p>{review.value.kind === 'tool' ? `${confirmation ? 'Approve' : 'Reject'} ${review.value.name}?` : confirmation ? `Apply the proposed change to ${review.value.name}?` : `Reject the proposed change to ${review.value.name}?`}</p>
+      <div className="command-row mt-3">
+        <Button disabled={busy} onClick={() => setConfirmation(undefined)}>Cancel</Button>
+        <Button className="primary" disabled={busy} onClick={() => void decide(confirmation)}>{confirmation ? review.value.kind === 'tool' ? 'Approve once' : 'Apply change' : 'Reject proposal'}</Button>
+      </div>
+    </Modal>}
+  </Screen>;
+}
+
+type Job = {id:string; status:string; kind:string; progress:string; run_at:number};
+type Schedule = {id:string; enabled:number; interval_seconds:number; next_run:number};
+type JobDetail = Job & {error?:string; result?:unknown};
+export function Automations({api,user}: Props) {
+  const jobs=useResource<Job[]>(api,'jobs');
+  const schedules=useResource<Schedule[]>(api,'job-schedules');
+  const [mode,setMode]=useState<'job'|'schedule'>();
+  const [selected,setSelected]=useState('');
+  const [action,setAction]=useState<{path:string;label:string}>();
+  const detail=useResource<JobDetail>(api,selected ? 'jobs/'+selected : '');
+  const writable=user.role!=='viewer';
+  return <Screen title="Automations & Scheduled Tasks" description="Queue runs and manage recurring tasks."
+    action={writable && <div className="command-row"><Button onClick={() => setMode('job')}>Queue task</Button><Button className="primary" onClick={() => setMode('schedule')}>New schedule</Button></div>}>
+    <h2>Schedules</h2><ResourceStatus resource={schedules}/>
+    <div className="data-panel">{schedules.value?.map(item => <div className="note-row" key={item.id}>
+      <span><strong>Every {item.interval_seconds} seconds</strong><br/><small className="mono muted">{item.enabled ? timestamp(item.next_run) : 'Stopped'}</small></span>
+      {writable && !!item.enabled && <Button onClick={() => setAction({path:'job-schedules/'+item.id+'/stop',label:'Stop schedule'})}>Stop</Button>}</div>)}
+      {schedules.value?.length===0 && <p className="resource-empty">No schedules.</p>}</div>
+    <h2>Job queue</h2><ResourceStatus resource={jobs}/><div className="data-panel">{jobs.value?.map(job =>
+      <Button className="data-row" key={job.id} onClick={() => setSelected(job.id)}>{job.kind} · {job.status}<span className="mono muted">{job.progress}</span></Button>)}
+      {jobs.value?.length===0 && <p className="resource-empty">No jobs.</p>}</div>
+    {mode && <Modal title={mode==='job' ? 'Queue task' : 'New schedule'} close={() => setMode(undefined)}>
+      <ActionForm action={mode==='job' ? 'Queue' : 'Create schedule'} onSubmit={async data => {
+        const start = data.get('start');
+        const payload={prompt:data.get('prompt'),kind:'agent',use_tools:data.has('tools'),
+          run_at:start ? Math.floor(new Date(String(start)).getTime()/1000) : 0};
+        if (mode==='job') await api('jobs','POST',payload);
+        else await api('job-schedules','POST',{...payload,interval_seconds:Number(data.get('seconds'))});
+        jobs.reload();schedules.reload();setMode(undefined);
+      }}><Field name="Task"><textarea name="prompt" required maxLength={16000}/></Field>
+        {mode==='schedule' && <Field name="Interval in seconds"><input name="seconds" type="number" min={60} max={31536000} required/></Field>}
+        <Field name="First run (optional)"><input type="datetime-local" name="start"/></Field>
+        <label><input type="checkbox" name="tools"/> Use tools</label>
+      </ActionForm></Modal>}
+    {selected && !action && <Modal title="Job detail" close={() => setSelected('')}><ResourceStatus resource={detail}/>
+      {detail.value && <><p>{detail.value.status} · {detail.value.progress}</p><ErrorNotice message={detail.value.error ?? ''}/>
+        {detail.value.result != null && <pre className="file-content">{JSON.stringify(detail.value.result,null,2)}</pre>}
+        {writable && ['queued','running','waiting_approval'].includes(detail.value.status) &&
+          <Button onClick={() => setAction({path:'jobs/'+selected+'/cancel',label:'Cancel job'})}>Cancel job</Button>}</>}</Modal>}
+    {action && <Modal title={action.label} close={() => setAction(undefined)}>
+      <ActionForm action="Confirm" onSubmit={async () => {await api(action.path,'POST');jobs.reload();schedules.reload();detail.reload();setAction(undefined);}}>
+        <p>{action.label}?</p></ActionForm></Modal>}
+  </Screen>;
+}
+
+type DiscordLinkStatus = {discord_id: string | null; expires_at: number | null};
+
+export function DiscordAccountLink({api, user}: Props) {
+  const link = useResource<DiscordLinkStatus>(api, 'me/discord');
+  const [code, setCode] = useState('');
+  const [disconnect, setDisconnect] = useState(false);
+  const linked = link.value?.discord_id;
+  const pending = !!link.value?.expires_at;
+  return <section className="policy-panel" aria-label="Discord account">
+    <h2>Discord account</h2>
+    <ResourceStatus resource={link}/>
+    {linked && <p>Linked to Discord user <code>{linked}</code>.</p>}
+    {!linked && link.value && user.role !== 'viewer' && <>
+      <p className="muted">In Discord, enable Developer Mode in Settings → Advanced. Open your profile and choose Copy User ID.</p>
+      <ActionForm action={pending ? 'Replace link code' : 'Generate Discord link code'} onSubmit={async data => {
+        const result = await api<{code: string}>('me/discord','POST',{discord_id: data.get('discord_id'), confirm:true});
+        setCode(result.code);
+        link.reload();
+      }}>
+        <Field name="Your Discord user ID"><input name="discord_id" inputMode="numeric" pattern="[1-9][0-9]{0,19}" required/></Field>
+      </ActionForm>
+      {code && <div className="stack">
+        <p>Run <code>/atlas_link</code> with this code in a direct message to your Atlas bot within 10 minutes.</p>
+        <input aria-label="Discord link code" readOnly value={code} onFocus={event => event.currentTarget.select()}/>
+      </div>}
+    </>}
+    <div className="command-row mt-3">
+      <Button onClick={() => {setCode(''); link.reload();}}>Refresh Discord link</Button>
+      {(linked || pending) && <Button onClick={() => setDisconnect(true)}>{linked ? 'Disconnect Discord' : 'Cancel link code'}</Button>}
+    </div>
+    {disconnect && <Modal title="Remove Discord access" close={() => setDisconnect(false)}>
+      <ActionForm action="Remove Discord access" onSubmit={async () => {
+        await api('me/discord', 'DELETE', {confirm: true});
+        setCode('');
+        setDisconnect(false);
+        link.reload();
+      }}><p>This clears the Discord link and any outstanding link code for your Atlas account.</p></ActionForm>
+    </Modal>}
+  </section>;
+}
+
+type Member = User & {name:string; discord_id?:string};
+export function Team({api,user}: Props) {
+  const [offset,setOffset] = useState(0);
+  const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset)}));
+  const [mode,setMode]=useState<'invite'|'token'|Member>();
+  const [invitation,setInvitation]=useState('');
+  const [token,setToken]=useState('');
+  const [revokeDiscord, setRevokeDiscord] = useState<Member>();
+  const roles=user.role==='owner' ? ['member','viewer','admin'] : ['member','viewer'];
+  return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
+    action={<div className="command-row"><Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
+      <Button className="primary" onClick={() => {setInvitation('');setMode('invite');}}>Invite teammate</Button></div>}>
+    <ResourceStatus resource={members}/>
+    <div className="data-panel">{members.value?.map(member => <div className="note-row" key={member.id}>
+      <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p><code title="Member ID">{member.id}</code></div>
+      <div className="command-row">
+        {user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}
+        {member.discord_id && (user.role==='owner' || ['member','viewer'].includes(member.role)) &&
+          <Button aria-label={'Revoke Discord access for ' + member.name} onClick={() => setRevokeDiscord(member)}>Revoke Discord access</Button>}
+      </div></div>)}</div>
+    <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
+      <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
+    {revokeDiscord && <Modal title="Revoke Discord access" close={() => setRevokeDiscord(undefined)}>
+      <ActionForm action="Revoke Discord access" onSubmit={async () => {
+        await api('users/' + revokeDiscord.id + '/discord', 'DELETE', {confirm: true});
+        setRevokeDiscord(undefined);
+        members.reload();
+      }}><p>Disconnect Discord for {revokeDiscord.name}?</p></ActionForm>
+    </Modal>}
+    {mode && <Modal title={mode==='invite' ? 'Invite teammate' : mode==='token' ? 'Add bearer member' : 'Change role'} close={() => {setMode(undefined);setInvitation('');setToken('');}}>
+      {invitation ? <><p>Share this single-use invitation privately.</p><input aria-label="Invitation link" value={invitation} readOnly onFocus={event => event.currentTarget.select()}/></> :
+        token ? <><p>Share this bearer token privately. Atlas displays it once.</p>
+          <input aria-label="Generated bearer token" value={token} readOnly onFocus={event => event.currentTarget.select()}/></> :
+        <ActionForm action={mode==='invite' ? 'Create invitation' : mode==='token' ? 'Create bearer member' : 'Save role'} onSubmit={async data => {
+          if (mode==='invite') {
+            const {code}=await api<{code:string}>('browser/invitations','POST',{name:data.get('name'),role:data.get('role'),confirm:true});
+            const url=new URL('/dashboard/',location.origin);url.hash=new URLSearchParams({invite:code}).toString();setInvitation(url.href);
+          } else if (mode==='token') {
+            const result = await api<{token:string}>('users','POST',{
+              name:data.get('name'),role:data.get('role'),confirm:true,
+            });
+            setToken(result.token);
+          } else {await api('users/'+mode.id+'/role','PUT',{role:data.get('role'),confirm:true});setMode(undefined);}
+          members.reload();
+        }}>
+          {typeof mode==='string' && <Field name="Name"><input name="name" required maxLength={100}/></Field>}
+          <Field name="Role"><select name="role" defaultValue={typeof mode==='string' ? 'member' : mode.role}>{roles.map(role => <option key={role}>{role}</option>)}</select></Field>
+        </ActionForm>}
+    </Modal>}
+  </Screen>;
+}
+
+type RequestLog = {id:string; created_at:string; outcome:string; model:string | null; provider:string | null; duration_ms:number};
+type JobLog = {id:string; kind:string; status:string; run_at:number; finished_at:number | null; attempts:number; turns:number; calls:number};
+
+type AuditLog = {actor:string;action:string;subject:string;time:string};
+
+function RuntimeRecords({api,owner}: {api: Api; owner: boolean}) {
+  const [tab,setTab] = useState<'requests'|'jobs'|'audit'>('requests');
+  const [offset,setOffset] = useState(0);
+  const suffix = query({offset:String(offset)});
+  const requests = useResource<RequestLog[]>(api, tab==='requests' ? 'admin/requests'+suffix : '');
+  const jobs = useResource<JobLog[]>(api, tab==='jobs' ? 'admin/jobs'+suffix : '');
+  const audit = useResource<AuditLog[]>(api, owner && tab==='audit' ? 'team/audit' : '');
+  const resource = tab==='requests' ? requests : tab==='jobs' ? jobs : audit;
+
+  return <section className="runtime-records">
+    <header className="record-heading">
+      <h2>Runtime records</h2><Button onClick={resource.reload}>Refresh records</Button>
+    </header>
+    <div className="command-row" aria-label="Record type">
+      {(['requests','jobs','audit'] as const).filter(kind => kind!=='audit'||owner).map(kind => <Button key={kind} aria-pressed={tab===kind}
+        onClick={() => {setTab(kind);setOffset(0);}}>{kind==='requests' ? 'Requests' : kind==='jobs' ? 'Jobs' : 'Audit trail'}</Button>)}
+    </div>
+    <ResourceStatus resource={resource}/>
+    {resource.value?.length===0 && <p className="resource-empty">No {tab} on this page.</p>}
+    <div className="data-panel">
+      {tab==='requests' ? requests.value?.map(row => <div className="record-row" key={row.id}>
+        <div><strong>{row.model ?? 'No model attempted'}</strong>{row.provider && <p className="mono muted">{row.provider}</p>}</div>
+        <span>{row.outcome}</span><span className="mono muted">{row.duration_ms} ms</span><span className="mono muted">{row.created_at}</span>
+      </div>) : tab==='jobs' ? jobs.value?.map(row => <div className="record-row" key={row.id}>
+        <div><strong>{row.kind}</strong><p className="mono muted">{row.id}</p></div>
+        <span>{row.status}</span><span className="mono muted">{row.attempts} attempts</span><span className="mono muted">{timestamp(row.run_at)}</span>
+      </div>) : audit.value?.map((row,index) => <div className="record-row" key={index}>
+        <strong>{row.action}</strong><span className="mono">{row.actor}</span>
+        <span className="mono muted">{row.subject}</span><span className="mono muted">{row.time}</span>
+      </div>)}
+    </div>
+    {tab!=='audit' && <div className="command-row"><Button disabled={offset===0} onClick={() => setOffset(offset-50)}>Previous records</Button>
+      <Button disabled={resource.value?.length!==50} onClick={() => setOffset(offset+50)}>Next records</Button></div>}
+  </section>;
+}
+
+function RequestActivity({overview}: {overview: Overview}) {
+  const total = overview.activity.reduce((sum, day) => sum + day.requests, 0);
+  const successful = overview.activity.reduce((sum, day) => sum + day.successful, 0);
+  const cooling = overview.providers.filter(route => route.cooldown_seconds > 0).length;
+  return <section className="policy-panel activity-summary">
+    <header><h2>Request activity</h2><span className="mono muted">Last 7 UTC days</span></header>
+    <dl>
+      <div><dt>Total requests</dt><dd>{total}</dd></div>
+      <div><dt>Success rate</dt><dd>{total ? Math.round(100 * successful / total) + '%' : '—'}</dd></div>
+      <div><dt>Enabled routes</dt><dd>{overview.providers.length}</dd></div>
+      <div><dt>Cooling down</dt><dd>{cooling}</dd></div>
+    </dl>
+    <details><summary>Daily counts</summary>
+      <table aria-label="Daily request activity"><thead><tr><th scope="col">UTC date</th><th scope="col">Requests</th>
+        <th scope="col">Successful</th></tr></thead><tbody>{overview.activity.map(day =>
+          <tr key={day.day}><th scope="row">{day.day}</th><td>{day.requests}</td><td>{day.successful}</td></tr>
+        )}</tbody></table>
+    </details>
+  </section>;
+}
+
+export function Infrastructure({api,user}: Props) {
+  const health=useResource<Overview>(api,'admin/overview');
+  return <Screen title="Infrastructure" description="Controller state and local runtime inventory."
+    action={<Button onClick={health.reload}>Refresh</Button>}>
+    <ResourceStatus resource={health}/>
+    {health.value && <div className="status-grid">{Object.entries({
+      Version:health.value.version,Uptime:health.value.uptime_seconds+' seconds',Database:health.value.db_mode,
+      'Worker access':health.value.worker_access,'Active jobs':health.value.active_jobs,Schedules:health.value.schedules,
+    }).map(([label,value]) => <div className="detail-panel" key={label}><p className="mono muted">{label}</p><strong>{value}</strong></div>)}</div>}
+    {health.value && <RequestActivity overview={health.value}/>}
+    <RuntimeRecords api={api} owner={user.role==='owner'}/>
+    <p className="muted">Host resource telemetry is unavailable.</p>
+  </Screen>;
+}
+
+type DiscordStatus = {
+  enabled: boolean; has_token: boolean; overridden: boolean; source: 'environment' | 'saved' | 'none';
+  status: 'not_configured' | 'disabled' | 'authenticating' | 'synchronizing' | 'connecting' | 'ready' | 'reconnecting' | 'failed' | 'dependency_missing';
+  error: string | null; install_command: string | null; message_mode: 'slash' | 'dm' | 'mentions';
+};
+const discordMessageModes = {slash: 'Slash commands only', dm: 'Slash commands and direct messages',
+  mentions: 'Direct messages and linked-channel mentions'} as const;
+const discordStatusLabels: Record<DiscordStatus['status'], string> = {
+  not_configured: 'Not configured', disabled: 'Disabled', connecting: 'Connecting', ready: 'Connected',
+  authenticating: 'Authenticating', synchronizing: 'Synchronizing commands', reconnecting: 'Reconnecting',
+  failed: 'Connection failed', dependency_missing: 'Discord dependency missing',
+};
+
+type InstallationPolicy = {tools: Record<string, string[]>; can_edit: boolean};
+const toolConnectors = [
+  {name: 'GitHub', endpoint: 'github', permission: 'github.read',
+    description: 'Read public repository metadata. No GitHub credentials are required.',
+    success: 'GitHub public metadata lookup succeeded.'},
+  {name: 'SearXNG', endpoint: 'searxng', permission: 'web.search',
+    description: 'Search the web using the endpoint configured on this controller.',
+    success: 'SearXNG search succeeded.'},
+];
+
+function ToolIntegration({api, canTest, policy, connector}: {
+  api: Api; canTest: boolean; policy: ReturnType<typeof useResource<InstallationPolicy>>; connector: typeof toolConnectors[number];
+}) {
+  const {name, endpoint, permission, description, success} = connector;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState('');
+  const reasons = policy.value?.tools[permission];
+  const restricted = reasons?.includes('installation');
+  const enabled = reasons?.length === 0;
+  const needsEndpoint = reasons?.includes('search configuration');
+  const serverBlocked = reasons?.includes('server');
+
+  async function change(restrict?: boolean) {
+    setBusy(true); setError(''); setResult('');
+    try {
+      if (restrict === undefined) {
+        await api('integrations/' + endpoint + '/test', 'POST', {confirm: true});
+        setResult(success);
+      } else {
+        await api('agent-settings/tools/' + permission + '?scope=installation', 'PUT', {restricted: restrict, confirm: true});
+        policy.reload();
+      }
+    } catch (failure) {setError(errorText(failure));}
+    finally {setBusy(false);}
+  }
+
+  return <section className="policy-panel" aria-label={name}>
+    <h2>{name}</h2>
+    <p className="muted">{description}</p>
+    {canTest ? <ResourceStatus resource={policy}/> : <p className="muted">The installation owner manages access.</p>}
+    {reasons && <>
+      <p className="mono" role="status">{enabled ? 'Enabled' : needsEndpoint ? 'Configure ATLAS_SEARCH_URL on the controller' : serverBlocked ? 'Blocked by server configuration' : 'Disabled'}</p>
+      <div className="command-row mt-3">
+        {policy.value?.can_edit && !needsEndpoint && !serverBlocked &&
+          <Button disabled={busy} onClick={() => void change(!restricted)}>{restricted ? 'Enable ' + name : 'Disable ' + name}</Button>}
+        <Button disabled={busy || !enabled} onClick={() => void change()}>Test {name} connection</Button>
+      </div>
+      {result && <p role="status">{result}</p>}
+      <ErrorNotice message={error}/>
+    </>}
+  </section>;
+}
+
+export function Integrations({api,user}: Props) {
+  const canManage = admin(user);
+  const policy = useResource<InstallationPolicy>(api, canManage ? 'agent-settings?scope=installation' : '');
+  const config = useResource<DiscordStatus>(api, canManage ? 'integrations/discord' : '');
+  const [mode, setMode] = useState<'configure' | 'reset'>();
+  const [reconnecting, setReconnecting] = useState(false);
+  const [error, setError] = useState('');
+  const discord = config.value;
+  useEffect(() => {
+    if (!discord || !['authenticating', 'synchronizing', 'connecting', 'reconnecting'].includes(discord.status)) return;
+    const timer = window.setTimeout(config.reload, 2000);
+    return () => window.clearTimeout(timer);
+  }, [discord, config.reload]);
+  async function reconnect() {
+    setError(''); setReconnecting(true);
+    try { await api('integrations/discord/reconnect', 'POST', {confirm: true}); config.reload(); }
+    catch (failure) { setError(errorText(failure)); }
+    finally { setReconnecting(false); }
+  }
+  return <Screen title="Integrations & Connectors" description="Manage workspace connections.">
+    {toolConnectors.map(connector => <ToolIntegration key={connector.endpoint} api={api} canTest={canManage} policy={policy} connector={connector}/>)}
+    {user.role === 'owner' && <McpConnections api={api}/>}
+    {user.role === 'owner' && <SkillCatalog api={api}/>}
+    {user.role === 'owner' && <HttpTools api={api}/>}
+    <section className="policy-panel" aria-label="Discord">
+      <h2>Discord</h2>
+      {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}
+      {discord && <>
+        <p className="mono" role="status">{discordStatusLabels[discord.status]}</p>
+        <p className="muted">{discord.source === 'saved' ? 'Using a saved bot token.' :
+          discord.source === 'environment' ? 'Using the deployment bot token.' : 'No bot token configured.'}</p>
+        <p className="muted">{discordMessageModes[discord.message_mode]}</p>
+        {discord.error && <p>{discord.error}</p>}
+        {discord.install_command && <p><code className="break-all">{discord.install_command}</code></p>}
+        <div className="command-row mt-3">
+          <Button onClick={() => setMode('configure')}>Configure Discord</Button>
+          <Button onClick={config.reload}>Refresh status</Button>
+          {discord.enabled && <Button disabled={reconnecting} onClick={() => void reconnect()}>
+            {reconnecting ? 'Requesting reconnect…' : 'Reconnect Discord'}
+          </Button>}
+          {discord.overridden && <Button onClick={() => setMode('reset')}>Restore deployment settings</Button>}
+        </div>
+        <ErrorNotice message={error}/>
+      </>}
+    </section>
+    {discord && mode === 'configure' && <Modal title="Configure Discord" close={() => setMode(undefined)}>
+      <ActionForm action="Save Discord settings" onSubmit={async data => {
+        await api('integrations/discord', 'PUT', {enabled: data.has('enabled'), token: data.get('token') || null, message_mode: data.get('message_mode'), confirm: true});
+        config.reload(); setError(''); setMode(undefined);
+      }}>
+        <Field name="Discord bot token"><input name="token" type="password" autoComplete="off" maxLength={1024}
+          placeholder={discord.has_token ? 'Leave blank to retain current token' : undefined}/></Field>
+        <Field name="Message mode"><select name="message_mode" defaultValue={discord.message_mode}>
+          {Object.entries(discordMessageModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></Field>
+        <p className="muted">Guild mentions work in linked project channels. Atlas sends the answer by direct message.</p>
+        <label><input name="enabled" type="checkbox" defaultChecked={discord.enabled}/> Enable Discord</label>
+      </ActionForm>
+    </Modal>}
+    {mode === 'reset' && <Modal title="Restore deployment settings" close={() => setMode(undefined)}>
+      <ActionForm action="Restore settings" onSubmit={async () => {
+        await api('integrations/discord', 'DELETE', {confirm: true});
+        config.reload(); setError(''); setMode(undefined);
+      }}><p>Clear the saved bot token and restore slash-command mode.</p></ActionForm>
+    </Modal>}
+  </Screen>;
+}

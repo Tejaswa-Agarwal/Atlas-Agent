@@ -1,5 +1,9 @@
 # Project Atlas
 
+**Atlas is an experimental self-hosted, multi-user AI agent platform.** It is not yet a stable production release.
+
+Licensed under [AGPL-3.0-only](LICENSE). Third-party components retain their respective licences; see [Third-party notices](THIRD_PARTY_NOTICES.md). See [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md) before submitting changes or reporting vulnerabilities.
+
 Atlas is a lightweight, self-hosted chat controller for Python 3.12+. Phase 1 provides an authenticated FastAPI endpoint, asynchronous NVIDIA NIM and OpenRouter access, automatic fallback, and a SQLite request ledger. Phase 2 adds a bounded tool-calling runtime. Atlas supports per-user credentials, scoped sessions, team roles, an optional Discord slash command and durable scoped memory. Clients can still supply the conversation directly to the stateless chat endpoint. Anyone holding the controller token can consume the configured provider accounts' quotas.
 
 The [web control panel architecture](ARCHITECTURE.md) and [development roadmap](ROADMAP.md) define the browser-first product target. See [project status](PROJECT_STATUS.md) for the current release and [contributor instructions](AGENTS.md) for delivery requirements.
@@ -14,11 +18,13 @@ python3.12 -m venv .venv
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 32
 ```
 
+Use Node.js 20.19+ or 22.12+ on the build machine. Run `npm ci --prefix frontend` and `npm run build --prefix frontend`, then deploy the complete `app/dashboard/next/` directory with FastAPI. The dashboard returns HTTP 503 with build instructions when assets are missing. Production needs one Python controller. Preserve the existing database, companion installation key and environment when upgrading.
+
 Open [the Atlas dashboard](http://127.0.0.1:8000/dashboard/). A fresh database with no configured owner token opens the owner claim form.
 
 1. The installer reads the one-time code from `data/atlas.sqlite3.claim` and gives it privately to the owner. With a custom database path, append `.claim` to the filename. Enter the code, a username and a password of at least 12 characters.
-2. In **Providers**, configure NVIDIA NIM or OpenRouter, enter the matching API key, select a free model and save. Use **Test saved connection** to send a real inference request. Configure both to enable fallback.
-3. Under **Team & projects**, choose **Invite member** and share the private invitation link with its recipient. It expires after 24 hours and can be used once. Remote members need an HTTPS dashboard address reachable from their browsers.
+2. In **Model Providers**, configure NVIDIA NIM or OpenRouter, enter the matching API key, select a free model and save. Use **Test saved connection** to send a real inference request. Configure both to enable fallback.
+3. Open **Team** from the sidebar and choose **Invite teammate** and share the private invitation link with its recipient. It expires after 24 hours and can be used once. Remote members need an HTTPS dashboard address reachable from their browsers.
 4. The member follows the link, chooses a login and opens **Chat**. Private history belongs to the member. Selecting a project shares that conversation with its authorized participants. Reloading restores saved turns.
 
 **Upgrading from v0.7.** Keep the existing database and environment, including the controller token. SQLite migrates on startup. Choose **Bearer token** at the sign-in screen to use an existing credential. Browser sessions last up to 12 hours. Existing API clients can continue using their bearer headers.
@@ -27,17 +33,111 @@ Programmatic clients send a messages array to `POST /v1/chat` with an Authorizat
 
 ## Control console
 
-Sign-in opens Chat. Use the sidebar for Overview, Providers, Team & projects, Jobs, and Logs when your role permits them. Use **Go to page** or Ctrl/Cmd+K to search available pages. **Controls** in the session toolbar opens conversation settings. These controls hold the scope, routing preference, attachments, and your job activity. On phones, open the menu for navigation, theme, and refresh. The clock, plus, and overflow buttons in the chat header open history, create a conversation, and show conversation controls.
+Sign-in opens Chat. The sidebar and phone navigation drawer combine chat history with Workspace, Assistant and role-appropriate Administration links. Use Ctrl/Cmd+K to find a page. Use **Conversation settings** to manage a saved chat and **Execution details** to inspect a response. Model selection, attachments and Tools are available beside the composer.
 
 Use **Memory** to manage personal, team, or project notes and exchange Atlas JSON archives of up to 1,000 memories. Imports use the selected scope and current write permissions. Use **Files** for scoped workspace text files with extensions `.txt`, `.md`, `.csv`, and `.json`, up to 16 KiB each.
 
-## Named conversations
+## Conversations
 
-In **Chat**, select a private or project scope and choose **New conversation**. Each conversation has its own transcript. **Browse conversations** searches names in the selected scope and opens active or archived chats. The browser remembers the selected conversation across reloads in the same tab. **Open default chat** returns to the history used by existing API and Discord clients. Named conversations use the same personal, team and project memory scopes as default chat.
+Use **Run in background** beside the composer to queue an extended request in the current chat. Atlas also queues requests for larger PDF or Word documents when they include a page count, and can move an eligible first tool batch into the queue before running it. The task keeps running with the browser closed. Open **Task limits and progress** to inspect attempts and consumed limits or download saved document sections. You can pause or stop a task, resume a paused task, and retry an eligible provider failure from its last checkpoint. Protected writes can wait for review in the same conversation. The wait keeps the available active time, and it survives a restart until the proposal expires.
 
-Project members can read shared conversations. Members with a writable role can contribute. The creator can rename, archive, restore or permanently delete a conversation under **Conversation settings** while they have write access to its scope. Archiving keeps history readable and prevents additional replies. Deletion removes its transcript. Independently saved memories, files, approvals and jobs retain their existing lifecycles.
+For a larger document, ask for one source and the formats you need, such as “Write a 10-page story and attach the PDF and DOCX.” Atlas can save the source in sections and format both outputs from that source. PDF formatting needs the optional reportlab dependency. The browser shows incomplete or failed work with a recovery state. Ordinary interactive runs are interrupted by a controller restart.
+
+Change dark, light, system appearance and the palette in **Account settings → Appearance**.
+
+Start typing in Chat or choose **New chat**. Atlas saves a conversation on the first send and makes a short title from the message. **Search chats** searches titles and messages in the chosen scope. Open the archive beside the search field to find archived chats. **Earlier chats** appears when the current scope has history from connected clients or older versions of Atlas. Existing API and Discord transcripts stay accessible, and selected chat URLs survive reloads.
+
+Project members can read shared conversations, and writable members can contribute. Creators can rename, archive, restore or delete a conversation under **Conversation settings** while they retain scope access. Use **Clear history** to remove messages, run records and conversation attachments from your own private chat while keeping its title. Earlier private history has its own clear action. Separately saved memories, personal workspace files, approval records and jobs have independent lifecycles.
+
+Use **Inference route** in the chat composer to choose an enabled provider and model. A conversation creator can save its default route. Other writable project members can choose a route for their own messages while the chat is open. The default chat also offers a message-level choice. A managed agent offers only the routes allowed by its owner. **Automatic route** uses the applicable fallback chain.
+
+Click **Browse models** beside the route selector to search current models by ID or provider. OpenRouter lists eligible free model IDs and AI Horde lists chat models with active workers when the deployment leaves its model unpinned. Providers with a fixed approved model show that model and its catalog availability. The browser still offers configured routes when provider discovery fails. Catalog calls fetch metadata and consume no inference requests.
 
 API clients create and list named conversations at `/v1/conversations`. Pass `conversation_id` to the existing `GET` or `POST /v1/session` endpoints, together with `project_id` for shared conversations. History returns the latest 15 turns. For earlier turns, pass the oldest returned turn ID as `before`.
+
+## Connect MCP servers
+
+Install the optional SDK in the controller environment.
+
+```sh
+.venv/bin/python -m pip install -r requirements-mcp.txt
+```
+
+Set `ATLAS_MCP_HTTP_ENDPOINTS` to a JSON list of exact HTTPS endpoints, or exact literal loopback URLs for an MCP service on the controller host. Keep these endpoints dedicated to Atlas. Requests to unapproved destinations, public names that resolve to private addresses, and redirects fail closed. Add `mcp.read` if the deployment specifies `ATLAS_TOOL_PERMISSIONS` explicitly.
+
+For stdio on Linux, install Bubblewrap, `prlimit` from util-linux, and libseccomp2. Use `ATLAS_MCP_LOCAL_PROFILES` to map each name to a dedicated read-only bundle and a fixed executable and argv. For example, set it to `{"inventory":{"root":"/opt/atlas-mcp/inventory","command":"/usr/bin/python3","args":["-I","/tool/server.py"],"env":["INVENTORY_TOKEN"]}}`. Keep the bundle in a deployment-controlled directory outside Atlas state. The server runs without networking or child processes and sees only the bundle, limited system runtime paths and temporary space. Preflight namespace availability from the service account. If initialization fails, use a supported host configuration or a dedicated approved Streamable HTTP endpoint.
+
+Open **Integrations & Connectors → MCP connections** as owner. Add or import a configuration, supply dedicated credentials when needed, test discovery, enable the server and explicitly grant a read-only tool to a user or project. Imported configurations start disabled. Credentials stay encrypted and are never returned through management APIs. With **Tools** enabled in Chat, mention the intended capability or MCP server. Atlas uses a small catalog match and rechecks the grant when calling it. Review capability descriptions and results as external data. The management view can read resources and inspect prompts that require no arguments. Protected external tool invocation, legacy SSE and managed-agent grants are outside this checkpoint.
+
+## Configure protected HTTP tools
+
+On systemd installations, set `ATLAS_CUSTOM_HTTP_ENDPOINTS` in `/etc/atlas.env` and restart `atlas.service`. On other installations, set it in the controller environment. Use a JSON list of exact URLs, for example `["https://api.example.com/atlas/notify"]`. Use a dedicated endpoint and credentials. HTTPS endpoints must resolve to public addresses. Exact literal loopback endpoints can be explicitly allowed for a local service. Keep credentials out of URLs. If you set `ATLAS_TOOL_PERMISSIONS` explicitly, include `custom_http.call`. This feature uses standard controller dependencies.
+
+As owner, open **Integrations & Connectors → Custom HTTP tools**. Register a POST endpoint, define input and output schemas, enable the tool, and grant it to a user or project. Both schemas use this flat JSON Schema subset. String values are capped at 400 characters.
+
+```json
+{"type":"object","properties":{"message":{"type":"string"}},"required":["message"],"additionalProperties":false}
+```
+
+In Chat, enable **Tools** and **Run in background**, then mention the tool or its purpose. The requester can review the exact URL and body and approve once or deny. Requests have a configurable timeout and bounded JSON responses. The optional Authorization header stays encrypted and is omitted from previews and activity. Keep the remote endpoint trusted because it receives the approved payload. If an accepted request loses its connection, the remote server may still apply the effect. Check the remote result before making a new request.
+
+## Install assistant skills
+
+As owner, open **Integrations & Connectors → Assistant skills**. Import a ZIP with a root `SKILL.md` and optional plain-text references or templates. Imported skills start disabled. Inspect the contents, enable the skill, and grant it to a user or project. If the deployment sets `ATLAS_TOOL_PERMISSIONS` explicitly, add `skills.read` to allow skill retrieval. Five bundled guides are available when Tools and that permission are enabled. Mention the relevant skill in chat to help Atlas match it, or choose one for the next message in the composer’s **Skill** menu. Atlas still loads the guide only when the assistant requests it.
+
+A minimal `SKILL.md` uses this format:
+
+```markdown
+---
+name: quarterly-review
+description: Prepare a quarterly review from project notes.
+---
+Summarize decisions and link to the source notes.
+```
+
+An optional `required-permissions` field takes a comma-separated list of existing Atlas tool permissions. Those permissions must already be granted to the caller. Skill content is treated as untrusted. Git imports and execution of packaged scripts are pending.
+
+## Manage Atlas agents
+
+Open **Assistant → Manage Agents** as the platform owner. Create a private agent and set its name, avatar, purpose, identity, persona and shared knowledge. Choose a primary and fallback from enabled routes, or inherit installation ordering. Set the execution and output-token limits under **Tools and limits**. An agent may use clock, calendar and authorized attachment tools only within the caller’s existing grants.
+
+Use **Visibility and publishing** to publish publicly to signed-in users or restrict to explicitly granted user IDs from **Team**. You can select a published public agent as the default for new browser chats. Users with chat permission can open an available agent from **Agent Directory** or the new conversation dialog. Existing histories stay assigned to the original assistant. When agent memory is enabled, users can save explicit `Remember:` notes and delete them in **Private memory**. Notes belong to the author and agent.
+
+Use **Scheduled runs** to configure one recurring text prompt per agent. Read outputs in **Automations → Job queue**. A scheduled run sees the prompt and agent’s shared documents, with no user context or tools. Pause and stop the agent to cancel current work. Disable the schedule to stop background executions while keeping chat enabled. Experimental agents stay private. Event triggers, continuous autonomy, separate process sandboxes, custom skills and agent-scoped connector credentials are pending.
+
+Schema 27 upgrades in place on startup. Use the usual single-worker deployment and keep the existing database and encryption key. No new environment variables are required.
+
+## Run a cognitive agent
+
+As owner, open **Assistant → Cognition** and select a managed agent. Authorize a concrete goal with a completion criterion, choose a priority and optionally select a dependency. Enable cognition. The server continues when you close the browser. Add new evidence to wake an idle goal. A criterion should be something the agent can judge from owner evidence, an observed managed-job status, or the enabled UTC and calendar tools.
+
+Under **Settings**, choose model preferences and attempt limits, set the continuation interval and motivation values, and optionally observe terminal managed-job status. For completion notices, link the owner’s Discord account and enable Discord. Use **Edit learned profile** to curate interests and guidance for future cognition. The original agent identity and permissions are still configured in **Manage Agents**. Review model assessments and verified observations separately in the dashboard.
+
+Use **Pause cognition** to retain checkpoints. **Disable cognition** discards pending decisions. **Emergency stop** pauses active goals and cancels the in-flight step. Resume paused goals individually. The service uses the existing single-controller deployment. On startup, schema 31 adds cognitive route reliability tables and preserves existing goals, workspace data and settings.
+
+### Self-directed experimental agents
+
+Create a private experimental agent in **Manage Agents**. Open **Cognition → Settings**, supply up to eight short approved public topics, and enable **Generate primary goals from approved topics**. Enable **Search approved public topics through SearXNG** if the installation has a search connector, and **Read and write private journal and research notes** to permit data-only files in the agent’s workspace. Enable evidence-linked lessons to carry inferred observations into later exploration. Then enable cognition. The worker can operate with the dashboard closed.
+
+Atlas chooses a new approved topic when no higher-priority goal is runnable. Search uses the exact approved topic. The agent may write one research document and one journal per goal and read or revise those documents in its own SQLite workspace. The owner can inspect documents, search sources, inferred lessons and self-generated goals in Cognition, then revise, pause or abandon goals. Existing review-only workspace proposals remain available for owner-assigned filenames.
+
+Provider errors schedule retries and daily resource exhaustion waits for the next UTC allowance. The activity feed distinguishes retries, configuration problems and loss of progress. External study material stays untrusted. Search returns snippets and sources through SearXNG. Atlas does not independently load or modify third-party pages.
+
+**Cognitive route reliability** separates provider responses, valid decisions and actions Atlas actually committed. Search-dependent goal selection waits until the configured SearXNG connector can return usable public results. To qualify a real background cycle on a disposable database, configure an approved free NVIDIA or OpenRouter route and a working `ATLAS_SEARCH_URL`, then run `ATLAS_LIVE_COGNITION=1 .venv/bin/python -m pytest -q -s tests/test_live_cognition.py`. The test spends real provider quota.
+
+### Tune cognitive inference
+
+Open **Assistant → Cognition → Settings** and expand the lightweight, primary or advanced inference limits for the selected agent. Each tier can set an output cap, a thinking mode and reasoning budget, an attempt timeout, and an overall deadline. A blank output cap inherits the managed agent’s output limit. An explicit tier cap applies only to cognition. The enabled provider’s output cap and the agent’s shared daily quota still apply. A blank attempt timeout inherits the routing policy. A tier can shorten that timeout. The overall deadline covers the entire inference, including any retries and fallback.
+
+NVIDIA Nemotron 3.5 Lightning accepts up to 32,768 output tokens and defaults to 16,384 upstream. To use a larger total, set both the provider cap in **Model Providers** and the tier’s output cap, and ensure enough daily tokens remain for a fallback. Lightweight decisions disable thinking by default on supported routes. **Enable where supported** applies a reasoning budget to the pinned NVIDIA and Gemini routes, with room reserved for a final answer. Other routes use their own provider behavior.
+
+Check **Activity timeline** for the route and sanitized outcome of a failed attempt. Output truncation, an empty final answer, invalid JSON, an invalid decision, provider errors and deadlines are shown separately. Older settings load with defaults. No schema migration or new environment variables are required.
+
+### Review a cognitive workspace write
+
+Open **Assistant → Cognition → Settings** and enable **Allow workspace proposals for review** for the agent. Authorize or revise a goal with a single workspace filename, such as `release-notes.md`. Atlas accepts flat `.txt`, `.md`, `.csv`, and `.json` names. The agent can prepare a draft when cognitive execution and the existing file proposal grant allow it.
+
+Open the draft under **Agent workspace → Write proposals**. Compare the original and proposed text, then approve or decline it. Approval writes only to the selected agent’s workspace. If the file changed after drafting, revise the goal and review a fresh draft. Reviews expire after 24 hours. Approved documents are available to the owner for download or removal. Schema 29 adds no configuration variables.
 
 ## Agent requests
 
@@ -49,7 +149,7 @@ Send the following JSON to the same authenticated `POST /v1/chat` endpoint. Plai
 
 The model selects registered tools using native function calls. The executor validates each call against the server's grants and its Pydantic argument schema, then sends the result back to the model. It carries the assistant calls and their matching results together across provider fallback. Within one request, repeated calls with equivalent validated arguments reuse their first outcome. An independent HTTP request starts a fresh execution.
 
-Interactive tasks have a maximum of eight model turns, ten requested calls, 30 seconds per tool and 180 seconds overall. A batch that exceeds the remaining budget is rejected before execution. The last turn must produce the answer. Tool errors are available to the model for recovery. Budget exhaustion returns HTTP 422 and a task deadline returns HTTP 504. The request ID correlates the SQLite request record with turn and tool outcome logs on the server.
+The owner can set ceilings in **Assistant Settings → Installation defaults → Tools & limits → Controller execution limits**. The default interactive limits are eight model turns, ten requested calls and 180 seconds. The background defaults are 24 model turns, 32 calls and 300 active seconds. Tool-specific and route-specific limits can further narrow the controller policy. A batch that exceeds the remaining budget is rejected before execution. Tool errors are available to the model for recovery. Budget exhaustion returns HTTP 422 and a task deadline returns HTTP 504 on synchronous endpoints. Browser runs surface failures inline.
 
 ### Tool access
 
@@ -59,6 +159,7 @@ Each tool-enabled request gets the tools allowed by the operator's grants, the c
 | --- | --- | --- |
 | utc_now, offset_date | clock.read, calendar.calculate | Read UTC time and add days to a date |
 | file_list, file_read | files.read | List up to 100 files and read UTF-8 text up to 16 KiB in the current workspace |
+| file_create | files.create | Create a new text file in the personal workspace from the browser chat flow without a review |
 | file_write | files.propose | Propose a new file or an edit of up to 3,500 characters |
 | github_repository | github.read | Look up metadata for one public repository on api.github.com, subject to GitHub's anonymous API limit |
 | web_search | web.search | Query the operator's SearXNG endpoint and return up to five titles, links and snippets |
@@ -67,13 +168,19 @@ Each tool-enabled request gets the tools allowed by the operator's grants, the c
 
 Private chats have a per-user workspace. Project members share that project's workspace. Atlas derives the directory from the authenticated identity and project and stores files under `workspaces/` beside the database. Include this directory in backups and preserve the database filename when restoring. Model-supplied filenames are flat and use the extensions .txt, .md, .csv or .json. File access rejects links and special files.
 
-**Approve a file.** Ask a tool-enabled session to create `agenda.md`. The response includes `write_proposals` IDs. Discord also includes them in its reply. Using the same user's bearer token:
+**Approve a file in Chat.** When Atlas proposes an existing-file edit or shared workspace write, open **Review change**, inspect the text and choose **Approve once** or **Deny**. The in-flight chat continues with the decision. The separate Approvals page shows requests across your work. The controller must still be running the chat. Stop, timeout or restart ends the wait. Owners can grant or withhold permission for new personal files through `files.create` and installation tool restrictions. Add the grant explicitly if your deployment sets a custom `ATLAS_TOOL_PERMISSIONS` list. The grant covers only new personal files. Authorized file reads, search, calculations and downloadable artifacts run without an extra approval.
+
+**Review through an existing client.** Synchronous session and Discord responses include `write_proposals` IDs. Using the same user's bearer token:
 
 1. List pending items with `GET /v1/write-proposals` or inspect one with `GET /v1/write-proposals/{id}`. The detail includes the exact filename, proposed text, original text for edits, and destination project.
 2. Submit `POST /v1/write-proposals/{id}/decision` with `{"approve":true,"confirm":true}` to create the reviewed file. Set `approve` to false to decline.
 3. Read the result in a subsequent tool-enabled chat. Approval expires after ten minutes. Repeating a successful approval returns its recorded result. Creation cannot overwrite different content. For edits the model must request `replace_existing=true`. Atlas captures the original text for review and rejects conflicting changes with HTTP 409. Proposal content and decisions persist in the owner-readable SQLite database.
 
-**Configure search.** Set `ATLAS_SEARCH_URL` to a trusted SearXNG `/search` endpoint with JSON format enabled and restart Atlas. HTTPS and loopback HTTP are supported. The controller sends the model's query to that service. The tool is advertised only when an endpoint is configured. GitHub metadata access uses the public API and requires no token.
+**Manage GitHub metadata.** In **Integrations → GitHub**, the installation owner can disable or restore the public repository lookup tool. Owners and administrators can test the configured connection with a lookup of the public `github/docs` repository. Atlas uses the anonymous GitHub API and reports rate limits. Restoration removes the installation restriction and still requires the server’s `github.read` grant. Personal and project tool restrictions also apply to agent calls.
+
+**Manage web search.** Set `ATLAS_SEARCH_URL` to a trusted SearXNG base URL or its exact search endpoint and restart Atlas. Use HTTPS or loopback HTTP. Add `json` under `search.formats` in SearXNG’s `settings.yml`. In **Integrations → SearXNG**, owners and administrators can test the connector with a fixed public query. The dashboard reports access, JSON, rate limit, connection and engine failures. The installation owner can disable or restore web search.
+
+For managed chats such as Blaze, the owner enables **Manage Agents → Tools and limits → Search the web through SearXNG**. Then turn on **Tools** in Chat and ask for a search. Atlas applies the installation and scoped tool restrictions and sends the selected query to the configured endpoint. Cognitive research continues to use its separate owner opt-in and approved topics.
 
 **Linux diagnostics.** The Ubuntu controller uses glibc and the system `libseccomp2` package. Each diagnostic starts a short-lived isolated Python subprocess with an empty environment, closed inherited descriptors, CPU and address-space limits, and a seccomp allowlist installed before observing the diagnostic. The child gets a fixed operation name. Missing sandbox support causes the call to fail. The API exposes no shell endpoint.
 
@@ -117,13 +224,30 @@ SQLite FTS5 ranks lexical matches. Each session prompt can retrieve up to four n
 
 ## Discord
 
+Install Discord dependencies with the Atlas service’s Python and restart the service. If the running controller is missing those packages, **Integrations → Discord** shows the exact interpreter and requirements path for that installation. During connection attempts the dashboard reports authentication, command synchronization and gateway state. A reconnect request starts an asynchronous connection attempt. Wait for **Connected** and use the displayed diagnostics or `journalctl -u atlas` if it fails. In **Settings → Integrations → Configure Discord**, enter the bot token and enable Discord. The token is encrypted at rest. Leaving the token field blank retains the existing credential. **Reconnect Discord** restarts the local gateway client and **Refresh status** shows the observed state. **Restore deployment settings** clears the saved override and returns to DISCORD_BOT_TOKEN if configured.
+
 Install the optional gateway dependency on the controller and set `DISCORD_BOT_TOKEN` in the service environment or local `.env`. Development dependencies already include it for adapter tests.
 
 ```sh
 .venv/bin/python -m pip install -r requirements-discord.txt
 ```
 
-Create a bot application in the Discord Developer Portal and install it in your server with the bot and application-command scopes. Enable direct messages where needed. Atlas uses slash commands and requires no message-content intent. Restart Atlas to register `/atlas`. The command defers its response while processing. A bot DM uses the mapped user's private session. Running the command in a bound guild channel uses the shared Atlas project history and sends the answer ephemerally to the caller. Other project members can retrieve the shared history with their own credentials. Unmapped users and unbound guild channels are denied. `GET /health` includes Discord gateway status when enabled.
+Create a bot application in the Discord Developer Portal and install it in your server with the bot and application-command scopes. Enable direct messages where needed. Slash commands are the default and remain available in every message mode. Atlas does not require Discord’s privileged Message Content intent. Atlas registers `/atlas` when the configured bot connects. The command defers its response while processing. A bot DM uses the mapped user's private session. Running the command in a bound guild channel uses the shared Atlas project history and sends the answer ephemerally to the caller. Other project members can retrieve the shared history with their own credentials. Unmapped users and unbound guild channels are denied. `GET /health` includes Discord gateway status when enabled.
+
+In **Integrations → Discord → Configure Discord**, select **Slash commands and direct messages** to accept ordinary text DMs from mapped members. Select **Direct messages and linked-channel mentions** to also accept an explicit bot mention in a linked project text channel. The author must have Atlas access to that project. Atlas sends those answers privately by DM. If Discord blocks the DM, use `/atlas` in the linked channel for an ephemeral response.
+
+For ordinary messages, Atlas uses the same private or project history as `/atlas`, displays typing while processing, and splits long replies at line or word boundaries where possible. Use text in ordinary messages. Tools and job submission remain available through slash commands. The bot ignores other bots, webhooks, group DMs and unsolicited guild messages. Unknown DM users get account-linking guidance.
+
+
+### Link or revoke a Discord account
+
+1. Sign in to Atlas and open **Account settings → Discord account**.
+2. In Discord, enable Developer Mode under **Settings → Advanced**, open your profile and choose **Copy User ID**. Enter that ID in Atlas and generate a code.
+3. Within 10 minutes, open a direct message with the Atlas bot and run `/atlas_link` with the code. Refresh the link status in Atlas after the bot confirms.
+4. Use **Disconnect Discord** in account settings to revoke your link or **Cancel link code** to cancel an outstanding request. Owners and administrators can revoke eligible links from **Team**. Only owners can revoke another administrator’s link.
+
+The code is single-use and is bound to the Discord ID entered when it was created. Atlas stores only its hash. Linking keeps your Atlas identity, role, project access and existing history. Existing operator-provisioned Discord mappings remain valid. The web dashboard now directs existing users through the verified linking flow.
+
 
 ## Background jobs and schedules
 
@@ -191,11 +315,12 @@ Environment variables override the repository-root `.env` file when started ther
 | ATLAS_WORKER_TOKEN | Optional shared internal worker credential, distinct from the owner token, minimum 32 printable non-space ASCII characters |
 | ATLAS_CONTROLLER_URL | Worker-side private HTTPS base URL or loopback HTTP tunnel |
 | ATLAS_JOB_TIMEOUT_SECONDS | Background wall-clock budget starting at first claim, default 300, range 1–3600 seconds |
-| ATLAS_JOB_MAX_TURNS | Model-turn budget across background attempts, default 8, range 1–32 |
-| ATLAS_JOB_MAX_CALLS | Tool-call budget across background attempts, default 10, range 1–64 |
+| ATLAS_JOB_MAX_TURNS | Initial model-turn limit across background attempts, default 24, range 1–32 |
+| ATLAS_JOB_MAX_CALLS | Initial tool-call limit across background attempts, default 32, range 1–64 |
 | ATLAS_DB_PATH | SQLite file, default `data/atlas.sqlite3`. Relative paths resolve from the working directory |
 | DISCORD_BOT_TOKEN | Optional Discord gateway credential. Leave empty for API-only operation |
 | ATLAS_LIVE_TESTS | Set to `1` only when running the opt-in provider tests |
+| ATLAS_LIVE_IMAGE_MODEL | Specific OpenRouter `:free` vision model for the optional image test. Set it in the shell |
 
 Environment configuration uses the listed endpoint and model for each provider. The browser also accepts OpenRouter model IDs ending in `:free` at the official endpoint. OpenRouter selects among free models. NVIDIA uses the catalog’s free hosted prototyping endpoint. Each endpoint receives its own key and the full conversation. Enabling both providers authorizes sending the same conversation to either one during fallback.
 
@@ -221,23 +346,59 @@ The ordinary suite uses the real application lifecycle, temporary SQLite files a
 
 Use one Uvicorn process on the controller. HTTPX shares a bounded connection pool across requests. SQLite uses one connection and one background thread. Inference runs on the providers. Disk consumption scales with request count. The systemd unit binds to loopback and caps concurrent connections/tasks at 32. Use an SSH tunnel for remote access or configure a TLS reverse proxy with request-body and rate limits before exposing the API.
 
-With Python 3.12+ installed, run the following from the repo after local configuration. These commands install a fresh service under `/opt/atlas`.
+### Fresh systemd installation
+
+Use a reviewed checkout of the intended branch. Install Python 3.12 with venv, Node 20.19+ or 22.12+, Git, curl and systemd. The installer reports the linked SQLite version and available resources. The service uses one Uvicorn process and installation claim setup.
 
 ```sh
-sudo install -d /opt/atlas
-sudo cp -r app migrations requirements.txt requirements-discord.txt /opt/atlas/
-sudo python3.12 -m venv /opt/atlas/.venv
-sudo /opt/atlas/.venv/bin/python -m pip install -r /opt/atlas/requirements.txt
-if [ -f .env ]; then sudo install -m 600 .env /etc/atlas.env; else sudo install -m 600 /dev/null /etc/atlas.env; fi
-sudo sed -i '/^ATLAS_DB_PATH=/d' /etc/atlas.env
-echo 'ATLAS_DB_PATH=/var/lib/atlas/atlas.sqlite3' | sudo tee -a /etc/atlas.env >/dev/null
-sudo install -m 644 scripts/atlas.service /etc/systemd/system/atlas.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now atlas
+./scripts/deploy.sh check
+sudo ./scripts/deploy.sh install --discord
 curl -fsS http://127.0.0.1:8000/health
 ```
 
-systemd provides the dynamic service user and writable state directory. Inspect service logs with `journalctl -u atlas`.
+Omit `--discord` for API-only use. Add `--worker` to install optional worker dependencies or `--mcp` to install the MCP SDK. Optional installations carry forward on installer-managed updates. The worker is a separate service with its own configuration. The installer keeps releases under `/opt/atlas-managed`, writes a mode-0600 `/etc/atlas.env`, and stores Atlas state under `/var/lib/atlas`. Set any additional configuration in `/etc/atlas.env` and restart `atlas.service`.
+
+### Update an installer-managed service
+
+From the tracked checkout, review the commits and fast-forward the branch before updating.
+
+```sh
+./scripts/deploy.sh check-updates
+git merge --ff-only '@{upstream}'
+sudo ./scripts/deploy.sh update
+```
+
+The updater prepares the new dependencies and frontend before the maintenance window. It stops Atlas, archives the state directory and saves the unit and environment in a root-only directory printed by the script. After switching releases, the service applies migrations at startup and the updater checks both health and the dashboard. It retains prior releases and backups. Keep adequate space for both builds and the state archive.
+
+If startup fails, use `sudo journalctl -u atlas -n 80`. To roll back an installer-managed update, identify the exact pre-update backup printed by the installer and run the following in a root shell. This restores the pre-update state. The post-update state is moved aside for recovery.
+
+```sh
+backup=/opt/atlas-managed/backup-REPLACE_ME
+systemctl stop atlas
+state_dir=$(realpath /var/lib/atlas)
+previous=$(cat "$backup/previous-release")
+test -f "$backup/state.tar.gz" && test -x "$previous/.venv/bin/uvicorn" || exit 1
+saved_state=$(mktemp -d "$(dirname "$state_dir")/atlas-post-update-XXXXXXXX")
+mv "$state_dir" "$saved_state/state"
+install -d -m 0700 "$state_dir"
+tar -xzf "$backup/state.tar.gz" -C "$state_dir"
+install -m 0600 "$backup/atlas.env" /etc/atlas.env
+install -m 0644 "$backup/atlas.service" /etc/systemd/system/atlas.service
+ln -sfn "$previous" /opt/atlas-managed/current
+systemctl daemon-reload
+systemctl start atlas
+curl -fsS http://127.0.0.1:8000/health
+```
+
+### Upgrade an existing VPS with the SQLite launcher workaround
+
+1. In the source checkout run `git switch atlas-clawui`, `git pull --ff-only origin atlas-clawui`, `npm ci --prefix frontend` and `npm run build --prefix frontend`. Build before stopping the running service. Use the original service's working directory, Python environment, and port in the next steps. Inspect the unit and any overrides with `sudo systemctl cat atlas` in a private terminal.
+2. Run `sudo systemctl stop atlas`. Save the deployed app, the active unit and its overrides, and the environment file to a root-only backup directory. Back up the entire Atlas state directory containing the actual `ATLAS_DB_PATH`, its companion `.key`, SQLite sidecars and `workspaces/`. With a dynamic systemd user, use `realpath /var/lib/atlas` to locate its storage. Keep any data under the working directory intact.
+3. Deploy the new `app/` (including built `app/dashboard/next/`) and all of `migrations/` using your current layout. Install backend requirements in the service's venv. With that venv, run `python -c 'import asyncio; from app.database.store import check_sqlite; asyncio.run(check_sqlite())'` from the application directory.
+4. Replace the temporary `start_atlas.py` command in the active unit or override with `/opt/atlas/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 32`, adjusting the path and port to the existing service. Keep the existing environment, database path and reverse proxy. Run `sudo systemctl daemon-reload` and `sudo systemctl start atlas`. Check `/health`, open the dashboard, and create a test chat run. Schema 16 upgrades existing runs and events in a single transaction. Once confirmed, the temporary launcher and `pysqlite3-binary` can be removed from this deployment.
+5. If rollback is needed, stop Atlas and preserve the current state separately. Restore the previous deployed application, unit and **matching pre-upgrade state backup**, then reload systemd and restart the previous release. Older Atlas builds reject schema 16.
+
+Atlas checks for SQLite 3.35+, JSON, FTS5 and writable WAL storage at startup. These are the capabilities of the SQLite library imported by the service’s Python, which can differ from the `sqlite3` command on the machine.
 
 ## Files and dependencies
 
@@ -259,3 +420,117 @@ systemd provides the dynamic service user and writable state directory. Inspect 
 | requirements.txt, requirements-dev.txt | Runtime dependencies and pytest |
 
 FastAPI and Pydantic implement the HTTP contract and input validation. Uvicorn serves ASGI. HTTPX handles async upstream connections, aiosqlite keeps disk access off the event loop, and python-dotenv reads local settings. APScheduler provides the asyncio scheduling timer. Pytest is a development dependency. Telegram and additional model providers remain future integrations.
+
+## Verify the web console
+
+Use Node.js 20.19+ or 22.12+ to build the browser assets, then start FastAPI as usual.
+
+```sh
+npm ci --prefix frontend
+npm run build --prefix frontend
+.venv/bin/python -m pip install playwright
+.venv/bin/python scripts/check_chat_browser.py
+.venv/bin/python scripts/check_stitch_browser.py --screenshots /tmp/atlas-dashboard
+.venv/bin/python -m pytest -q
+```
+
+Open `/dashboard/` for the ClawUI-based console. Existing `/dashboard/next/` links still work, and `/dashboard/legacy/` redirects to the current console. The browser checks use Playwright, system Chromium and a disposable installation with mock inference. Keep streaming response buffering disabled for `/v1/runs/*/stream` in the deployment proxy and use HTTPS for remote sign-in. [Frontend attribution](THIRD_PARTY_NOTICES.md)
+
+Use **Search chats** in the sidebar or drawer to find private or project conversations. Use **Next** for older result pages. Bookmark a saved chat or approval review to reopen it with an authorized account. PDF browser verification requires the optional reportlab library.
+
+## Inspect model capabilities
+
+Open **Model Providers → Configure** to load the provider’s live catalog into the **Model** dropdown. OpenRouter offers eligible free IDs and unpinned AI Horde offers chat models with active workers. Fixed routes show their approved model. Providers that require authentication load the catalog after a key is saved. Use **Refresh models** to query again or **Enter model ID** on OpenRouter and unpinned AI Horde to use manual entry. The panel shows published limits and the active Atlas output cap separately. Provider account quotas and Atlas tool permissions still apply.
+
+## Tune model sampling
+
+In **Model Providers → Model sampling**, owners and admins can set temperature (0–2) or top-p (greater than 0, up to 1) for the approved Gemini Flash-Lite and Groq Llama routes. Clear a field and save to use the provider default for that parameter. The setting applies to new chat requests, streams, agent jobs and connection tests on that exact route. Each fallback route uses its own configuration.
+
+Atlas leaves sampling parameters unset for the OpenRouter free router, NVIDIA NIM, Ollama and custom endpoints in this release. Sampling does not change route order, credentials or free-tier eligibility. [Gemini generation settings](https://ai.google.dev/api/generate-content) · [Groq chat completion API](https://console.groq.com/docs/api-reference)
+
+## Inspect and generate documents
+
+With **Tools** enabled and the file read grant, Atlas can list text attachments, search beyond the initial excerpt, and read byte ranges. It can inspect other authorized conversations in the same scope when it has their conversation ID. Results include filename, offsets and a continuation cursor. Tell Atlas the phrase, section or file you want to find. Text and source files use bounded literal scans. Use `index_chat_document` for PDF, DOCX, XLSX, PPTX or a safe ZIP with UTF-8 text members. Indexing preserves the original and reports whether supported text was indexed or processing was partial. Section references identify PDFs by page, Word text by paragraph or table row, spreadsheets by sheet and row, slides by number, and archive text by member name. Tools-enabled chat can recall relevant indexed sections from the same authorized scope.
+
+The generated-file tools can build TXT and Markdown incrementally, copy authorized text ranges without sending the whole source through a model, convert indexed documents to TXT or Markdown with source references, and package completed files as a ZIP. Each reply has a 50 MB default output budget, and the installation has a 500 MB default generated-file quota. Adjust `ATLAS_ARTIFACT_LIMIT_BYTES` and `ATLAS_ARTIFACT_STORAGE_BYTES` when storage permits. Files attach after the completed reply commits. Cancelling the run discards unfinished work.
+
+Install `requirements-documents.txt` in the controller environment for isolated PDF input parsing, PDF/XLSX/PPTX generation and bounded image preparation. PDF indexing extracts text from up to 100 pages and reports image-only pages as partial. It has no OCR. ZIP and Office processing rejects traversal, expansion-limit violations, encrypted archives and XML entities. Original-upload and indexing limits are set with `ATLAS_ATTACHMENT_LIMIT_BYTES`, `ATLAS_ATTACHMENT_STORAGE_BYTES` and `ATLAS_DOCUMENT_TEXT_LIMIT`. Atlas keeps the original upload and may send a smaller JPEG for vision inference. The image path processes one image at a time and rejects images over 16 megapixels. Small, compatible originals are still sent directly.
+
+## Automatic memory and context
+
+In **Workspace → Memory → Memory settings**, enable automatic capture for your account. Atlas looks for explicit, durable statements in completed user turns, including preferences, core facts, project decisions, recent completions and open tasks. Capture runs locally. The frequency setting processes a durable batch every N eligible turns. Disabling capture or changing the cadence discards the unfinished batch. Notes matching a named fact or preference can update in place. Ordinary conversation, temporary statements and recognizable credentials are skipped. Automatic project notes are visible to that project's members.
+
+The Memory list shows the category, source turn, last observation and expiry. Edit or delete a note as before, or pause its recall from the edit dialog. Editing fixes the wording against later automatic replacement. The retention period applies to automatic notes. Default retention is 90 days, and expired notes are skipped for inference and removed in bounded batches. Automatic capture starts disabled. Manual memories retain their existing behavior.
+
+The context budget limits supplemental documents, recalled notes and recent history using a conservative byte-based estimate. Atlas uses a lower documented route limit when available. Named conversations keep a rolling summary of older decisions, constraints, unfinished tasks and recorded tool outcomes. Atlas learns these excerpts from the existing transcript in bounded batches after successful replies. A new deployment builds summaries gradually when older conversations are used. Summaries stay inside their conversation, follow its deletion lifecycle and are independent of automatic memory notes.
+
+Editing or regenerating a message uses only evidence from before that message. Use **Load earlier messages** to see the original transcript. The summary is extractive, so wording and outcomes are captured selectively. Raw tool payloads and exact per-model token counts remain pending.
+
+## Manage agent documents and chat files
+
+Owners can open **Assistant → Agent Documents** to read and edit the installation’s Markdown files. The required files are `IDENTITY.md`, `SOUL.md`, `AGENTS.md`, `TOOLS.md`, `USER.md` and `MEMORY.md`. Identity and soul edit through the installation’s Assistant Settings form. The other four have built-in defaults and can be edited in the library. Required files are protected from deletion. Add a custom Markdown file by typing or loading a UTF-8 file, then choose whether to include it in agent context. The library holds up to eight custom files of 4,000 characters each. Active content applies across the installation and may be sent to inference providers, so keep secrets and private notes out of these documents. Personal and project identity preferences still follow their own inheritance rules.
+
+Choose the paperclip for UTF-8 text and source files, PDF, DOCX, XLSX, PPTX, safe ZIP archives, PNG and JPEG. Each file can be up to **50 MB (50,000,000 bytes)**. Use **Save to chat** to keep the original without sending it to a model. The first attachment in an empty chat creates a named conversation. Each send accepts one attachment, and a conversation can retain up to 16 uploads. Text files above 1 MiB send their first 64 KiB to the model. Image analysis requires a compatible route. Originals up to 1 MiB can be sent directly, and optional image preparation can send a smaller copy of larger uploads. Set any reverse proxy's request body limit to at least 50 MB for uploads, and allow room for the temporary file and SQLite database growth.
+
+To receive a file, enable **Tools** in Chat and ask Atlas to create a specific file, such as “Create a Word document named notes.docx with a summary of this conversation.” A tool-capable route and permission to propose files are required. Atlas attaches up to four finished files to a completed reply; see the configured output budget and optional formats below. Download links remain on the message and use its conversation access rules. Workspace writes use the separate approval flow.
+
+## Configure conversation behavior
+
+Open **Assistant → Assistant Settings**, or choose **Assistant settings** in the chat execution inspector. Select **My private chats**, **Installation defaults** or a project. In **Behavior**, set the assistant name (up to 60 characters), purpose (400 characters), reply style and optional Markdown directives (2,000 characters). **Effective settings** shows each value and where it came from. Clear a text field or select **Inherit style** to restore inheritance.
+
+Personal overrides apply to your private conversations and agent jobs. Project overrides apply to that project's conversations and jobs. Individual fields inherit from installation defaults. Web chat shows the current scoped name. Web chat, Discord, scoped API sessions and new agent jobs use these two documents in their system context whenever they call a provider. The **Download IDENTITY.md** and **Download SOUL.md** links export the current effective documents. Both are generated from the saved Atlas preferences and use the same scope permissions. Editing a downloaded copy on disk does not affect Atlas.
+
+Standalone prompts such as “Who are you?” or “What’s your name?” return the saved assistant name directly in Atlas. Questions about the inference provider, compound requests and chat messages with attachments still use normal inference. A resumed job keeps its saved context. The stateless `POST /v1/chat` API uses the messages supplied by its caller.
+
+The installation owner can set defaults. Writable accounts can configure their private chats. Project members can review shared settings, and the owner or creating administrator can edit them while a member. Treat installation and project directives as visible to everyone in their scope.
+
+Under **Assistant Settings → Tools & limits**, choose a settings scope and select a tool to block it. Each row lists what blocks access for your account. Personal restrictions cover private requests and private agent jobs. Project restrictions cover shared requests and agent jobs in that project. Installation restrictions cover both. Clearing a checkbox removes only that scope’s restriction. A pending file change can still be rejected after file proposals are blocked.
+
+In **Assistant Settings → Tools & limits**, choose a scope and set model turns or tool calls per request or job. A blank field inherits its enclosing policy. Set tool calls to zero for text-only execution. The screen shows the effective chat and job ceilings. Lower limits apply at the next execution check, including when resuming a job.
+
+In **Settings → Model Providers → Configure**, select a model to see its catalog-reported image input, tool calling and streaming capabilities. Providers can omit these fields. The OpenRouter free router can select a different underlying model for each request.
+
+For the optional vision check, set ATLAS_LIVE_IMAGE_MODEL to the specific free OpenRouter vision model you want to qualify, then run .venv/bin/python -m pytest -q tests/test_live.py -k streamed with ATLAS_LIVE_TESTS=1 in the shell. The image check uses a generated color swatch and a disposable database.
+
+**Settings → Model Providers → Provider rate limits** displays the latest observed limit for each enabled route. **Refresh rate limits** refreshes the saved observation and countdown from Atlas. A provider can omit Retry-After. Observations clear on controller restart or when the provider is updated.
+
+In **Settings → Model Providers**, choose **Check OpenRouter quota** to read the account’s daily free-model limit, used and remaining requests. OpenRouter’s day resets at midnight UTC. Exempt usage can follow different rules. This operation requires a saved key and reads OpenRouter metadata without sending an inference request. [OpenRouter rate limits](https://openrouter.ai/docs/api/reference/limits)
+
+## Configure a custom free provider
+
+Approve up to three trusted OpenAI-compatible routes in the controller environment. Each name starts with custom-. Use HTTPS for remote servers or HTTP on literal loopback. The specified model must be free under your gateway configuration.
+
+```dotenv
+ATLAS_CUSTOM_FREE_ROUTES='{"custom-lab":{"base_url":"https://gateway.example/v1","model":"local-free-model"}}'
+```
+
+Restart the controller, then open **Settings → Model Providers → Configure** for the approved route. Save its dedicated API key and enable the route. Use **Test connection** or select the route in a named conversation. Once enabled, the route is also available to automatic routing and can receive chat and tool context. Use the routing controls to set its order.
+
+Editing the approved endpoint or model requires re-entering a key in the dashboard. **Remove saved provider** disables the route and clears its credential. Remove the saved provider before deleting its approval if you also want to clear the encrypted credential record.
+
+## Configure Ollama
+
+Run Ollama on the controller host and install your intended model. Disable Ollama cloud features with OLLAMA_NO_CLOUD=1 in the Ollama service. Set ATLAS_OLLAMA_MODEL to the installed local model tag and restart Atlas. ATLAS_OLLAMA_BASE_URL defaults to http://127.0.0.1:11434 and accepts literal IPv4 or IPv6 loopback HTTP addresses.
+
+The approved route appears under **Settings → Model Providers**. Discover the installed model, test the connection, and set its order or disable it. You can also select the model in a named conversation. Atlas sends no API key to Ollama. Local model inference consumes its own CPU, RAM and optional GPU resources. Size Ollama for the model separately from the Atlas controller target. [Ollama FAQ](https://docs.ollama.com/faq)
+
+## Configure Gemini
+
+Set ATLAS_GEMINI_FREE_TIER=1 only when using a Gemini API project on the free tier, then restart Atlas. Open **Settings → Model Providers → Gemini** to save its dedicated key and enable gemini-2.5-flash-lite. Reopen **Configure** to check the pinned model metadata and use **Test connection** to send a real request. Atlas cannot determine the Google project billing tier. Use a free-tier project to avoid paid inference. [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+
+## Configure Groq
+
+Set ATLAS_GROQ_FREE_PLAN=1 only for an account on Groq’s Free Plan, then restart Atlas. Open **Settings → Model Providers → Groq** to save its dedicated key and enable llama-3.1-8b-instant. The endpoint and model are fixed. This route serves text. Atlas cannot confirm your billing plan. [Groq Free Plan limits](https://console.groq.com/docs/rate-limits)
+
+For PNG and JPEG attachments, **Automatic route** tries known image-capable models first and skips known text-only routes. Unknown capabilities remain eligible for fallback. If a pinned model is known to reject images, Atlas keeps your draft and attachment so you can select another route and send again.
+
+
+## Configure AI Horde
+
+Open **Model Providers → AI Horde → Configure** as an owner or administrator. The **Model** dropdown automatically lists chat models with active workers. Choose a model and fill **AI Horde API key** during initial setup. The public anonymous key `0000000000` can also be entered. Check **Enabled**, save, and reopen the dialog to use **Test connection**. Leave **Replace API key** blank to keep the saved key when switching models on the official AI Horde endpoint. The route can be selected in chat or moved in the fallback order.
+
+The optional `ATLAS_AI_HORDE_MODEL` setting in `.env.example` pins the model for deployments that prefer an environment-level choice. Leave it blank to choose a model in the dashboard. The key is saved through the dashboard and encrypted in the database. The [public catalog](https://aihorde.net/api/v2/status/models?type=text&chat=true) lists current chat models.
+
+Both the AI Horde configuration dropdown and **Chat → Browse models** list only models with online chat workers. Each entry shows the worker count, number of queued jobs and estimated time to clear that model’s queue. Queue estimates cover the whole model. Individual requests can face different waits or lack an eligible worker. A saved model that goes offline stays in the configuration with an unavailable status.
+
+AI Horde sends chat context to eligible volunteer workers. Atlas requests trusted workers with validated backends and submits chat text and supported tool definitions to the pinned official API. Worker availability, model limits and kudos can affect queueing. The queue and generation deadline is 90 seconds by default and can be configured with `ATLAS_AI_HORDE_TIMEOUT_SECONDS` up to 120 seconds. Atlas attempts to cancel the remote request on Stop or timeout once it knows the request ID. Chat displays a specific message when a queue times out, no worker can serve the request, or a reply is empty or truncated. Use an image-capable route for image attachments.

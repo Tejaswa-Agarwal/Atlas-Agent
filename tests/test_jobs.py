@@ -4,7 +4,7 @@ import json
 import secrets
 import sqlite3
 import time
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
@@ -140,16 +140,25 @@ def test_interrupted_running_job_resumes_from_saved_tool_result(setup):
     _, factory, _ = setup
     import threading
     seen = threading.Event()
+    settings = "/v1/agent-settings?scope=installation"
+    baseline = {"confirm": True, "tone": None, "instructions": None}
     async def before(req):
         if json.loads(req.content)["messages"][-1]["role"]=="tool":
             seen.set()
             await asyncio.sleep(60)
         return call_tool("utc_now",{})
     with factory(before) as c:
+        c.put(settings, json={**baseline, "name": "Compass"}).raise_for_status()
         jid = submit(c,use_tools=True)
         assert seen.wait(10)
+        c.put(settings, json={**baseline, "name": "Renamed"}).raise_for_status()
     def after(req):
-        last = json.loads(req.content)["messages"][-1]
+        messages = json.loads(req.content)["messages"]
+        assert messages[0]["role"] == "system"
+        assert "- **Name:** Compass" in messages[0]["content"]
+        assert "Renamed" not in messages[0]["content"]
+        assert sum(message["role"] == "system" for message in messages) == 1
+        last = messages[-1]
         assert last["role"]=="tool" and last["tool_call_id"]=="x"
         return reply("recovered")
     with factory(after) as c:
@@ -167,7 +176,20 @@ def test_budget_and_opt_in_delivery(setup):
             db.execute("UPDATE users SET discord_id='123' WHERE id='owner'")
             db.execute("UPDATE jobs SET spec=json_set(spec,'$.notify_discord',1) WHERE id=?",(jid,))
         bot = AsyncMock()
+        bot.is_ready = Mock(return_value=True)
         c.app.state.discord_bot = bot
+        recipient = AsyncMock()
+
+        async def revoke_during_lookup(_):
+            await c.app.state.db.execute("UPDATE users SET discord_id=NULL WHERE id='owner'")
+            return recipient
+
+        bot.fetch_user.side_effect = revoke_during_lookup
+        c.portal.call(c.app.state.jobs.notify)
+        recipient.send.assert_not_awaited()
+        bot.fetch_user.reset_mock(side_effect=True)
+        with sqlite3.connect(config.database) as db:
+            db.execute("UPDATE users SET discord_id='123' WHERE id='owner'")
         c.portal.call(c.app.state.jobs.notify)
         bot.fetch_user.assert_awaited_once_with(123)
         bot.fetch_user.return_value.send.assert_awaited_once()
@@ -210,3 +232,40 @@ def test_revoked_member_cannot_publish_or_retrieve_worker_result(setup):
         assert c.post(f"/internal/worker/{jid}/complete",headers=worker,json=result).status_code==409
         assert c.get(f"/v1/jobs/{jid}",headers=headers).status_code==404
         assert c.get("/v1/jobs",headers=headers).json()==[]
+
+
+def test_restricted_proposal_after_restart(setup):
+    _, factory, _ = setup
+    def model(req):
+        return call_tool("file_write", {"name": "restricted.txt", "content": "fixture"})
+    with factory(model) as c:
+        jid = submit(c, use_tools=True)
+        proposal, = wait(c, jid, "waiting_approval")["write_proposals"]
+        c.put("/v1/agent-settings/tools/files.propose?scope=personal",
+              json={"restricted": True, "confirm": True}).raise_for_status()
+    with factory(model) as c:
+        decision = f"/v1/write-proposals/{proposal['id']}/decision"
+        assert c.post(decision, json={"confirm": True, "approve": True}).status_code == 403
+        assert c.get("/v1/workspace/restricted.txt").status_code == 404
+        c.post(decision, json={"confirm": True, "approve": False}).raise_for_status()
+
+
+def test_lowered_budget_blocks_waiting_job_after_restart(setup):
+    _, factory, _ = setup
+    def model(req):
+        assert json.loads(req.content)["messages"][-1]["role"] == "user"
+        return call_tool("file_write", {"name": "budget.txt", "content": "fixture"})
+
+    with factory(model) as c:
+        jid = submit(c, use_tools=True)
+        proposal, = wait(c, jid, "waiting_approval")["write_proposals"]
+        c.put("/v1/agent-settings/limits?scope=personal",
+              json={"turns": None, "calls": 0, "confirm": True}).raise_for_status()
+    with factory(model) as c:
+        decision = f"/v1/write-proposals/{proposal['id']}/decision"
+        assert c.post(decision, json={"confirm": True, "approve": True}).status_code == 409
+        c.post(decision, json={"confirm": True, "approve": False}).raise_for_status()
+        result = wait(c, jid, "failed")
+        assert result["error"] == "ExecutionLimit"
+        assert result["turns"] == 1 and result["calls"] == 1
+        assert c.get("/v1/workspace/budget.txt").status_code == 404

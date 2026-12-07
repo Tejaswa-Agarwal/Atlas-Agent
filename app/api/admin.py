@@ -1,41 +1,22 @@
 """Administrative projections intentionally omit prompts, results and credentials."""
 from dataclasses import replace
 import math
-from pathlib import Path
 import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import Field
 
 from app.api.team import Actor, Approval, Input
-from app.config import ProviderConfig
+from app.core.team import row
+from app.config import HOSTED_OPT_IN_ROUTES, ProviderConfig, ai_horde_route
 from pydantic import SecretStr
+from app.providers.capabilities import allows_sampling
 from app.providers.compatible import CompatibleProvider
-
-assets = APIRouter(include_in_schema=False)
-DIRECTORY = Path(__file__).resolve().parents[1] / "dashboard"
-HEADERS = {"Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-           "Referrer-Policy": "no-referrer", "X-Content-Type-Options":"nosniff", "Cache-Control":"no-store"}
-
-
-@assets.get("/")
-async def home():
-    return RedirectResponse("/dashboard/")
-
-
-@assets.get("/dashboard/")
-async def dashboard():
-    return FileResponse(DIRECTORY / "index.html",headers=HEADERS)
-
-
-@assets.get("/dashboard/{asset}")
-async def asset(asset: str):
-    if asset not in {"console.css","console.js","control.css"}:
-        raise HTTPException(404)
-    return FileResponse(DIRECTORY / asset,headers=HEADERS)
-
+from app.providers.ollama import OllamaProvider
+from app.providers.gemini import GeminiProvider
+from app.providers.ai_horde import AIHordeProvider
+from app.providers.custom import reserved_custom_keys, unseal_custom_key
 
 async def administrator(actor: Actor, response: Response):
     response.headers["Cache-Control"] = "no-store"
@@ -52,16 +33,44 @@ async def rows(db, query, args=()):
         return [dict(zip(names, record)) for record in await cursor.fetchall()]
 
 
+async def apply_sampling(db, config: ProviderConfig) -> ProviderConfig:
+    if not allows_sampling(config):
+        return config
+    saved = await row(db, """SELECT temperature,top_p FROM provider_sampling
+        WHERE name=? AND base_url=? AND model=?""", (config.name, config.base_url, config.model))
+    return replace(config, temperature=saved[0], top_p=saved[1]) if saved else config
+
+
 async def load_preferences(state):
+    previous_routes = [provider.config for provider in state.router.providers]
     policy = await rows(state.db,"SELECT timeout_seconds,retries,cooldown_seconds FROM routing_policy WHERE id=1")
     if policy:
         state.router.timeout_seconds = policy[0]["timeout_seconds"]
         state.router.retries = policy[0]["retries"]
         state.router.cooldown_seconds = policy[0]["cooldown_seconds"]
     preferences = await rows(state.db,"SELECT * FROM provider_preferences ORDER BY priority")
-    available = {p.name:p for p in state.settings.providers}
-    for saved in await rows(state.db,"SELECT * FROM managed_providers ORDER BY rowid"):
+    available = {p.name:p for p in state.settings.providers if p.name not in {"ollama", "aihorde"} and p.name not in HOSTED_OPT_IN_ROUTES and not p.name.startswith("custom-")}
+    credential_routes = state.settings.credential_routes
+    saved_providers = await rows(state.db, "SELECT * FROM managed_providers ORDER BY rowid")
+    has_horde = any(saved["name"] == "aihorde" and saved["enabled"] for saved in saved_providers)
+    reserved_keys = await reserved_custom_keys(state.db, state.vault, state.settings) if credential_routes or has_horde else []
+    ollama = state.settings.ollama_route
+    ollama_enabled = ollama is not None
+    for saved in saved_providers:
         name=saved["name"]
+        if name == "ollama":
+            if ollama == (saved["base_url"], saved["model"]):
+                ollama_enabled = bool(saved["enabled"])
+            continue
+        if name in HOSTED_OPT_IN_ROUTES or name == "aihorde" or name.startswith("custom-"):
+            route = credential_routes.get(name)
+            if name == "aihorde" and not state.settings.ai_horde_model:
+                route = ai_horde_route(saved["model"])
+            if saved["enabled"] and route and route == (saved["base_url"], saved["model"]):
+                key = unseal_custom_key(state.vault, name, route, saved["encrypted_key"])
+                if key and key not in reserved_keys:
+                    available[name] = ProviderConfig(name, *route, key)
+            continue
         if not saved["enabled"]:
             available.pop(name,None)
             continue
@@ -70,13 +79,26 @@ async def load_preferences(state):
         key=SecretStr(state.vault.decrypt(encrypted).decode()) if encrypted else (previous.key if previous else None)
         if key:
             available[name]=ProviderConfig(name,saved["base_url"],saved["model"],key,previous.max_tokens if previous else 1024)
+    if ollama_enabled:
+        available["ollama"] = ProviderConfig("ollama", *ollama, SecretStr(""))
     ordered = []
     for pref in preferences:
         config = available.pop(pref["name"], None)
         if config:
             ordered.append(replace(config, max_tokens=pref["max_tokens"]))
     ordered.extend(available.values())
-    state.router.providers = [CompatibleProvider(replace(config,timeout_seconds=state.router.timeout_seconds),state.tool_client) for config in ordered]
+    ordered = [await apply_sampling(state.db, config) for config in ordered]
+    state.router.providers = [
+        ({"ollama": OllamaProvider, "gemini": GeminiProvider, "aihorde": AIHordeProvider}.get(config.name, CompatibleProvider))(
+            replace(config, timeout_seconds=state.settings.ai_horde_timeout_seconds
+                    if config.name == "aihorde" else state.router.timeout_seconds),
+            state.custom_provider_client if config.name in state.settings.custom_free_routes or config.name == "ollama" else state.tool_client,
+        )
+        for config in ordered
+    ]
+    worker = getattr(state, "cognition", None)
+    if worker and previous_routes != [provider.config for provider in state.router.providers]:
+        await worker.routes_changed()
 
 
 class ProviderSetting(Input):
@@ -92,7 +114,7 @@ class RoutingPolicy(Input):
 
 class Routing(Approval):
     policy: RoutingPolicy | None = None
-    providers: list[ProviderSetting] = Field(min_length=1,max_length=5)
+    providers: list[ProviderSetting] = Field(min_length=1,max_length=8)
 
 
 @routes.put("/routing")
@@ -113,6 +135,39 @@ async def routing(data: Routing, request: Request, actor: Actor):
     return {"updated":True}
 
 
+class Sampling(Approval):
+    model: str = Field(min_length=1, max_length=160)
+    temperature: float | None = Field(ge=0, le=2)
+    top_p: float | None = Field(gt=0, le=1)
+
+
+@routes.put("/provider-sampling/{name}")
+async def save_sampling(name: str, data: Sampling, request: Request, actor: Actor):
+    state = request.app.state
+    async with state.routing_lock:
+        config = next((provider.config for provider in state.router.providers if provider.name == name), None)
+        if config is None or config.model != data.model:
+            raise HTTPException(409, "The provider route changed. Refresh its settings.")
+        if not allows_sampling(config):
+            raise HTTPException(422, "Sampling controls are unavailable for this route")
+        async with state.team.change(actor, "configure_sampling", name, ("owner", "admin")) as db:
+            if data.temperature is None and data.top_p is None:
+                await db.execute("DELETE FROM provider_sampling WHERE name=?", (name,))
+            else:
+                await db.execute("""INSERT INTO provider_sampling(name,base_url,model,temperature,top_p)
+                    VALUES(?,?,?,?,?)
+                    ON CONFLICT(name) DO UPDATE SET base_url=excluded.base_url,model=excluded.model,
+                        temperature=excluded.temperature,top_p=excluded.top_p""",
+                    (name, config.base_url, config.model, data.temperature, data.top_p))
+        await load_preferences(state)
+    return {"updated": True}
+
+
+@routes.get("/provider-limits")
+async def provider_limits(request: Request):
+    return request.app.state.router.rate_limit_status()
+
+
 @routes.get("/overview")
 async def overview(request: Request):
     state = request.app.state
@@ -129,12 +184,15 @@ async def overview(request: Request):
     journal, = await rows(db,"PRAGMA journal_mode")
     now = time.monotonic()
     providers = [{"name":p.name,"model":p.model,"max_tokens":p.config.max_tokens,
-                  "cooldown_seconds":max(0,math.ceil(state.router.cooldowns.get(p.name,0)-now))}
+                  "cooldown_seconds":max(0,math.ceil(state.router.cooldowns.get(p.name,0)-now)),
+                  "sampling_supported":allows_sampling(p.config),
+                  "temperature":p.config.temperature,"top_p":p.config.top_p}
                  for p in state.router.providers]
+    discord = state.discord.snapshot()
     return {"activity":days,**counts,"providers":providers,"db_mode":journal["journal_mode"],
             "routing_policy":{key:getattr(state.router,key) for key in ("timeout_seconds","retries","cooldown_seconds")},
             "version":request.app.version,"uptime_seconds":int(now-state.started),
-            "discord":("ready" if state.discord_bot.is_ready() else "disconnected") if state.settings.discord_token else "disabled",
+            "discord":("ready" if discord["status"] == "ready" else "disconnected") if discord["enabled"] else "disabled",
             "worker_access":"configured" if state.settings.worker_token else "disabled"}
 
 

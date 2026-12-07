@@ -62,7 +62,9 @@ def test_context_beyond_history_and_no_cross_scope(team, monkeypatch):
     monkeypatch.setattr(team_api,"generate",inspect)
     def chat(who, prompt, project=None):
         client.post("/v1/session",headers=who,json={"prompt":prompt,"project_id":project}).raise_for_status()
-        return [m.content for m in calls[-1]]
+        assert calls[-1][0].role == "system"
+        assert "- **Name:** Atlas" in calls[-1][0].content
+        return [m.content for m in calls[-1][1:]]
 
     chat(alice,"Preference: Orchid prefers tea")
     chat(alice,"Decision: Orchid ships Friday",pid)
@@ -94,7 +96,7 @@ def test_memory_persists_after_restart(team):
         result = restarted.get("/v1/memories",params={"q":'cafe" ) OR *'},headers=alice)
         assert result.json()[0]["content"] == "Café budget"
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (11,)
+        assert db.execute("PRAGMA user_version").fetchone() == (37,)
 
 
 @pytest.mark.parametrize("prefix,kind",[("Remember","fact"),("Preference","preference"),("Result","result"),
@@ -134,7 +136,7 @@ def test_v2_upgrade_retains_transcript_without_backfill(tmp_path):
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT prompt FROM session_turns").fetchone() == ("Remember: old note",)
         assert db.execute("SELECT count(*) FROM memories").fetchone() == (0,)
-        assert db.execute("PRAGMA user_version").fetchone() == (11,)
+        assert db.execute("PRAGMA user_version").fetchone() == (37,)
 
 
 def test_memory_archive_update_and_scope_authorization(team):

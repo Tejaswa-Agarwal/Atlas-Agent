@@ -87,6 +87,103 @@ def test_discord_slash_command(team):
     assert c.get("/v1/session",params={"project_id":pid}).json()[0]["prompt"] == "guild"
 
 
+def test_discord_messages_scope_privacy_and_deduplication(team):
+    from contextlib import asynccontextmanager
+    from unittest.mock import MagicMock
+
+    import discord
+
+    client, _ = team
+    alice = user(client, "Alice", discord_id="111")
+    project = client.post("/v1/projects", json={"confirm": True, "name": "Shared",
+                                               "discord_channel": "222"}).raise_for_status().json()["id"]
+    membership = f"/v1/projects/{project}/members/{alice['id']}"
+    client.put(membership, json={"confirm": True, "enabled": True}).raise_for_status()
+    state = client.app.state
+
+    async def exercise():
+        state.discord.enabled = True
+
+        @asynccontextmanager
+        async def typing():
+            yield
+
+        def message(mid, author=111, guild=None, mentioned=False, content="Hello", bot=False, channel_id=222):
+            channel = MagicMock(spec=discord.DMChannel if guild is None else discord.TextChannel)
+            channel.id = channel_id
+            channel.send = AsyncMock()
+            channel.typing = typing
+            dm = MagicMock()
+            dm.send = AsyncMock()
+            dm.typing = typing
+            return SimpleNamespace(id=mid, author=SimpleNamespace(id=author, bot=bot, create_dm=AsyncMock(return_value=dm)),
+                                   guild=guild, channel=channel, mentions=[SimpleNamespace(id=999)] if mentioned else [],
+                                   content=content, webhook_id=None, is_system=lambda: False), dm
+
+        state.discord.message_mode = "slash"
+        async with AtlasBot(state) as slash:
+            assert not slash.intents.dm_messages
+            ignored, _ = message(1)
+            await slash.on_message(ignored)
+            ignored.channel.send.assert_not_awaited()
+
+        state.discord.message_mode = "dm"
+        async with AtlasBot(state) as dm_bot:
+            assert dm_bot.intents.dm_messages and not dm_bot.intents.guild_messages
+            direct, _ = message(2)
+            await dm_bot.on_message(direct)
+            await dm_bot.on_message(direct)
+            direct.channel.send.assert_awaited_once_with("Hello", suppress_embeds=True)
+            unknown, _ = message(3, author=112)
+            await dm_bot.on_message(unknown)
+            assert "administrator" in unknown.channel.send.await_args.args[0]
+            automated, _ = message(4, bot=True)
+            await dm_bot.on_message(automated)
+            automated.channel.send.assert_not_awaited()
+
+        state.discord.message_mode = "mentions"
+        async with AtlasBot(state) as mentions:
+            mentions._connection.user = SimpleNamespace(id=999)
+            assert mentions.intents.guild_messages and not mentions.intents.message_content
+            ignored, dm = message(5, guild=10)
+            await mentions.on_message(ignored)
+            dm.send.assert_not_awaited()
+            unlinked, dm = message(6, guild=10, mentioned=True, channel_id=123)
+            await mentions.on_message(unlinked)
+            dm.send.assert_not_awaited()
+
+            delivered, dm = message(7, guild=10, mentioned=True, content="<@999> Private project answer")
+            await mentions.on_message(delivered)
+            dm.send.assert_awaited_once_with("Private project answer", suppress_embeds=True)
+            delivered.channel.send.assert_not_awaited()
+
+            @asynccontextmanager
+            async def revoke_after_generation():
+                yield
+                await state.db.execute("DELETE FROM project_members WHERE project_id=? AND user_id=?",
+                                       (project, alice["id"]))
+
+            revoked, dm = message(8, guild=10, mentioned=True)
+            dm.typing = revoke_after_generation
+            await mentions.on_message(revoked)
+            dm.send.assert_not_awaited()
+            revoked.channel.send.assert_not_awaited()
+
+    client.portal.call(exercise)
+    private = client.get("/v1/session", headers=headers(alice["token"])).raise_for_status().json()
+    assert [turn["prompt"] for turn in private] == ["Hello"]
+
+
+def test_discord_reply_chunks_preserve_text_within_message_limit():
+    from app.interfaces.discord_bot import reply_chunks
+
+    text = ("Heading\n" + "🙂 word " * 500 + "\n") * 3
+    chunks = list(reply_chunks(text))
+    assert len(chunks) > 1
+    assert "".join(chunks) == text
+    assert all(0 < len(chunk.encode("utf-16-le")) // 2 <= 1900 for chunk in chunks)
+
+
 def test_upgrade_v1(tmp_path):
     path = tmp_path / "old.sqlite3"
     with sqlite3.connect(path) as db:
@@ -99,7 +196,7 @@ def test_upgrade_v1(tmp_path):
             pass
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (11,)
+        assert db.execute("PRAGMA user_version").fetchone() == (37,)
         assert db.execute("SELECT id FROM chat_requests").fetchone() == ("old",)
         assert db.execute("SELECT role FROM users").fetchone() == ("owner",)
 

@@ -1,10 +1,13 @@
 import asyncio
+import json
+import re
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
 import httpx
 
 from app.config import ProviderConfig
+from app.providers.capabilities import compatible_reasoning, sampling_parameters
 from app.providers.base import AssistantTurn, ProviderError
 
 
@@ -36,7 +39,7 @@ def failure(status: int, delay: float) -> ProviderError:
 
 
 class CompatibleProvider:
-    """NIM and OpenRouter share the text chat completions wire format."""
+    """Adapter for approved gateways using the chat completions wire format."""
 
     def __init__(self, config: ProviderConfig, client: httpx.AsyncClient):
         self.name = config.name
@@ -44,36 +47,75 @@ class CompatibleProvider:
         self.config = config
         self.client = client
 
-    async def complete(self, messages: list[dict], tools: list[dict]) -> AssistantTurn:
-        payload = {"model": self.model, "messages": messages,
-                   "max_tokens": self.config.max_tokens, "stream": False}
+    def payload(self, messages, tools, *, stream):
+        limit_field = "max_completion_tokens" if self.name == "groq" else "max_tokens"
+        payload = {"model": self.model, "messages": messages, limit_field: self.config.max_tokens, "stream": stream}
+        payload.update(sampling_parameters(self.config))
+        payload.update(compatible_reasoning(self.config))
+        if self.config.decision_schema:
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "atlas_decision", "strict": True, "schema": self.config.decision_schema}}
+            if self.name == "openrouter":
+                payload["provider"] = {"require_parameters": True}
+        elif self.config.decision_json_object:
+            payload["response_format"] = {"type": "json_object"}
         if tools:
             payload["tools"] = tools
+        return payload
+
+    async def complete(self, messages: list[dict], tools: list[dict]) -> AssistantTurn:
+        payload = self.payload(messages, tools, stream=False)
         try:
-            async with asyncio.timeout(self.config.timeout_seconds):
-                response = await self.client.post(
-                    self.config.base_url + "/chat/completions",
-                    headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
-                    json=payload, timeout=self.config.timeout_seconds,
-                )
+            async with asyncio.timeout(self.config.timeout_seconds), self.client.stream(
+                "POST", self.config.base_url + "/chat/completions",
+                headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
+                json=payload, timeout=self.config.timeout_seconds, follow_redirects=False,
+            ) as response:
+                delay = retry_delay(response.headers.get("retry-after", ""))
+                if not response.is_success:
+                    if self.config.decision_mode and response.status_code in (400, 413, 422):
+                        raise ProviderError("decision_rejected", detail=f"Chat completions returned HTTP {response.status_code}.")
+                    raise failure(response.status_code, delay)
+                body = bytearray()
+                async for chunk in response.aiter_bytes(8192):
+                    body.extend(chunk)
+                    if len(body) > 2 * 1024 * 1024:
+                        raise ProviderError("protocol")
         except (TimeoutError, httpx.TimeoutException):
             raise ProviderError("timeout") from None
         except httpx.RequestError:
             raise ProviderError("network") from None
-        delay = retry_delay(response.headers.get("retry-after", ""))
-        if not response.is_success:
-            raise failure(response.status_code, delay)
         try:
-            data = response.json()
+            data = json.loads(body)
             if "error" in data:
                 code = data["error"]["code"]
                 raise failure(code, delay) if isinstance(code, int) else ProviderError("protocol")
-            turn = AssistantTurn.model_validate(data["choices"][0]["message"])
+            choice = data["choices"][0]
+            message = choice["message"]
+            fields = {key: message[key] for key in ("content", "tool_calls") if key in message}
+            if self.config.decision_mode:
+                reason = choice.get("finish_reason")
+                if reason == "content_filter":
+                    raise ProviderError("rejected")
+                fields["truncated"] = reason in ("length", "max_tokens")
+                fields["finish_reason"] = reason if reason in ("stop", "length", "max_tokens", "tool_calls") else None
+                actual = data.get("model")
+                fields["actual_model"] = actual if isinstance(actual, str) and "://" not in actual and re.fullmatch(
+                    r"[\w.:/+\-]{1,160}", actual, re.ASCII) else None
+                fields["reasoning_only"] = not fields.get("content") and bool(message.get("reasoning_content") or message.get("reasoning"))
+                if fields.get("tool_calls") is None:
+                    fields.pop("tool_calls", None)
+            turn = AssistantTurn.model_validate(fields)
             if turn.tool_calls:
-                if not tools or len({call.id for call in turn.tool_calls}) != len(turn.tool_calls):
+                if (not tools and not self.config.decision_mode) or len({call.id for call in turn.tool_calls}) != len(turn.tool_calls):
                     raise ValueError
-            elif not turn.content or not turn.content.strip():
+            elif not self.config.decision_mode and (not turn.content or not turn.content.strip()):
                 raise ValueError
+            usage = data.get("usage")
+            if isinstance(usage, dict):
+                counts = (usage.get("prompt_tokens"), usage.get("completion_tokens"))
+                if all(type(count) is int and 0 <= count <= 100000000 for count in counts):
+                    turn = turn.model_copy(update={"reported_tokens": counts})
             return turn
         except (KeyError, IndexError, TypeError, ValueError):
             raise ProviderError("protocol") from None
@@ -82,18 +124,16 @@ class CompatibleProvider:
         """Yield text deltas only after reading them from the provider's SSE response."""
         import json
 
-        payload = {"model": self.model, "messages": messages, "stream": True,
-                   "max_tokens": self.config.max_tokens}
-        if tools:
-            payload["tools"] = tools
+        payload = self.payload(messages, tools, stream=True)
         fragments = {}
         try:
             async with self.client.stream("POST", self.config.base_url + "/chat/completions",
                     headers={"Authorization": "Bearer " + self.config.key.get_secret_value()},
-                    json=payload, timeout=self.config.timeout_seconds) as response:
+                    json=payload, timeout=self.config.timeout_seconds, follow_redirects=False) as response:
                 if not response.is_success:
                     raise failure(response.status_code, retry_delay(response.headers.get("retry-after", "")))
                 finished = False
+                truncated = False
                 async for line in response.aiter_lines():
                     if not line.startswith("data:"):
                         continue
@@ -122,8 +162,11 @@ class CompatibleProvider:
                             raise ProviderError("protocol")
                         yield delta
                     finished |= choice.get("finish_reason") in ("stop", "length", "tool_calls")
+                    truncated |= choice.get("finish_reason") == "length"
                 if not finished:
                     raise ProviderError("interrupted")
+                if truncated:
+                    raise ProviderError("truncated")
                 if fragments:
                     turn = AssistantTurn(tool_calls=[fragments[i] for i in sorted(fragments)])
                     if not tools or len({c.id for c in turn.tool_calls}) != len(turn.tool_calls):

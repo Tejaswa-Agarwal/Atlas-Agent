@@ -1,14 +1,20 @@
 import asyncio
 
 import aiosqlite
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.api.team import Actor, Approval
+from app.core.execution_limits import current_limits
+from app.core.tool_policy import tool_policy
+from app.tools import custom_http
 from app.tools.workspace import directory, publish
 
 routes = APIRouter(prefix="/v1/write-proposals", tags=["File approvals"])
 VISIBLE = """owner_id=? AND (project_id IS NULL OR EXISTS
     (SELECT 1 FROM project_members WHERE user_id=owner_id AND project_id=write_proposals.project_id))"""
+INTERACTIVE = """EXISTS(SELECT 1 FROM chat_events WHERE run_id=write_proposals.request_id
+    AND kind='approval_wait' AND value=write_proposals.id)"""
+ACTIVE = """EXISTS(SELECT 1 FROM chat_runs WHERE id=write_proposals.request_id AND status='running')"""
 
 
 class Decision(Approval):
@@ -16,11 +22,13 @@ class Decision(Approval):
 
 
 @routes.get("")
-async def pending(request: Request, actor: Actor):
+async def pending(request: Request, actor: Actor, request_id: str | None = Query(None, max_length=64)):
     async with request.app.state.db.execute(f"""
-        SELECT id,request_id,project_id,name,expires FROM write_proposals
-        WHERE {VISIBLE} AND status='pending' AND expires>CAST(strftime('%s','now') AS INTEGER) ORDER BY rowid DESC LIMIT 50
-    """, (actor.id,)) as cursor:
+        SELECT id,request_id,project_id,name,expires,kind FROM write_proposals
+        WHERE {VISIBLE} AND (? IS NULL OR request_id=?) AND status='pending'
+        AND (NOT {INTERACTIVE} OR {ACTIVE}) AND expires>CAST(strftime('%s','now') AS INTEGER)
+        ORDER BY rowid DESC LIMIT 50
+    """, (actor.id, request_id, request_id)) as cursor:
         keys = [c[0] for c in cursor.description]
         return [dict(zip(keys, row)) for row in await cursor.fetchall()]
 
@@ -28,7 +36,7 @@ async def pending(request: Request, actor: Actor):
 @routes.get("/{proposal_id}")
 async def review(proposal_id: str, request: Request, actor: Actor):
     async with request.app.state.db.execute(f"""
-        SELECT id,name,content,original_content,project_id,status,expires FROM write_proposals WHERE id=? AND {VISIBLE}
+        SELECT id,name,content,original_content,project_id,status,expires,kind FROM write_proposals WHERE id=? AND {VISIBLE}
     """, (proposal_id,actor.id)) as cursor:
         item = await cursor.fetchone()
         if not item:
@@ -43,25 +51,42 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
         await db.execute("BEGIN IMMEDIATE")
         async with db.execute(f"""
             SELECT name,content,original_content,project_id,status,expires<=CAST(strftime('%s','now') AS INTEGER),
-                   (SELECT role FROM users WHERE id=owner_id)
+                   (SELECT role FROM users WHERE id=owner_id), {INTERACTIVE}, {ACTIVE}, kind, permission
             FROM write_proposals WHERE id=? AND {VISIBLE}
         """, (proposal_id, actor.id)) as cursor:
             item = await cursor.fetchone()
         if not item:
             raise HTTPException(404, "Proposal not found")
-        name, content, original, pid, status, expired, role = item
+        name, content, original, pid, status, expired, role, interactive, active_run, kind, permission = item
         target = "applied" if decision.approve else "declined"
         if status == target:
             return {"status": status}
         if status != "pending" or expired:
             raise HTTPException(409, "Proposal expired or already decided")
+        if interactive and not active_run:
+            raise HTTPException(409, "The conversation run is no longer active")
         if decision.approve:
-            async with db.execute("""SELECT 1 FROM jobs j JOIN write_proposals p ON p.request_id=j.id
-                WHERE p.id=? AND (j.status NOT IN ('running','waiting_approval','queued') OR
-                j.deadline<=CAST(strftime('%s','now') AS INTEGER))""",(proposal_id,)) as cursor:
-                if await cursor.fetchone():
+            async with db.execute("""SELECT j.turns,j.calls,
+                j.status IN ('running','waiting_approval','queued') AND j.paused=0 AND
+                (j.deadline>CAST(strftime('%s','now') AS INTEGER) OR j.active_remaining>0)
+                FROM jobs j JOIN write_proposals p ON p.request_id=j.id WHERE p.id=?""", (proposal_id,)) as cursor:
+                job_budget = await cursor.fetchone()
+            if job_budget:
+                turns, calls, active = job_budget
+                if not active:
                     raise HTTPException(409, "The background job is no longer active")
-            if role == "viewer" or "files.propose" not in config.tool_permissions:
+                turn_limit, call_limit = await current_limits(db, actor.id, pid, request.app.state.execution.background)
+                if turns >= turn_limit or calls > call_limit:
+                    raise HTTPException(409, "The background job reached its execution limit")
+            if kind == "tool":
+                if not job_budget or (await tool_policy(db, config, role, actor.id, pid)).get(permission, ["unknown"]):
+                    raise HTTPException(403, "Tool permission changed")
+                if permission == custom_http.PERMISSION and not await custom_http.approval_active(db, config, actor.id, pid, name):
+                    raise HTTPException(403, "HTTP tool grant or definition changed")
+                await db.execute("UPDATE write_proposals SET status=? WHERE id=?", (target,proposal_id))
+                await db.commit()
+                return {"status": target}
+            if (await tool_policy(db, config, role, actor.id, pid))["files.propose"]:
                 raise HTTPException(403, "File creation denied")
 
             def write():

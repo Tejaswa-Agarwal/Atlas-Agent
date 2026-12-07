@@ -1,0 +1,463 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server, Users } from 'lucide-react';
+import { errorText, query, type Api, type Project, type Thread, type User } from './api';
+import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
+import { hordeAvailability, type ModelAvailability } from './model-availability';
+
+type Props = {api: Api; user: User};
+type Resource<T> = {value?: T; error: string; reload: () => void};
+export function useResource<T>(api: Api, path: string, refresh = 0): Resource<T> {
+  const [result, setResult] = useState<{path: string; value?: T; error: string}>();
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!path) return;
+    const controller = new AbortController();
+    api<T>(path, 'GET', undefined, controller.signal).then(value => {
+      if (!controller.signal.aborted) setResult({path, value, error: ''});
+    }).catch(error => {
+      if (!controller.signal.aborted) setResult({path, error: errorText(error)});
+    });
+    return () => controller.abort();
+  }, [api, path, revision, refresh]);
+  return {...(result?.path === path ? result : {error: ''}), reload: () => setRevision(value => value + 1)};
+}
+export function Screen({title, description, action, children}: {title: string; description?: string; action?: ReactNode; children: ReactNode}) {
+  return <section className="management">
+    <div className="screen-heading"><div><h1>{title}</h1>{description && <p className="muted">{description}</p>}</div>{action}</div>
+    {children}
+  </section>;
+}
+export function ResourceStatus({resource, waiting = 'Loading…'}: {resource: Resource<unknown>; waiting?: string}) {
+  return resource.error ? <ErrorNotice message={resource.error}/> :
+    resource.value === undefined ? <p className="resource-empty" role="status">{waiting}</p> : null;
+}
+export function ActionForm({action, onSubmit, children}: {action: string; onSubmit: (data: FormData) => Promise<void>; children: ReactNode}) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(''); setBusy(true);
+    try {await onSubmit(new FormData(event.currentTarget));}
+    catch (failure) {setError(errorText(failure));}
+    finally {setBusy(false);}
+  }
+  return <form className="stack" onSubmit={submit}>{children}<ErrorNotice message={error}/><Button type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : action}</Button></form>;
+}
+export function ProjectPicker({project, setProject, list}: {project: string; setProject: (value: string) => void; list: Project[]}) {
+  return <Field name="Workspace scope"><select value={project} onChange={event => setProject(event.target.value)}><option value="">Personal</option>
+    {list.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>;
+}
+
+type ProjectMember = {id: string; name: string; role: User['role']};
+
+function ProjectAccess({api, project, actorId, close}: {api: Api; project: Project; actorId: string; close: () => void}) {
+  const [offset, setOffset] = useState(0);
+  const members = useResource<ProjectMember[]>(api, 'admin/projects/'+project.id+'/members'+query({offset:String(offset)}));
+  const [removing, setRemoving] = useState<ProjectMember>();
+  async function update(id: string, enabled: boolean) {
+    await api('projects/'+project.id+'/members/'+encodeURIComponent(id),'PUT',{enabled,confirm:true});
+    if (!enabled && members.value?.length === 1 && offset > 0) setOffset(offset-50);
+    members.reload();
+    setRemoving(undefined);
+  }
+  return <Modal title={removing ? 'Remove project member' : 'Project access · '+project.name} close={close}>
+    {removing ? <ActionForm action="Remove access" onSubmit={() => update(removing.id,false)}>
+      <p>Remove {removing.name} from {project.name}?</p>
+      <Button onClick={() => setRemoving(undefined)}>Back to members</Button>
+    </ActionForm> : <>
+      <ResourceStatus resource={members}/>
+      {members.value && <>
+        <div className="data-panel">{members.value.map(member => <div className="note-row" key={member.id}>
+          <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p></div>
+          {member.id !== actorId && <Button onClick={() => setRemoving(member)}>Remove</Button>}
+        </div>)}
+        {members.value.length===0 && <p className="resource-empty">No members on this page.</p>}</div>
+        <div className="command-row my-3">
+          <Button disabled={offset===0} onClick={() => setOffset(offset-50)}>Previous members</Button>
+          <Button disabled={members.value.length<50} onClick={() => setOffset(offset+50)}>Next members</Button>
+        </div>
+        <ActionForm action="Add member" onSubmit={async data => {
+          await update(String(data.get('member')).trim(),true);
+          setOffset(0);
+        }}>
+          <Field name="Member ID"><input name="member" autoComplete="off" maxLength={64} required/></Field>
+          <p className="muted">Find the member ID in Team &amp; Access Control.</p>
+        </ActionForm>
+      </>}
+    </>}
+  </Modal>;
+}
+
+export function Projects({api,user,openChat}: Props & {openChat: (project: string, thread?: string) => void}) {
+  const resource = useResource<Project[]>(api,'projects');
+  const [selected, setSelected] = useState('');
+  const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [access, setAccess] = useState(false);
+  const admin = user.role==='owner' || user.role==='admin';
+  const [managedOffset, setManagedOffset] = useState(0);
+  const managed = useResource<Project[]>(api, admin ? 'admin/projects'+query({offset:String(managedOffset)}) : '');
+  const projects = [...new Map([...(resource.value ?? []), ...(managed.value ?? [])].map(item => [item.id,item])).values()];
+  const project = projects.find(item => item.id === selected);
+  const member = resource.value?.some(item => item.id===selected);
+  const manageable = managed.value?.some(item => item.id===selected);
+  const threads = useResource<Thread[]>(api, project && member ? 'conversations'+query({project_id:project.id}) : '');
+  return <Screen title="Projects" description="Workspaces and shared conversations."
+    action={admin && <Button className="primary" onClick={() => setCreating(true)}><Plus size={16}/>New project</Button>}>
+    <div className="split-view">
+      <section className="data-panel"><label className="search-field"><Search size={15}/><input aria-label="Filter projects" placeholder="Filter projects…" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        <ResourceStatus resource={resource}/>
+        {projects.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item =>
+          <Button className="data-row" key={item.id} aria-pressed={selected===item.id} onClick={() => setSelected(item.id)}><Folder size={16}/>{item.name}</Button>)}
+        {resource.value && projects.length === 0 && <p className="resource-empty">No projects in your workspace.</p>}
+        {admin && (managedOffset>0 || managed.value?.length===50) && <div className="command-row px-3 py-2">
+          <Button disabled={managedOffset===0} onClick={() => setManagedOffset(managedOffset-50)}>Previous managed projects</Button>
+          <Button disabled={managed.value?.length!==50} onClick={() => setManagedOffset(managedOffset+50)}>Next managed projects</Button>
+        </div>}
+        {managed.error && <ErrorNotice message={managed.error}/>}
+      </section>
+      <section className="detail-panel"><h2>{project?.name || 'Scope details'}</h2>
+        {project ? <><div className="command-row mb-3">
+          {member && <Button onClick={() => openChat(project.id)}>Open workspace</Button>}
+          {manageable && <Button onClick={() => setAccess(true)}><Users size={15}/>Manage access</Button>}
+        </div>
+          {member && <><h3>Shared threads</h3><ResourceStatus resource={threads}/>
+          {threads.value?.map(thread => <Button className="data-row" key={thread.id} onClick={() => openChat(project.id,thread.id)}>{thread.name}</Button>)}
+          {threads.value?.length === 0 && <p className="resource-empty">No named conversations in this project.</p>}</>}
+          {!member && <p className="muted">Workspace and conversation access require project membership.</p>}</>
+          : <p className="muted">Select a project to view shared conversations.</p>}
+      </section>
+    </div>
+    {access && project && <ProjectAccess api={api} project={project} actorId={user.id} close={() => setAccess(false)}/>}
+    {creating && <Modal title="New project" close={() => setCreating(false)}>
+      <ActionForm action="Create project" onSubmit={async data => {
+        const item = await api<Project>('projects','POST',{name:data.get('name'),discord_channel:data.get('channel') || null,confirm:true});
+        resource.reload();setManagedOffset(0);managed.reload();setSelected(item.id);setCreating(false);
+      }}><Field name="Project name"><input name="name" required maxLength={100}/></Field>
+        <Field name="Discord channel ID (optional)"><input name="channel" inputMode="numeric" pattern="[1-9][0-9]{0,19}"/></Field>
+      </ActionForm>
+    </Modal>}
+  </Screen>;
+}
+
+type WorkspaceFile = {name: string; content: string};
+export function Files({api,user}: Props) {
+  const projects = useResource<Project[]>(api,'projects');
+  const [project,setProject] = useState('');
+  const [selected,setSelected] = useState('');
+  const [filter,setFilter] = useState('');
+  const [mode,setMode] = useState<'create'|'upload'|'edit'|'delete'>();
+  const scope = query({project_id:project});
+  const files = useResource<string[]>(api,'workspace'+scope);
+  const file = useResource<WorkspaceFile>(api,selected ? 'workspace/'+encodeURIComponent(selected)+scope : '');
+  const writable = user.role !== 'viewer';
+  return <Screen title="Workspace Files & Artifacts" description="Browse and edit scoped workspace text files."
+    action={writable && <div className="command-row"><Button onClick={() => setMode('create')}>New file</Button><Button className="primary" onClick={() => setMode('upload')}>Upload file</Button></div>}>
+    <div className="file-workbench">
+      <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>
+        <ResourceStatus resource={projects}/></section>
+      <section className="data-panel"><label className="search-field"><Search size={15}/><input placeholder="Filter files…" aria-label="Filter files" value={filter} onChange={event => setFilter(event.target.value)}/></label>
+        <ResourceStatus resource={files}/>
+        {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
+          <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}
+        {files.value?.length === 0 && <p className="resource-empty">No files in this scope.</p>}</section>
+      <section className="detail-panel"><h2>{selected || 'File preview'}</h2>
+        {selected && <ResourceStatus resource={file}/>}
+        {file.value ? <><div className="command-row">
+          <a href={'/v1/workspace/'+encodeURIComponent(file.value.name)+query({project_id:project,download:'true'})}>Download</a>
+          {writable && <><Button onClick={() => setMode('edit')}>Edit</Button><Button onClick={() => setMode('delete')}>Delete</Button></>}
+          </div><pre className="file-content mono">{file.value.content}</pre></> : !selected && <p className="muted">Select a file to see its contents.</p>}</section>
+    </div>
+    {mode && <Modal title={mode==='delete' ? 'Delete file' : mode==='edit' ? 'Edit file' : mode==='upload' ? 'Upload file' : 'New file'} close={() => setMode(undefined)}>
+      <ActionForm action={mode === 'delete' ? 'Delete permanently' : 'Save file'} onSubmit={async data => {
+        if (mode === 'delete' && file.value) {
+          await api('workspace/'+encodeURIComponent(file.value.name)+scope,'DELETE',{original:file.value.content,confirm:true});setSelected('');
+        } else {
+          const uploaded = data.get('upload');
+          const name = mode === 'edit' ? file.value?.name : uploaded instanceof File ? uploaded.name : data.get('name');
+          if (uploaded instanceof File && uploaded.size > 16384) throw new Error('Workspace files are limited to 16 KiB.');
+          const content = uploaded instanceof File ? new TextDecoder('utf-8',{fatal:true}).decode(await uploaded.arrayBuffer()) : data.get('content');
+          await api('workspace/'+encodeURIComponent(String(name))+scope,'PUT',{content,original:mode==='edit' ? file.value?.content : null,confirm:true});
+          setSelected(String(name));file.reload();
+        }
+        files.reload();setMode(undefined);
+      }}>
+        {mode === 'delete' ? <p>Permanently delete {selected}?</p> : mode === 'upload' ?
+          <Field name="Text file"><input type="file" name="upload" accept=".txt,.md,.csv,.json" required/></Field> :
+          <>{mode === 'create' && <Field name="Filename"><input name="name" placeholder="notes.md" required maxLength={80}/></Field>}
+          <Field name="File contents"><textarea name="content" rows={10} defaultValue={mode === 'edit' ? file.value?.content : ''}/></Field></>}
+      </ActionForm>
+    </Modal>}
+  </Screen>;
+}
+
+type Provider = {model_locked?: boolean; name:string; base_url:string; model:string; enabled:boolean; has_key:boolean; profile?: ModelProfile | null};
+type Capabilities = {images: boolean | null; tools: boolean | null; streaming: boolean | null};
+type TokenLimits = {context_tokens?: number; input_tokens?: number; output_tokens?: number; default_output_tokens?: number};
+type ModelProfile = Partial<Capabilities> & TokenLimits & {source: string; dynamic?: boolean};
+type ModelDiscovery = {models: string[]; capabilities: Record<string, Capabilities>; limits?: Record<string, TokenLimits>;
+  availability?: Record<string, ModelAvailability>};
+const capabilityLabels = {images: 'Image input', tools: 'Tool calling', streaming: 'Streaming'} as const;
+const tokenLabels = {context_tokens: 'Context window', input_tokens: 'Model input limit', output_tokens: 'Model output limit', default_output_tokens: 'Provider default output limit'} as const;
+
+function ModelCapabilities({model, profile, discovery, atlasLimit}: {
+  model: string; profile?: ModelProfile | null; discovery?: ModelDiscovery; atlasLimit?: number;
+}) {
+  const catalog = discovery?.capabilities[model];
+  const limits: TokenLimits = {...discovery?.limits?.[model], ...profile};
+  return <section className="policy-panel" aria-label="Model capabilities"><h2>Model capabilities</h2>
+    {profile?.dynamic && <p className="muted">The free router chooses a model per request. Limits and available features can vary.</p>}
+    {!profile && catalog && <p className="muted">Reported by the provider catalog.</p>}
+    <dl className="model-capability-values">
+      {(Object.keys(tokenLabels) as (keyof TokenLimits)[]).map(key => {
+        const limit = limits[key];
+        if (limit === undefined && !(profile?.dynamic && (key === 'context_tokens' || key === 'output_tokens'))) return null;
+        return <div key={key}><dt>{tokenLabels[key]}</dt>
+          <dd>{limit === undefined ? 'Varies by model' : limit.toLocaleString() + ' tokens'}</dd></div>;
+      })}
+      {atlasLimit !== undefined && <div><dt>Atlas output cap</dt><dd>{atlasLimit.toLocaleString()} tokens</dd></div>}
+      {(Object.keys(capabilityLabels) as (keyof Capabilities)[]).map(key => {
+        const documented = profile?.[key];
+        let status = 'Unknown';
+        if (profile?.dynamic && key !== 'streaming') status = 'Varies by model';
+        else if (typeof documented === 'boolean') status = documented ? 'Supported' : 'Unsupported';
+        else if (typeof catalog?.[key] === 'boolean') status = catalog[key] ? 'Listed' : 'Not listed';
+        return <div key={key}><dt>{capabilityLabels[key]}</dt><dd>{status}</dd></div>;
+      })}
+    </dl>
+    {profile?.source && <a href={profile.source} target="_blank" rel="noreferrer">Provider documentation</a>}
+  </section>;
+}
+
+type Routing = {name:string; model:string; max_tokens:number; cooldown_seconds:number; sampling_supported:boolean; temperature:number | null; top_p:number | null};
+type Policy = {timeout_seconds:number; retries:number; cooldown_seconds:number};
+export type Overview = {activity: {day:string; requests:number; successful:number}[]; version:string; uptime_seconds:number; db_mode:string; discord:string; worker_access:string; users:number; active_jobs:number; schedules:number; providers:Routing[]; routing_policy:Policy};
+const providerName = (name: string) => ({nvidia:'NVIDIA NIM',openrouter:'OpenRouter',ollama:'Ollama',gemini:'Gemini',groq:'Groq',aihorde:'AI Horde'}[name] ?? name);
+
+type RateLimit = {
+  name: string; limited_model: string | null; observed_at: number | null;
+  retry_after_seconds: number | null; cooldown_seconds: number;
+};
+
+function ProviderRateLimits({api}: {api: Api}) {
+  const observations = useResource<RateLimit[]>(api, 'admin/provider-limits');
+  return <section className="policy-panel" aria-label="Provider rate limits">
+    <div className="command-row"><h2>Provider rate limits</h2>
+      <Button onClick={observations.reload}>Refresh rate limits</Button></div>
+    <ResourceStatus resource={observations}/>
+    {observations.value?.length === 0 && <p className="muted">Enable a provider to view observations.</p>}
+    {observations.value?.map(observation => <div className="note-row" key={observation.name}>
+      <div><strong>{providerName(observation.name)}</strong>
+        {observation.observed_at === null ? <p className="muted">No rate limit observed</p> :
+          <p className="muted">Rate limited on {observation.limited_model} · {new Date(observation.observed_at * 1000).toLocaleString()}</p>}
+      </div>
+      <div className="mono">
+        {observation.observed_at !== null && <p>{observation.retry_after_seconds === null ? 'Retry-After unavailable' :
+          'Provider retry wait · ' + observation.retry_after_seconds + 's'}</p>}
+        <p>{observation.cooldown_seconds ? 'Atlas cooldown · ' + observation.cooldown_seconds + 's' : 'No active cooldown'}</p>
+      </div>
+    </div>)}
+  </section>;
+}
+
+function OpenRouterQuota({api, hasKey}: {api: Api; hasKey: boolean}) {
+  const [requested, setRequested] = useState(false);
+  const quota = useResource<{daily_requests: Partial<Record<'limit' | 'remaining' | 'used', number>> | null}>(
+    api, requested ? 'provider-setup/openrouter/free-quota' : '',
+  );
+  const counts = quota.value?.daily_requests;
+  return <section className="policy-panel" aria-label="OpenRouter free request quota">
+    <div className="command-row"><h2>OpenRouter free request quota</h2>
+      <Button disabled={!hasKey} onClick={() => requested ? quota.reload() : setRequested(true)}>
+        {requested ? 'Refresh OpenRouter quota' : 'Check OpenRouter quota'}
+      </Button>
+    </div>
+    {!hasKey && <p className="muted">Save an OpenRouter API key to check its account quota.</p>}
+    <p className="muted">OpenRouter reports account-wide free requests for the current UTC day. Some accounts and requests are exempt.</p>
+    {requested && <ResourceStatus resource={quota} waiting="Checking OpenRouter quota…"/>}
+    {quota.value && (counts ? <dl className="agent-values mt-3">
+      <dt>Daily quota</dt><dd>{counts.limit?.toLocaleString() ?? 'Unavailable'}</dd>
+      <dt>Requests used</dt><dd>{counts.used?.toLocaleString() ?? 'Unavailable'}</dd>
+      <dt>Requests remaining</dt><dd>{counts.remaining?.toLocaleString() ?? 'Unavailable'}</dd>
+    </dl> : <p className="muted">OpenRouter did not report a daily free request quota.</p>)}
+  </section>;
+}
+
+export function Providers({api}: Props) {
+  const providers = useResource<Provider[]>(api,'provider-setup?include_capabilities=true');
+  const overview = useResource<Overview>(api,'admin/overview');
+  const [editing,setEditing] = useState<Provider>();
+  const [limitRevision, setLimitRevision] = useState(0);
+  const [removing, setRemoving] = useState(false);
+  const [notice,setNotice] = useState('');
+  const [error,setError] = useState('');
+  const [order,setOrder] = useState<Routing[]>([]);
+  const [sampling, setSampling] = useState<Routing>();
+  const [model, setModel] = useState('');
+  const [manualModel, setManualModel] = useState(false);
+  const [discovery, setDiscovery] = useState<ModelDiscovery>();
+  const [inspecting, setInspecting] = useState<'models' | 'test'>();
+  const inspection = useRef<AbortController | undefined>(undefined);
+  const needsCatalogKey = (provider: Provider) => !provider.has_key &&
+    !['aihorde', 'ollama', 'openrouter'].includes(provider.name);
+
+  function openEditor(provider: Provider) {
+    setEditing(provider);
+    setModel(provider.model);
+    setManualModel(false);
+    setDiscovery(undefined);
+    setError('');
+    setNotice('');
+    if (!needsCatalogKey(provider)) void inspect(provider.name, 'models');
+  }
+
+  useEffect(() => () => inspection.current?.abort(), []);
+  function closeEditor() {
+    inspection.current?.abort();
+    setInspecting(undefined);
+    setEditing(undefined);
+    setRemoving(false);
+  }
+  useEffect(() => {if (overview.value) setOrder(overview.value.providers);},[overview.value]);
+  async function inspect(name: string, type: 'test'|'models') {
+    const controller = new AbortController();
+    inspection.current?.abort();
+    inspection.current = controller;
+    setInspecting(type);setNotice('');setError('');
+    if (type === 'models') setDiscovery(undefined);
+    try {
+      if (type === 'test') {
+        const result = await api<{model:string}>('provider-setup/'+name+'/test','POST',undefined,controller.signal);
+        if (!controller.signal.aborted) setNotice('Provider responded using '+result.model);
+      } else {
+        const result = await api<ModelDiscovery>('provider-setup/'+name+'/models?include_capabilities=true','GET',undefined,controller.signal);
+        if (!controller.signal.aborted) {
+          setDiscovery(result);setNotice('Discovered '+result.models.length+' available models.');
+        }
+      }
+    } catch (failure) {if (!controller.signal.aborted) setError(errorText(failure));}
+    finally {if (!controller.signal.aborted) setInspecting(undefined);}
+  }
+  const local = editing?.name === 'ollama';
+  const horde = editing?.name === 'aihorde';
+  const fixedModel = editing?.name !== 'openrouter' && !(horde && !editing?.model_locked);
+  const hostedOptIn = editing?.name === 'gemini' || editing?.name === 'groq';
+  const custom = editing?.name.startsWith('custom-');
+  const catalogModels = fixedModel ? [] : discovery?.models ?? [];
+  const modelChoices = horde
+    ? (fixedModel ? (discovery?.models.includes(model) ? [model] : []) : catalogModels)
+    : [...new Set([editing?.model ?? '', model, ...catalogModels].filter(Boolean))];
+  const unavailableHordeModel = horde && Boolean(model) && !modelChoices.includes(model);
+  const selectedAvailability = horde ? discovery?.availability?.[model] : undefined;
+  return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
+    <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
+    <div className="data-panel">
+      {providers.value?.map(provider => <div className="provider-row" key={provider.name}><Server size={18}/>
+        <div><strong>{providerName(provider.name)}</strong><p className="mono muted">{provider.base_url}</p></div>
+        <span className="mono">{provider.model}</span><span className="mono muted">{provider.enabled ? 'Enabled' : 'Disabled'}</span>
+        <Button onClick={() => openEditor(provider)}>Configure</Button></div>)}
+    </div>
+    {providers.value && <OpenRouterQuota api={api} key={'quota-' + limitRevision}
+      hasKey={providers.value.some(provider => provider.name === 'openrouter' && provider.has_key)}/>}
+    <ProviderRateLimits api={api} key={limitRevision}/>
+    <h2>Execution Cascade Sequence</h2>
+    {overview.value && order.length>0 ? <ActionForm action="Save routing" onSubmit={async data => {
+      await api('admin/routing','PUT',{confirm:true,
+        providers:order.map(route => ({name:route.name,max_tokens:Number(data.get('limit-'+route.name))})),
+        policy:Object.fromEntries(['timeout_seconds','retries','cooldown_seconds'].map(key => [key,Number(data.get(key))])),
+      });overview.reload();setNotice('Routing updated.');
+    }}>
+      {order.map((route,index) => <div className="provider-row" key={route.name}>
+        <span className="mono">{index+1}</span><div>{providerName(route.name)}<p className="mono muted">{route.model}{route.cooldown_seconds>0 && ' · Cooling down'}</p></div>
+        <Field name="Output limit"><input name={'limit-'+route.name} type="number" min={1} required defaultValue={route.max_tokens}/></Field>
+        <div className="command-row">{([-1,1] as const).map(direction => <IconButton key={direction} label={direction===-1 ? 'Move up' : 'Move down'}
+          disabled={!order[index+direction]} onClick={() => setOrder(items => {
+            const next=[...items];[next[index],next[index+direction]]=[next[index+direction],next[index]];return next;
+          })}>{direction===-1 ? <ArrowUp size={15}/> : <ArrowDown size={15}/>}</IconButton>)}</div>
+      </div>)}
+      <div className="metric-fields">{([['timeout_seconds','Timeout (seconds)',1,120],['retries','Retries',0,2],['cooldown_seconds','Cooldown (seconds)',1,600]] as const).map(([key,label,min,max]) =>
+        <Field name={label} key={key}><input type="number" name={key} min={min} max={max} required defaultValue={overview.value?.routing_policy[key]}/></Field>)}</div>
+    </ActionForm> : overview.value && <p className="resource-empty">Enable a configured provider to edit the sequence.</p>}
+    {overview.value && <section className="policy-panel" aria-label="Model sampling">
+      <h2>Model sampling</h2>
+      <p className="muted">Adjust randomness on supported routes. Blank fields use the provider defaults.</p>
+      <div className="command-row mt-3">
+        {overview.value.providers.filter(route => route.sampling_supported).map(route =>
+          <Button key={route.name} onClick={() => {setNotice('');setSampling(route);}}>Tune {providerName(route.name)}</Button>)}
+      </div>
+      {!overview.value.providers.some(route => route.sampling_supported) && <p className="muted">Enable a supported route to tune sampling.</p>}
+    </section>}
+    {sampling && <Modal title={'Tune '+providerName(sampling.name)} close={() => setSampling(undefined)}>
+      <ActionForm action="Save sampling" onSubmit={async data => {
+        const number = (key: string) => data.get(key) === '' ? null : Number(data.get(key));
+        await api('admin/provider-sampling/'+sampling.name,'PUT',{
+          model:sampling.model, temperature:number('temperature'), top_p:number('top_p'), confirm:true,
+        });
+        overview.reload();setSampling(undefined);setNotice('Sampling updated.');
+      }}>
+        <p className="mono muted">{sampling.model}</p>
+        <Field name="Temperature"><input name="temperature" type="number" min={0} max={2} step="any"
+          placeholder="Provider default" defaultValue={sampling.temperature ?? ''}/></Field>
+        <Field name="Top-p"><input name="top_p" type="number" min={0} max={1} step="any"
+          placeholder="Provider default" defaultValue={sampling.top_p ?? ''}/></Field>
+        <p className="muted">Top-p must be greater than zero. Clear both fields and save to restore defaults.</p>
+      </ActionForm>
+    </Modal>}
+    {!editing && notice && <p role="status">{notice}</p>}
+    {editing && removing && <Modal title="Remove saved provider" close={() => setRemoving(false)}>
+      <ActionForm action="Remove provider" onSubmit={async () => {
+        await api('provider-setup/' + editing.name, 'DELETE', {confirm: true});
+        providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();
+        setNotice('Provider credential removed.');
+      }}><p>This clears the saved key and disables the route.</p></ActionForm>
+    </Modal>}
+    {editing && !removing && <Modal title={'Configure '+providerName(editing.name)} close={closeEditor}>
+      <ActionForm action="Save provider" onSubmit={async data => {
+        await api('provider-setup/'+editing.name,'PUT',{base_url:editing.base_url,model:model.trim(),key:data.get('key') || null,enabled:data.has('enabled'),confirm:true});
+        providers.reload();overview.reload();setLimitRevision(value => value + 1);closeEditor();setNotice('Provider updated.');
+      }}>
+        <p className="mono muted">{editing.base_url}</p>
+        {horde && editing.model_locked && <p className="muted">This model is set by ATLAS_AI_HORDE_MODEL.</p>}
+        <div className="provider-model-field">
+          <Field name="Model">{manualModel
+            ? <input name="model" value={model} onChange={event => setModel(event.target.value)} required maxLength={160}/>
+            : <select name="model" value={model} onChange={event => setModel(event.target.value)} required>
+              {!editing.model && <option value="" disabled>{inspecting === 'models' ? 'Loading models…' : 'Choose a model'}</option>}
+              {unavailableHordeModel && <option value={model} disabled>{discovery ? 'Current selection unavailable' : 'Current selection'}</option>}
+              {modelChoices.map(choice => {
+                const availability = discovery?.availability?.[choice];
+                const detail = availability ? ' · ' + hordeAvailability(availability)
+                  : discovery && !discovery.models.includes(choice) ? ' (outside live catalog)' : '';
+                return <option key={choice} value={choice}>{choice + detail}</option>;
+              })}
+            </select>}</Field>
+          {selectedAvailability && <p className="muted">{hordeAvailability(selectedAvailability)}</p>}
+          {unavailableHordeModel && discovery && <p className="muted">{model} has no active chat workers.</p>}
+          <div className="command-row">
+            {!needsCatalogKey(editing) && <Button disabled={Boolean(inspecting)} onClick={() => void inspect(editing.name,'models')}>
+              {inspecting === 'models' ? 'Loading models…' : 'Refresh models'}
+            </Button>}
+            {!fixedModel && <Button onClick={() => {
+              if (manualModel) setModel(value => value.trim());
+              setManualModel(!manualModel);
+            }}>{manualModel ? 'Choose from catalog' : 'Enter model ID'}</Button>}
+          </div>
+          {needsCatalogKey(editing) && <p className="muted">Save an API key to load the live catalog.</p>}
+        </div>
+        <ModelCapabilities model={model.trim()} discovery={discovery}
+          profile={editing.model === model.trim() ? editing.profile : undefined}
+          atlasLimit={overview.value?.providers.find(route => route.name === editing.name && route.model === model.trim())?.max_tokens}/>
+        {local ? <p className="muted">This local route uses an installed Ollama model and needs no API key.</p> :
+          <Field name={horde && !editing.has_key ? "AI Horde API key" : "Replace API key"}><input name="key" type="password" autoComplete="off" maxLength={1024}/></Field>}
+        <label><input name="enabled" type="checkbox" defaultChecked={editing.enabled}/> Enabled</label>
+        {hostedOptIn && <p className="muted">Use a dedicated {providerName(editing.name)} key on the free plan. Atlas cannot verify the billing plan.</p>}
+        {horde && <p className="muted">AI Horde sends chat context to volunteer workers. Replies arrive after queue completion.
+          Use a dedicated AI Horde key, or enter 0000000000 for anonymous access.</p>}
+        {custom && <p className="muted">The deployment approves this endpoint and model. Use a dedicated key.</p>}
+        <div className="command-row">
+          <Button disabled={(!local && !editing.has_key) || Boolean(inspecting)} onClick={() => void inspect(editing.name,'test')}>Test connection</Button>
+          {(custom || hostedOptIn || horde) && editing.has_key && <Button onClick={() => setRemoving(true)}>Remove saved provider</Button>}</div>
+        <ErrorNotice message={error}/>{notice && <p role="status">{notice}</p>}
+      </ActionForm>
+    </Modal>}
+  </Screen>;
+}

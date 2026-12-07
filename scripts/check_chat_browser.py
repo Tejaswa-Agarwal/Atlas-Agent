@@ -23,194 +23,433 @@ def serve(fd):
     from app.main import create_app
 
     class Tokens(httpx.AsyncByteStream):
-        def __init__(self, prompt):
+        def __init__(self, prompt, delay=None):
             self.prompt = prompt
+            self.delay = delay
 
         async def __aiter__(self):
             for text, finish in [("**Received** ", None), (self.prompt, "stop")]:
                 frame = {"choices":[{"delta":{"content":text},"finish_reason":finish}]}
                 yield ("data: "+json.dumps(frame)+"\n\n").encode()
                 if finish is None:
-                    await asyncio.sleep(25 if self.prompt=="Stop this run" else .25)
+                    await asyncio.sleep(self.delay if self.delay is not None else 25 if self.prompt=="Stop this run" else .25)
             yield b"data: [DONE]\n\n"
 
+    horde_model = "koboldcpp/Fixture-Chat"
+    horde_job = "00000000-0000-4000-8000-000000000001"
+    background_attempts = set()
+
     def transport(request):
+        if request.url.host == "searxng.fixture.invalid":
+            assert request.url.path == "/search"
+            if request.url.params["q"] in {"History of sundials", "sundial exhibit"}:
+                return httpx.Response(200, json={"results": [{"title": "Museum sundial exhibit",
+                    "url": "https://museum.example/sundials", "content": "Exhibit catalog."}]})
+            assert request.url.params["q"] == "weather"
+            return httpx.Response(200, json={"results": [{"url": "https://example.org/weather"}]})
+        if request.url.host == "api.github.com":
+            assert request.url.path == "/repos/github/docs"
+            assert "authorization" not in request.headers
+            return httpx.Response(200, json={"full_name": "github/docs", "description": "Documentation",
+                                            "html_url": "https://github.com/github/docs", "default_branch": "main",
+                                            "open_issues_count": 0, "archived": False})
+        if request.url.host == "aihorde.net":
+            if request.url.path == "/api/v2/status/models":
+                assert "apikey" not in request.headers and request.url.params["chat"] == "true"
+                return httpx.Response(200, json=[
+                    {"name": "koboldcpp/Another-Available-Chat", "jobs": 4.0, "eta": 95, "chat": {"workers": 2}},
+                    {"name": horde_model, "chat": {"workers": 1, "features": ["tools"]}},
+                    {"name": "koboldcpp/Offline-Chat", "chat": {"workers": 0}},
+                ])
+            if request.method == "POST":
+                assert request.url.path == "/api/v2/generate/chat/async"
+                assert request.headers["apikey"] == "horde-fixture-key"
+                body = json.loads(request.content)
+                assert body["model"] in {horde_model, "koboldcpp/Another-Available-Chat"}
+                if body["messages"][-1]["content"] == "Horde worker unavailable":
+                    return httpx.Response(403, json={"rc": "NoEligibleWorker"})
+                return httpx.Response(202, json={"id": horde_job})
+            assert request.method == "GET" and request.url.path == "/api/v2/generate/chat/status/" + horde_job
+            assert "apikey" not in request.headers
+            return httpx.Response(200, json={"done": True, "generations": [{
+                "finish_reason": "stop", "message": {"role": "assistant", "content": "AI Horde queued reply"},
+            }]})
+        if request.url.host == "api.groq.com":
+            assert request.headers["authorization"] == "Bearer groq-fixture-key"
+            if request.method == "GET":
+                return httpx.Response(200, json={"data": [{"id": "llama-3.1-8b-instant"}]})
+            body = json.loads(request.content)
+            assert body["model"] == "llama-3.1-8b-instant" and "max_completion_tokens" in body
+            assert isinstance(body["messages"][-1]["content"], str)
+            if body["stream"]:
+                assert body["temperature"] == 0.6 and body["top_p"] == 0.85
+                return httpx.Response(200, stream=Tokens("Groq fixture reply"))
+            return httpx.Response(200, json={"choices": [{"message": {"content": "Ready"}}]})
+        if request.url.host == "generativelanguage.googleapis.com":
+            assert request.headers["x-goog-api-key"] == "gemini-fixture-key"
+            assert "authorization" not in request.headers
+            if request.method == "GET":
+                return httpx.Response(200, json={
+                    "name": "models/gemini-2.5-flash-lite", "supportedGenerationMethods": ["generateContent"],
+                })
+            assert request.url.path.endswith("/gemini-2.5-flash-lite:streamGenerateContent")
+            body = json.loads(request.content)
+            if body["contents"][-1]["parts"][0].get("text") != "Reply with OK.":
+                assert body["generationConfig"]["temperature"] == 0.6
+                assert body["generationConfig"]["topP"] == 0.85
+            frame = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "Gemini fixture reply"}]}}]}
+            return httpx.Response(200, text="data: " + json.dumps(frame) + "\n\n")
+        if request.url.host == "127.0.0.1":
+            assert "authorization" not in request.headers
+            if request.url.path == "/api/tags":
+                return httpx.Response(200, json={"models": [{"name": "local-fixture:latest"}]})
+            assert request.url.path == "/api/chat"
+            assert json.loads(request.content)["model"] == "local-fixture:latest"
+            return httpx.Response(200, content=b'{"message":{"content":"Ollama fixture reply"},"done":true}\n')
+        if request.url.host == "custom.fixture.invalid":
+            assert request.headers["authorization"] == "Bearer dedicated-fixture"
+            if request.url.path.endswith("/models"):
+                return httpx.Response(200, json={"data": [{"id": "sandbox"}]})
+            body = json.loads(request.content)
+            assert body["model"] == "sandbox"
+            if body["stream"]:
+                return httpx.Response(200, stream=Tokens("Custom route verified"))
+            return httpx.Response(200, json={"choices": [{"message": {"content": "Ready"}}]})
+        if request.url.path == "/api/v1/key":
+            assert request.url.host == "openrouter.ai"
+            assert request.headers["authorization"] == "Bearer fixture"
+            return httpx.Response(200, json={"data": {
+                "free_model_daily_requests": {"limit": 50, "used": 12, "remaining": 38},
+            }})
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [
+                {"id": "openrouter/free"},
+                {"id": "example/vision:free", "architecture": {"input_modalities": ["text", "image"]},
+                 "supported_parameters": ["tools"], "context_length": 32768,
+                 "top_provider": {"max_completion_tokens": 4096}},
+                {"id": "example/paid"},
+            ]})
         body = json.loads(request.content)
+        content = body["messages"][-1]["content"]
+        if not body["stream"] and content.startswith('{"objective":'):
+            context = json.loads(content)
+            assert not body.get("tools")
+            if "select_goal" in context["actions"]:
+                decision = json.dumps({"action": "select_goal", "summary": "Select the approved topic.",
+                    "topic": "History of sundials", "subgoal": "Research the history of sundials",
+                    "criterion": "Gather one museum source."})
+            elif context["objective"] == "Research the history of sundials":
+                decision = json.dumps({"action": "research", "summary": "Search the approved topic."}
+                    if "research" in context["actions"] else {"action": "finish", "summary": "Found a museum source."})
+            elif context["objective"] == "Draft fixture release notes" and not context["evidence"]:
+                assert context["workspace"]["name"] == "fixture-release.md"
+                assert body["max_tokens"] == 768 and "reasoning_budget" not in body
+                decision = json.dumps({"action": "propose_file", "summary": "Prepare notes for approval.",
+                                       "draft": {"content": "# Fixture release notes\nReady for review.\n"}})
+            else:
+                assert context["objective"] in ("Review fixture release", "Draft fixture release notes")
+                decision = json.dumps({"action": "wait", "summary": "Waiting for a fixture release update."})
+            return httpx.Response(200, json={"choices": [{"message": {"content": decision}}],
+                                            "usage": {"prompt_tokens": 96, "completion_tokens": 15}})
+        if not body["stream"] and content.startswith(("We decided to stage the blue release.", "Summary fixture turn ")):
+            return httpx.Response(200, json={"choices": [{"message": {"content": "Seeded."}}]})
         assert body["stream"]
-        return httpx.Response(200, stream=Tokens(body["messages"][-1]["content"]))
+        if content == "Recall the old release decision":
+            assert any(message["content"].startswith("Earlier conversation summary") and
+                       "stage the blue release" in message["content"] for message in body["messages"])
+            assert not any(message["content"] == "We decided to stage the blue release." for message in body["messages"])
+            return httpx.Response(200, stream=Tokens("The old decision was to stage the blue release."))
+        if content == "Trigger fixture rate limit":
+            return httpx.Response(429, headers={"Retry-After": "45"})
+        if isinstance(content, str) and content.startswith("Background browser task"):
+            first = content not in background_attempts
+            background_attempts.add(content)
+            return httpx.Response(200, stream=Tokens("Background work completed", 30 if first else .25))
+        if content == "Search the web for the fixture sundial exhibit":
+            assert "web_search" in [tool["function"]["name"] for tool in body["tools"]]
+            call = {"index": 0, "id": "search", "function": {"name": "web_search",
+                    "arguments": json.dumps({"query": "sundial exhibit"})}}
+            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and "Museum sundial exhibit" in content:
+            return httpx.Response(200, stream=Tokens("Found the Museum sundial exhibit."))
+        content = body["messages"][-1]["content"]
+        if isinstance(content, str) and content.startswith("Index the browser archive"):
+            assert "index_chat_document" in [tool["function"]["name"] for tool in body["tools"]]
+            call = {"index": 0, "id": "index", "function": {"name": "index_chat_document", "arguments": "{}"}}
+            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and any(
+            message.get("role") == "user" and isinstance(message.get("content"), str)
+            and message["content"].startswith("Index the browser archive") for message in body["messages"]
+        ):
+            assert json.loads(json.loads(content)["result"])["state"] == "supported text indexed"
+            return httpx.Response(200, stream=Tokens("Archive text indexed."))
+        if content == "Create the fixture Word document":
+            assert "create_chat_file" in [tool["function"]["name"] for tool in body["tools"]]
+            call = {"index": 0, "id": "document", "function": {"name": "create_chat_file",
+                "arguments": json.dumps({"name": "report.docx", "content": "Fixture report contents."})}}
+            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and "Staged report.docx" in content:
+            return httpx.Response(200, stream=Tokens("Your Word document is ready."))
+        if isinstance(content, str) and content.startswith(("Generate a PDF for ", "Save a protected file for ")):
+            pdf = content.startswith("Generate a PDF for ")
+            name = "create_chat_file" if pdf else "file_write"
+            assert name in [tool["function"]["name"] for tool in body["tools"]]
+            call = {"index": 0, "id": "ux-tool", "function": {"name": name, "arguments": json.dumps({
+                "name": "summary.pdf" if pdf else "protected-" + content.rsplit(" ", 1)[-1] + ".md",
+                "content": "Approved workflow content.",
+                **({"replace_existing": True} if not pdf else {}),
+            })}}
+            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and "The user approved the change" in content:
+            return httpx.Response(200, stream=Tokens("Continued after approval."))
+        if body["messages"][-1]["role"] == "tool" and "Staged summary.pdf" in content:
+            return httpx.Response(200, stream=Tokens("Your PDF is ready."))
+        if isinstance(content, list):
+            assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
+            content = "Image route verified"
+        return httpx.Response(200, stream=Tokens(content))
+
+    from contextlib import asynccontextmanager
+    from app.core import discord_connection
+
+    class FixtureDiscord:
+        ready = False
+
+        async def login(self, token):
+            assert token == "discord-fixture-token"
+
+        async def connect(self, *, reconnect):
+            assert not reconnect
+            self.ready = True
+            await asyncio.Event().wait()
+
+        async def wait_until_ready(self):
+            while not self.ready:
+                await asyncio.sleep(.01)
+
+        def is_ready(self):
+            return self.ready
+
+    @asynccontextmanager
+    async def fixture_discord(_):
+        yield FixtureDiscord()
+
+    discord_connection.open_bot = fixture_discord
 
     with tempfile.TemporaryDirectory() as directory:
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
-                            (ProviderConfig("openrouter","https://offline.invalid","openrouter/free",SecretStr("fixture")),))
-        uvicorn.run(create_app(settings,httpx.MockTransport(transport)),fd=fd,log_level="warning")
+                            (ProviderConfig("openrouter","https://openrouter.ai/api/v1","openrouter/free",SecretStr("fixture")),),
+                            search_url="https://searxng.fixture.invalid/search",
+                            custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
+                            ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
+                            gemini_free_tier=True, groq_free_plan=True)
+        controller = create_app(settings, httpx.MockTransport(transport))
+        interrupted = set()
+
+        async def fixture_app(scope, receive, send):
+            path = scope.get("path", "")
+            cookie = dict(scope.get("headers", [])).get(b"cookie", b"")
+            if not (path.endswith("/stream") and b"atlas_fixture_disconnect=1" in cookie):
+                await controller(scope, receive, send)
+                return
+
+            async def disconnect_after_text(message):
+                if message["type"] == "http.response.body" and path not in interrupted:
+                    if b'"kind": "text"' in message.get("body", b""):
+                        interrupted.add(path)
+                        message = {**message, "more_body": False}
+                await send(message)
+
+            await controller(scope, receive, disconnect_after_text)
+
+        uvicorn.run(fixture_app, fd=fd, log_level="warning")
 
 
 def exercise(browser, url, token, width):
     from playwright.sync_api import expect
-    page = browser.new_page(viewport={"width":width,"height":850})
-    page.set_default_timeout(10000)
+
+    page = browser.new_page(viewport={"width": width, "height": 850}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(url+"/dashboard/")
-    page.locator("#access-mode").select_option("token")
-    page.locator("#token").fill(token)
-    page.locator("#access-submit").click()
-    menu = page.locator("#menu")
-    def navigate(name):
-        expect(page.locator("#shell")).to_be_visible()
-        if not page.locator("#navigation").is_visible():
-            menu.click()
-        page.get_by_role("button",name=name,exact=True).click()
+    page.goto(url + "/dashboard/legacy/")
+    assert page.url.endswith("/dashboard/")
+    page.get_by_label("Access method").select_option("token")
+    page.get_by_label("Bearer token", exact=True).fill(token)
+    page.get_by_role("button", name="Continue").click()
+    expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    tools = page.get_by_role("button", name="Tools", exact=True)
+    expect(tools).to_have_attribute("aria-pressed", "false")
+    tools.click()
+    expect(tools).to_have_attribute("aria-pressed", "true")
+    tools.click()
 
-    expect(page.get_by_role("heading",name="Private conversation")).to_be_visible()
-    expect(page.get_by_role("status",name="").filter(has_text="Controller online")).to_be_visible()
-    if width <= 720:
+    if width <= 1100:
+        menu = page.get_by_role("button", name="Open navigation")
+        expect(page.locator(".shell-nav-backdrop")).to_be_hidden()
         menu.click()
-        expect(page.get_by_role("button",name="Chat",exact=True)).to_be_focused()
-        groups=page.locator("#navigation .nav-group")
-        workspace=groups.nth(0).bounding_box()
-        administration=groups.nth(1).bounding_box()
-        assert administration["y"] >= workspace["y"]+workspace["height"]
-        assert page.locator("#navigation nav").evaluate("n => n.scrollWidth <= n.clientWidth")
-        assert page.locator("#navigation").evaluate("n => n.scrollWidth <= n.clientWidth")
-        for action in page.locator("#session-toolbar .thread-actions > button").all():
-            assert action.bounding_box()["width"] >= 44
+        expect(page.locator(".shell-nav-backdrop")).to_be_visible()
+        nav = page.get_by_role("dialog", name="Navigation")
+        expect(nav.get_by_role("link", name="Chat", exact=True)).to_be_focused()
+        assert nav.evaluate("element => element.scrollWidth <= element.clientWidth")
         page.keyboard.press("Escape")
         expect(menu).to_be_focused()
+        expect(page.locator(".shell-nav-backdrop")).to_be_hidden()
+    else:
+        page.get_by_role("button", name="Collapse sidebar").click()
+        expect(page.locator(".shell--nav-collapsed")).to_be_visible()
+        page.reload()
+        expect(page.get_by_role("button", name="Expand sidebar")).to_be_visible()
+        page.get_by_role("button", name="Expand sidebar").click()
+
     page.keyboard.press("Control+k")
-    page.get_by_label("Search pages").fill("Overview")
-    page.get_by_label("Search pages").press("Enter")
-    expect(page.get_by_text("Enabled routes",exact=True)).to_be_visible()
-    if width <= 720:
-        expect(page.locator("#navigation")).to_be_hidden()
-    navigate("Providers")
-    expect(page.get_by_role("heading",name="Routing policy")).to_be_visible()
-    timeout = page.get_by_label("Attempt timeout (seconds)")
-    timeout_value = str(45 + width % 7)
-    timeout.fill(timeout_value)
-    page.get_by_role("button",name="Review routing changes").click()
-    page.get_by_role("button",name="Confirm routing").click()
-    expect(timeout).to_have_value(timeout_value)
+    search = page.get_by_label("Find a page")
+    search.fill("Account")
+    expect(page.get_by_text("No matching pages.")).to_be_visible()
+    search.fill("Settings")
+    search.press("Enter")
+    expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
+    page.get_by_label("Palette", exact=True).select_option("slate")
+    page.get_by_role("button", name="light", exact=True).click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
     page.reload()
-    navigate("Providers")
-    expect(timeout).to_have_value(timeout_value)
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    navigate("Memory")
-    expect(page.get_by_role("heading",name="Saved memories")).to_be_visible()
-    for note in page.get_by_role("button",name="Delete",exact=True).all():
-        note.click()
-        page.get_by_role("button",name="Delete memory",exact=True).click()
-        expect(page.get_by_text("No memories in this scope.")).to_be_visible()
-    page.get_by_role("button",name="New memory").click()
-    page.get_by_label("Memory text").fill("Browser memory")
-    page.get_by_role("button",name="Save memory").click()
-    expect(page.get_by_text("Browser memory",exact=True)).to_be_visible()
-    page.get_by_role("button",name="Edit",exact=True).click()
-    page.get_by_label("Memory text").fill("Edited memory")
-    page.get_by_role("button",name="Save memory").click()
-    expect(page.get_by_text("Edited memory",exact=True)).to_be_visible()
-    with page.expect_download() as download:
-        page.get_by_role("link",name="Export",exact=True).click()
-    archive=Path(download.value.path()).read_bytes()
-    page.get_by_role("button",name="Delete",exact=True).click()
-    page.get_by_role("button",name="Delete memory",exact=True).click()
-    expect(page.get_by_text("No memories in this scope.")).to_be_visible()
-    page.get_by_role("button",name="Import",exact=True).click()
-    page.get_by_label("Atlas memory archive").set_input_files(
-        {"name":"memory.json","mimeType":"application/json","buffer":archive})
-    page.get_by_role("button",name="Import into Personal").click()
-    expect(page.get_by_text("Edited memory",exact=True)).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    navigate("Files")
-    page.get_by_role("button",name="Upload",exact=True).click()
-    page.get_by_label("Text file (up to 16 KiB)").set_input_files(
-        {"name":f"upload-{width}.txt","mimeType":"text/plain","buffer":b"Uploaded file"})
-    page.get_by_role("button",name="Upload file",exact=True).click()
-    expect(page.get_by_role("button",name=f"upload-{width}.txt",exact=True)).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    page.get_by_role("button",name="New file").click()
-    filename="browser-"+str(width)+".txt"
-    page.get_by_label("Filename").fill(filename)
-    page.get_by_label("File contents").fill("Text file")
-    page.get_by_role("button",name="Save file").click()
-    page.get_by_role("button",name=filename,exact=True).click()
-    expect(page.get_by_label("File contents")).to_have_value("Text file")
-    page.get_by_label("File contents").fill("Edited file")
-    page.get_by_role("button",name="Save file").click()
-    with page.expect_download() as download:
-        page.get_by_role("link",name="Download "+filename).click()
-    assert Path(download.value.path()).read_text()=="Edited file"
-    page.get_by_role("button",name=filename,exact=True).click()
-    page.get_by_role("button",name="Delete file").click()
-    page.get_by_role("button",name="Delete permanently").click()
-    expect(page.get_by_role("button",name=filename,exact=True)).to_have_count(0)
-    navigate("Chat")
-    page.get_by_role("button", name="New conversation").click()
-    name = "Design "+str(width)
-    page.get_by_label("Conversation name").fill(name)
-    page.get_by_text("Save conversation",exact=True).click()
-    expect(page.get_by_role("heading",name=name)).to_be_visible()
-    inspector=page.locator(".chat-inspector")
-    page.get_by_role("button",name="Plan a task").click()
-    expect(page.get_by_label("Message",exact=True)).to_have_value("Help me plan the following task: ")
-    expect(inspector).not_to_have_attribute("open","")
-    inspector.locator("summary").first.click()
-    expect(page.get_by_label("Scope",exact=True)).to_be_visible()
-    message = page.get_by_label("Message",exact=True)
-    message.fill("first draft")
+    expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
+
+    if width == 390:
+        page.evaluate("location.hash = 'agents?scope=installation'")
+        page.get_by_role("button", name="Tools & limits").click()
+        page.get_by_text("Controller execution limits", exact=True).click()
+        limit = page.get_by_label("Concurrent chat executions")
+        limit.fill("4")
+        page.get_by_role("button", name="Save controller limits").click()
+        expect(page.get_by_text("Controller limits saved.", exact=True)).to_be_visible()
+        page.reload()
+        page.get_by_role("button", name="Tools & limits").click()
+        page.get_by_text("Controller execution limits", exact=True).click()
+        expect(limit).to_have_value("4")
+
+    page.keyboard.press("Control+k")
+    search.fill("Chat")
+    search.press("Enter")
+    name = f"Conversation recovery {width}"
+    message = page.get_by_label("Message", exact=True)
+    message.fill(name)
     message.press("Enter")
-    expect(page.locator(".markdown b")).to_have_text("Received")
-    page.get_by_text("Edit and resend",exact=True).click()
-    message.fill("updated draft")
+    expect(page.locator(".session-name")).to_have_text(name)
+    expect(page.locator(".markdown strong")).to_have_count(1)
+    page.get_by_role("button", name="Edit and resend").click()
+    message.fill("Revised draft")
     message.press("Enter")
-    expect(page.locator(".markdown b")).to_have_count(2)
-    page.get_by_text("Regenerate",exact=True).last.click()
-    expect(page.locator(".markdown b")).to_have_count(3)
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(2)
+    page.get_by_role("button", name="Regenerate").last.click()
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(3)
+
+    message.fill(f"Generate a PDF for {width}")
+    tools.click()
+    expect(tools).to_have_attribute("aria-pressed", "true")
+    message.press("Enter")
+    pdf = page.get_by_role("link", name="Download summary.pdf")
+    with page.expect_download() as saved:
+        pdf.click()
+    assert saved.value.path().read_bytes().startswith(b"%PDF")
+    expect(page.get_by_role("region", name="Workspace approval")).to_have_count(0)
+    headers = {"Authorization": "Bearer " + token}
+    assert page.request.put(url + f"/v1/workspace/protected-{width}.md", headers=headers,
+                            data={"content": "Workspace original.", "confirm": True}).ok
+    message.fill(f"Save a protected file for {width}")
+    message.press("Enter")
+    request = page.get_by_role("region", name="Workspace approval")
+    expect(request).to_be_visible()
+    page.reload()
+    request.get_by_role("button", name="Review change").click()
+    expect(request.get_by_text("Workspace original.", exact=True)).to_be_visible()
+    expect(request.get_by_text("Approved workflow content.", exact=True)).to_be_visible()
+    request.get_by_role("button", name="Approve once").click()
+    expect(page.locator(".assistant-message .markdown").last).to_contain_text("Continued after approval.")
+    expect(page.get_by_role("button", name="Stop generation")).to_have_count(0)
+    assert page.url.split("#")[-1].startswith("chat?thread=")
+
+    page.context.add_cookies([{"name": "atlas_fixture_disconnect", "value": "1", "url": url}])
     message.fill("Stop this run")
-    message.press("Enter")
-    expect(page.locator(".live p")).to_contain_text("Received")
+    partial = page.locator(".chat-bubble.streaming .markdown")
+    with page.expect_request(
+        lambda request: request.url.endswith("/stream") and "last-event-id" in request.all_headers(),
+        timeout=12000,
+    ) as request:
+        message.press("Enter")
+        expect(partial).to_have_text("Received", use_inner_text=True)
+    assert int(request.value.all_headers().get("last-event-id", "0")) > 0
+    expect(partial).to_have_text("Received", use_inner_text=True)
     page.reload()
-    navigate("Chat")
-    expect(page.locator(".live p")).to_contain_text("Received")
-    page.get_by_role("button",name="Stop generation").click()
-    expect(page.get_by_text("Generation cancelled",exact=True)).to_be_visible()
-    if inspector.get_attribute("open") is None:
-        inspector.locator("summary").first.click()
-    expect(page.get_by_text("Last generation · cancelled")).to_be_visible()
-    expect(page.locator(".markdown b")).to_have_count(3)
-    page.get_by_text("Attachments and model",exact=True).click()
-    page.get_by_label("Inference route").select_option(label="openrouter / openrouter/free")
-    page.get_by_label("Attach to conversation").set_input_files(
-        {"name":"notes.txt","mimeType":"text/plain","buffer":b"reference"})
-    expect(page.get_by_role("link",name="notes.txt")).to_be_visible()
-    expect(page.get_by_label("Inference route")).to_have_value('["openrouter","openrouter/free"]')
-    page.get_by_role("button",name="Browse conversations").click()
-    page.get_by_label("Search names and messages").fill("updated draft")
-    page.get_by_role("button",name="Search",exact=True).click()
-    page.get_by_role("dialog").get_by_role("button",name=name,exact=True).click()
-    if inspector.get_attribute("open") is None:
-        inspector.locator("summary").first.click()
-    page.get_by_role("button",name="Conversation settings").click()
-    page.get_by_label("Conversation name").fill(name+" archive")
-    page.get_by_label("Status").select_option("archived")
-    page.get_by_role("button",name="Save conversation").click()
-    expect(page.locator(".thread-title").get_by_text("Archived",exact=True)).to_be_visible()
-    if inspector.get_attribute("open") is None:
-        inspector.locator("summary").first.click()
-    page.get_by_role("button",name="Conversation settings").click()
-    page.get_by_role("button",name="Delete conversation").click()
-    page.get_by_role("button",name="Delete permanently").click()
-    expect(page.get_by_role("heading",name="Private conversation")).to_be_visible()
-    if width<=720:
-        menu.click()
-    page.locator("#theme").click()
-    if page.locator("#navigation").is_visible():
-        (page.locator("#drawer-close") if width<=720 else menu).click()
-    expect(page.locator("#navigation")).to_be_hidden()
+    expect(page.locator(".session-name")).to_have_text(name)
+    expect(partial).to_have_text("Received", use_inner_text=True)
+    page.get_by_role("button", name="Stop generation").click()
+    expect(page.get_by_text("Generation cancelled", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(5)
+
+    page.get_by_role("button", name="Conversation settings").click()
+    page.get_by_role("checkbox", name="Archived").check()
+    page.get_by_role("button", name="Save conversation").click()
+    expect(page.get_by_text("Archived", exact=True)).to_be_visible()
+    expect(message).to_have_count(0)
+    if width <= 1100:
+        page.get_by_role("button", name="Open navigation").click()
+    history = page.get_by_role("region", name="Chat history")
+    history.get_by_role("button", name="Archived chats").click()
+    history.get_by_role("link", name=name).click()
+    expect(page.locator(".session-name")).to_have_text(name)
+    page.get_by_role("button", name="Conversation settings").click()
+    page.get_by_role("button", name="Clear history").click()
+    page.get_by_role("button", name="Clear permanently").click()
+    expect(page.get_by_role("button", name="Regenerate")).to_have_count(0)
+    page.get_by_role("button", name="Conversation settings").click()
+    page.get_by_role("button", name="Delete conversation").click()
+    page.get_by_role("button", name="Delete permanently").click()
+    expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    page.get_by_role("button", name="Run in background").click()
+    message.fill(f"Background browser task {width}")
+    message.press("Enter")
+    expect(page.locator(".chat-bubble.streaming .markdown")).to_have_text("Received", use_inner_text=True)
+    progress = page.get_by_role("region", name="Background task")
+    progress.get_by_role("button", name="Pause task").click()
+    expect(progress.get_by_role("button", name="Resume task")).to_be_visible()
+    page.reload()
+    progress.get_by_role("button", name="Resume task").click()
+    expect(page.locator(".assistant-message .markdown").last).to_contain_text("Background work completed")
+    if width == 390:
+        assert page.request.post(url + "/v1/session", headers=headers, data={"prompt": "Who are you?"}).ok
+        page.reload()
+        page.get_by_role("button", name="Open navigation").click()
+        history.get_by_role("link", name="Earlier chats").click()
+        expect(page.get_by_text("Who are you?", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Clear history").click()
+        page.get_by_role("dialog").get_by_role("button", name="Clear permanently").click()
+        expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+        registration = page.request.post(url + "/v1/users", headers=headers, data={"name": "Browser member", "confirm": True})
+        assert registration.ok
+        member = browser.new_page(viewport={"width": width, "height": 850})
+        try:
+            member.goto(url + "/dashboard/")
+            member.get_by_label("Access method").select_option("token")
+            member.get_by_label("Bearer token", exact=True).fill(registration.json()["token"])
+            member.get_by_role("button", name="Continue").click()
+            member.get_by_role("button", name="Open navigation").click()
+            navigation = member.get_by_role("dialog", name="Navigation")
+            expect(navigation.get_by_role("button", name="New chat")).to_be_visible()
+            expect(navigation.get_by_role("button", name="Administration")).to_have_count(0)
+            member.keyboard.press("Escape")
+            member.evaluate("location.hash = 'providers'")
+            expect(member.get_by_role("heading", name="Page unavailable")).to_be_visible()
+        finally:
+            member.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
     page.close()
-    print(f"{width}px dashboard, routing, memory, workspace files, chat, replay, stop, attachments, search, model and appearance passed")
+    print(f"{width}px · chat, PDF, inline approval, task pause/resume, SSE reconnect and history controls")
 
 
 def browser_check():
@@ -220,8 +459,9 @@ def browser_check():
         listener.bind(("127.0.0.1",0))
         listener.listen()
         url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        python_path = os.pathsep.join(filter(None, [str(ROOT), os.environ.get("PYTHONPATH")]))
         process = subprocess.Popen([ROOT/".venv/bin/python",__file__,"--serve",str(listener.fileno())],
-            pass_fds=(listener.fileno(),), cwd=ROOT, env={**os.environ,"PYTHONPATH":str(ROOT),"ATLAS_BROWSER_TEST_TOKEN":token})
+            pass_fds=(listener.fileno(),), cwd=ROOT, env={**os.environ,"PYTHONPATH":python_path,"ATLAS_BROWSER_TEST_TOKEN":token})
         try:
             for _ in range(50):
                 try:

@@ -10,10 +10,11 @@ class Message(BaseModel):
 
 
 class ProviderError(Exception):
-    def __init__(self, kind: str, retry_after: float = 0):
+    def __init__(self, kind: str, retry_after: float = 0, *, detail: str | None = None):
         super().__init__(kind)
         self.kind = kind
         self.retry_after = retry_after
+        self.detail = detail
 
 
 class FunctionCall(BaseModel):
@@ -30,6 +31,11 @@ class ToolCall(BaseModel):
 class AssistantTurn(BaseModel):
     content: str | None = None
     tool_calls: list[ToolCall] = Field(default_factory=list, max_length=64)
+    truncated: bool = Field(default=False, exclude=True)
+    reported_tokens: tuple[int, int] | None = Field(default=None, exclude=True)
+    actual_model: str | None = Field(default=None, exclude=True)
+    finish_reason: str | None = Field(default=None, exclude=True)
+    reasoning_only: bool = Field(default=False, exclude=True)
 
 
 class Provider(Protocol):

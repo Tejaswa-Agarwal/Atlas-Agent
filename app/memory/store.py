@@ -53,7 +53,7 @@ async def save(db, uid, scope, pid, kind, content):
     return record[0]
 
 
-async def retrieve(db, uid, pid, scopes, query, limit, offset=0):
+async def retrieve(db, uid, pid, scopes, query, limit, offset=0, *, context=False):
     params = {"uid": uid, "pid": pid, "limit": limit, "offset": offset}
     allowed = []
     for i, scope in enumerate(scopes):
@@ -70,12 +70,29 @@ async def retrieve(db, uid, pid, scopes, query, limit, offset=0):
         source += " JOIN memory_search ON memory_search.rowid=m.id"
         search_filter = " AND memory_search MATCH :query"
         ordering = "memory_search.rank,m.id DESC"
-    sql = f"""SELECT {COLUMNS} FROM {source}
+    source += (" LEFT JOIN memory_automatic a ON a.memory_id=m.id"
+               " LEFT JOIN session_turns t ON t.id=a.source_turn")
+    if context:
+        search_filter += " AND (a.memory_id IS NULL OR (a.active=1 AND a.expires_at>strftime('%s','now')+0))"
+        if query is not None:
+            ordering = """memory_search.rank
+                - CASE WHEN a.category='core' OR m.kind='decision' THEN 0.35 ELSE 0 END
+                - CASE WHEN coalesce(a.updated_at,strftime('%s',m.created_at)+0)>strftime('%s','now')-604800 THEN 0.15 ELSE 0 END,
+                m.id DESC"""
+    sql = f"""SELECT {COLUMNS},a.category,a.source_turn,a.active,a.updated_at,a.expires_at,
+                     t.conversation_id AS source_conversation FROM {source}
               WHERE m.scope IN ({','.join(allowed)}) AND {VISIBLE} {search_filter}
               ORDER BY {ordering} LIMIT :limit OFFSET :offset"""
     async with db.execute(sql, params) as cursor:
         names = [col[0] for col in cursor.description]
-        return [dict(zip(names, record)) for record in await cursor.fetchall()]
+        items = [dict(zip(names, record)) for record in await cursor.fetchall()]
+    for item in items:
+        if item["category"] is None:
+            for field in ("category", "source_turn", "active", "updated_at", "expires_at", "source_conversation"):
+                item.pop(field)
+        else:
+            item["active"] = bool(item["active"])
+    return items
 
 
 EDITABLE = """
@@ -93,7 +110,7 @@ async def forget(db, uid, item_id):
         raise HTTPException(404, "Removable memory not found")
 
 
-async def update(db, uid, item_id, kind, content):
+async def update(db, uid, item_id, kind, content, *, review=True):
     if "\x00" in content:
         raise HTTPException(422, "Memory contains a null byte")
     try:
@@ -105,3 +122,13 @@ async def update(db, uid, item_id, kind, content):
         raise HTTPException(409, "An identical memory already exists") from None
     if cursor.rowcount != 1:
         raise HTTPException(404, "Editable memory not found")
+
+    if review:
+        await db.execute("UPDATE memory_automatic SET reviewed=1 WHERE memory_id=?", (item_id,))
+
+
+async def set_active(db, uid, item_id, active):
+    changed = await db.execute("UPDATE memory_automatic SET active=:active WHERE memory_id IN (SELECT id FROM memories " +
+                               EDITABLE + ")", ({"item": item_id, "uid": uid, "active": active}))
+    if changed.rowcount != 1:
+        raise HTTPException(404, "Editable automatic memory not found")

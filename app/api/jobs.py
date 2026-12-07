@@ -40,7 +40,7 @@ async def validate(state, actor, task):
             raise HTTPException(422, "Text statistics accepts text only")
     if task.notify_discord:
         linked = await one(state.db, "SELECT discord_id FROM users WHERE id=?", (actor.id,))
-        if not linked["discord_id"] or not state.settings.discord_token:
+        if not linked["discord_id"] or not state.discord.enabled:
             raise HTTPException(422, "Discord delivery requires a linked user and configured bot")
     return json.dumps(task.model_dump(include={"kind","prompt","use_tools","notify_discord"}))
 

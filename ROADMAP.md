@@ -1,46 +1,34 @@
 # Atlas development roadmap
 
-The original seven milestones delivered the v0.7 foundation and administrative console. The following milestones extend that running system. Web setup, member chat and provider management are the first implementation milestone after the foundation. Each subsequent milestone ships its backend and browser controls together.
+Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI assistant. Keep one controller process, SQLite WAL, static web assets and an approximately 1 GB RAM deployment target. Run expensive optional workloads on isolated workers as needed. Develop one usable slice at a time, starting with long-running execution. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current baseline and verification.
 
-## 1. First-run setup, authentication, basic chat and providers
+## Development order for v1.0
 
-Shipped in v0.8.0. See the [verification record](PROJECT_STATUS.md).
+1. **Long-running execution, configurable limits, checkpointing and task recovery.** The safety gate for scoped extensible tools is verified. Schema 35 adds versioned tool reviews and requires a live lease at receipt reservation and execution. Checkpoint replay and publication recheck guarded tool access. Promotion after committed effects remains follow-up work. Durable copy and ZIP work belongs to priority 4, exact provider accounting to priority 6 and production resource qualification to priorities 10 and 12.
+2. **MCP integration, custom tools, skills and sandboxed execution.** The first checkpoint delivers owner-managed, deployment-approved Streamable HTTP and isolated stdio with scoped read-only tools. The second checkpoint adds owner-managed text-only ZIP skills, five reference guides and scoped on-demand loading. Standard chat also supports explicit per-message skill selection. The third checkpoint adds approval-bound custom HTTP POST tools with pinned egress and duplicate prevention. Next, qualify hosted sandbox workers and attach a deployment-approved executable profile with bounded inputs and outputs. Protected MCP actions, legacy SSE, managed-agent grants, Git imports, scripts and general-purpose sandbox workers remain open.
+3. **Web search providers, fallback and safe webpage retrieval.** Build on SearXNG and the existing chat search grant. Add provider fallback with visible failure reasons. Bound fetch time and content size, check destinations and redirects, block private network access, and treat retrieved material as untrusted.
+4. **Advanced document processing, editing, conversion and generation.** Extend scoped extraction, indexed document sections and streamed artifacts. Verify representative formats for fidelity and provenance. Bound parser and storage use, and test cancellation, permission revocation and authenticated downloads.
+5. **Memory consolidation and intelligent context management.** Extend opt-in memory capture, SQLite FTS5 recall and durable conversation summaries. Verify deduplication, retention, provenance and relevance within model context budgets. Preserve private and project scope boundaries.
+6. **Provider reliability, model capabilities and usage accounting.** Qualify streamed fallback, image routing, queue recovery and model limits across configured providers. Show the active route and distinguish provider-reported usage, estimates and missing data. Preserve deployment pins and free-only routing policy.
+7. **Telegram, Discord improvements and external integrations.** Reuse account linking, project permissions and existing application services. Verify live delivery, revocation, retries and duplicate handling through supported channels.
+8. **Cron, timezone-aware scheduling and persistent background jobs.** Build on the interval scheduler and durable queue. Verify timezone transitions, pause/resume, restart during an approval wait, and duplicate protection for user-configured schedules.
+9. **Security, account management, permissions and usage quotas.** Complete account and token lifecycle, password recovery, project permission review and per-user or team quotas. Test revocation, concurrent quota enforcement and cross-user access across API, browser and messaging clients. Apply these security requirements throughout earlier milestones too.
+10. **Infrastructure monitoring, backups, restoration and deployment reliability.** Add resource and worker health metrics and redacted logs. Exercise backup, restore and rollback on an isolated instance, then measure install, upgrades and routine workloads on an approximately 1 GB Ubuntu VPS.
+11. **UI/UX improvements and outstanding QA findings.** Chat-first history, first-send titles, private history clearing and inline approval are implemented. Resolve remaining browser and accessibility issues and expand long-running job progress in chat as task recovery matures. Retain the desktop and mobile viewport checks, keyboard navigation and approval feedback.
+12. **Comprehensive live testing and stable v1.0 release qualification.** Verify fresh install through first member chat, upgrades with existing data, hosted streaming and images, tool approvals, integration delivery, restart recovery and backup restoration. Record environment, results and resource measurements before declaring v1.0 stable.
 
-- Start a fresh controller without provider credentials. Add a protected browser-based owner claim, secure login/logout, invitation acceptance and a role-aware web entry point. Preserve existing tokens and the owner/admin console.
-- Deliver a responsive chat shell with persistent private and authorized project history. Add basic provider management with encrypted key entry, base URL, model selection, discovery or manual entry, connectivity test, enablement and persisted routing. Keep existing keys restricted to their approved free models.
-- **Acceptance:** On a clean installation, an owner uses only the browser to finish setup, configure a working provider and invite a member. That member logs in, sends a message and finds the reply after reload. A second user cannot read the conversation. A second owner claim fails. An upgraded v0.7 installation retains users, histories, settings and working API clients.
+## Existing capabilities
 
-## 2. Complete the conversation experience
+- v0.8.0 shipped browser owner setup, authentication, invitations, scoped member chat and provider configuration.
+- v0.9.0 shipped durable conversation runs, provider token streaming, scoped SSE replay, Stop, edit and resend, regeneration, named and searchable history, attachments and the responsive console.
+- v0.9.3 builds on that foundation with the ClawUI-derived shell, scoped execution ceilings, configurable provider routing, a live model picker, SQLite-backed memory and document indexing, streamed artifacts, Discord controls, SearXNG search and owner-managed agents. Existing API clients, credentials, histories and project permissions remain supported. The implementation and verification details are in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-v0.9.0 implements durable runs over provider token streams, scoped SSE replay, Stop, edit and resend, regenerate, named conversation management, title and transcript search, free-route selection, attachments, Markdown/code controls and responsive navigation with light and dark themes. Tool and approval updates are visible in run activity. Job updates are available in the conversation view.
+## Autonomy development freeze
 
-Offline tests cover shared project visibility, revocation, replay, cancellation, restart and provider fallback after partial output. Desktop and mobile browser results and remaining qualification are recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+Autonomous agents, experimental cognition, self-directed goals, motivation systems, independent research loops and proactive heartbeat development are on hold. Resume work in these areas only when explicitly requested. Existing implementations, database records, configurations, owner controls and experimental agent functionality remain available under their current policies. This freeze applies to development priorities. User-requested execution, user-configured schedules and web retrieval for the assistant remain on the v1.0 roadmap.
 
-Remaining qualification includes hosted provider SSE and image support, richer Markdown, and event retention and load measurements on the target VPS.
-
-## 3. Runtime settings, provider lifecycle, memory and workspace
-
-In progress. v0.9.2 refines the chat-first console with keyboard navigation and an on-demand inspector. v0.9.1 delivered the initial console and the initial provider, Memory, and Files workflows.
-
-- The Providers dashboard now supports free-route order, per-route output limits, persisted attempt timeout, retry count and cooldown. It shows route availability and active cooldowns. Remaining work includes custom compatible endpoints, rate-limit telemetry and the Gemini, Groq and Ollama adapters.
-- The Memory view supports scoped search, editing, deletion and JSON import/export. The Files view supports personal and project workspaces with upload, download, create, edit and confirmed deletion. Remaining runtime settings work includes scoped agent overrides.
-- **Acceptance:** Change a setting, observe its effect on a real request, reload and restart to confirm persistence. Test a disabled provider and an unavailable primary. Verify member revocation during a file operation and reject imports that would cross scope or elevate permissions.
-
-## 4. Integrations, tools and skills
-
-- Manage Discord, Telegram, GitHub, MCP and external API integrations in the panel. Add enable/disable, key rotation, connectivity status and failure feedback. Expose tool/skill registration, grants, approval policy, custom tool authorization and execution history.
-- **Acceptance:** An admin configures and tests an integration from the browser. Disabling it removes its capabilities from subsequent runs. A member can request and track an approved tool action but cannot register a privileged tool or widen grants.
-
-## 5. Automation, approvals and team administration
-
-- Build controls for cron/timezone schedules, recurrence and heartbeat, notification channels, job progress, approval review, cancellation, retry and persistent results. Complete invitations, account and API token lifecycle, project membership, security audits and per-user/team usage limits.
-- **Acceptance:** Schedule a task across a timezone transition, pause/edit/resume it and observe its next run. Restart during an approval wait, then approve in the browser. Verify duplicate delivery cannot repeat a completed write, revoked tokens stop working and usage limits hold under concurrent requests.
-
-## 6. System operations and release qualification
-
-- Add live CPU, memory and disk measurements, uptime, worker and provider health, redacted application logs, token usage and estimated costs. Implement configuration import/export, backup/restore and authorized service controls.
-- **Acceptance:** Restore a backup into an isolated instance, verify scopes, credentials and data integrity, and exercise recovery from an invalid import. Test owner-only service actions and secret redaction. Run the install-to-first-chat scenario and routine administration on desktop and mobile against the approximately 1 GB deployment.
+Schemas 27–31 retain the managed-agent registry, cognitive worker, review receipts, experimental goals and notes, and cognitive inference diagnostics. The disposable live NVIDIA/SearXNG qualification remains part of the verification record. Production Blaze qualification remains pending.
 
 ## Completion for every milestone
 
-A feature is ready when its UI drives real authorized APIs, persists supported changes and displays observed progress, results or errors. Test the intended role, a denied role and cross-user/project boundaries. Include a migration and upgrade test when state changes, a desktop/mobile browser check for changed flows, and deployment notes for the operator. Record evidence and remaining gaps in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+Ship authorized API behavior and the relevant browser controls together. Check persistence and scope boundaries, test cancellation and restart behavior where applicable, verify migrations against existing data, and exercise changed browser flows on desktop and mobile. Record what passed and what remains in [PROJECT_STATUS.md](PROJECT_STATUS.md).

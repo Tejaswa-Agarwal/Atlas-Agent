@@ -1,0 +1,260 @@
+"""Bounded I/O for the optional MCP SDK. Deployment configuration grants egress and local mounts."""
+import asyncio
+from contextlib import asynccontextmanager
+import ctypes
+from datetime import timedelta
+import errno
+from importlib.util import find_spec
+import ipaddress
+import logging
+import os
+from pathlib import Path
+import re
+import signal
+import socket
+
+import httpx
+
+MAX_WIRE = 1024 * 1024
+LOOPBACK = {"127.0.0.1", "::1"}
+SDK_LOG = logging.getLogger("mcp")
+SDK_LOG.addHandler(logging.NullHandler())
+SDK_LOG.propagate = False
+
+
+class ConnectionError(Exception):
+    """Sanitized MCP transport failure."""
+
+
+def available():
+    return find_spec("mcp") is not None
+
+
+def endpoint(settings, target):
+    return approved_endpoint(target, settings.mcp_http_endpoints)
+
+
+def approved_endpoint(target, approved):
+    try:
+        url = httpx.URL(target)
+    except (httpx.InvalidURL, ValueError):
+        raise ConnectionError("Use a valid deployment-approved endpoint.") from None
+    if (len(target) > 480 or target not in approved or not url.host
+            or url.userinfo or url.query or url.fragment
+            or (url.scheme != "https" and (url.scheme != "http" or url.host not in LOOPBACK))):
+        raise ConnectionError("Use an exact HTTPS endpoint or a literal loopback endpoint approved by deployment.")
+    return url
+
+
+def profile(settings, target):
+    spec = settings.mcp_local_profiles.get(target)
+    if (not isinstance(spec, dict) or set(spec) - {"root", "command", "args", "env"}
+            or not isinstance(spec.get("root"), str) or not isinstance(spec.get("command"), str)):
+        raise ConnectionError("Select a deployment-approved local profile.")
+    root = Path(spec["root"])
+    command = spec["command"]
+    args = spec.get("args", [])
+    keys = spec.get("env", [])
+    if (not root.is_absolute() or root == Path("/") or not root.is_dir()
+            or not re.fullmatch(r"/usr/bin/[a-zA-Z0-9_.+-]+", command) or not Path(command).is_file()
+            or not isinstance(args, list) or len(args) > 20
+            or any(not isinstance(item, str) or len(item) > 512 or "\x00" in item for item in args)
+            or not isinstance(keys, list) or len(keys) > 12
+            or any(not isinstance(item, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,47}", item)
+                   or item in {"PATH", "HOME"} or item.startswith(("LD_", "PYTHON")) for item in keys)):
+        raise ConnectionError("The approved local profile has invalid settings.")
+    root = root.resolve()
+    reserved = (Path("/etc"), Path("/proc"), Path("/sys"), Path("/dev"), Path("/var/run"), Path("/run"), Path("/usr"))
+    if any(root.is_relative_to(path) or path.is_relative_to(root) for path in reserved) or settings.database.resolve().is_relative_to(root):
+        raise ConnectionError("The local MCP profile must use a dedicated bundle outside controller and system storage.")
+    return root, command, args, keys
+
+
+async def pin_address(url):
+    if url.host in LOOPBACK:
+        return url.host
+    try:
+        records = await asyncio.get_running_loop().getaddrinfo(url.host, url.port or 443, type=socket.SOCK_STREAM)
+        addresses = list(dict.fromkeys(ipaddress.ip_address(record[4][0]) for record in records))
+    except (OSError, ValueError):
+        raise ConnectionError("Endpoint DNS lookup failed.") from None
+    if not addresses or any(not item.is_global or item.is_multicast or item.is_reserved
+                            or (item.version == 6 and item.ipv4_mapped) for item in addresses):
+        raise ConnectionError("The endpoint resolves to an address outside the public network policy.")
+    return str(addresses[0])
+
+
+class LimitedStream(httpx.AsyncByteStream):
+    def __init__(self, body, transport):
+        self.body = body
+        self.transport = transport
+
+    async def __aiter__(self):
+        async for part in self.body:
+            self.transport.received += len(part)
+            if self.transport.received > self.transport.max_wire:
+                raise ConnectionError("Response exceeded the connection size limit.")
+            yield part
+
+    async def aclose(self):
+        await self.body.aclose()
+
+
+class EndpointTransport(httpx.AsyncBaseTransport):
+    def __init__(self, url, address, *, max_wire=MAX_WIRE):
+        self.url = url
+        self.address = address
+        self.received = 0
+        self.max_wire = max_wire
+        self.transport = httpx.AsyncHTTPTransport(trust_env=False, retries=0, limits=httpx.Limits(max_connections=2))
+
+    async def handle_async_request(self, request):
+        if request.url != self.url:
+            raise ConnectionError("The request attempted to change the approved endpoint.")
+        headers = request.headers.copy()
+        headers["Accept-Encoding"] = "identity"
+        target = request.url.copy_with(host=self.address)
+        reply = await self.transport.handle_async_request(httpx.Request(
+            request.method, target, stream=request.stream, headers=headers,
+            extensions={**request.extensions, "sni_hostname": self.url.host},
+        ))
+        if 300 <= reply.status_code < 400 or reply.headers.get("content-encoding", "identity") != "identity":
+            await reply.aclose()
+            raise ConnectionError("HTTP redirects and compressed responses are disabled.")
+        reply.stream = LimitedStream(reply.stream, self)
+        return reply
+
+    async def aclose(self):
+        await self.transport.aclose()
+
+
+def network_filter():
+    """Export a seccomp filter for the isolated single-process server."""
+    handle = os.memfd_create("atlas-mcp-filter")
+    try:
+        lib = ctypes.CDLL("libseccomp.so.2")
+        lib.seccomp_init.argtypes = [ctypes.c_uint32]
+        lib.seccomp_init.restype = ctypes.c_void_p
+        lib.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
+        lib.seccomp_rule_add.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint]
+        lib.seccomp_export_bpf.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.seccomp_release.argtypes = [ctypes.c_void_p]
+        context = lib.seccomp_init(0x7fff0000)
+        if not context:
+            raise OSError()
+        try:
+            reject = 0x00050000 | errno.EPERM
+            for syscall in (b"clone", b"clone3", b"fork", b"vfork", b"socket", b"socketpair",
+                            b"unshare", b"setns", b"mount", b"ptrace", b"io_uring_setup"):
+                number = lib.seccomp_syscall_resolve_name(syscall)
+                if number >= 0 and lib.seccomp_rule_add(context, reject, number, 0):
+                    raise OSError()
+            if lib.seccomp_export_bpf(context, handle):
+                raise OSError()
+        finally:
+            lib.seccomp_release(context)
+        os.lseek(handle, 0, os.SEEK_SET)
+        return handle
+    except BaseException:
+        os.close(handle)
+        raise
+
+
+@asynccontextmanager
+async def stdio(spec, credentials):
+    import anyio
+    from mcp.shared.message import SessionMessage
+    from mcp.types import JSONRPCMessage
+
+    root, command, args, keys = spec
+    if not Path("/usr/bin/bwrap").is_file() or not Path("/usr/bin/prlimit").is_file():
+        raise ConnectionError("The local MCP sandbox is unavailable.")
+    try:
+        seccomp = network_filter()
+    except (AttributeError, OSError):
+        raise ConnectionError("The local MCP sandbox could not load its security policy.") from None
+    try:
+        config = os.memfd_create("atlas-mcp-config")
+        try:
+            environment = [part for key in keys if key in credentials for part in ("--setenv", key, credentials[key])]
+            os.write(config, ("\x00".join(environment) + ("\x00" if environment else "")).encode())
+            os.lseek(config, 0, os.SEEK_SET)
+            process = await asyncio.create_subprocess_exec(
+                "/usr/bin/prlimit", "--as=268435456", "--cpu=15", "--nofile=64", "--core=0", "--fsize=8388608", "--",
+                "/usr/bin/bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL",
+                "--ro-bind", "/usr/bin", "/usr/bin", "--ro-bind", "/usr/lib", "/usr/lib",
+                "--ro-bind-try", "/usr/lib64", "/usr/lib64", "--symlink", "usr/bin", "/bin",
+                "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+                "--ro-bind", str(root), "/tool", "--dev", "/dev", "--size", "8388608", "--tmpfs", "/tmp",
+                "--chdir", "/tool", "--clearenv", "--setenv", "HOME", "/tmp", "--setenv", "PATH", "/usr/bin",
+                "--args", str(config), "--seccomp", str(seccomp), "--", command, *args,
+                env={"PATH": "/usr/bin", "LANG": "C.UTF-8"}, pass_fds=(config, seccomp), start_new_session=True,
+                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                limit=MAX_WIRE,
+            )
+        finally:
+            os.close(config)
+    finally:
+        os.close(seccomp)
+
+    inbound, read = anyio.create_memory_object_stream(0)
+    write, outbound = anyio.create_memory_object_stream(0)
+
+    async def receive():
+        seen = 0
+        async with inbound:
+            while line := await process.stdout.readline():
+                seen += len(line)
+                if seen > MAX_WIRE:
+                    raise ConnectionError("MCP output exceeded the connection size limit.")
+                await inbound.send(SessionMessage(JSONRPCMessage.model_validate_json(line)))
+
+    async def send():
+        async with outbound:
+            async for message in outbound:
+                process.stdin.write(message.message.model_dump_json(by_alias=True, exclude_none=True).encode() + b"\n")
+                await process.stdin.drain()
+
+    try:
+        async with anyio.create_task_group() as nursery, read, write:
+            nursery.start_soon(receive)
+            nursery.start_soon(send)
+            try:
+                yield read, write
+            finally:
+                nursery.cancel_scope.cancel()
+    finally:
+        if process.returncode is None:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        process.stdin.close()
+        await process.wait()
+
+
+@asynccontextmanager
+async def session(settings, server, credentials):
+    if not available():
+        raise ConnectionError("Install the optional MCP requirements to connect.")
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+
+    if server["transport"] == "stdio":
+        transport = stdio(profile(settings, server["target"]), credentials)
+        async with transport as streams, ClientSession(*streams, read_timeout_seconds=timedelta(seconds=server["execution_seconds"])) as client:
+            async with asyncio.timeout(server["connect_seconds"]):
+                capabilities = await client.initialize()
+            yield client, capabilities
+        return
+    url = endpoint(settings, server["target"])
+    async with asyncio.timeout(server["connect_seconds"]):
+        address = await pin_address(url)
+    httpx_transport = EndpointTransport(url, address)
+    async with httpx.AsyncClient(transport=httpx_transport, trust_env=False, follow_redirects=False,
+                                 headers=credentials, timeout=server["connect_seconds"]) as http:
+        async with streamable_http_client(str(url), http_client=http) as (read, write, _):
+            async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=server["execution_seconds"])) as client:
+                async with asyncio.timeout(server["connect_seconds"]):
+                    capabilities = await client.initialize()
+                yield client, capabilities
