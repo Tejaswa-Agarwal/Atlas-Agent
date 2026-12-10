@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added owner-reviewed skill imports from pinned commits in approved bare Git mirrors and reference previews before activation.
+
 Added digest-pinned, deployment-approved Python profiles with isolated execution and scoped dashboard grants.
 
 Added approval-only MCP tool grants, live revocation checks and durable receipts for reviewed external actions.

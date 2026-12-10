@@ -50,6 +50,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             app.state.mcp_slots = asyncio.Semaphore(2)
             app.state.custom_http_slots = asyncio.Semaphore(2)
             app.state.executable_slot = asyncio.Semaphore(1)
+            app.state.git_skill_slot = asyncio.Lock()
             await initialize(app.state)
             await admin.load_preferences(app.state)
             app.state.execution = await controller_limits.load(app.state)

@@ -3,11 +3,11 @@ import json
 from secrets import randbits
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import Field
 
 from app.api.team import Actor, Approval
-from app.tools import skills
+from app.tools import git_skills, skills
 from app.workers.queue import one
 
 routes = APIRouter(prefix="/v1/skills",tags=["Skills"])
@@ -51,9 +51,53 @@ async def import_skill(request: Request, actor: Actor, confirm: bool = False, re
         sid,item = skills.archive(buffer)
     except (ValueError, OSError) as exc:
         raise HTTPException(422,str(exc)) from None
+    return await save(request.app.state,actor,sid,item,replace)
+
+
+class GitImport(Approval):
+    source: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    replace: bool = False
+
+
+@routes.get("/git-sources")
+async def git_sources(request: Request, actor: Actor):
+    actor.require("owner")
+    sources = []
+    for name,spec in sorted(request.app.state.settings.git_skill_sources.items()):
+        if not skills.SLUG.fullmatch(name):
+            continue
+        try:
+            _,commit,path = git_skills.approved(spec)
+        except ValueError as exc:
+            sources.append({"id":name,"error":str(exc)})
+        else:
+            sources.append({"id":name,"commit":commit,"directory":path})
+    return {"available":git_skills.GIT.is_file(),"sources":sources}
+
+
+@routes.post("/import-git",status_code=201)
+async def import_git(request: Request, actor: Actor, data: GitImport):
+    actor.require("owner")
+    state = request.app.state
+    if data.source not in state.settings.git_skill_sources:
+        raise HTTPException(404,"Approved Git source not found.")
+    spec = state.settings.git_skill_sources[data.source]
+    if state.git_skill_slot.locked():
+        raise HTTPException(409,"Another Git skill import is in progress.")
+    async with state.git_skill_slot:
+        try:
+            _,commit,path = git_skills.approved(spec)
+            sid,item = await git_skills.load(spec)
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from None
+        item["source"] = {"id":data.source,"commit":commit,"directory":path}
+        return await save(state,actor,sid,item,data.replace)
+
+
+async def save(state, actor, sid, item, replace):
     if sid in skills.BUILTIN:
         raise HTTPException(409,"Bundled skills cannot be replaced.")
-    async with request.app.state.team.change(actor,"import_skill",sid,("owner",)) as db:
+    async with state.team.change(actor,"import_skill",sid,("owner",)) as db:
         exists = await one(db,"SELECT id FROM skills WHERE id=?",(sid,))
         if exists and not replace:
             raise HTTPException(409,"This skill already exists. Select update to replace it.")
@@ -74,7 +118,16 @@ async def details(sid: str, request: Request, actor: Actor):
         raise HTTPException(404,"Skill not found.")
     async with request.app.state.db.execute("SELECT scope,subject FROM skill_grants WHERE skill_id=? ORDER BY scope,subject",(sid,)) as cursor:
         grants = [{"scope":scope,"subject":subject} for scope,subject in await cursor.fetchall()]
-    return {**catalog_item(item),"instructions":item["instructions"],"references":sorted(item["files"]),"grants":grants}
+    return {**catalog_item(item),"instructions":item["instructions"],"references":sorted(item["files"]),"grants":grants, "source":item.get("source")}
+
+
+@routes.get("/manage/{sid}/reference")
+async def reference(sid: str, request: Request, actor: Actor, path: str = Query(min_length=1,max_length=256)):
+    actor.require("owner")
+    item = await skills.read(request.app.state.db,sid)
+    if not item or path not in item["files"]:
+        raise HTTPException(404,"Skill reference not found.")
+    return {"text":item["files"][path]}
 
 
 @routes.put("/manage/{sid}")

@@ -22,6 +22,8 @@ Schema 38 adds a policy and epoch to each scoped MCP grant. The read policy requ
 
 Schema 39 stores personal or project executable grants keyed to a deployment-pinned SHA-256 and a grant epoch. Atlas verifies the program and copies the approved bytes into an anonymous descriptor. Bubblewrap exposes those bytes as a read-only program and provides private, size-limited scratch space. The worker starts without inherited environment variables, sockets or subprocess privileges. The controller accepts bounded JSON input and output and runs at most one worker at a time. The executor rechecks the digest and grant before execution, checkpoint reuse and publication.
 
+Git skills use the existing skills schema. Deployment supplies a bare mirror, full commit ID and package directory under a named source. The owner API reads bounded Git tree and blob output without touching the working tree. Git replacement objects and network protocols are disabled. The importer rejects non-regular and executable modes and sends the collected text through the ZIP package validator. The installed record keeps the source alias, pinned commit and directory. Skill access remains governed by the installed version and its explicit grants.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

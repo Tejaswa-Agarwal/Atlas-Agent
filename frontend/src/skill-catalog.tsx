@@ -1,21 +1,32 @@
 import {useState} from 'react';
-import {type Api, errorText} from './api';
+import {type Api, errorText, query} from './api';
 import {Button, ErrorNotice, Field, Modal} from './components';
 import {ActionForm, ResourceStatus, useResource} from './management';
 
 type Skill = {id: string; description: string; enabled: boolean; builtin: boolean; permissions: string[]};
 type Scope = 'personal' | 'project';
 type Grant = {scope: Scope; subject: string};
-type Detail = Skill & {instructions: string; references: string[]; grants: Grant[]};
+type Source = {id: string; commit: string; directory: string};
+type Detail = Skill & {instructions: string; references: string[]; grants: Grant[]; source?: Source | null};
 
 export function SkillCatalog({api}: {api: Api}) {
   const list = useResource<Skill[]>(api, 'skills/manage');
   const [editing, setEditing] = useState('');
   const [importing, setImporting] = useState(false);
+  const [importingGit, setImportingGit] = useState(false);
+  const git = useResource<{available: boolean; sources: (Source | {id: string; error: string})[]}>(api, 'skills/git-sources');
+  const sources = git.value?.sources.filter((source): source is Source => 'commit' in source) ?? [];
+  const [selectedSource, setSelectedSource] = useState('');
+  const selected = sources.find(source => source.id === selectedSource);
   return <section className="policy-panel" aria-label="Assistant skills">
     <h2>Assistant skills</h2>
     <p className="muted">Atlas reads matching guidance on demand. Skill packages contain text and cannot run scripts.</p>
-    <Button onClick={() => setImporting(true)}>Import skill ZIP</Button>
+    <div className="command-row">
+      <Button onClick={() => setImporting(true)}>Import skill ZIP</Button>
+      {Boolean(sources.length) && <Button disabled={!git.value?.available} onClick={() => {setSelectedSource(''); setImportingGit(true);}}>Import pinned Git skill</Button>}
+    </div>
+    {git.value && !git.value.available && Boolean(sources.length) && <p className="muted">Install system Git to import from approved mirrors.</p>}
+    {git.value?.sources.map(source => 'error' in source ? <ErrorNotice key={source.id} message={source.id + ' · ' + source.error}/> : null)}
     <ResourceStatus resource={list}/>
     <div className="data-panel">
       {list.value?.map(item => <div className="note-row" key={item.id}>
@@ -25,6 +36,18 @@ export function SkillCatalog({api}: {api: Api}) {
       </div>)}
     </div>
     {editing && <SkillEditor api={api} id={editing} close={() => setEditing('')} reload={list.reload}/>}
+    {importingGit && <Modal title="Import pinned Git skill" close={() => setImportingGit(false)}>
+      <ActionForm action="Import disabled Git skill" onSubmit={async form => {
+        await api('skills/import-git', 'POST', {source: selectedSource, replace: form.has('replace'), confirm: true});
+        setImportingGit(false); list.reload();
+      }}>
+        <Field name="Approved Git source"><select value={selectedSource} onChange={event => setSelectedSource(event.target.value)} required>
+          <option value="">Select a source</option>{sources.map(source => <option key={source.id}>{source.id}</option>)}
+        </select></Field>
+        {selected && <p className="break-all">Commit <code>{selected.commit}</code> · {selected.directory || 'Repository root'}</p>}
+        <label><input name="replace" type="checkbox"/> Replace an existing imported skill and revoke its grants</label>
+      </ActionForm>
+    </Modal>}
     {importing && <Modal title="Import skill ZIP" close={() => setImporting(false)}>
       <ActionForm action="Import disabled skill" onSubmit={async form => {
         const file = form.get('archive');
@@ -45,6 +68,8 @@ function SkillEditor({api, id, close, reload}: {api: Api; id: string; close: () 
   const item = details.value;
   const [scope, setScope] = useState<Scope>('personal');
   const [removing, setRemoving] = useState(false);
+  const [reference, setReference] = useState('');
+  const contents = useResource<{text: string}>(api, reference ? path + '/reference' + query({path:reference}) : '');
   const [error, setError] = useState('');
   const subjects = useResource<{id: string; name: string}[]>(api, item && !item.builtin ? scope === 'personal' ? 'admin/users' : 'projects' : '');
   async function grant(value: Grant, enabled: boolean) {
@@ -55,10 +80,18 @@ function SkillEditor({api, id, close, reload}: {api: Api; id: string; close: () 
     <ResourceStatus resource={details}/>
     {item && <>
       <p>{item.description}</p>
+      {item.source && <p className="break-all">Git source {item.source.id} · <code>{item.source.commit}</code> · {item.source.directory || 'Repository root'}</p>}
       {!!item.permissions.length && <p>Requires {item.permissions.join(', ')}</p>}
       <details><summary>Review skill instructions</summary>
         <pre className="file-content">{item.instructions}</pre>
-        {!!item.references.length && <p>References {item.references.join(', ')}</p>}
+        {!!item.references.length && <>
+          <Field name="Skill reference"><select value={reference} onChange={event => setReference(event.target.value)}>
+            <option value="">Select a reference to review</option>
+            {item.references.map(file => <option key={file}>{file}</option>)}
+          </select></Field>
+          <ResourceStatus resource={contents}/>
+          {reference && contents.value && <pre className="file-content">{contents.value.text}</pre>}
+        </>}
       </details>
       <ActionForm action={item.enabled ? 'Disable skill' : 'Enable skill'} onSubmit={async () => {
         await api(path, 'PUT', {enabled:!item.enabled,confirm:true}); details.reload(); reload();
