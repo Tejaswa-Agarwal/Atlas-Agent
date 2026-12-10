@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Approve bounded input from the current private chat attachment for reviewed local and remote sandbox execution.
+
 - Import normalized static PNG assets in reviewed skill ZIPs and pinned Git packages, with authenticated downloads.
 
 - Grant reviewed sandbox profiles and selected skill scripts to individual managed agents with inline review and live scope checks.

@@ -1,6 +1,6 @@
 """Optional authenticated execution service. No Atlas controller state is opened."""
 import asyncio
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from hmac import compare_digest
 import os
 from typing import Literal
@@ -8,13 +8,14 @@ from typing import Literal
 from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import Field
 
-from app.tools.local_execution import run
+from app.tools.local_execution import MAX_INPUT, run
 from app.tools.registry import NoArguments, ToolFailure
 
 
 class Execution(NoArguments):
     language: Literal["python","shell"]
     source: str = Field(min_length=1,max_length=2000)
+    stdin: str = Field("",max_length=4*((MAX_INPUT+2)//3))
 
 
 def create():
@@ -38,12 +39,15 @@ def worker(token, *, memory=128):
             raise HTTPException(401,"Invalid remote sandbox credential.")
         buffer = bytearray()
         async for part in request.stream():
-            if len(buffer)+len(part)>16 * 1024:
+            if len(buffer)+len(part)>48 * 1024:
                 raise HTTPException(413,"Sandbox input is too large.")
             buffer.extend(part)
         try:
             data = Execution.model_validate_json(buffer)
             program = data.source.encode("utf-8")
+            payload = b64decode(data.stdin,validate=True)
+            if len(payload)>MAX_INPUT:
+                raise ValueError()
         except ValueError:
             raise HTTPException(422,"Submit bounded reviewed Python or shell source.") from None
         if slot.locked():
@@ -54,7 +58,7 @@ def worker(token, *, memory=128):
                 await asyncio.sleep(.05)
 
         async with slot:
-            task = asyncio.create_task(run(program,b"",strict=True,shell=data.language=="shell",memory=memory))
+            task = asyncio.create_task(run(program,payload,strict=True,shell=data.language=="shell",memory=memory))
             monitor = asyncio.create_task(disconnected())
             try:
                 completed,_ = await asyncio.wait({task,monitor},return_when=asyncio.FIRST_COMPLETED)

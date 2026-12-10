@@ -17,6 +17,7 @@ from pydantic import Field, ValidationError, model_serializer
 from app.core import agent_capabilities, agents
 from app.core.tool_policy import current_grants
 from app.tools import artifacts, remote_execution, skills
+from app.tools.document_sections import read_bytes
 from app.tools.mcp_transport import network_filter
 from app.tools.registry import NoArguments, Tool, ToolFailure
 from app.workers.queue import one
@@ -29,6 +30,7 @@ PYTHON = Path("/usr/bin/python3")
 SHELL = Path("/usr/bin/dash")
 MAX_PROGRAM = 64 * 1024
 MAX_OUTPUT = 16 * 1024
+MAX_INPUT = 16 * 1024
 
 
 PYTHON_PROFILE = "python-sandbox"
@@ -66,12 +68,25 @@ class ReviewedSource(NoArguments):
 OUTPUT_NAME = r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}\.(txt|md|csv|json|png)$"
 
 
-class SourceWithOutput(ReviewedSource):
+class OptionalAttachment(NoArguments):
+    use_attachment: bool = False
+
+    @model_serializer(mode="wrap")
+    def omit_unrequested_input(self, handler):
+        result = handler(self)
+        if not self.use_attachment:
+            result.pop("use_attachment",None)
+        return result
+
+
+class SourceWithOutput(ReviewedSource,OptionalAttachment):
     output_name: str | None = Field(None,pattern=OUTPUT_NAME)
 
     @model_serializer(mode="wrap")
     def omit_unrequested_output(self, handler):
         result = handler(self)
+        if not self.use_attachment:
+            result.pop("use_attachment",None)
         if self.output_name is None:
             result.pop("output_name",None)
         return result
@@ -86,7 +101,7 @@ class ScriptCall(NoArguments):
     script: str = Field(min_length=1,max_length=80)
 
 
-class ScriptWithOutput(ScriptCall):
+class ScriptWithOutput(ScriptCall,OptionalAttachment):
     output_name: str | None = Field(None,pattern=OUTPUT_NAME)
 
 
@@ -175,7 +190,7 @@ async def run(program, payload, *, timeout=8, probe=False, strict=False, shell=F
     runtime = SHELL if shell else PYTHON
     if not all(path.is_file() for path in (BWRAP,PRLIMIT,runtime)):
         raise ToolFailure("Install Bubblewrap, util-linux and the configured interpreter to enable isolated execution.")
-    if len(payload)>4096:
+    if len(payload) > (MAX_INPUT if strict else 4096):
         raise ToolFailure("Executable input exceeds the sandbox limit.")
     try:
         seccomp = network_filter(allow=PYTHON_SYSCALLS if strict else None)
@@ -235,19 +250,19 @@ async def run(program, payload, *, timeout=8, probe=False, strict=False, shell=F
         await stop(process)
 
 
-async def run_reviewed(settings, program, profile_name):
+async def run_reviewed(settings, program, profile_name, payload=b""):
     shell = profile_name == SHELL_PROFILE
     if settings.remote_sandbox_url:
         if not settings.remote_sandbox_token:
             raise ToolFailure("Configure the dedicated remote sandbox credential.")
-        return await remote_execution.run(settings,program,shell=shell)
-    return await run(program,b"",strict=True,shell=shell)
+        return await remote_execution.run(settings,program,shell=shell,payload=payload)
+    return await run(program,payload,strict=True,shell=shell)
 
 
 SELECTION = "SELECT profile,version,epoch FROM executable_grants WHERE scope=? AND subject=?"
 
 
-async def bind(state, actor, pid, prompt, *, agent_id=None, protected=False, capture=None, skill_id=None):
+async def bind(state, actor, pid, prompt, *, agent_id=None, protected=False, capture=None, skill_id=None, conversation=None, file_id=None):
     if not profile_names(state.settings) or PERMISSION not in await current_grants(state,actor,pid):
         return {}
     if agent_id and PERMISSION not in (await agents.lookup(state.db,agent_id,actor.id,available=True))["grants"]:
@@ -271,9 +286,17 @@ async def bind(state, actor, pid, prompt, *, agent_id=None, protected=False, cap
                 managed_epoch = await agent_capabilities.epoch(state.db,"executable",agent_id,name,version) if agent_id else None
                 if not agent_id or managed_epoch:
                     matches.append((score,selected,epoch,managed_epoch,scripts))
+    attachment = None
+    if file_id and conversation and protected and not pid:
+        attachment = await one(state.db,"""SELECT f.name,f.size AS stored_size,coalesce(f.size,length(f.content)) AS size
+            FROM chat_files f JOIN conversations c ON c.id=f.conversation_id
+            WHERE f.id=? AND c.id=? AND c.project_id IS NULL AND c.creator=?""",(file_id,conversation,actor.id))
+        if attachment and not 0 < attachment["size"] <= MAX_INPUT:
+            attachment = None
     tools = {}
     for _, selected, epoch, managed_epoch, scripts in sorted(matches,key=lambda item:(-item[0],item[1].name))[:2]:
-        tool = extension(state,actor,pid,scope,selected,epoch,agent_id=agent_id,managed_epoch=managed_epoch,capture=capture,package=package if scripts else None,scripts=scripts)
+        tool = extension(state,actor,pid,scope,selected,epoch,agent_id=agent_id,managed_epoch=managed_epoch,capture=capture,package=package if scripts else None,scripts=scripts,
+                         attachment=(file_id,conversation,attachment) if attachment else None)
         tools[tool.name] = tool
     return tools
 
@@ -306,7 +329,7 @@ async def approval_active(db,state,actor,name,skill_id,*,agent_id=None):
 
 
 
-def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch=None,capture=None,package=None,scripts=None):
+def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch=None,capture=None,package=None,scripts=None,attachment=None):
     key = alias(selected,epoch,managed_epoch,package)
 
     async def authorize(args, db=None):
@@ -323,6 +346,14 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
         grant = await one(db,SELECTION+" AND profile=?",(*scope,selected.name))
         if not grant or (grant["version"],grant["epoch"]) != (selected.version,epoch):
             raise ToolFailure("Executable access changed.")
+        if getattr(args,"use_attachment",False):
+            if not attachment or "files.read" not in permissions:
+                raise ToolFailure("The current message needs a readable attachment up to 16 KiB.")
+            fid,cid,item = attachment
+            live = await one(db,"""SELECT f.name FROM chat_files f JOIN conversations c ON c.id=f.conversation_id
+                               WHERE f.id=? AND c.id=? AND c.project_id IS NULL AND c.creator=?""",(fid,cid,actor.id))
+            if not live or live["name"] != item["name"]:
+                raise ToolFailure("The approved attachment is no longer available.")
         if getattr(args,"output_name",None) and (not capture or "files.propose" not in permissions):
             raise ToolFailure("Sandbox download permission changed.")
         if package:
@@ -360,7 +391,14 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
         async def run_source(args):
             async with state.executable_slot:
                 await authorize(args)
-                output = await run_reviewed(state.settings,source(args).encode("utf-8"),selected.name)
+                payload = b""
+                if getattr(args,"use_attachment",False):
+                    fid,_,item = attachment
+                    payload = await read_bytes(state.db,fid,item["stored_size"] is None,0,item["size"])
+                    if len(payload) != item["size"]:
+                        raise ToolFailure("The approved attachment could not be read completely.")
+                    await authorize(args)
+                output = await run_reviewed(state.settings,source(args).encode("utf-8"),selected.name,payload)
             filename = getattr(args,"output_name",None)
             if filename and filename.endswith(".png"):
                 try:
@@ -384,17 +422,25 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
         def review(args):
             filename = getattr(args,"output_name",None)
             download = f"\nAttach bounded stdout as {filename}" if filename else ""
+            if getattr(args,"use_attachment",False):
+                if not attachment:
+                    raise ToolFailure("Choose an attachment up to 16 KiB on the current message.")
+                download += f"\nRead {attachment[2]['name']} ({attachment[2]['size']} bytes) on standard input."
+                if state.settings.remote_sandbox_url:
+                    download += "\nThis sends the selected file to the approved sandbox worker."
             origin = f" from skill {package['id']} ({args.script})" if package else ""
             return f"Run this {language} program{origin} in a network-free sandbox{download}\n\n{source(args)}"
 
         if package:
-            schema = ScriptWithOutput if capture else ScriptCall
+            schema = ScriptWithOutput if capture or attachment else ScriptCall
             description = "Run one version-pinned script from the selected skill: " + ", ".join(scripts)
         else:
-            schema = SourceWithOutput if capture else ReviewedSource
+            schema = SourceWithOutput if capture or attachment else ReviewedSource
             description = selected.description
         if capture:
             description += " Set output_name to attach stdout as TXT, Markdown, CSV, JSON or a small raw PNG."
+        if attachment:
+            description += " Set use_attachment to true to read the attached file from stdin."
         return Tool(key,description,schema,PERMISSION,run_source,timeout=10,review=review,
                     authorize=authorize,authorize_commit=authorize,version=selected.version,receipt_name=selected.name)
 

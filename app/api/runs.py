@@ -585,7 +585,8 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
         if data.use_tools and local_execution.PERMISSION in grants:
             file_tool = tools.get("create_chat_file") if job and not data.project_id else None
             tools.update(await local_execution.bind(state,actor,data.project_id,data.prompt,agent_id=agent_id,
-                                                   protected=job is not None,capture=file_tool.handler if file_tool else None,skill_id=data.skill_id))
+                                                   protected=job is not None,capture=file_tool.handler if file_tool else None,skill_id=data.skill_id,
+                                                   conversation=data.conversation_id,file_id=data.file_id if "files.read" in grants else None))
         if "files.propose" in grants and not job:
             tools.update(staged.tools())
             if "files.read" in grants and data.conversation_id:

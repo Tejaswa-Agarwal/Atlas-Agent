@@ -295,3 +295,37 @@ def test_png_check_rejects_wrong_format_and_large_dimensions():
     Image.new("RGB",(1025,2)).save(output,format="PNG")
     with pytest.raises(ValueError,match="1024"):
         sandbox_image(output.getvalue())
+
+
+def test_sandbox_reads_only_the_reviewed_message_attachment(controller,isolation):
+    _,start = controller
+    verified = []
+
+    def model(request):
+        body = json.loads(request.content)
+        if body["messages"][-1]["role"] == "tool":
+            verified.append(json.loads(body["messages"][-1]["content"])["result"])
+            return frame("Input checked.")
+        tool = next(entry["function"]["name"] for entry in body["tools"]
+                    if entry["function"]["name"].startswith("execute_python_sandbox_"))
+        return frame(tool=tool,arguments={"source":"import sys; print(sys.stdin.read().count(','))","use_attachment":True})
+
+    with start(model,python_sandbox=True) as client:
+        client.put(BASE+"/python-sandbox/grants",json={"enabled":True,"confirm":True,
+                   "scope":"personal","subject":"owner"}).raise_for_status()
+        cid = client.post("/v1/conversations",json={"name":"Local CSV fixture"}).raise_for_status().json()["id"]
+        alt = client.post("/v1/conversations",json={"name":"Another conversation"}).raise_for_status().json()["id"]
+        fid = client.post(f"/v1/conversations/{cid}/files",params={"name":"counts.csv"},
+                          content=b"first,second,third").raise_for_status().json()["id"]
+        assert client.post("/v1/runs",json={"conversation_id":alt,"file_id":fid,"prompt":"Python analysis",
+                           "use_tools":True,"execution":"background"}).status_code==404
+        _,rid = begin(client,"Analyze the uploaded attachment in Python",tools=True,cid=cid,file_id=fid)
+        observe(client,rid,lambda task:task["status"]=="waiting_approval")
+        item, = client.get("/v1/write-proposals",params={"request_id":rid}).json()
+        review = client.get(f"/v1/write-proposals/{item['id']}").raise_for_status().json()
+        assert "Read counts.csv (18 bytes) on standard input." in review["content"]
+        assert not verified
+        client.post(f"/v1/write-proposals/{item['id']}/decision",
+                    json={"confirm":True,"approve":True}).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        assert verified[0].splitlines()[-1] == "2"

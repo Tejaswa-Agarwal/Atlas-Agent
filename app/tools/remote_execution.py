@@ -12,7 +12,7 @@ WIRE_LIMIT = 24 * 1024
 OUTPUT_LIMIT = 16 * 1024
 
 
-async def run(settings, program, *, shell):
+async def run(settings, program, *, shell, payload=b""):
     target = settings.remote_sandbox_url
     try:
         async with asyncio.timeout(10):
@@ -22,8 +22,10 @@ async def run(settings, program, *, shell):
             address = await transport.pin_address(url)
             async with httpx.AsyncClient(transport=transport.EndpointTransport(url,address,max_wire=WIRE_LIMIT),
                                          trust_env=False,follow_redirects=False) as client:
-                response = await client.post(url,json={"source":program.decode("utf-8"),
-                                             "language":"shell" if shell else "python"},
+                body = {"source":program.decode("utf-8"),"language":"shell" if shell else "python"}
+                if payload:
+                    body["stdin"] = base64.b64encode(payload).decode("ascii")
+                response = await client.post(url,json=body,
                                              headers={"Authorization":"Bearer "+settings.remote_sandbox_token.get_secret_value()})
     except (TimeoutError,httpx.TimeoutException):
         raise ToolFailure("The remote sandbox exceeded its request deadline.") from None
