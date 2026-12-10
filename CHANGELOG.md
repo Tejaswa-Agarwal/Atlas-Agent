@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added direct text downloads from reviewed sandbox stdout through durable chat artifact storage.
+
 Added a separately granted, review-only shell sandbox for single-process built-ins.
 
 Added an opt-in, approval-bound Python sandbox with process-local syscalls and bounded stdout.

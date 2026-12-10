@@ -42,6 +42,8 @@ Generated Python uses the existing executable scope and durable approval tables.
 
 The shell profile reuses the strict worker and selects the deployed system dash interpreter. It has its own installation toggle, exact grant and source review. Shell built-ins can operate in bounded scratch space. Creating subprocesses or networking is denied.
 
+A reviewed source call may name a text download when the job also has file creation permission. The sandbox returns capped stdout over its existing pipe. The controller validates the filename and uses the durable task artifact source table and existing publication transaction. No sandbox-controlled filesystem paths are read by the controller. Calls without an output name retain their previous approval and receipt identity.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

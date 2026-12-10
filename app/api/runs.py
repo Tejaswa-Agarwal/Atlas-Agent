@@ -568,8 +568,6 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
         agent_id = agent["id"] if agent else None
         if data.use_tools and custom_http.PERMISSION in grants:
             tools.update(await custom_http.bind(state,actor,data.project_id,data.prompt,protected=job is not None,agent_id=agent_id))
-        if data.use_tools and local_execution.PERMISSION in grants:
-            tools.update(await local_execution.bind(state,actor,data.project_id,data.prompt,agent_id=agent_id,protected=job is not None))
         if data.use_tools and {"mcp.read", "mcp.call"} & grants:
             tools.update(await mcp.bind(state,actor,data.project_id,data.prompt,protected=job is not None,agent_id=agent_id))
         if data.skill_id:
@@ -584,6 +582,10 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
             tools.update(bind_documents(state, actor, data.project_id, data.conversation_id, data.file_id))
         if "files.propose" in grants and job:
             tools.update(job_documents.tools(state, job, actor, ensure_writable, long_only=long_document(data.prompt)))
+        if data.use_tools and local_execution.PERMISSION in grants:
+            file_tool = tools.get("create_chat_file") if job and not agent and not data.project_id else None
+            tools.update(await local_execution.bind(state,actor,data.project_id,data.prompt,agent_id=agent_id,
+                                                   protected=job is not None,capture=file_tool.handler if file_tool else None))
         if "files.propose" in grants and not job:
             tools.update(staged.tools())
             if "files.read" in grants and data.conversation_id:

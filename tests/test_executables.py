@@ -124,7 +124,7 @@ print(sum(range(10)))
             return frame("Python finished.")
         tool = next((entry["function"]["name"] for entry in body.get("tools",[])
                      if entry["function"]["name"].startswith("execute_python_sandbox_")),None)
-        return frame(tool=tool,arguments={"source":source}) if tool else frame("No Python sandbox.")
+        return frame(tool=tool,arguments={"source":source,"output_name":"calculation.txt"}) if tool else frame("No Python sandbox.")
 
     with start(model,python_sandbox=True) as client:
         path = BASE+"/python-sandbox"
@@ -132,14 +132,21 @@ print(sum(range(10)))
         grant = {"enabled":True,"confirm":True,"scope":"personal","subject":"owner"}
         assert client.put(path+"/grants",json={**grant,"scope":"project"}).status_code == 422
         client.put(path+"/grants",json=grant).raise_for_status()
-        _,rid = begin(client,"Run Python for a calculation",tools=True)
+        cid,rid = begin(client,"Run Python for a calculation",tools=True)
         observe(client,rid,lambda task:task["status"]=="waiting_approval")
         item, = client.get("/v1/write-proposals",params={"request_id":rid}).json()
         url = "/v1/write-proposals/"+item["id"]
         assert source in client.get(url).json()["content"] and not result
+        assert "calculation.txt" in client.get(url).json()["content"]
         client.post(url+"/decision",json={"confirm":True,"approve":True}).raise_for_status()
         observe(client,rid,lambda task:task["status"]=="succeeded")
         assert result and "45" in result[-1]
+        history = client.get("/v1/session",params={"conversation_id":cid,"include_ids":True}).raise_for_status().json()
+        artifact, = history[0]["artifacts"]
+        assert artifact["name"] == "calculation.txt"
+        assert client.get(f"/v1/runs/{rid}/artifacts/{artifact['id']}").content == b"45\n"
+        encoded = local_execution.SourceWithOutput(source="print(1)").model_dump(mode="json")
+        assert encoded == {"source":"print(1)"}
 
 
 def test_reviewed_shell_is_a_separate_grant_and_rejects_fork(controller,isolation):
