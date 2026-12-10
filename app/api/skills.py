@@ -122,16 +122,19 @@ async def details(sid: str, request: Request, actor: Actor):
         raise HTTPException(404,"Skill not found.")
     async with request.app.state.db.execute("SELECT scope,subject FROM skill_grants WHERE skill_id=? ORDER BY scope,subject",(sid,)) as cursor:
         grants = [{"scope":scope,"subject":subject} for scope,subject in await cursor.fetchall()]
-    return {**catalog_item(item),"instructions":item["instructions"],"references":sorted(item["files"]),"grants":grants, "source":item.get("source"), "package_info":item.get("package_info",{})}
+    return {**catalog_item(item),"instructions":item["instructions"],"references":sorted(item["files"]),"scripts":sorted(item.get("scripts",{})),"grants":grants, "source":item.get("source"), "package_info":item.get("package_info",{})}
 
 
 @routes.get("/manage/{sid}/reference")
 async def reference(sid: str, request: Request, actor: Actor, path: str = Query(min_length=1,max_length=256)):
     actor.require("owner")
     item = await skills.read(request.app.state.db,sid)
-    if not item or path not in item["files"]:
+    if not item:
         raise HTTPException(404,"Skill reference not found.")
-    return {"text":item["files"][path]}
+    text = item["files"].get(path,item.get("scripts",{}).get(path))
+    if text is None:
+        raise HTTPException(404,"Skill file not found.")
+    return {"text":text}
 
 
 @routes.put("/manage/{sid}")

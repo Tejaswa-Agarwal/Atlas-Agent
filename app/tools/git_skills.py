@@ -84,8 +84,10 @@ async def load(spec):
                     raise ValueError("The Git package contains an unsafe path.")
                 if mode == "040000" and kind == "tree":
                     continue
-                if (mode,kind) != ("100644","blob") or PurePosixPath(name).suffix.lower() not in skills.SUPPORTED:
-                    raise ValueError("Only non-executable text files are accepted. Git links and submodules are unsupported.")
+                script = skills.package_script(name)
+                if (kind != "blob" or mode not in ({"100644","100755"} if script else {"100644"})
+                        or (not script and PurePosixPath(name).suffix.lower() not in skills.SUPPORTED)):
+                    raise ValueError("Use text references or supported scripts. Git links and submodules are unsupported.")
                 files[name] = oid
             if "SKILL.md" not in files:
                 raise ValueError("The pinned Git directory must contain a root SKILL.md.")

@@ -92,13 +92,13 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
             async with db.execute("""SELECT j.turns,j.calls,
                 j.status IN ('running','waiting_approval','queued') AND j.paused=0 AND
                 (j.deadline>CAST(strftime('%s','now') AS INTEGER) OR j.active_remaining>0),
-                c.agent_id
+                c.agent_id,json_extract(j.spec,'$.skill_id')
                 FROM jobs j JOIN write_proposals p ON p.request_id=j.id
                 LEFT JOIN chat_runs r ON r.id=j.chat_run LEFT JOIN conversations c ON c.id=r.conversation_id
                 WHERE p.id=?""", (proposal_id,)) as cursor:
                 job_budget = await cursor.fetchone()
             if job_budget:
-                turns, calls, active, agent_id = job_budget
+                turns, calls, active, agent_id, skill_id = job_budget
                 if not active:
                     raise HTTPException(409, "The background job is no longer active")
                 ceiling = request.app.state.execution.background
@@ -116,7 +116,7 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
                 if permission == mcp.PROTECTED and not await mcp.approval_active(db, config, actor.id, pid, name, agent_id=agent_id, reusable=decision.remember):
                     raise HTTPException(403, "MCP tool grant or definition changed")
                 if permission == local_execution.PERMISSION and (pid or agent_id or
-                        not await local_execution.approval_active(db,config,actor.id,name)):
+                        not await local_execution.approval_active(db,request.app.state,actor,name,skill_id)):
                     raise HTTPException(403,"Source sandbox access changed")
                 if decision.remember:
                     await db.execute("DELETE FROM reusable_tool_reviews WHERE expires<=CAST(strftime('%s','now') AS INTEGER)")

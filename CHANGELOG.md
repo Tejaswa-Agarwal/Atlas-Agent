@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added import, owner review, and inline approval for bounded packaged Python and shell skill scripts.
+
 Added direct text downloads from reviewed sandbox stdout through durable chat artifact storage.
 
 Added a separately granted, review-only shell sandbox for single-process built-ins.

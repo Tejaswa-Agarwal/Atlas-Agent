@@ -27,6 +27,12 @@ TOTAL_LIMIT = 192 * 1024
 FILE_LIMIT = 24 * 1024
 MAX_FILES = 20
 SUPPORTED = {".md", ".txt", ".csv", ".json"}
+SCRIPT_TYPES = {".py",".sh"}
+
+
+def package_script(path):
+    parts = PurePosixPath(path).parts
+    return len(parts)==2 and parts[0]=="scripts" and PurePosixPath(path).suffix.lower() in SCRIPT_TYPES
 
 
 class ManifestLoader(yaml.BaseLoader):
@@ -112,10 +118,11 @@ def archive(data):
                     raise ValueError("The package contains an unsafe path, link or protected entry.")
                 if entry.is_dir():
                     continue
-                if (PurePosixPath(name).suffix.lower() not in SUPPORTED or name.casefold() in folded
-                        or entry.file_size > FILE_LIMIT or mode & 0o111 or entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
+                is_script = package_script(name) or (len(parts)==3 and package_script("/".join(parts[1:])))
+                if ((PurePosixPath(name).suffix.lower() not in SUPPORTED and not is_script) or name.casefold() in folded
+                        or entry.file_size > FILE_LIMIT or (mode & 0o111 and not is_script) or entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
                         or entry.file_size > max(4096, entry.compress_size * 100)):
-                    raise ValueError("Only bounded, non-executable text files are accepted.")
+                    raise ValueError("Use bounded text references or supported scripts in the scripts directory.")
                 folded.add(name.casefold())
                 with bundle.open(entry) as source:
                     content = source.read(FILE_LIMIT+1)
@@ -133,7 +140,16 @@ def archive(data):
     if any(not path.startswith(prefix) for path in contents):
         raise ValueError("Place all references and templates in the same skill directory.")
     slug,item = manifest(contents.pop(requested))
-    item["files"] = {path.removeprefix(prefix):text for path,text in contents.items()}
+    for path,text in contents.items():
+        relative = path.removeprefix(prefix)
+        if package_script(relative):
+            if not text.strip() or len(text)>2000:
+                raise ValueError("Skill scripts must contain between 1 and 2,000 characters.")
+            item.setdefault("scripts",{})[relative] = text
+        elif PurePosixPath(relative).suffix.lower() in SUPPORTED:
+            item["files"][relative] = text
+        else:
+            raise ValueError("Put supported scripts directly inside the package scripts directory.")
     return slug,item
 
 

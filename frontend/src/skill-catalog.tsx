@@ -7,7 +7,7 @@ type Skill = {id: string; description: string; enabled: boolean; builtin: boolea
 type Scope = 'personal' | 'project';
 type Grant = {scope: Scope; subject: string};
 type Source = {id: string; commit: string; directory: string};
-type Detail = Skill & {instructions: string; references: string[]; grants: Grant[]; source?: Source | null;
+type Detail = Skill & {instructions: string; references: string[]; scripts: string[]; grants: Grant[]; source?: Source | null;
   package_info?: {license?: string; compatibility?: string; metadata?: Record<string,string>; "allowed-tools"?: string}};
 
 export function SkillCatalog({api}: {api: Api}) {
@@ -21,7 +21,7 @@ export function SkillCatalog({api}: {api: Api}) {
   const selected = sources.find(source => source.id === selectedSource);
   return <section className="policy-panel" aria-label="Assistant skills">
     <h2>Assistant skills</h2>
-    <p className="muted">Atlas reads matching guidance on demand. Skill packages contain text and cannot run scripts.</p>
+    <p className="muted">Atlas reads matching guidance on demand. Imported scripts stay inert until explicitly selected and approved in a sandbox.</p>
     <div className="command-row">
       <Button onClick={() => setImporting(true)}>Import skill ZIP</Button>
       {Boolean(sources.length) && <Button disabled={!git.value?.available} onClick={() => {setSelectedSource(''); setImportingGit(true);}}>Import pinned Git skill</Button>}
@@ -95,10 +95,10 @@ function SkillEditor({api, id, close, reload}: {api: Api; id: string; close: () 
       {!!item.permissions.length && <p>Requires {item.permissions.join(', ')}</p>}
       <details><summary>Review skill instructions</summary>
         <pre className="file-content">{item.instructions}</pre>
-        {!!item.references.length && <>
-          <Field name="Skill reference"><select value={reference} onChange={event => setReference(event.target.value)}>
-            <option value="">Select a reference to review</option>
-            {item.references.map(file => <option key={file}>{file}</option>)}
+        {(item.references.length > 0 || item.scripts.length > 0) && <>
+          <Field name="Skill file"><select value={reference} onChange={event => setReference(event.target.value)}>
+            <option value="">Select a file to review</option>
+            {[...item.references,...item.scripts].map(file => <option key={file}>{file}</option>)}
           </select></Field>
           <ResourceStatus resource={contents}/>
           {reference && contents.value && <pre className="file-content">{contents.value.text}</pre>}

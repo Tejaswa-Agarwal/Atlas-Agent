@@ -44,6 +44,8 @@ The shell profile reuses the strict worker and selects the deployed system dash 
 
 A reviewed source call may name a text download when the job also has file creation permission. The sandbox returns capped stdout over its existing pipe. The controller validates the filename and uses the durable task artifact source table and existing publication transaction. No sandbox-controlled filesystem paths are read by the controller. Calls without an output name retain their previous approval and receipt identity.
 
+Packaged scripts live in inert skill records separately from reference text. An explicit skill selection can bind a reviewed sandbox tool to a package version and the approved interpreter profile. Tool identity includes the skill version and requester sandbox grant. Approval and dispatch resolve the skill live. Source comes from the approved package and is handed to the existing isolated worker. No dependency installation or execution occurs during import.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

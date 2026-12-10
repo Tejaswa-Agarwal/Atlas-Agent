@@ -36,9 +36,11 @@ The previous checkpoint adds optional reviewed Python execution. Set `ATLAS_PYTH
 
 The previous checkpoint adds a separately enabled and granted shell profile using the same strict worker. Preserve the existing Python profile version when the syscall policy stays unchanged. The worker runs shell built-ins and denies process creation.
 
-The current checkpoint lets approved source calls name a bounded stdout download. Reuses the durable artifact source and download path. The old approval and receipt identity is preserved when the optional output name is omitted. The API history fixture must request include_ids to see downloads.
+The previous checkpoint lets approved source calls name a bounded stdout download. Reuses the durable artifact source and download path. The old approval and receipt identity is preserved when the optional output name is omitted. The API history fixture must request include_ids to see downloads.
 
-Next, let owners review and enable inert skill scripts and bind script execution to approved skill and sandbox versions. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The current checkpoint accepts inert Python and shell package scripts in `scripts/`, with source previews in the skill owner view. Explicit selection in personal background chat can bind a script call to its installed version. The durable approval handler rechecks that version and the sandbox grant. Existing text packages and on-demand guidance remain compatible.
+
+Next, qualify MCP authentication and legacy SSE where safely configured. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

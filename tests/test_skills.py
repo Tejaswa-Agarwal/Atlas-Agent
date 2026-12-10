@@ -27,13 +27,13 @@ def fixture_client(tmp_path, upstream=lambda _: httpx.Response(200,json={"choice
     return TestClient(create_app(cfg,httpx.MockTransport(upstream)),headers={"Authorization":"Bearer "+token.get_secret_value()})
 
 
-def test_package_traversal_symlinks_and_scripts_are_rejected(tmp_path):
+def test_package_rejects_unsafe_paths_symlinks_and_misplaced_scripts(tmp_path):
     header = "---\nname: scopebook\ndescription: Private cobalt catalog.\n---\nSafe-looking draft."
     link = ZipInfo("manual.md")
     link.create_system = 3
     link.external_attr = (stat.S_IFLNK | 0o777) << 16
     with fixture_client(tmp_path) as client:
-        for item in (("../escape.md","Bad"), (link,"/etc/passwd"), ("scripts/setup.sh","Untrusted command"),
+        for item in (("../escape.md","Bad"), (link,"/etc/passwd"), ("templates/setup.sh","Untrusted command"),
                      ("ref\\escape.md","Bad"), ("SKILL.MD","duplicate case")):
             response = client.post("/v1/skills/import?confirm=true",content=package(("SKILL.md",header),item))
             assert response.status_code == 422

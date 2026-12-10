@@ -182,3 +182,57 @@ def test_reviewed_shell_is_a_separate_grant_and_rejects_fork(controller,isolatio
         client.post(url+"/decision",json={"approve":True,"confirm":True}).raise_for_status()
         observe(client,rid,lambda task:task["status"]=="succeeded")
         assert "shell fixture" in output[-1]
+
+
+def test_packaged_script_runs_only_with_skill_and_sandbox_grants(controller,isolation):
+    from test_skills import package
+
+    _,start = controller
+    source = "import os\nassert not os.path.exists('/etc/passwd')\nprint('Reviewed fixture script')"
+    script = "scripts/verify.py"
+    payload = package(("SKILL.md","---\nname: fixture-script\ndescription: Verify evidence.\n---\nFollow the scoped instructions."),(script,source))
+    results = []
+
+    def model(request):
+        body = json.loads(request.content)
+        history = body["messages"]
+        if history[-1]["role"] == "tool":
+            results.append(history[-1]["content"])
+            return frame("Script done.")
+        for definition in body.get("tools",[]):
+            name = definition["function"]["name"]
+            if name.startswith("execute_python_sandbox_") and "script" in definition["function"]["parameters"]["properties"]:
+                return frame(tool=name,arguments={"script":script})
+        return frame("No approved package script.")
+
+    with start(model,python_sandbox=True) as client:
+        skill = "/v1/skills/manage/fixture-script"
+        client.post("/v1/skills/import?confirm=true",content=payload).raise_for_status()
+        review = client.get(skill).raise_for_status().json()
+        assert not review["enabled"] and review["scripts"] == [script]
+        assert client.get(skill+"/reference",params={"path":script}).json()["text"] == source
+        client.put(skill,json={"enabled":True,"confirm":True}).raise_for_status()
+        grant = {"enabled":True,"scope":"personal","subject":"owner","confirm":True}
+        client.put(skill+"/grants",json=grant).raise_for_status()
+        client.put(BASE+"/python-sandbox/grants",json=grant).raise_for_status()
+        _,rid = begin(client,"Run the package",tools=True)
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        assert not results
+
+        def pending():
+            cid = client.post("/v1/conversations",json={"name":"Package fixture"}).raise_for_status().json()["id"]
+            run = client.post("/v1/runs",json={"conversation_id":cid,"execution":"background","use_tools":True,
+                      "prompt":"Run the package","skill_id":"fixture-script"}).raise_for_status().json()["id"]
+            observe(client,run,lambda task:task["status"]=="waiting_approval")
+            item, = client.get("/v1/write-proposals",params={"request_id":run}).json()
+            return run,"/v1/write-proposals/"+item["id"]
+
+        rid,url = pending()
+        contents = client.get(url).json()["content"]
+        assert script in contents and source in contents and not results
+        client.post(url+"/decision",json={"approve":True,"confirm":True}).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        assert "Reviewed fixture script" in results[-1]
+        _,stale = pending()
+        client.post("/v1/skills/import?confirm=true&replace=true",content=payload).raise_for_status()
+        assert client.post(stale+"/decision",json={"approve":True,"confirm":True}).status_code == 403

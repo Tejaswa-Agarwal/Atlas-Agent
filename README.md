@@ -117,7 +117,7 @@ description: Prepare a quarterly review from project notes.
 Summarize decisions and link to the source notes.
 ```
 
-The owner review also shows standard YAML metadata such as `license`, `compatibility`, `metadata.version` and `allowed-tools`. Tool and dependency declarations are informational. The controller uses PyYAML, installed with the existing requirements. An optional `required-permissions` field takes a comma-separated list of existing Atlas tool permissions. Those permissions must already be granted to the caller. Skill content is treated as untrusted. Execution of packaged scripts remains pending.
+The owner review also shows standard YAML metadata such as `license`, `compatibility`, `metadata.version` and `allowed-tools`. Tool and dependency declarations are informational. The controller uses PyYAML, installed with the existing requirements. An optional `required-permissions` field takes a comma-separated list of existing Atlas tool permissions. Those permissions must already be granted to the caller. Skill content is treated as untrusted. A package may also include short UTF-8 `.py` or `.sh` files directly under `scripts/`. They appear in the owner review and are never executed during import or enablement. In personal chat, explicitly select the enabled skill, turn on **Tools** and **Run in background**, and ask to run the script. The requester needs both the skill grant and the corresponding sandbox grant. Review the exact source to allow a call.
 
 ### Import a pinned Git skill
 
@@ -127,7 +127,7 @@ Maintain a bare Git mirror outside the controller's data directory. Fetch update
 {"quarterly":{"mirror":"/opt/atlas/skills.git","commit":"<full lowercase commit ID>","path":"skills/quarterly-review"}}
 ```
 
-Omit `path` for a package at the repository root. Each selected directory must contain `SKILL.md` and can include bounded text references. The controller reads local Git objects, avoiding repository checkouts, network fetches and hooks. Symbolic links, submodules, executable files and unsupported file types are rejected.
+Omit `path` for a package at the repository root. Each selected directory must contain `SKILL.md` and can include bounded text references. The controller reads local Git objects, avoiding repository checkouts, network fetches and hooks. Symbolic links, submodules and unsupported file types are rejected. Supported skill scripts are stored as inert text.
 
 In **Integrations & Connectors → Assistant skills**, choose **Import pinned Git skill**, select the approved source, and check the displayed commit. Open the imported skill to review its instructions and references before enabling it and granting access. An explicit replacement disables the new version and revokes the old grants. The current commit is recorded in the skill's owner view. Git import uses the existing schema, and previously imported packages remain stored independently of the mirror. To disable new Git imports, remove the sources from the deployment configuration.
 
