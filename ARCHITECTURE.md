@@ -24,6 +24,8 @@ Schema 39 stores personal or project executable grants keyed to a deployment-pin
 
 Git skills use the existing skills schema. Deployment supplies a bare mirror, full commit ID and package directory under a named source. The owner API reads bounded Git tree and blob output without touching the working tree. Git replacement objects and network protocols are disabled. The importer rejects non-regular and executable modes and sends the collected text through the ZIP package validator. The installed record keeps the source alias, pinned commit and directory. Skill access remains governed by the installed version and its explicit grants.
 
+Schema 40 adds separate managed-agent grants for read-only MCP tools and skills. Each grant binds an exact definition and has its own epoch. Standard interactive and queued managed chats intersect installation and user policy, agent permissions and publication, personal capability grants, and the matching agent grant. Bundled skills use their existing installation permission. Guarded invocation and publication recheck the snapshot. Skill selection is resolved against the conversation agent server-side. No grant is installed automatically for existing agents, and this path is limited to user-requested private chat.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

@@ -27,8 +27,11 @@ def catalog_item(item):
 
 
 @routes.get("")
-async def catalog(request: Request, actor: Actor, project_id: str | None = None):
-    return [catalog_item(item) for item in await skills.accessible(request.app.state,actor,project_id)]
+async def catalog(request: Request, actor: Actor, project_id: str | None = None,
+                  agent_id: str | None = Query(None,max_length=64)):
+    if agent_id and project_id:
+        raise HTTPException(422,"Managed agents are available in private chats.")
+    return [catalog_item(item) for item in await skills.accessible(request.app.state,actor,project_id,agent_id=agent_id)]
 
 
 @routes.get("/manage")

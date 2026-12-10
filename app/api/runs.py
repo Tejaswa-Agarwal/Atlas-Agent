@@ -314,9 +314,9 @@ async def start(data: RunPrompt, request: Request, actor: Actor):
     agent = await agents.conversation_agent(state.db, data.conversation_id, actor.id, available=True)
     agent_id = agent["id"] if agent else None
     if data.skill_id:
-        if not data.use_tools or agent:
-            raise HTTPException(422, "Skill selection requires tools in a standard chat")
-        if not await skills.select(state, actor, data.project_id, data.skill_id):
+        if not data.use_tools:
+            raise HTTPException(422, "Skill selection requires enabled tools")
+        if not await skills.select(state, actor, data.project_id, data.skill_id, agent_id=agent_id):
             raise HTTPException(404, "Skill unavailable in this chat")
     if data.route is not None:
         await select_providers(state, data.conversation_id, agent=agent, route=data.route)
@@ -565,20 +565,21 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
             tools = bind(state, actor, data.project_id, rid, proposals, durable=job is not None,
                          interactive_review=job is None and data.wait_for_approval,
                          personal_create=job is not None) if grants and data.use_tools else {}
-            if data.use_tools and {"mcp.read", "mcp.call"} & grants:
-                tools.update(await mcp.bind(state,actor,data.project_id,data.prompt,protected=job is not None))
-            if data.skill_id:
-                selected = await skills.select(state, actor, data.project_id, data.skill_id)
-                if not selected:
-                    raise ExecutionLimit("The selected skill is no longer available.")
-                tool = skills.extension(state,actor,data.project_id,selected)
-                tools[tool.name] = tool
-            elif data.use_tools and "skills.read" in grants:
-                tools.update(await skills.bind(state,actor,data.project_id,data.prompt))
             if job is not None and data.use_tools and custom_http.PERMISSION in grants:
                 tools.update(await custom_http.bind(state,actor,data.project_id,data.prompt))
             if data.use_tools and local_execution.PERMISSION in grants:
                 tools.update(await local_execution.bind(state,actor,data.project_id,data.prompt))
+        agent_id = agent["id"] if agent else None
+        if data.use_tools and {"mcp.read", "mcp.call"} & grants:
+            tools.update(await mcp.bind(state,actor,data.project_id,data.prompt,protected=job is not None,agent_id=agent_id))
+        if data.skill_id:
+            selected = await skills.select(state, actor, data.project_id, data.skill_id, agent_id=agent_id)
+            if not selected:
+                raise ExecutionLimit("The selected skill is no longer available.")
+            tool = skills.extension(state,actor,data.project_id,selected,agent_id=agent_id)
+            tools[tool.name] = tool
+        elif data.use_tools and "skills.read" in grants:
+            tools.update(await skills.bind(state,actor,data.project_id,data.prompt,agent_id=agent_id))
         if "files.read" in grants and data.conversation_id:
             tools.update(bind_documents(state, actor, data.project_id, data.conversation_id, data.file_id))
         if "files.propose" in grants and job:

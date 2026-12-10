@@ -1,0 +1,110 @@
+import json
+import time
+
+from test_chat_runs import wait
+from test_durable_chat_tasks import begin, controller, frame, observe
+from test_managed_agents import account, create, publish, thread
+from test_mcp import BASE, remote
+from test_skills import package
+
+
+def model(request):
+    body = json.loads(request.content)
+    message = body["messages"][-1]
+    if message["role"] == "tool":
+        return frame(json.loads(message["content"])["result"])
+    for item in body.get("tools",[]):
+        name = item["function"]["name"]
+        if name.startswith("mcp_"):
+            return frame(tool=name,arguments={"query":"hold" if "hold" in message["content"] else "cobalt"})
+        if name.startswith("skill_"):
+            return frame(tool=name,arguments={})
+    return frame("No scoped capability.")
+
+
+def grant(client, agent, kind, name, *, server="", enabled=True, headers=None):
+    return client.put(f"/v1/agents/manage/{agent}/capabilities",headers=headers,
+                      json={"kind":kind,"server":server,"name":name,"enabled":enabled,"confirm":True})
+
+
+def ask(client,cid,auth,prompt,**extra):
+    response = client.post("/v1/runs",headers=auth,
+                           json={"conversation_id":cid,"prompt":prompt,"use_tools":True,**extra})
+    rid = response.raise_for_status().json()["id"]
+    wait(client,f"/v1/runs/{rid}",lambda item:item["status"]=="completed",headers=auth)
+    return client.get("/v1/session",params={"conversation_id":cid},headers=auth).raise_for_status().json()[-1]["reply"]
+
+
+def test_managed_mcp_requires_both_grants_and_read_only(controller,remote):
+    _,start = controller
+    endpoint,calls = remote
+    with start(model,mcp_http_endpoints=(endpoint,)) as client:
+        a,alice = account(client,"member")
+        _,bob = account(client,"member")
+        aid = create(client,grants=["mcp.read"])
+        other = create(client,name="Other",grants=["mcp.read"])
+        for agent in (aid,other):
+            publish(client,agent,"public")
+        cid = thread(client,aid,alice).raise_for_status().json()["id"]
+        second = thread(client,aid,bob).raise_for_status().json()["id"]
+        wrong_agent = thread(client,other,alice).raise_for_status().json()["id"]
+        path = BASE+"/catalog"
+        client.put(path,json={"transport":"http","target":endpoint,"enabled":True,"confirm":True,
+                             "credentials":{"Authorization":"Bearer fixture-remote-only"}}).raise_for_status()
+        client.post(path+"/refresh",json={"confirm":True}).raise_for_status()
+        access = {"scope":"personal","subject":a,"tool":"lookup_cobalt","enabled":True,"confirm":True}
+        client.put(path+"/grants",json=access).raise_for_status()
+        assert ask(client,cid,alice,"Lookup cobalt") == "No scoped capability."
+        assert grant(client,aid,"mcp","mutate",server="catalog").status_code == 409
+        assert grant(client,aid,"mcp","lookup_cobalt",server="catalog",headers=alice).status_code == 403
+        grant(client,aid,"mcp","lookup_cobalt",server="catalog").raise_for_status()
+        assert ask(client,second,bob,"Lookup cobalt") == "No scoped capability."
+        assert ask(client,wrong_agent,alice,"Lookup cobalt") == "No scoped capability."
+        _,rid = begin(client,"Lookup cobalt",cid=cid,auth=alice,tools=True)
+        observe(client,rid,lambda task:task["status"]=="succeeded",auth=alice)
+        assert calls == ["cobalt"]
+        grant(client,aid,"mcp","lookup_cobalt",server="catalog",enabled=False).raise_for_status()
+        assert ask(client,cid,alice,"Lookup cobalt") == "No scoped capability."
+        assert calls == ["cobalt"]
+        grant(client,aid,"mcp","lookup_cobalt",server="catalog").raise_for_status()
+        started = client.post("/v1/runs",headers=alice,json={"conversation_id":cid,"prompt":"Lookup cobalt hold",
+                              "use_tools":True}).raise_for_status().json()["id"]
+        deadline = time.monotonic()+5
+        while len(calls)<2 and time.monotonic()<deadline:
+            time.sleep(.02)
+        assert calls == ["cobalt","hold"]
+        grant(client,aid,"mcp","lookup_cobalt",server="catalog",enabled=False).raise_for_status()
+        wait(client,f"/v1/runs/{started}",lambda item:item["status"]=="completed",headers=alice)
+        latest = client.get("/v1/session",params={"conversation_id":cid},headers=alice).json()[-1]["reply"]
+        assert "Tool access changed" in latest and "Catalog record hold" not in latest
+
+
+def test_managed_skill_picker_is_scoped_and_version_pinned(controller):
+    _,start = controller
+    with start(model) as client:
+        a,alice = account(client,"member")
+        _,bob = account(client,"member")
+        aid = create(client,grants=["skills.read"])
+        publish(client,aid,"public")
+        cid = thread(client,aid,alice).raise_for_status().json()["id"]
+        content = "---\nname: scout-guide\ndescription: Guide for scoped notes.\n---\nPrivate fixture guidance."
+        data = package(("SKILL.md",content))
+        client.post("/v1/skills/import?confirm=true",content=data).raise_for_status()
+        path = "/v1/skills/manage/scout-guide"
+        client.put(path,json={"confirm":True,"enabled":True}).raise_for_status()
+        access = {"scope":"personal","subject":a,"enabled":True,"confirm":True}
+        client.put(path+"/grants",json=access).raise_for_status()
+        catalog = "/v1/skills?agent_id="+aid
+        assert client.get(catalog,headers=alice).json() == []
+        assert client.post("/v1/runs",headers=alice,json={"conversation_id":cid,"prompt":"Help me",
+                           "use_tools":True,"skill_id":"scout-guide"}).status_code == 404
+        grant(client,aid,"skill","scout-guide").raise_for_status()
+        assert [item["id"] for item in client.get(catalog,headers=alice).json()] == ["scout-guide"]
+        assert client.get(catalog,headers=bob).json() == []
+        assert "Private fixture guidance." in ask(client,cid,alice,"Help me",skill_id="scout-guide")
+        client.post("/v1/skills/import?confirm=true&replace=true",content=data).raise_for_status()
+        client.put(path,json={"confirm":True,"enabled":True}).raise_for_status()
+        client.put(path+"/grants",json=access).raise_for_status()
+        assert client.get(catalog,headers=alice).json() == []
+        grant(client,aid,"skill","scout-guide").raise_for_status()
+        assert [item["id"] for item in client.get(catalog,headers=alice).json()] == ["scout-guide"]

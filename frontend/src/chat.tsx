@@ -89,9 +89,10 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const platformAgent = directory.value?.default ?? 'atlas';
   const landingAgent = !project && !savedChat && !turns.length
     ? directory.value?.agents.find(agent => agent.id === platformAgent && agent.id !== 'atlas') : undefined;
-  const canChooseSkill = tools && !(detail?.agent || landingAgent) && !(thread && !detail);
+  const skillAgent = detail?.agent ?? landingAgent;
+  const canChooseSkill = tools && !(thread && !detail);
   const skills = useResource<{id: string; description: string}[]>(api,
-    canChooseSkill ? 'skills' + managementQuery : '');
+    canChooseSkill ? 'skills' + query({project_id: project, agent_id: skillAgent?.id ?? ''}) : '');
   const effectiveSkill = canChooseSkill && skills.value?.some(item => item.id === skill) ? skill : '';
   const assistantName = detail?.agent?.name ?? landingAgent?.name ?? identity.value?.name ?? 'Atlas';
   const capabilities = useResource<{image_resize: boolean; upload_limit_bytes: number}>(api, 'conversations/attachment-capabilities');

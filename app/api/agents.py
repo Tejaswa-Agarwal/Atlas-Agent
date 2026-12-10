@@ -331,3 +331,77 @@ async def forget(aid: str, mid: int, data: Approval, request: Request, actor: Ac
         if not cursor.rowcount:
             raise HTTPException(404, "Private memory not found")
     return {"deleted": True}
+
+
+class CapabilityGrant(Approval):
+    kind: Literal["mcp","skill"]
+    name: str = Field(min_length=1,max_length=64)
+    server: str = Field(default="",max_length=32)
+    enabled: bool
+
+
+@routes.get("/manage/{agent_id}/capabilities")
+async def capability_catalog(agent_id: str, request: Request, actor: Actor):
+    from app.tools import mcp, skills
+
+    actor.require("owner")
+    state = request.app.state
+    agent = await agents.lookup(state.db,agent_id,actor.id,management=True)
+    available = {}
+    if "mcp.read" in agent["grants"]:
+        async with state.db.execute("SELECT * FROM mcp_servers WHERE enabled=1 ORDER BY id") as cursor:
+            columns = [column[0] for column in cursor.description]
+            async for values in cursor:
+                server = dict(zip(columns,values))
+                for item in mcp.catalog(server)["tools"]:
+                    if mcp.grantable(item,"read"):
+                        available["mcp",server["id"],item["name"]] = mcp.definition_identity(server,item)
+    if "skills.read" in agent["grants"]:
+        for item in await skills.list_all(state.db):
+            if item["enabled"] and set(item["permissions"]) <= set(agent["grants"]):
+                available["skill","",item["id"]] = skills.alias(item)
+    async with state.db.execute("""SELECT 'mcp',server_id,tool_name,definition FROM agent_mcp_grants WHERE agent_id=?
+        UNION ALL SELECT 'skill','',skill_id,definition FROM agent_skill_grants WHERE agent_id=?""",(agent_id,agent_id)) as cursor:
+        saved = {(kind,server,name):definition for kind,server,name,definition in await cursor.fetchall()}
+    return [{"kind":kind,"server":server,"name":name,"grant":key in saved,
+             "eligible":key in available,"current":key in available and saved.get(key)==available[key]}
+            for key in sorted(available.keys() | saved.keys()) for kind,server,name in (key,)]
+
+
+@routes.put("/manage/{agent_id}/capabilities")
+async def capability_grant(agent_id: str, data: CapabilityGrant, request: Request, actor: Actor):
+    from app.tools import mcp, skills
+    from app.workers.queue import one
+
+    actor.require("owner")
+    state = request.app.state
+    if bool(data.server) != (data.kind == "mcp"):
+        raise HTTPException(422,"Supply a server only for an MCP grant.")
+    async with state.team.change(actor,"agent_capability",agent_id,("owner",)) as db:
+        agent = await agents.lookup(db,agent_id,actor.id,management=True)
+        if data.kind == "mcp":
+            table,columns,keys = "agent_mcp_grants","agent_id,server_id,tool_name",(agent_id,data.server,data.name)
+            if data.enabled:
+                server = await one(db,"SELECT * FROM mcp_servers WHERE id=? AND enabled=1",(data.server,))
+                item = next((item for item in mcp.catalog(server)["tools"] if item["name"]==data.name
+                             and mcp.grantable(item,"read")),None) if server else None
+                if not item or "mcp.read" not in agent["grants"]:
+                    raise HTTPException(409,"Enable read-only MCP access on the agent and select a supported tool.")
+                definition = mcp.definition_identity(server,item)
+        else:
+            table,columns,keys = "agent_skill_grants","agent_id,skill_id",(agent_id,data.name)
+            if data.enabled:
+                item = await skills.read(db,data.name)
+                required = {"skills.read",*(item["permissions"] if item else [])}
+                if not item or not item["enabled"] or not required <= set(agent["grants"]):
+                    raise HTTPException(409,"Enable the skill and its required permissions on this agent.")
+                definition = skills.alias(item)
+        if not data.enabled:
+            where = " AND ".join(column+"=?" for column in columns.split(","))
+            await db.execute(f"DELETE FROM {table} WHERE {where}",keys)
+        else:
+            placeholders = ",".join("?" for _ in keys)
+            await db.execute(f"""INSERT INTO {table}({columns},definition,epoch) VALUES({placeholders},?,?)
+                ON CONFLICT({columns}) DO UPDATE SET definition=excluded.definition,epoch=excluded.epoch
+                WHERE definition!=excluded.definition""",(*keys,definition,uuid4().hex))
+    return {"saved":True}

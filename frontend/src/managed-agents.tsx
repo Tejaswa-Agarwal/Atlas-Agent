@@ -130,7 +130,7 @@ function SettingsForm({api, item, routes, done}: {
     </details>
     <details><summary>Tools and limits</summary>
       <div className="stack mt-3">
-        {([['clock.read','Current time'],['calendar.calculate','Calendar calculations'],['files.read','Read authorized agent attachments'],['web.search','Search the web through SearXNG']] as const).map(([grant, label]) => <label key={grant}>
+        {([['clock.read','Current time'],['calendar.calculate','Calendar calculations'],['files.read','Read authorized agent attachments'],['web.search','Search the web through SearXNG'],['mcp.read','Allow individually granted read-only MCP tools'],['skills.read','Allow individually granted skills']] as const).map(([grant, label]) => <label key={grant}>
           <input type="checkbox" name="grants" value={grant} defaultChecked={item?.grants.includes(grant)}/>
           {' ' + label}
         </label>)}
@@ -214,6 +214,7 @@ export function ManageAgents({api}: {api: Api}) {
             <span>{new Date(job.run_at * 1000).toLocaleString()}</span><span>{job.status}</span>
           </div>)}
         </section>
+        <AgentCapabilities key={item.id} api={api} item={item}/>
         <section className="policy-panel">
           <h2>Restricted access</h2>
           <ActionForm action="Grant access" onSubmit={async data => {
@@ -254,4 +255,46 @@ export function ManageAgents({api}: {api: Api}) {
       </>}
     </Modal>}
   </Screen>;
+}
+
+
+type Capability = {kind: 'mcp' | 'skill'; server: string; name: string; grant: boolean; eligible: boolean; current: boolean};
+
+function AgentCapabilities({api,item}: {api: Api; item: Managed}) {
+  const endpoint = base + '/' + item.id + '/capabilities';
+  const [open,setOpen] = useState(false);
+  const [revision,setRevision] = useState(0);
+  const capabilities = useResource<Capability[]>(api,open ? endpoint : '',revision);
+  const identity = (capability: Capability) => JSON.stringify([capability.kind,capability.server,capability.name]);
+  const label = (capability: Capability) => capability.kind === 'mcp'
+    ? 'MCP · ' + capability.server + '/' + capability.name : 'Skill · ' + capability.name;
+  async function update(capability: Capability, enabled: boolean) {
+    const {kind,server,name} = capability;
+    await api(endpoint,'PUT',{kind,server,name,enabled,confirm:true});
+    setRevision(value => value+1);
+  }
+  const choices = capabilities.value?.filter(capability => capability.eligible && !capability.current) ?? [];
+  return <section className="policy-panel">
+    <h2>Granted tools and skills</h2>
+    <details onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>Manage capability grants</summary>
+      <p className="muted">Enable MCP or skills in the agent's Tools and limits settings first. Chat users also need access to each capability.</p>
+      {open && <ResourceStatus resource={capabilities}/>}
+      {capabilities.value?.filter(capability => capability.grant).map(capability =>
+        <div className="note-row" key={identity(capability)}>
+          <span className="break-all">{label(capability)}{!capability.current && ' · Needs review'}</span>
+          <ActionForm action={'Revoke ' + capability.name} onSubmit={() => update(capability,false)} children={null}/>
+        </div>)}
+      {open && choices.length>0 && <ActionForm action="Grant capability" onSubmit={async form => {
+        const selected = choices.find(capability => identity(capability) === form.get('capability'));
+        if (!selected) throw new Error('Choose a capability.');
+        await update(selected,true);
+      }}>
+        <Field name="Agent capability"><select name="capability" required defaultValue="">
+          <option value="">Select a capability</option>
+          {choices.map(capability => <option value={identity(capability)} key={identity(capability)}>{label(capability)}</option>)}
+        </select></Field>
+      </ActionForm>}
+    </details>
+  </section>;
 }

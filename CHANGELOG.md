@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added owner-controlled managed-agent grants for read-only MCP tools and skills, with version checks and the scoped chat skill picker.
+
 Added owner-reviewed skill imports from pinned commits in approved bare Git mirrors and reference previews before activation.
 
 Added digest-pinned, deployment-approved Python profiles with isolated execution and scoped dashboard grants.

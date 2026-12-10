@@ -9,6 +9,7 @@ from time import monotonic
 import httpx
 from pydantic import RootModel
 
+from app.core import agents
 from app.core.tool_policy import current_grants
 from app.tools import mcp_transport as transport
 from app.tools.registry import Tool, ToolFailure
@@ -153,8 +154,14 @@ def grantable(item, mode):
     return item["input_schema"] is not None and (mode == "review" or item["read_only"])
 
 
-def alias(server, item):
+def definition_identity(server, item):
+    return sha256(json.dumps([server["id"],server["revision"],item],sort_keys=True).encode()).hexdigest()
+
+
+def alias(server, item, agent_epoch=None):
     identity = [server["id"], server["revision"], item]
+    if agent_epoch:
+        identity.append(agent_epoch)
     if server["epoch"]:
         identity.extend((server["mode"], server["epoch"]))
     fingerprint = sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:18]
@@ -193,10 +200,21 @@ async def approval_active(db, settings, uid, pid, name):
     )
 
 
-async def bind(state, actor, pid, prompt, *, protected=False):
+async def agent_epoch(db, agent_id, server, item):
+    grant = await one(db,"""SELECT definition,epoch FROM agent_mcp_grants
+        WHERE agent_id=? AND server_id=? AND tool_name=?""",(agent_id,server["id"],item["name"]))
+    if grant and grant["definition"] == definition_identity(server,item):
+        return grant["epoch"]
+    return None
+
+
+async def bind(state, actor, pid, prompt, *, protected=False, agent_id=None):
     if not (state.settings.mcp_http_endpoints or state.settings.mcp_local_profiles) or not transport.available():
         return {}
     permissions = await current_grants(state,actor,pid)
+    if agent_id:
+        profile = await agents.lookup(state.db,agent_id,actor.id,available=True)
+        permissions = permissions.intersection(profile["grants"],{"mcp.read"})
     if not permissions.intersection(GRANTS.values()):
         return {}
     words = set(QUERY_WORD.findall(prompt.lower()))
@@ -208,15 +226,18 @@ async def bind(state, actor, pid, prompt, *, protected=False):
         item = granted_item(server)
         if not item or not configured(state.settings,server):
             continue
+        epoch = await agent_epoch(state.db,agent_id,server,item) if agent_id else None
+        if agent_id and not epoch:
+            continue
         relevant = set(QUERY_WORD.findall((server["id"] + " " + item["name"].replace("_"," ") + " " + item["description"]).lower()))
         score = len(words & relevant)
         if score or "mcp" in words:
-            matches.append((score,alias(server,item),server,item))
-    return {key:extension(state,actor,pid,key,server,item)
+            matches.append((score,alias(server,item,epoch),server,item))
+    return {key:extension(state,actor,pid,key,server,item,agent_id=agent_id)
             for _,key,server,item in sorted(matches,key=lambda entry:(-entry[0],entry[1]))[:4]}
 
 
-def extension(state, actor, pid, key, bound, item):
+def extension(state, actor, pid, key, bound, item, *, agent_id=None):
     server_id, name, mode = bound["id"], item["name"], bound["mode"]
     permission = GRANTS[mode]
     scope = ("project",pid) if pid else ("personal",actor.id)
@@ -224,10 +245,16 @@ def extension(state, actor, pid, key, bound, item):
     async def verify(_, db=None):
         if permission not in await current_grants(state,actor,pid,db=db):
             raise ToolFailure("This MCP tool permission changed.")
-        server = await one(state.db if db is None else db, SELECTION + " AND s.id=? AND g.tool_name=?",
-                           (*scope,server_id,name))
-        if (not server or not configured(state.settings,server) or not (current := granted_item(server))
-                or alias(server,current) != key):
+        db = state.db if db is None else db
+        if agent_id:
+            profile = await agents.lookup(db,agent_id,actor.id,available=True)
+            if permission != "mcp.read" or permission not in profile["grants"]:
+                raise ToolFailure("The managed agent's MCP permission changed.")
+        server = await one(db, SELECTION + " AND s.id=? AND g.tool_name=?",(*scope,server_id,name))
+        if not server or not configured(state.settings,server) or not (current := granted_item(server)):
+            raise ToolFailure("This MCP tool grant or definition changed.")
+        epoch = await agent_epoch(db,agent_id,server,current) if agent_id else None
+        if (agent_id and not epoch) or alias(server,current,epoch) != key:
             raise ToolFailure("This MCP tool grant or definition changed.")
         return server
 

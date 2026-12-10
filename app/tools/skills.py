@@ -11,6 +11,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 from pydantic import Field
 
 from app.config import TOOL_GRANTS
+from app.core import agents
 from app.core.tool_policy import current_grants
 from app.tools.registry import NoArguments, Tool, ToolFailure
 from app.workers.queue import one
@@ -129,16 +130,26 @@ async def read(db, sid):
     return stored(entry) if entry else BUILTIN.get(sid)
 
 
-async def accessible(state, actor, project, *, db=None):
+async def accessible(state, actor, project, *, db=None, agent_id=None):
     db = state.db if db is None else db
     permissions = await current_grants(state,actor,project,db=db)
+    if agent_id:
+        profile = await agents.lookup(db,agent_id,actor.id,available=True)
+        permissions = permissions.intersection(profile["grants"])
     if "skills.read" not in permissions:
         return []
     scope,subject = ("project",project) if project else ("personal",actor.id)
     async with db.execute("SELECT skill_id FROM skill_grants WHERE scope=? AND subject=?",(scope,subject)) as cursor:
         granted = {skill_id for skill_id, in await cursor.fetchall()}
-    return [item for item in await list_all(db) if item["enabled"]
-            and (item["builtin"] or item["id"] in granted) and set(item["permissions"]) <= permissions]
+    visible = [item for item in await list_all(db) if item["enabled"]
+               and (item["builtin"] or item["id"] in granted) and set(item["permissions"]) <= permissions]
+    if not agent_id:
+        return visible
+    async with db.execute("SELECT skill_id,definition,epoch FROM agent_skill_grants WHERE agent_id=?",(agent_id,)) as cursor:
+        pinned = {sid:(definition,epoch) for sid,definition,epoch in await cursor.fetchall()}
+    return [{**item,"agent_epoch":pinned[item["id"]][1]} for item in visible
+            if item["id"] in pinned and pinned[item["id"]][0] == alias(item)]
+
 
 
 class Reference(NoArguments):
@@ -146,31 +157,35 @@ class Reference(NoArguments):
 
 
 def alias(item):
-    identity = sha256(json.dumps([item["id"],item["version"],item.get("digest")]).encode()).hexdigest()[:16]
+    definition = [item["id"],item["version"],item.get("digest")]
+    if item.get("agent_epoch"):
+        definition.append(item["agent_epoch"])
+    identity = sha256(json.dumps(definition).encode()).hexdigest()[:16]
     return "skill_" + item["id"].replace("-","_") + "_" + identity
 
 
-async def select(state, actor, project, skill_id):
-    return next((item for item in await accessible(state, actor, project) if item["id"] == skill_id), None)
+async def select(state, actor, project, skill_id, *, agent_id=None):
+    return next((item for item in await accessible(state, actor, project, agent_id=agent_id) if item["id"] == skill_id), None)
 
 
-async def bind(state, actor, project, prompt):
+async def bind(state, actor, project, prompt, *, agent_id=None):
     words = set(WORDS.findall(prompt.lower())) - COMMON
     matches = []
-    for item in await accessible(state,actor,project):
+    for item in await accessible(state,actor,project,agent_id=agent_id):
         relevant = set(WORDS.findall(item["id"] + " " + item["description"].lower()))
         score = len(words & relevant)
         if score:
             matches.append((score,item))
     return {tool.name:tool for _,item in sorted(matches,key=lambda pair:(-pair[0],pair[1]["id"]))[:3]
-            if (tool := extension(state,actor,project,item))}
+            if (tool := extension(state,actor,project,item,agent_id=agent_id))}
 
 
-def extension(state, actor, project, item):
+def extension(state, actor, project, item, *, agent_id=None):
     key = alias(item)
+    version = alias({**item,"agent_epoch":None})
 
     async def verify(args, db=None):
-        latest = next((entry for entry in await accessible(state,actor,project,db=db) if entry["id"] == item["id"]),None)
+        latest = next((entry for entry in await accessible(state,actor,project,db=db,agent_id=agent_id) if entry["id"] == item["id"]),None)
         if not latest or alias(latest) != key:
             raise ToolFailure("Skill access or content changed.")
         return latest
@@ -178,7 +193,7 @@ def extension(state, actor, project, item):
     async def invoke(args):
         await verify(args)
         selected = await read(state.db,item["id"])
-        if not selected or not selected["enabled"] or alias(selected) != key:
+        if not selected or not selected["enabled"] or alias(selected) != version:
             raise ToolFailure("Skill access or content changed.")
         if args.file:
             if args.file not in selected["files"]:
