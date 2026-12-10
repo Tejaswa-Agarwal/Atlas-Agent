@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Run reviewed Python, shell and skill scripts on an optional separate authenticated sandbox worker.
+
 Added bounded skill version history with owner previews and disabled restoration.
 
 Added an owner inventory for capability metadata, scope restrictions and adapter health.

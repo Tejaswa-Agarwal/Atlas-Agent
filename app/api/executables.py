@@ -49,7 +49,10 @@ async def probe(name:str, data:Approval, request:Request, actor:Actor):
     try:
         profile = tools.profile(state.settings,name)
         async with state.executable_slot:
-            await tools.run(profile.program,b"",timeout=4,probe=True,strict=name in tools.SOURCE_PROFILES,shell=name==tools.SHELL_PROFILE)
+            if name in tools.SOURCE_PROFILES:
+                await tools.run_reviewed(state.settings,profile.program,name)
+            else:
+                await tools.run(profile.program,b"",timeout=4,probe=True)
     except ToolFailure as exc:
         raise HTTPException(422,str(exc)) from None
     return {"ready":True}

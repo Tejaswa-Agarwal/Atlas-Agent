@@ -48,7 +48,9 @@ The previous checkpoint adds an owner capability inventory in `app/tools/capabil
 
 The latest checkpoint adds four archived versions per imported skill through schema 47. Restores preserve the prior package and create a new disabled version without carrying over grants. Focused API, SQLite and Chromium checks passed.
 
-Next, qualify a separately deployable worker for reviewed source execution and enforce cancellation and output limits across the network. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The latest checkpoint adds a separately deployable worker for reviewed source. Use app/workers/sandbox_api.py and app/tools/remote_execution.py. The worker runs the existing sandbox and cancels on disconnect. Configure the exact URL and a dedicated token as described in README.
+
+Next, extend the authenticated artifact path for bounded binary sandbox output.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

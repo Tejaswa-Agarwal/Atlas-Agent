@@ -140,6 +140,8 @@ class Settings:
     shell_sandbox: bool = False
     mcp_oauth_endpoints: dict[str,str] = field(default_factory=dict)
     mcp_sse_endpoints: dict[str,str] = field(default_factory=dict)
+    remote_sandbox_url: str | None = None
+    remote_sandbox_token: SecretStr | None = None
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -247,6 +249,14 @@ class Settings:
                 or any(target not in mcp_endpoints or not isinstance(endpoint,str) or len(endpoint)>480
                        for target,endpoint in sse_endpoints.items())):
             raise ValueError("Invalid ATLAS_MCP_SSE_ENDPOINTS")
+        sandbox_url = (env.get("ATLAS_REMOTE_SANDBOX_URL") or "").strip()
+        sandbox_token = env.get("ATLAS_REMOTE_SANDBOX_TOKEN") or ""
+        if (bool(sandbox_url)!=bool(sandbox_token) or sandbox_token and (
+            not 32<=len(sandbox_token)<=256 or not sandbox_token.isascii() or not sandbox_token.isprintable()
+            or " " in sandbox_token or sandbox_token in {token,worker,env.get("DISCORD_BOT_TOKEN")}
+            or any(sandbox_token==provider.key.get_secret_value() for provider in providers)
+        )):
+            raise ValueError("Configure a pinned remote sandbox URL with a separate 32 to 256 character token.")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
@@ -258,4 +268,5 @@ class Settings:
                    bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
                    bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1",
-                   env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints, sse_endpoints)
+                   env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints, sse_endpoints, sandbox_url or None,
+                   SecretStr(sandbox_token) if sandbox_token else None)
