@@ -44,12 +44,18 @@ def skill_mirror(tmp_path):
     git("update-index","--add","--cacheinfo","160000",original,"guides/tidy/submodule")
     git("commit","-qm","unsafe submodule")
     submodule = git("rev-parse","HEAD")
+    git("update-index","--force-remove","guides/tidy/submodule")
+    asset = directory/"assets"/"icon.png"
+    asset.parent.mkdir()
+    from base64 import b64decode
+    asset.write_bytes(b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII="))
+    with_asset = record("bounded asset")
     git("clone","-q","--bare",str(work),str(mirror))
 
     def spec(commit,path="guides/tidy"):
         return {"mirror":str(mirror),"commit":commit,"path":path}
 
-    return {"original":spec(original),"update":spec(update),"unsafe":spec(unsafe),
+    return {"asset":spec(with_asset),"original":spec(original),"update":spec(update),"unsafe":spec(unsafe),
             "submodule":spec(submodule),"bad-path":spec(original,"../tidy"),
             "branch":spec("HEAD"),"missing":spec("f"*40)}
 
@@ -113,3 +119,15 @@ def test_skill_versions_can_be_restored_disabled(controller,skill_mirror):
         assert len(client.get(path+"/versions").raise_for_status().json()) == 4
         client.request("DELETE",path,json={"confirm":True}).raise_for_status()
         assert client.get(path+"/versions").raise_for_status().json() == []
+
+
+def test_pinned_git_skill_import_retains_inert_asset(controller,skill_mirror):
+    pytest.importorskip("PIL.Image")
+    _,start = controller
+    with start(lambda _:frame("Ready"),git_skill_sources=skill_mirror) as client:
+        client.post(ENDPOINT,json={"source":"asset","confirm":True}).raise_for_status()
+        path = "/v1/skills/manage/tidy"
+        installed = client.get(path).raise_for_status().json()
+        assert installed["assets"] == ["assets/icon.png"] and not installed["enabled"]
+        download = client.get(path+"/asset",params={"path":"assets/icon.png"}).raise_for_status()
+        assert download.content.startswith(b"\x89PNG")

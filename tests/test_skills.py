@@ -4,6 +4,7 @@ import stat
 from zipfile import ZipFile, ZipInfo
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -181,3 +182,57 @@ def test_standard_skill_metadata_rejects_alias_tags_and_duplicate_keys(tmp_path)
         ):
             data = package(("SKILL.md","---\n"+header+"\n---\nSome guidance."))
             assert client.post("/v1/skills/import?confirm=true",content=data).status_code == 422
+
+
+def test_skill_png_asset_requires_current_scope(tmp_path):
+    Image = pytest.importorskip("PIL.Image")
+    buffer = BytesIO()
+    Image.new("RGB",(2,2),"blue").save(buffer,format="PNG")
+    received = []
+    path = "assets/overview.png"
+
+    def model(request):
+        payload = json.loads(request.content)
+        if payload["messages"][-1]["role"] == "tool":
+            result = json.loads(payload["messages"][-1]["content"])["result"]
+            received.append(result.rsplit(" ",1)[-1])
+            return httpx.Response(200,json={"choices":[{"message":{"content":"Asset available."}}]})
+        key = next(item["function"]["name"] for item in payload["tools"]
+                   if item["function"]["name"].startswith("skill_scopebook_"))
+        return httpx.Response(200,json={"choices":[{"message":{"tool_calls":[
+            {"id":"asset","type":"function","function":{"name":key,"arguments":json.dumps({"file":path})}}
+        ]}}]})
+
+    header = "---\nname: scopebook\ndescription: Scopebook illustration.\n---\nUse the image."
+    with fixture_client(tmp_path,model) as client:
+        member = client.post("/v1/users",json={"name":"Reader","confirm":True}).raise_for_status().json()
+        outsider = client.post("/v1/users",json={"name":"Outsider","confirm":True}).raise_for_status().json()
+        auth = {"Authorization":"Bearer "+member["token"]}
+        outside = {"Authorization":"Bearer "+outsider["token"]}
+        sid = "/v1/skills/manage/scopebook"
+        url = "/v1/skills/import?confirm=true"
+        assert client.post(url,content=package(("SKILL.md",header),(path,b"<html>"))).status_code == 422
+        data = package(("scopebook/SKILL.md",header),("scopebook/"+path,buffer.getvalue()))
+        client.post(url,content=data).raise_for_status()
+        assert client.get(sid).json()["assets"] == [path]
+        params = {"path":path}
+        assert client.get(sid+"/asset",params=params,headers=auth).status_code == 403
+        assert client.get(sid+"/asset",params=params).raise_for_status().headers["x-content-type-options"] == "nosniff"
+        client.put(sid,json={"confirm":True,"enabled":True}).raise_for_status()
+        grant = {"enabled":True,"confirm":True,"scope":"personal","subject":member["id"]}
+        client.put(sid+"/grants",json=grant).raise_for_status()
+        response = client.post("/v1/chat",headers=auth,json={"use_tools":True,
+                               "messages":[{"role":"user","content":"Use the scopebook illustration"}]})
+        assert response.raise_for_status().json()["reply"] == "Asset available."
+        download, = received
+        assert client.get(download,headers=outside).status_code == 404
+        results = client.get(download,headers=auth).raise_for_status()
+        with Image.open(BytesIO(results.content)) as image:
+            assert image.getpixel((0,0)) == (0,0,255,255)
+        assert results.headers["content-type"] == "application/octet-stream"
+        client.put(sid+"/grants",json={**grant,"enabled":False}).raise_for_status()
+        assert client.get(download,headers=auth).status_code == 404
+        client.post(url+"&replace=true",content=data).raise_for_status()
+        client.put(sid,json={"confirm":True,"enabled":True}).raise_for_status()
+        client.put(sid+"/grants",json=grant).raise_for_status()
+        assert client.get(download,headers=auth).status_code == 404

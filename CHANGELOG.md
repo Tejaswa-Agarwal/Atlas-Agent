@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import normalized static PNG assets in reviewed skill ZIPs and pinned Git packages, with authenticated downloads.
+
 - Grant reviewed sandbox profiles and selected skill scripts to individual managed agents with inline review and live scope checks.
 
 - Attach small reviewed sandbox PNG visualizations to chat without sending binary output to a model.

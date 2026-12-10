@@ -7,7 +7,7 @@ type Skill = {id: string; description: string; enabled: boolean; builtin: boolea
 type Scope = 'personal' | 'project';
 type Grant = {scope: Scope; subject: string};
 type Source = {id: string; commit: string; directory: string};
-type Detail = Skill & {instructions: string; references: string[]; scripts: string[]; grants: Grant[]; source?: Source | null;
+type Detail = Skill & {instructions: string; references: string[]; scripts: string[]; assets: string[]; grants: Grant[]; source?: Source | null;
   package_info?: {license?: string; compatibility?: string; metadata?: Record<string,string>; "allowed-tools"?: string}};
 
 export function SkillCatalog({api}: {api: Api}) {
@@ -104,6 +104,11 @@ function SkillEditor({api, id, close, reload}: {api: Api; id: string; close: () 
           {reference && contents.value && <pre className="file-content">{contents.value.text}</pre>}
         </>}
       </details>
+      {item.assets.length > 0 && <details><summary>Review skill assets</summary>
+        <ul>{item.assets.map(file => <li key={file}>
+          <a href={'/v1/' + path + '/asset' + query({path:file})}>Download {file}</a>
+        </li>)}</ul>
+      </details>}
       {!item.builtin && <SkillVersions api={api} path={path} refreshed={() => {
         setReference(''); details.reload(); reload();
       }}/>}

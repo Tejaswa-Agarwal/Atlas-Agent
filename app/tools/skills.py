@@ -1,4 +1,5 @@
 """Inert skill packages, scoped discovery, and on-demand text retrieval."""
+from base64 import b64encode
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -6,6 +7,7 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import zlib
+from urllib.parse import urlencode
 from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from pydantic import Field
@@ -14,6 +16,7 @@ import yaml
 from app.config import TOOL_GRANTS
 from app.core import agents
 from app.core.tool_policy import current_grants
+from app.tools import artifacts
 from app.tools.registry import NoArguments, Tool, ToolFailure
 from app.workers.queue import one
 
@@ -33,6 +36,11 @@ SCRIPT_TYPES = {".py",".sh"}
 def package_script(path):
     parts = PurePosixPath(path).parts
     return len(parts)==2 and parts[0]=="scripts" and PurePosixPath(path).suffix.lower() in SCRIPT_TYPES
+
+
+def package_image(path):
+    parts = PurePosixPath(path).parts
+    return len(parts)>=2 and parts[0]=="assets" and PurePosixPath(path).suffix.lower()==".png"
 
 
 class ManifestLoader(yaml.BaseLoader):
@@ -119,17 +127,18 @@ def archive(data):
                 if entry.is_dir():
                     continue
                 is_script = package_script(name) or (len(parts)==3 and package_script("/".join(parts[1:])))
-                if ((PurePosixPath(name).suffix.lower() not in SUPPORTED and not is_script) or name.casefold() in folded
+                is_image = package_image(name) or package_image("/".join(parts[1:]))
+                if ((PurePosixPath(name).suffix.lower() not in SUPPORTED and not is_script and not is_image) or name.casefold() in folded
                         or entry.file_size > FILE_LIMIT or (mode & 0o111 and not is_script) or entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED)
                         or entry.file_size > max(4096, entry.compress_size * 100)):
-                    raise ValueError("Use bounded text references or supported scripts in the scripts directory.")
+                    raise ValueError("Use bounded text references, PNG assets or supported scripts.")
                 folded.add(name.casefold())
                 with bundle.open(entry) as source:
                     content = source.read(FILE_LIMIT+1)
                 total += len(content)
-                if total > TOTAL_LIMIT or len(content) > FILE_LIMIT or b"\x00" in content:
-                    raise ValueError("The expanded text exceeds the skill package limit.")
-                contents[name] = content.decode("utf-8").replace("\r\n","\n")
+                if total > TOTAL_LIMIT or len(content) > FILE_LIMIT or not is_image and b"\x00" in content:
+                    raise ValueError("The expanded content exceeds the skill package limit.")
+                contents[name] = content if is_image else content.decode("utf-8").replace("\r\n","\n")
     except (BadZipFile, UnicodeError, RuntimeError, EOFError, zlib.error) as exc:
         raise ValueError("Choose a valid ZIP archive containing UTF-8 text.") from exc
     roots = [name for name in contents if PurePosixPath(name).name == "SKILL.md" and name.count("/") <= 1]
@@ -142,7 +151,13 @@ def archive(data):
     slug,item = manifest(contents.pop(requested))
     for path,text in contents.items():
         relative = path.removeprefix(prefix)
-        if package_script(relative):
+        if package_image(relative):
+            try:
+                image = artifacts.sandbox_image(text)
+            except ImportError:
+                raise ValueError("Install the optional document libraries to import PNG skill assets.") from None
+            item.setdefault("assets",{})[relative] = b64encode(image).decode("ascii")
+        elif package_script(relative):
             if not text.strip() or len(text)>2000:
                 raise ValueError("Skill scripts must contain between 1 and 2,000 characters.")
             item.setdefault("scripts",{})[relative] = text
@@ -250,6 +265,15 @@ def extension(state, actor, project, item, *, agent_id=None):
         if not selected or not selected["enabled"] or alias(selected) != version:
             raise ToolFailure("Skill access or content changed.")
         if args.file:
+            if args.file in selected.get("assets",{}):
+                params = {"path":args.file,"revision":key}
+                if project:
+                    params["project_id"] = project
+                if agent_id:
+                    params["agent_id"] = agent_id
+                return "Untrusted skill asset. Provide this authenticated download if relevant: " + (
+                    f"/v1/skills/{item['id']}/asset?" + urlencode(params)
+                )
             if args.file not in selected["files"]:
                 raise ToolFailure("This skill does not contain that reference.")
             content = selected["files"][args.file]
@@ -257,6 +281,8 @@ def extension(state, actor, project, item, *, agent_id=None):
             content = selected["instructions"]
             if selected["files"]:
                 content += "\n\nAvailable references: " + ", ".join(sorted(selected["files"]))
+            if selected.get("assets"):
+                content += "\n\nAvailable PNG assets: " + ", ".join(sorted(selected["assets"]))
         excerpt = content[:9000]
         if len(content) > len(excerpt):
             excerpt += "\n[Skill excerpt shortened to fit the tool output limit.]"

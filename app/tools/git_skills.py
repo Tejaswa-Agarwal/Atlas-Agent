@@ -5,6 +5,8 @@ from pathlib import Path, PurePosixPath
 import re
 from zipfile import ZipFile
 
+from starlette.concurrency import run_in_threadpool
+
 from app.tools import skills
 
 OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
@@ -86,8 +88,8 @@ async def load(spec):
                     continue
                 script = skills.package_script(name)
                 if (kind != "blob" or mode not in ({"100644","100755"} if script else {"100644"})
-                        or (not script and PurePosixPath(name).suffix.lower() not in skills.SUPPORTED)):
-                    raise ValueError("Use text references or supported scripts. Git links and submodules are unsupported.")
+                        or (not script and not skills.package_image(name) and PurePosixPath(name).suffix.lower() not in skills.SUPPORTED)):
+                    raise ValueError("Use text references, PNG assets or supported scripts. Git links and submodules are unsupported.")
                 files[name] = oid
             if "SKILL.md" not in files:
                 raise ValueError("The pinned Git directory must contain a root SKILL.md.")
@@ -100,7 +102,7 @@ async def load(spec):
                     if total>skills.TOTAL_LIMIT:
                         raise ValueError("The pinned Git package exceeds the expanded text limit.")
                     bundle.writestr(name,blob)
-            return skills.archive(archive.getvalue())
+            return await run_in_threadpool(skills.archive,archive.getvalue())
     except TimeoutError:
         raise ValueError("The approved Git mirror did not respond in time.") from None
     except (UnicodeError,OSError):

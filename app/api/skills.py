@@ -1,10 +1,13 @@
 """Owner management and scoped catalog for inert skills."""
+from base64 import b64decode
 import json
 import re
 from secrets import randbits
 from typing import Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from starlette.concurrency import run_in_threadpool
 from pydantic import Field
 
 from app.api.team import Actor, Approval
@@ -52,7 +55,7 @@ async def import_skill(request: Request, actor: Actor, confirm: bool = False, re
             raise HTTPException(413,"Skill archive exceeds 256 KiB.")
         buffer.extend(chunk)
     try:
-        sid,item = skills.archive(buffer)
+        sid,item = await run_in_threadpool(skills.archive,bytes(buffer))
     except (ValueError, OSError) as exc:
         raise HTTPException(422,str(exc)) from None
     return await save(request.app.state,actor,sid,item,replace)
@@ -144,7 +147,7 @@ async def preview(sid: str, version: int, request: Request, actor: Actor):
         raise HTTPException(404,"Archived skill version not found.")
     item = json.loads(selected["settings"])
     return {"instructions":item["instructions"],"references":sorted(item["files"]),
-            "scripts":sorted(item.get("scripts",{}))}
+            "scripts":sorted(item.get("scripts",{})),"assets":sorted(item.get("assets",{}))}
 
 
 @routes.post("/manage/{sid}/versions/{version}/restore")
@@ -168,7 +171,7 @@ async def details(sid: str, request: Request, actor: Actor):
         raise HTTPException(404,"Skill not found.")
     async with request.app.state.db.execute("SELECT scope,subject FROM skill_grants WHERE skill_id=? ORDER BY scope,subject",(sid,)) as cursor:
         grants = [{"scope":scope,"subject":subject} for scope,subject in await cursor.fetchall()]
-    return {**catalog_item(item),"instructions":item["instructions"],"references":sorted(item["files"]),"scripts":sorted(item.get("scripts",{})),"grants":grants, "source":item.get("source"), "package_info":item.get("package_info",{})}
+    return {**catalog_item(item),"instructions":item["instructions"],"references":sorted(item["files"]),"scripts":sorted(item.get("scripts",{})),"assets":sorted(item.get("assets",{})),"grants":grants, "source":item.get("source"), "package_info":item.get("package_info",{})}
 
 
 @routes.get("/manage/{sid}/reference")
@@ -181,6 +184,37 @@ async def reference(sid: str, request: Request, actor: Actor, path: str = Query(
     if text is None:
         raise HTTPException(404,"Skill file not found.")
     return {"text":text}
+
+
+def asset_response(item, path):
+    encoded = item.get("assets",{}).get(path) if item else None
+    if not encoded:
+        raise HTTPException(404,"Skill asset not found.")
+    return Response(b64decode(encoded),media_type="application/octet-stream",headers={
+        "Content-Disposition":"attachment; filename*=UTF-8''"+quote(path.rsplit("/",1)[-1]),
+        "Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
+    })
+
+
+@routes.get("/manage/{sid}/asset")
+async def review_asset(sid: str, request: Request, actor: Actor, path: str = Query(min_length=1,max_length=256)):
+    actor.require("owner")
+    return asset_response(await skills.read(request.app.state.db,sid),path)
+
+
+@routes.get("/{sid}/asset")
+async def download_asset(sid: str, request: Request, actor: Actor, path: str = Query(min_length=1,max_length=256),
+                         revision: str = Query(min_length=1,max_length=64),
+                         project_id: str | None = Query(None,max_length=64),
+                         agent_id: str | None = Query(None,max_length=64)):
+    if project_id and agent_id:
+        raise HTTPException(422,"Managed agents are available in private chats.")
+    state = request.app.state
+    selected = await skills.select(state,actor,project_id,sid,agent_id=agent_id)
+    item = await skills.read(state.db,sid) if selected and skills.alias(selected)==revision else None
+    if not item or skills.alias({**item,"agent_epoch":selected.get("agent_epoch")})!=skills.alias(selected):
+        raise HTTPException(404,"Skill asset not found.")
+    return asset_response(item,path)
 
 
 @routes.put("/manage/{sid}")
