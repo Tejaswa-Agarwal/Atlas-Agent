@@ -20,6 +20,8 @@ async def tool_policy(db, config, role, uid=None, pid=None):
             sources.append("MCP deployment configuration")
         if grant == "custom_http.call" and not config.custom_http_endpoints:
             sources.append("custom HTTP deployment configuration")
+        if grant == "sandbox.run" and not config.executable_profiles:
+            sources.append("executable deployment configuration")
     for grant, user, project in restrictions:
         reasons[grant].append("project" if project else "personal" if user else "installation")
     return reasons

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added digest-pinned, deployment-approved Python profiles with isolated execution and scoped dashboard grants.
+
 Added approval-only MCP tool grants, live revocation checks and durable receipts for reviewed external actions.
 
 Added explicit per-message skill selection in standard chat, with on-demand retrieval and the same scope controls as automatic discovery.

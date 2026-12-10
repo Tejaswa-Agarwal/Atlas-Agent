@@ -47,7 +47,7 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
         from app.database.store import MIGRATIONS
         db.executescript((MIGRATIONS / "012_agent_settings.sql").read_text())
         db.executemany("INSERT INTO agent_settings VALUES (?,?,?,?)", settings)
-        db.executescript("""DROP TABLE custom_http_activity; DROP TABLE custom_http_grants; DROP TABLE custom_http_tools; DROP TABLE skill_grants; DROP TABLE skills; DROP TABLE mcp_activity; DROP TABLE mcp_grants; DROP TABLE mcp_servers; ALTER TABLE write_proposals DROP COLUMN permission; ALTER TABLE write_proposals DROP COLUMN kind; DROP TRIGGER delete_linked_chat_task; DROP TABLE job_artifact_sources; DROP TRIGGER chat_task_terminal; DROP INDEX job_chat_run; DROP TABLE job_document_exports;
+        db.executescript("""DROP TABLE executable_grants; DROP TABLE custom_http_activity; DROP TABLE custom_http_grants; DROP TABLE custom_http_tools; DROP TABLE skill_grants; DROP TABLE skills; DROP TABLE mcp_activity; DROP TABLE mcp_grants; DROP TABLE mcp_servers; ALTER TABLE write_proposals DROP COLUMN permission; ALTER TABLE write_proposals DROP COLUMN kind; DROP TRIGGER delete_linked_chat_task; DROP TABLE job_artifact_sources; DROP TRIGGER chat_task_terminal; DROP INDEX job_chat_run; DROP TABLE job_document_exports;
             DROP TABLE job_drafts; DROP TABLE controller_execution_limits; ALTER TABLE jobs DROP COLUMN chat_run;
             ALTER TABLE jobs DROP COLUMN active_remaining; ALTER TABLE jobs DROP COLUMN paused;
             ALTER TABLE jobs DROP COLUMN retries; ALTER TABLE jobs DROP COLUMN answer_checkpoint;
@@ -285,7 +285,7 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (38,)
+        assert db.execute("PRAGMA user_version").fetchone() == (39,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
 

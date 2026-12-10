@@ -11,7 +11,7 @@ from app.workers.queue import Queue
 from app.api.jobs import routes as job_routes, internal as worker_routes
 from app.core.web_identity import initialize
 from app.api import admin, browser, conversations, provider_setup, runs, workspace
-from app.api import agent_documents, agent_settings, agents, cognition, custom_http, integrations, mcp, redesign, skills
+from app.api import agent_documents, agent_settings, agents, cognition, custom_http, executables, integrations, mcp, redesign, skills
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api.writes import routes as write_routes
@@ -49,6 +49,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             app.state.document_processing = asyncio.Lock()
             app.state.mcp_slots = asyncio.Semaphore(2)
             app.state.custom_http_slots = asyncio.Semaphore(2)
+            app.state.executable_slot = asyncio.Semaphore(1)
             await initialize(app.state)
             await admin.load_preferences(app.state)
             app.state.execution = await controller_limits.load(app.state)
@@ -85,6 +86,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     app.include_router(integrations.routes)
     app.include_router(mcp.routes)
     app.include_router(custom_http.routes)
+    app.include_router(executables.routes)
     app.include_router(skills.routes)
     app.include_router(redesign.routes)
     app.include_router(admin.routes)

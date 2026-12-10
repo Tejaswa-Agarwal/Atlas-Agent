@@ -26,7 +26,7 @@ from app.providers.router import Unavailable
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import current_grants, tool_policy
 from app.core.team import row
-from app.tools import artifact_batch, custom_http, job_documents, mcp, skills
+from app.tools import artifact_batch, custom_http, job_documents, local_execution, mcp, skills
 from app.tools.document_sections import bind_documents
 from app.tools.integrations import search_tool
 from app.core.executor import authorize_checkpoint, execute, ExecutionLimit
@@ -577,6 +577,8 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
                 tools.update(await skills.bind(state,actor,data.project_id,data.prompt))
             if job is not None and data.use_tools and custom_http.PERMISSION in grants:
                 tools.update(await custom_http.bind(state,actor,data.project_id,data.prompt))
+            if data.use_tools and local_execution.PERMISSION in grants:
+                tools.update(await local_execution.bind(state,actor,data.project_id,data.prompt))
         if "files.read" in grants and data.conversation_id:
             tools.update(bind_documents(state, actor, data.project_id, data.conversation_id, data.file_id))
         if "files.propose" in grants and job:

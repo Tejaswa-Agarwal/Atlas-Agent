@@ -1,0 +1,97 @@
+import asyncio
+from hashlib import sha256
+import json
+import subprocess
+
+import pytest
+
+from app.tools import local_execution
+from app.tools.registry import ToolFailure
+from test_durable_chat_tasks import begin, controller, frame, observe
+
+
+BASE = "/v1/integrations/executables"
+PROGRAM = b"""
+import errno, json, os, socket, sys
+assert not os.path.exists('/etc/passwd')
+assert not os.path.exists('/var/lib/atlas')
+assert not os.path.exists('/var/run/docker.sock')
+assert set(os.environ) <= {'HOME','LC_CTYPE','PWD'}
+for operation in (socket.socket, os.fork):
+    try:
+        operation()
+    except OSError as error:
+        assert error.errno == errno.EPERM
+    else:
+        raise RuntimeError('unexpected access')
+data = json.load(sys.stdin)
+previous = os.path.exists('/tmp/fixture')
+open('/tmp/fixture','w').close()
+print(json.dumps({'words': len(data['text'].split()), 'previous':previous}))
+"""
+
+
+@pytest.fixture
+def isolation():
+    if not local_execution.BWRAP.is_file() or subprocess.run(
+        [str(local_execution.BWRAP),"--unshare-all","--ro-bind","/usr","/usr",
+         "--symlink","usr/lib","/lib","--symlink","usr/lib64","/lib64","/usr/bin/true"],
+        capture_output=True,
+    ).returncode:
+        pytest.skip("Linux namespace sandbox unavailable")
+
+
+def test_sandbox_limits_and_private_scratch(isolation):
+    async def check():
+        assert json.loads(await local_execution.run(PROGRAM,b'{"text":"one two"}')) == {"words":2,"previous":False}
+        assert json.loads(await local_execution.run(PROGRAM,b'{"text":"three"}'))["previous"] is False
+        with pytest.raises(ToolFailure,match="16 KiB"):
+            await local_execution.run(b"print('X' * 1000000)",b"")
+        with pytest.raises(ToolFailure,match="deadline"):
+            await local_execution.run(b"import time; time.sleep(20)",b"",timeout=.1)
+        with pytest.raises(ToolFailure,match="resource limits"):
+            await local_execution.run(b"bytearray(200_000_000)",b"")
+        task = asyncio.create_task(local_execution.run(b"import time; time.sleep(20)",b""))
+        await asyncio.sleep(.08)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(task,2)
+    asyncio.run(check())
+
+
+def test_approved_profiles_are_scoped_and_digest_bound(controller,tmp_path,isolation):
+    _,start = controller
+    script = tmp_path/"words.py"
+    script.write_bytes(PROGRAM)
+    profiles = {"words":{"script":str(script),"sha256":sha256(PROGRAM).hexdigest(),"description":"Count words offline."}}
+    offered = []
+
+    def mock(request):
+        body = json.loads(request.content)
+        last = body["messages"][-1]
+        if last["role"] == "tool":
+            assert '"words": 3' in json.loads(last["content"])["result"]
+            return frame("Counted three words.")
+        tool = next((entry["function"]["name"] for entry in body.get("tools",[])
+                     if entry["function"]["name"].startswith("execute_words_")),None)
+        offered.append(bool(tool))
+        return frame(tool=tool,arguments={"text":"one two three"}) if tool else frame("No matching executable.")
+
+    grant = {"scope":"personal","subject":"owner","enabled":True,"confirm":True}
+    with start(mock,executable_profiles=profiles) as client:
+        path = BASE+"/words"
+        assert client.post(path+"/test",json={"confirm":True}).raise_for_status().json() == {"ready":True}
+        user = client.post("/v1/users",json={"name":"Fixture member","confirm":True}).raise_for_status().json()
+        auth = {"Authorization":"Bearer "+user["token"]}
+        assert client.put(path+"/grants",headers=auth,json=grant).status_code == 403
+        client.put(path+"/grants",json=grant).raise_for_status()
+        assert str(script) not in client.get(BASE).text
+        _, rid = begin(client,"Count words",tools=True,auth=auth)
+        observe(client,rid,lambda task: task["status"]=="succeeded",auth=auth)
+        _, rid = begin(client,"Count words",tools=True)
+        observe(client,rid,lambda task: task["status"]=="succeeded")
+        script.write_bytes(b"print('different code')")
+        assert client.post(path+"/test",json={"confirm":True}).status_code == 422
+        _,rid = begin(client,"Count words",tools=True)
+        observe(client,rid,lambda task: task["status"]=="succeeded")
+        assert offered == [False,True,False]

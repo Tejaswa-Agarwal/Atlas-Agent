@@ -20,6 +20,8 @@ Schema 37 stores protected custom HTTP tool definitions, scope grants and bounde
 
 Schema 38 adds a policy and epoch to each scoped MCP grant. The read policy requires an explicit owner grant and a compatible read-only annotation. The review policy also supports tools with unknown effects or destructive annotations and uses the independent `mcp.call` installation permission. Only durable jobs expose reviewed tools. The approval binds the requested arguments to the server configuration, published definition and grant epoch. The receipt uses the stable server and remote tool identity, so regranting a capability cannot authorize replay of an ambiguous action in the same job. Confirmed results carry their original version and remain fenced by current project or user access.
 
+Schema 39 stores personal or project executable grants keyed to a deployment-pinned SHA-256 and a grant epoch. Atlas verifies the program and copies the approved bytes into an anonymous descriptor. Bubblewrap exposes those bytes as a read-only program and provides private, size-limited scratch space. The worker starts without inherited environment variables, sockets or subprocess privileges. The controller accepts bounded JSON input and output and runs at most one worker at a time. The executor rechecks the digest and grant before execution, checkpoint reuse and publication.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

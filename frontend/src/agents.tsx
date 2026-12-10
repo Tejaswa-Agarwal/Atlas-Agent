@@ -30,6 +30,7 @@ const toolNames: Record<string, string> = {
   'mcp.call': 'Request approval to call MCP tools',
   'skills.read': 'Read assistant skills',
   'custom_http.call': 'Request approved custom HTTP operations',
+  'sandbox.run': 'Use deployment-approved executables',
 };
 
 function ToolRestrictions({api, settingsQuery, scope, policy, editable, reload}: {

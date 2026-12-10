@@ -4,6 +4,7 @@ import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
 import { McpConnections } from './mcp-connections';
 import { HttpTools } from './http-tools';
+import { ExecutableProfiles } from './executable-profiles';
 import { SkillCatalog } from './skill-catalog';
 
 type Props = {api: Api; user: User};
@@ -487,6 +488,7 @@ export function Integrations({api,user}: Props) {
     {user.role === 'owner' && <McpConnections api={api}/>}
     {user.role === 'owner' && <SkillCatalog api={api}/>}
     {user.role === 'owner' && <HttpTools api={api}/>}
+    {user.role === 'owner' && <ExecutableProfiles api={api}/>}
     <section className="policy-panel" aria-label="Discord">
       <h2>Discord</h2>
       {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}

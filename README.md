@@ -77,6 +77,20 @@ As owner, open **Integrations & Connectors → Custom HTTP tools**. Register a P
 
 In Chat, enable **Tools** and **Run in background**, then mention the tool or its purpose. The requester can review the exact URL and body and approve once or deny. Requests have a configurable timeout and bounded JSON responses. The optional Authorization header stays encrypted and is omitted from previews and activity. Keep the remote endpoint trusted because it receives the approved payload. If an accepted request loses its connection, the remote server may still apply the effect. Check the remote result before making a new request.
 
+## Configure approved executables
+
+The optional fixed-profile worker requires Linux user and PID namespaces, Bubblewrap with `--ro-bind-data`, util-linux `prlimit`, libseccomp2 and system Python 3. Install the distribution packages and grant the Atlas service account read access to each deployment-owned script. Use `sha256sum` to pin its exact contents. Put a JSON object such as the following in `ATLAS_EXECUTABLE_PROFILES` and restart the controller. For systemd deployments, edit `/etc/atlas.env` and restart `atlas.service`. Include `sandbox.run` if `ATLAS_TOOL_PERMISSIONS` is explicit.
+
+```json
+{"word-count":{"script":"/opt/atlas-tools/word-count.py","sha256":"<64 lowercase hex characters>","description":"Count words in supplied text."}}
+```
+
+The script reads a JSON object with a `text` field from standard input and prints one JSON object to standard output. The profile supports scripts up to 64 KiB and input up to 800 characters, subject to a 4 KiB wire cap. The sandbox allows 128 MiB address space, four CPU seconds, eight seconds of execution time, 4 MiB scratch space and 16 KiB output. It runs a single process without networking. Keep scripts and their deployment configuration under operator control.
+
+Open **Integrations & Connectors → Approved executables** as owner. Test isolation, then grant the approved version to a user or project. In standard Chat, enable **Tools** and name the profile or describe its purpose. Regrant after updating a script and its digest. If the isolation check fails, verify the packages and namespaces as the service account. Atlas has no unsandboxed fallback. This checkpoint supports JSON results from fixed scripts. Model-generated code, shell, external workers and direct artifact export remain pending.
+
+The migration adds grant records to the current SQLite database. Use the existing [backup and upgrade workflow](#ubuntu-deployment) before updating. To disable these profiles, clear the variable and restart. Use a matching pre-upgrade backup if rolling back the database schema.
+
 ## Install assistant skills
 
 As owner, open **Integrations & Connectors → Assistant skills**. Import a ZIP with a root `SKILL.md` and optional plain-text references or templates. Imported skills start disabled. Inspect the contents, enable the skill, and grant it to a user or project. If the deployment sets `ATLAS_TOOL_PERMISSIONS` explicitly, add `skills.read` to allow skill retrieval. Five bundled guides are available when Tools and that permission are enabled. Mention the relevant skill in chat to help Atlas match it, or choose one for the next message in the composer’s **Skill** menu. Atlas still loads the guide only when the assistant requests it.

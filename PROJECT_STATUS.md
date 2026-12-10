@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 38. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 39. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
@@ -29,6 +29,10 @@ Schema 38 preserves existing read grants and adds an owner policy for approval-o
 
 Chromium passed discovery, protected grants, inline approval, real Streamable HTTP dispatch and revocation at 390px and 1440px. The disposable controller process peaked at 94 MiB RSS after two calls with deterministic inference. The SQLite 3.37.2 focused suite passed 22 checks. The full suite passed 211 tests with ten opt-in live checks skipped.
 
+### Approved executable profiles
+
+Deployments can pin fixed Python programs by SHA-256. Owners can test isolation and grant or revoke the pinned program for a user or project under **Integrations & Connectors → Approved executables**. Tool-enabled standard chat passes short text as JSON to a separate sandbox and receives a bounded JSON result. Replacing the program invalidates old grants. The worker uses fresh temporary storage, namespaces, seccomp, CPU and memory ceilings, a deadline and cancellation cleanup. Chromium at 390px and 1440px verified the startup probe, grant, chat execution and revocation with deterministic inference and a real Bubblewrap worker. The disposable controller process peaked at 81 MiB RSS. This measurement excludes the child worker and Chromium. The SQLite 3.37.2 focused suite passed eight checks. The full suite passed 213 tests with ten opt-in live checks skipped.
+
 ### Milestone 2 completion audit
 
 | Requirement | Status | Evidence or remaining work |
@@ -37,10 +41,10 @@ Chromium passed discovery, protected grants, inline approval, real Streamable HT
 | Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
 | Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Agent-specific grants and narrowly scoped persistent approval remain open. |
 | Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |
-| Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Read-only HTTP, additional methods and executable profiles remain open. |
+| Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only HTTP, additional methods, generated scripts and managed-agent grants remain open. |
 | Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |
 | Skill installation and execution | Partially implemented | Reviewed text ZIP packages are supported. Standard manifest extensions, Git imports, script execution, package version history and managed-agent grants remain open. |
-| Sandboxed user execution | Partially implemented | Linux stdio MCP profiles run without network or subprocess creation. General-purpose Python and shell, resource-intensive external workers and script artifact handling require a separately qualified sandbox. |
+| Sandboxed user execution | Partially implemented | Linux stdio MCP and fixed Python profiles run without network or child-process creation. General-purpose Python and shell, resource-intensive external workers and script artifact handling require further qualification. |
 | Inline review and recovery | Partially implemented | Durable approve-once and denial, lease checks, revocation, and duplicate protection are verified with controlled fixtures. Narrow persistent allow policies and owner revocation controls remain open. |
 | Hosted and deployment qualification | Implemented features awaiting live qualification | Fixture tests use real local MCP transports and deterministic inference. Production OAuth, load, provider and VPS checks remain pending. |
 | Web search milestone and autonomy | Explicitly deferred | Web search expansion waits for the extensible execution gate. Autonomous-agent development remains frozen at the owner's request. |
