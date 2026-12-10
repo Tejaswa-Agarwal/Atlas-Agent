@@ -25,7 +25,7 @@ async def catalog(request:Request, actor:Actor):
     state = request.app.state
     profiles = {}
     versions = {}
-    for name in sorted(state.settings.executable_profiles):
+    for name in sorted(tools.profile_names(state.settings)):
         try:
             selected = tools.profile(state.settings,name)
         except ToolFailure as exc:
@@ -49,7 +49,7 @@ async def probe(name:str, data:Approval, request:Request, actor:Actor):
     try:
         profile = tools.profile(state.settings,name)
         async with state.executable_slot:
-            await tools.run(profile.program,b"",timeout=4,probe=True)
+            await tools.run(profile.program,b"",timeout=4,probe=True,strict=name==tools.GENERATED)
     except ToolFailure as exc:
         raise HTTPException(422,str(exc)) from None
     return {"ready":True}
@@ -64,6 +64,8 @@ async def grant(name:str, data:Grant, request:Request, actor:Actor):
             await db.execute("DELETE FROM executable_grants WHERE profile=? AND scope=? AND subject=?",
                              (name,data.scope,data.subject))
             return {"saved":True}
+        if name == tools.GENERATED and data.scope != "personal":
+            raise HTTPException(422,"Reviewed Python execution requires a personal chat grant.")
         try:
             selected = tools.profile(state.settings,name)
         except ToolFailure as exc:

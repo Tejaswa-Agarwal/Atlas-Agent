@@ -38,6 +38,8 @@ Skill manifests use a bounded YAML loader. Standard package metadata such as lic
 
 Schema 44 adds optional reusable authorization to personal, approval-only MCP grants whose tools the owner has verified read-only. The saved row uses the requesting user, the versioned tool name and a canonical argument digest. It expires after 24 hours. The versioned name binds the target, definition, personal grant and any managed-agent grant. Reservation atomically checks the reusable authorization before dispatch. Existing approve-once and deny semantics remain the default.
 
+Generated Python uses the existing executable scope and durable approval tables. The distinct deployment opt-in exposes a synthetic, versioned Python profile for private background chat. Bubblewrap mounts only the interpreter and system libraries and uses a default-deny syscall allowlist for that profile. Source is validated and approved per call. The result is bounded stdout. Existing fixed-profile and MCP stdio filters retain their separate policies.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

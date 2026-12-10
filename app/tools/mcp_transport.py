@@ -128,7 +128,7 @@ class EndpointTransport(httpx.AsyncBaseTransport):
         await self.transport.aclose()
 
 
-def network_filter():
+def network_filter(*, allow=None):
     """Export a seccomp filter for the isolated single-process server."""
     handle = os.memfd_create("atlas-mcp-filter")
     try:
@@ -139,15 +139,20 @@ def network_filter():
         lib.seccomp_rule_add.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint]
         lib.seccomp_export_bpf.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.seccomp_release.argtypes = [ctypes.c_void_p]
-        context = lib.seccomp_init(0x7fff0000)
+        permit = 0x7fff0000
+        reject = 0x00050000 | errno.EPERM
+        context = lib.seccomp_init(permit if allow is None else reject)
         if not context:
             raise OSError()
         try:
-            reject = 0x00050000 | errno.EPERM
-            for syscall in (b"clone", b"clone3", b"fork", b"vfork", b"socket", b"socketpair",
-                            b"unshare", b"setns", b"mount", b"ptrace", b"io_uring_setup"):
+            rules = allow if allow is not None else (
+                b"clone",b"clone3",b"fork",b"vfork",b"socket",b"socketpair",
+                b"unshare",b"setns",b"mount",b"ptrace",b"io_uring_setup",
+            )
+            rule_action = permit if allow is not None else reject
+            for syscall in rules:
                 number = lib.seccomp_syscall_resolve_name(syscall)
-                if number >= 0 and lib.seccomp_rule_add(context, reject, number, 0):
+                if number >= 0 and lib.seccomp_rule_add(context, rule_action, number, 0):
                     raise OSError()
             if lib.seccomp_export_bpf(context, handle):
                 raise OSError()

@@ -136,6 +136,7 @@ class Settings:
     executable_profiles: dict = field(default_factory=dict)
     git_skill_sources: dict = field(default_factory=dict)
     custom_http_methods: dict[str, list[str]] = field(default_factory=dict)
+    python_sandbox: bool = False
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -243,4 +244,4 @@ class Settings:
                    bound("ATLAS_ATTACHMENT_LIMIT_BYTES", 50_000_000, 50_000_000),
                    bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
-                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods)
+                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1")

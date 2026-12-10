@@ -95,3 +95,48 @@ def test_approved_profiles_are_scoped_and_digest_bound(controller,tmp_path,isola
         _,rid = begin(client,"Count words",tools=True)
         observe(client,rid,lambda task: task["status"]=="succeeded")
         assert offered == [False,True,False]
+
+
+def test_reviewed_python_is_personal_and_uses_strict_isolation(controller,isolation):
+    _,start = controller
+    result = []
+    source = """
+import errno, os, socket
+assert not os.path.exists('/etc/passwd')
+assert not os.path.exists('/usr/bin/sh')
+assert not os.path.exists('/proc/self')
+assert not os.path.exists('/dev')
+for action in (socket.socket, os.fork):
+    try:
+        action()
+    except OSError as error:
+        assert error.errno == errno.EPERM
+    else:
+        raise RuntimeError('isolation failure')
+print(sum(range(10)))
+""".strip()
+
+    def model(request):
+        body = json.loads(request.content)
+        history = body["messages"]
+        if history[-1]["role"] == "tool":
+            result.append(history[-1]["content"])
+            return frame("Python finished.")
+        tool = next((entry["function"]["name"] for entry in body.get("tools",[])
+                     if entry["function"]["name"].startswith("execute_python_sandbox_")),None)
+        return frame(tool=tool,arguments={"source":source}) if tool else frame("No Python sandbox.")
+
+    with start(model,python_sandbox=True) as client:
+        path = BASE+"/python-sandbox"
+        assert client.post(path+"/test",json={"confirm":True}).raise_for_status().json() == {"ready":True}
+        grant = {"enabled":True,"confirm":True,"scope":"personal","subject":"owner"}
+        assert client.put(path+"/grants",json={**grant,"scope":"project"}).status_code == 422
+        client.put(path+"/grants",json=grant).raise_for_status()
+        _,rid = begin(client,"Run Python for a calculation",tools=True)
+        observe(client,rid,lambda task:task["status"]=="waiting_approval")
+        item, = client.get("/v1/write-proposals",params={"request_id":rid}).json()
+        url = "/v1/write-proposals/"+item["id"]
+        assert source in client.get(url).json()["content"] and not result
+        client.post(url+"/decision",json={"confirm":True,"approve":True}).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        assert result and "45" in result[-1]

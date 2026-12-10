@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added an opt-in, approval-bound Python sandbox with process-local syscalls and bounded stdout.
+
 Added expiring reusable approvals for owner-enabled, exact read-only MCP calls, with user and owner revocation.
 
 Added bounded standard Agent Skills metadata and owner review for license, version, compatibility and declared tools.

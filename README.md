@@ -91,9 +91,13 @@ The optional fixed-profile worker requires Linux user and PID namespaces, Bubble
 
 The script reads a JSON object with a `text` field from standard input and prints one JSON object to standard output. The profile supports scripts up to 64 KiB and input up to 800 characters, subject to a 4 KiB wire cap. The sandbox allows 128 MiB address space, four CPU seconds, eight seconds of execution time, 4 MiB scratch space and 16 KiB output. It runs a single process without networking. Keep scripts and their deployment configuration under operator control.
 
-Open **Integrations & Connectors → Approved executables** as owner. Test isolation, then grant the approved version to a user or project. In standard Chat, enable **Tools** and name the profile or describe its purpose. Regrant after updating a script and its digest. If the isolation check fails, verify the packages and namespaces as the service account. Atlas has no unsandboxed fallback. This checkpoint supports JSON results from fixed scripts. Model-generated code, shell, external workers and direct artifact export remain pending.
+Open **Integrations & Connectors → Approved executables** as owner. Test isolation, then grant the approved version to a user or project. In standard Chat, enable **Tools** and name the profile or describe its purpose. Regrant after updating a script and its digest. If the isolation check fails, verify the packages and namespaces as the service account. Atlas has no unsandboxed fallback. Fixed scripts return bounded JSON results. Shell, external workers and direct artifact export remain pending.
 
 The migration adds grant records to the current SQLite database. Use the existing [backup and upgrade workflow](#ubuntu-deployment) before updating. To disable these profiles, clear the variable and restart. Use a matching pre-upgrade backup if rolling back the database schema.
+
+### Enable reviewed Python
+
+Set `ATLAS_PYTHON_SANDBOX=1` only on a trusted controller host after installing the same Linux isolation prerequisites. In **Approved executables**, select **python-sandbox**, test isolation, and grant the profile to the intended user. Ask for a calculation or Python processing in a private chat with **Tools** and **Run in background** enabled. Review the source inline before approving. The worker uses its own interpreter mount, a default-deny syscall policy, and the same CPU, memory, time and scratch limits as fixed profiles. It accepts up to 2,000 source characters and returns up to 16 KiB stdout. Results remain subject to the original chat and tool permissions. Clear the environment setting and restart the controller to disable the profile.
 
 ## Install assistant skills
 

@@ -8,7 +8,7 @@ from app.api.team import Actor, Approval
 from app.core import agents
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import tool_policy
-from app.tools import custom_http, mcp
+from app.tools import custom_http, local_execution, mcp
 from app.tools.workspace import directory, publish
 
 routes = APIRouter(prefix="/v1/write-proposals", tags=["File approvals"])
@@ -115,6 +115,9 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
                     raise HTTPException(403, "HTTP tool grant or definition changed")
                 if permission == mcp.PROTECTED and not await mcp.approval_active(db, config, actor.id, pid, name, agent_id=agent_id, reusable=decision.remember):
                     raise HTTPException(403, "MCP tool grant or definition changed")
+                if permission == local_execution.PERMISSION and (pid or agent_id or
+                        not await local_execution.approval_active(db,config,actor.id,name)):
+                    raise HTTPException(403,"Python sandbox access changed")
                 if decision.remember:
                     await db.execute("DELETE FROM reusable_tool_reviews WHERE expires<=CAST(strftime('%s','now') AS INTEGER)")
                     async with db.execute("SELECT count(*) FROM reusable_tool_reviews WHERE owner_id=?",(actor.id,)) as cursor:
