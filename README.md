@@ -112,10 +112,10 @@ For single-process shell built-ins, install system dash and set `ATLAS_SHELL_SAN
 Run the same release on a dedicated Linux worker account with Bubblewrap, user and PID namespaces, util-linux, libseccomp2, system Python, and dash if needed. Share only a fresh dedicated `ATLAS_REMOTE_SANDBOX_TOKEN` between the two services. Start the worker with a dedicated environment and no controller database, provider keys or controller credentials.
 
 ```sh
-uvicorn app.workers.sandbox_api:create --factory --host 127.0.0.1 --port 8910
+uvicorn app.workers.sandbox_api:create --factory --host 127.0.0.1 --port 8910 --workers 1 --limit-concurrency 8 --no-access-log
 ```
 
-For a separate host, publish only `/execute` through a TLS reverse proxy restricted to the controller. The worker accepts one task at a time. Set `ATLAS_REMOTE_SANDBOX_MEMORY_MIB` on the worker to 128–512 MiB as needed. On the controller, set `ATLAS_REMOTE_SANDBOX_URL` to the exact HTTPS URL and configure the same dedicated credential. Literal loopback HTTP is supported for local qualification. Enable the Python or shell profile, test it, then grant the new profile revision. The controller enforces the normal approval, timeout and artifact limits. Closing a controller request cancels worker execution. To roll back, unset the remote URL and token, restart the controller, and test and regrant any local profiles you want to use.
+For a separate host, publish only `/execute` through a TLS reverse proxy restricted to the controller. The worker accepts one task at a time. Configure the proxy to close its upstream connection when the controller disconnects. The hard worker deadline applies independently. Set `ATLAS_REMOTE_SANDBOX_MEMORY_MIB` on the worker to 128–512 MiB as needed. On the controller, set `ATLAS_REMOTE_SANDBOX_URL` to the exact HTTPS URL and configure the same dedicated credential. Literal loopback HTTP is supported for local qualification. Enable the Python or shell profile, test it, then grant the new profile revision. The controller enforces the normal approval, timeout and artifact limits. Closing a controller request cancels worker execution. To roll back, unset the remote URL and token, restart the controller, and test and regrant any local profiles you want to use.
 
 To return a file directly in chat, ask the sandbox to print the result and save its stdout as a TXT, Markdown, CSV or JSON download. The review shows the exact filename. Atlas requires the existing file creation permission and applies the same text and chat storage limits as other generated files. Each source remains recoverable with the task until publication. For a small visualization, have the sandbox write raw PNG bytes to stdout and choose a .png filename. With the optional Pillow dependency, Atlas validates and re-encodes static PNGs up to 1024 pixels per side and 16 KiB. PNGs are served as authenticated downloads.
 
@@ -445,6 +445,13 @@ systemctl daemon-reload
 systemctl start atlas
 curl -fsS http://127.0.0.1:8000/health
 ```
+
+### Upgrade to the extensible tools release
+
+1. Build the frontend from the same release as the Python app. Install `requirements.txt` in the controller venv. If enabling MCP, install `requirements-mcp.txt` or pass `--mcp` to the managed installer. If enabling PNG visualization or skill assets, install `requirements-documents.txt`.
+2. Use the existing service identity and data paths. Stop Atlas before taking a consistent backup of the state directory and the active release and service configuration. Include SQLite sidecars, the encryption-key companion file, and filesystem-backed attachments. Keep environment and backups private.
+3. Deploy the matching `app/`, compiled dashboard and complete `migrations/` directory. Start Atlas and check `/health`. Atlas migrates existing state to schema 47. Check a prior conversation and pending job, and test only the optional integrations you have enabled. Imported capabilities require owner review and scope grants.
+4. To roll back, stop the services, preserve the current state separately, then restore the previous release, configuration and its matching pre-upgrade state backup together. A backup restore excludes activity created after the backup. Test rollback on a disposable copy before relying on it in production.
 
 ### Upgrade an existing VPS with the SQLite launcher workaround
 

@@ -110,7 +110,7 @@ def remote():
         listener.bind(("127.0.0.1",0))
         listener.listen()
         port = listener.getsockname()[1]
-        server = uvicorn.Server(uvicorn.Config(authenticated,log_level="error",lifespan="on"))
+        server = uvicorn.Server(uvicorn.Config(authenticated,log_config=None, access_log=False,lifespan="on"))
         worker = threading.Thread(target=server.run,kwargs={"sockets":[listener]},daemon=True)
         worker.start()
         try:
@@ -434,7 +434,7 @@ def legacy_mcp():
         listener.bind(("127.0.0.1",0))
         listener.listen()
         origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
-        running = uvicorn.Server(uvicorn.Config(app,log_level="error"))
+        running = uvicorn.Server(uvicorn.Config(app,log_config=None, access_log=False))
         thread = threading.Thread(target=running.run,kwargs={"sockets":[listener]},daemon=True)
         thread.start()
         try:
