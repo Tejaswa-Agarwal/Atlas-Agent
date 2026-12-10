@@ -228,14 +228,31 @@ async def activity(server_id: str, request: Request, actor: Actor):
         return [dict(zip(("action","outcome","duration_ms","created_at"), item)) for item in await cursor.fetchall()]
 
 
+class Inspection(Approval):
+    prompt_name: str | None = Field(None,max_length=64)
+    arguments: dict[str,str] = Field(default_factory=dict,max_length=8)
+
+
 @routes.post("/{server_id}/inspect/{kind}/{index}")
-async def inspect(server_id: str, kind: Literal["resources","prompts"], index: int, data: Approval, request: Request, actor: Actor):
+async def inspect(server_id: str, kind: Literal["resources","prompts"], index: int, data: Inspection, request: Request, actor: Actor):
     actor.require("owner")
     state = request.app.state
     server = await get_server(state,server_id)
     items = mcp.catalog(server)[kind]
     if not 0 <= index < len(items):
         raise HTTPException(404,"MCP capability not found.")
+    if kind == "resources":
+        if data.arguments or data.prompt_name:
+            raise HTTPException(422,"Resources do not accept prompt arguments.")
+    else:
+        name = items[index]
+        if data.prompt_name is not None and data.prompt_name != name:
+            raise HTTPException(409,"The prompt list changed. Refresh the MCP catalog.")
+        fields = mcp.catalog(server).get("prompt_arguments",{}).get(name,[])
+        if (set(data.arguments)-{item["name"] for item in fields}
+                or {item["name"] for item in fields if item["required"]}-set(data.arguments)
+                or any(len(value)>400 for value in data.arguments.values())):
+            raise HTTPException(422,"Supply the prompt's required arguments and keep each value under 400 characters.")
     try:
         async with mcp.connection(state,server,"inspect:"+kind) as (client,info,values):
             from pydantic import AnyUrl
@@ -243,7 +260,13 @@ async def inspect(server_id: str, kind: Literal["resources","prompts"], index: i
                 resource = await client.read_resource(AnyUrl(items[index]["uri"]))
                 content = "\n".join(item.text for item in resource.contents if hasattr(item,"text"))
             else:
-                prompt = await client.get_prompt(items[index])
+                advertised, _ = await mcp.catalog_pages(client.list_prompts,"prompts")
+                current = [mcp.prompt_arguments(entry,values) for entry in advertised if entry.name == name]
+                if current != [fields]:
+                    raise ToolFailure("The MCP prompt arguments changed. Refresh the catalog.")
+                if any(value != mcp.redact(value,values) for value in data.arguments.values()):
+                    raise ToolFailure("MCP credentials cannot be submitted as prompt arguments.")
+                prompt = await client.get_prompt(name,arguments=data.arguments or None)
                 content = "\n".join(message.content.text for message in prompt.messages if message.content.type == "text")
     except ToolFailure as exc:
         raise HTTPException(502,str(exc)) from None

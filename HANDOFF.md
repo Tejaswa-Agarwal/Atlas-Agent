@@ -20,9 +20,11 @@ A previous checkpoint adds owner-only pinned Git skills in `app/tools/git_skills
 
 The previous checkpoint adds managed-agent grants for read-only MCP and skills. Use `app/api/agents.py`, `app/tools/mcp.py`, `app/tools/skills.py`, and `app/api/runs.py` for the policy and `frontend/src/managed-agents.tsx` for management. Schema 40 leaves existing grants unchanged. For managed chat, keep user permission, current agent publication and agent grant revalidation in the same publication transaction. Existing managed conversations are private, and schedule and cognition code paths are untouched. The first browser fixture selected the navigation label instead of the agent combobox. Using the exact combobox role fixed the fixture. Chromium passed 390px and 1440px, and SQLite 3.37.2 passed 16 focused checks. The local controller peaked at about 97 MiB RSS. The full suite passed 217 tests with ten opt-in live checks skipped. The additional in-flight revocation assertion passed separately.
 
-The current checkpoint adds managed approval-only MCP. Review resolves the agent through the durable job and binds both grants to the request. The denial test must wait for the first run to finish before starting another in the same conversation.
+The previous checkpoint adds managed approval-only MCP. Review resolves the agent through the durable job and binds both grants to the request. The denial test must wait for the first run to finish before starting another in the same conversation.
 
-Next, add bounded read-only HTTP operations and inspect paginated MCP discovery. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The current checkpoint adds bounded MCP discovery and prompt arguments. See `app/tools/mcp.py`, `app/api/mcp.py` and the MCP connection screen. Discovery and live verification share pagination limits. Owner prompt previews match the saved name and the live argument schema. The old prompt list remains usable.
+
+Next, add bounded read-only HTTP operations. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

@@ -45,11 +45,15 @@ Owners can grant a specific read-only MCP tool or enabled skill to a managed age
 
 Owners can authorize approval-only MCP tools for a managed agent separately from read-only access. The user must also hold a matching approval-only grant. Durable review resolves the agent from the originating conversation, checks the agent's limits and current access, and matches both grant versions before approving. Revoking or changing the agent grant invalidates pending reviews and blocks reuse of results. Chromium verified approval and revocation at 390px and 1440px with a disposable MCP server. The fixture controller peaked at 97 MiB RSS. Nine focused checks passed on SQLite 3.37.2.
 
+### MCP discovery and prompt inspection
+
+Atlas follows bounded catalog pages during discovery and live tool verification. The owner can fill the published prompt arguments and preview returned text. Atlas validates field names and lengths, checks that the live argument definition still matches and keeps the existing connection credential and response limits. Nine focused tests passed. Chromium verified the real SDK prompt preview at 390px and 1440px. The controller fixture peaked at 96 MiB RSS.
+
 ### Milestone 2 completion audit
 
 | Requirement | Status | Evidence or remaining work |
 | --- | --- | --- |
-| MCP transports, authentication and discovery | Partially implemented | Streamable HTTP, isolated stdio, capability negotiation, reconnect, cancellation, dedicated headers, environment credentials, resources and argument-free prompts are tested with disposable servers. Legacy SSE and OAuth need their own destination and credential tests. Paginated discovery and prompts with arguments remain open. |
+| MCP transports, authentication and discovery | Partially implemented | Streamable HTTP, isolated stdio, capability negotiation, reconnect, cancellation, dedicated headers, environment credentials, resources and argument-free prompts are tested with disposable servers. Legacy SSE and OAuth need their own destination and credential tests. Discovery follows up to three pages and keeps at most 24 entries per capability type. The owner can inspect prompts with bounded arguments. |
 | Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
 | Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only and approval-only MCP. Narrowly scoped persistent approvals remain open. |
 | Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |

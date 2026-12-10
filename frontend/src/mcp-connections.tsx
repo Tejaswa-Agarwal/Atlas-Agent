@@ -5,9 +5,10 @@ import {ActionForm, ResourceStatus, useResource} from './management';
 
 const endpoint = 'integrations/mcp';
 type Capability = {name: string; description: string; read_only: boolean; input_schema: object | null};
+type PromptField = {name: string; required: boolean; description: string};
 type Server = {id: string; transport: 'http' | 'stdio'; target: string; enabled: boolean; has_credentials: boolean;
   connect_seconds: number; execution_seconds: number; checked_at: number | null; last_error: string | null;
-  catalog: {tools: Capability[]; resources: {name: string; uri: string}[]; prompts: string[]; protocol?: string; version?: string; more?: boolean}};
+  catalog: {tools: Capability[]; resources: {name: string; uri: string}[]; prompts: string[]; prompt_arguments?: Record<string,PromptField[]>; protocol?: string; version?: string; more?: boolean}};
 type Status = {available: boolean; servers: Server[]; http_targets: string[]; local_targets: string[]};
 type Grant = {scope: 'personal' | 'project'; subject: string; tool: string; mode: 'read' | 'review'};
 type Subject = {id: string; name: string};
@@ -88,6 +89,7 @@ function McpServer({api, server, available, edit, reload}: {api: Api; server: Se
   const [removing, setRemoving] = useState(false);
   const [showGrants, setShowGrants] = useState(false);
   const [showActivity, setShowActivity] = useState(false);
+  const [promptForm, setPromptForm] = useState<{name: string; index: number; fields: PromptField[]}>();
   const [inspection, setInspection] = useState<{name: string; value: string}>();
   const grants = useResource<Grant[]>(api, showGrants ? base + '/grants' : '');
   const activity = useResource<Activity[]>(api, showActivity ? base + '/activity' : '');
@@ -97,11 +99,11 @@ function McpServer({api, server, available, edit, reload}: {api: Api; server: Se
     catch (failure) {setError(errorText(failure)); reload();}
     finally {setBusy(false); activity.reload();}
   }
-  async function inspect(kind: 'resources' | 'prompts', index: number, name: string) {
+  async function inspect(kind: 'resources' | 'prompts', index: number, name: string, arguments_: Record<string,string> = {}) {
     setError(''); setBusy(true);
     try {
-      const result = await api<{text: string}>(base + '/inspect/' + kind + '/' + index, 'POST', {confirm: true});
-      setInspection({name, value: result.text});
+      const result = await api<{text: string}>(base + '/inspect/' + kind + '/' + index, 'POST', {confirm: true, ...(kind === 'prompts' ? {prompt_name:name, arguments:arguments_} : {})});
+      setPromptForm(undefined); setInspection({name, value: result.text});
     } catch (failure) {setError(errorText(failure));}
     finally {setBusy(false); activity.reload();}
   }
@@ -118,8 +120,12 @@ function McpServer({api, server, available, edit, reload}: {api: Api; server: Se
       <summary>Discovered capabilities</summary>
       {server.catalog.tools.map(item => <p key={item.name}><strong>{item.name}</strong> · {item.input_schema === null ? 'Unsupported schema' : item.read_only ? 'Read access or approval' : 'Approval required'}<br/>{item.description}</p>)}
       {server.catalog.resources.map((item,index) => <Button key={item.uri} disabled={busy} onClick={() => void inspect('resources',index,item.name)}>Read {item.name}</Button>)}
-      {server.catalog.prompts.map((item,index) => <Button key={item} disabled={busy} onClick={() => void inspect('prompts',index,item)}>Inspect {item}</Button>)}
-      {server.catalog.more && <p className="muted">Discovery shows the first bounded page.</p>}
+      {server.catalog.prompts.map((item,index) => <Button key={item} disabled={busy} onClick={() => {
+        const fields = server.catalog.prompt_arguments?.[item] ?? [];
+        if (fields.length) setPromptForm({name:item,index,fields});
+        else void inspect('prompts',index,item);
+      }}>Inspect {item}</Button>)}
+      {server.catalog.more && <p className="muted">Discovery reached the page or entry limit.</p>}
     </details>}
     <details className="mt-3" onToggle={event => setShowGrants(event.currentTarget.open)}>
       <summary>Tool access</summary>
@@ -136,6 +142,18 @@ function McpServer({api, server, available, edit, reload}: {api: Api; server: Se
     {removing && <Modal title="Remove MCP server" close={() => setRemoving(false)}>
       <ActionForm action="Remove server" onSubmit={async () => {await api(base,'DELETE',{confirm:true}); reload();}}>
         <p>Remove {server.id} and revoke its tool grants?</p>
+      </ActionForm>
+    </Modal>}
+    {promptForm && <Modal title={'Inspect ' + promptForm.name} close={() => setPromptForm(undefined)}>
+      <ErrorNotice message={error}/>
+      <ActionForm action="Preview prompt" onSubmit={form => inspect('prompts',promptForm.index,promptForm.name,
+        Object.fromEntries(promptForm.fields.flatMap(field => {
+          const value = String(form.get(field.name) ?? '');
+          return value || field.required ? [[field.name,value]] : [];
+        })))}>
+        {promptForm.fields.map(field => <Field key={field.name} name={field.name}>
+          <input name={field.name} required={field.required} maxLength={400} placeholder={field.description}/>
+        </Field>)}
       </ActionForm>
     </Modal>}
     {inspection && <Modal title={inspection.name} close={() => setInspection(undefined)}><pre className="file-content">{inspection.value}</pre></Modal>}

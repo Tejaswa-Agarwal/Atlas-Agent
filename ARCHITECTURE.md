@@ -28,6 +28,8 @@ Schema 40 adds separate managed-agent grants for read-only MCP tools and skills.
 
 Schema 41 adds a review mode to managed MCP grants. The user's grant mode must match the agent's grant mode. Approval resolves the current managed agent through the durable job's originating chat and checks its current availability and budget. The bound tool name includes both grant epochs, so recreated permissions cannot authorize an earlier review. Existing read grants keep their mode.
 
+MCP discovery follows at most three pages and retains 24 entries per capability type. Live tool and prompt checks use the same page bounds. The saved catalog carries sanitized prompt argument names and constraints. Preview remains an owner-only invocation, validates the exact prompt selection and fails closed if arguments change on the server.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

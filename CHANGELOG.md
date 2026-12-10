@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added bounded MCP catalog pagination and owner previews for prompts with arguments.
+
 Added approval-only MCP tools to managed background chats with live agent-scope validation.
 
 Added owner-controlled managed-agent grants for read-only MCP tools and skills, with version checks and the scoped chat skill picker.

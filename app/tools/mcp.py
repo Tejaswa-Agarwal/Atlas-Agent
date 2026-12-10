@@ -125,25 +125,61 @@ async def connection(state, server, action):
         await record(state, server["id"], action, outcome, started)
 
 
+async def catalog_pages(fetch, field):
+    entries = []
+    seen = set()
+    cursor = None
+    for _ in range(3):
+        # Calling the first page without a cursor also supports older SDK signatures.
+        page = await fetch() if cursor is None else await fetch(cursor=cursor)
+        batch = getattr(page,field)
+        room = 24-len(entries)
+        entries.extend(batch[:room])
+        cursor = page.nextCursor
+        if not cursor:
+            return entries,len(batch)>room
+        if len(entries)==24 or len(cursor)>1024 or cursor in seen:
+            break
+        seen.add(cursor)
+    return entries,True
+
+
+def prompt_arguments(prompt, values):
+    arguments = prompt.arguments or ()
+    if len(arguments)>8 or len({item.name for item in arguments})!=len(arguments):
+        return None
+    fields = []
+    for item in arguments:
+        if not NAME.fullmatch(item.name) or any(secret in item.name for secret in sensitive(values)):
+            return None
+        fields.append({"name":item.name,"required":bool(item.required),
+                       "description":redact((item.description or "")[:160],values)})
+    return fields
+
+
 async def discover(state, server):
     async with connection(state,server,"discover") as (client, info, values):
         capabilities = info.capabilities
-        tools = await client.list_tools() if capabilities.tools is not None else None
-        resources = await client.list_resources() if capabilities.resources is not None else None
-        prompts = await client.list_prompts() if capabilities.prompts is not None else None
-        tool_items = [entry for item in (tools.tools[:24] if tools else []) if (entry := tool_record(item,values))]
+        tools, tools_more = await catalog_pages(client.list_tools,"tools") if capabilities.tools is not None else ([],False)
+        resources, resources_more = await catalog_pages(client.list_resources,"resources") if capabilities.resources is not None else ([],False)
+        prompts, prompts_more = await catalog_pages(client.list_prompts,"prompts") if capabilities.prompts is not None else ([],False)
+        tool_items = [entry for item in tools if (entry := tool_record(item,values))]
         resource_items = [{"name": redact(item.name[:100],values), "uri": str(item.uri)}
-                          for item in (resources.resources[:24] if resources else []) if len(str(item.uri)) <= 400
+                          for item in resources if len(str(item.uri)) <= 400
                           and not any(secret in str(item.uri) for secret in sensitive(values))]
-        prompt_items = [item.name for item in (prompts.prompts[:24] if prompts else [])
-                        if NAME.fullmatch(item.name) and not any(secret in item.name for secret in sensitive(values))]
+        fields = {}
+        for item in prompts:
+            if NAME.fullmatch(item.name) and not any(secret in item.name for secret in sensitive(values)):
+                arguments = prompt_arguments(item,values)
+                if arguments is not None:
+                    if item.name in fields:
+                        raise transport.ConnectionError("The MCP catalog contains duplicate prompt names.")
+                    fields[item.name] = arguments
         if len(tool_items) != len({item["name"] for item in tool_items}):
             raise transport.ConnectionError("The MCP catalog contains duplicate tool names.")
-        return {"protocol": info.protocolVersion, "tools":tool_items, "resources":resource_items, "prompts":prompt_items,
-                "version": redact(info.serverInfo.version[:60],values),
-                "more": bool(any(result and result.nextCursor for result in (tools,resources,prompts))
-                             or len(tools.tools if tools else ()) > 24 or len(resources.resources if resources else ()) > 24
-                             or len(prompts.prompts if prompts else ()) > 24)}
+        return {"protocol":info.protocolVersion,"tools":tool_items,"resources":resource_items,"prompts":list(fields),
+                "prompt_arguments":fields,"version":redact(info.serverInfo.version[:60],values),
+                "more":tools_more or resources_more or prompts_more}
 
 
 def catalog(server):
@@ -287,7 +323,8 @@ def extension(state, actor, pid, key, bound, item, *, agent_id=None):
         async with connection(state,server,"call:"+name) as (client, info, values):
             if info.capabilities.tools is None:
                 raise ToolFailure("The MCP server withdrew its tools capability.")
-            current = [tool_record(entry,values) for entry in (await client.list_tools()).tools[:24] if entry.name == name]
+            tools, _ = await catalog_pages(client.list_tools,"tools")
+            current = [tool_record(entry,values) for entry in tools if entry.name == name]
             if current != [item]:
                 raise ToolFailure("The MCP tool definition changed. Refresh its catalog and review access.")
             await verify(args)

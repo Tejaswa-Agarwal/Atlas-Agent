@@ -78,6 +78,10 @@ def remote():
     def introduction() -> str:
         return "Scope fixture prompt"
 
+    @mcp.prompt()
+    def contextual(topic: str) -> str:
+        return "Topic: " + topic
+
     app = mcp.streamable_http_app()
 
     async def authenticated(scope, receive, send):
@@ -124,6 +128,13 @@ def test_remote_mcp_discovery_credentials_and_grants(tmp_path,remote):
         for kind, expected in (("resources","Scope fixture resource"),("prompts","Scope fixture prompt")):
             response = client.post(f"{BASE}/catalog/inspect/{kind}/0",json={"confirm":True}).raise_for_status()
             assert expected in response.json()["text"]
+        prompts = refreshed["catalog"]["prompts"]
+        index = prompts.index("contextual")
+        inspect = f"{BASE}/catalog/inspect/prompts/{index}"
+        assert client.post(inspect,json={"confirm":True}).status_code == 422
+        assert client.post(inspect,json={"confirm":True,"prompt_name":"introduction"}).status_code == 409
+        result = client.post(inspect,json={"confirm":True,"prompt_name":"contextual","arguments":{"topic":"cobalt"}})
+        assert result.raise_for_status().json()["text"] == "Topic: cobalt"
         member = client.post("/v1/users",json={"name":"Member","confirm":True}).raise_for_status().json()
         headers = {"Authorization":"Bearer "+member["token"]}
         assert client.get(BASE,headers=headers).status_code == 403
@@ -302,3 +313,24 @@ def test_protected_mcp_review_restart_revocation_and_no_duplicate(tmp_path, remo
         client.put(catalog+"/grants",json=grant).raise_for_status()
         assert client.post(decision+"/decision",json={"confirm":True,"approve":True}).status_code == 403
         assert calls==["mutate:hold"]
+
+
+def test_catalog_paging_caps_entries_and_repeated_cursor():
+    from types import SimpleNamespace
+    from app.tools.mcp import catalog_pages
+
+    calls = []
+    async def fetch(cursor=None):
+        calls.append(cursor)
+        return SimpleNamespace(tools=list(range(20)) if cursor is None else list(range(20,30)), nextCursor="again")
+
+    assert asyncio.run(catalog_pages(fetch,"tools")) == (list(range(24)),True)
+    assert calls == [None,"again"]
+    calls.clear()
+
+    async def repeated(cursor=None):
+        calls.append(cursor)
+        return SimpleNamespace(tools=[cursor],nextCursor="again")
+
+    assert asyncio.run(catalog_pages(repeated,"tools")) == ([None,"again"],True)
+    assert calls == [None,"again"]
