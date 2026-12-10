@@ -285,7 +285,7 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
 
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (44,)
+        assert db.execute("PRAGMA user_version").fetchone() == (45,)
         assert db.execute("SELECT count(*) FROM agent_settings").fetchone() == (0,)
         assert snapshot(db) == before
 

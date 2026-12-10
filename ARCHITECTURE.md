@@ -46,6 +46,8 @@ A reviewed source call may name a text download when the job also has file creat
 
 Packaged scripts live in inert skill records separately from reference text. An explicit skill selection can bind a reviewed sandbox tool to a package version and the approved interpreter profile. Tool identity includes the skill version and requester sandbox grant. Approval and dispatch resolve the skill live. Source comes from the approved package and is handed to the existing isolated worker. No dependency installation or execution occurs during import.
 
+Schema 45 distinguishes static MCP credentials from OAuth client credentials. For OAuth, deployment maps a pinned resource endpoint to a pinned token endpoint. Encrypted client credentials include the exact token endpoint. Each operation obtains a bounded bearer response using the same pinned, redirect-free transport. Only the bearer reaches the resource endpoint. OAuth metadata discovery and interactive authorization are separate features and remain unavailable.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

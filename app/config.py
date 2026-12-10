@@ -138,6 +138,7 @@ class Settings:
     custom_http_methods: dict[str, list[str]] = field(default_factory=dict)
     python_sandbox: bool = False
     shell_sandbox: bool = False
+    mcp_oauth_endpoints: dict[str,str] = field(default_factory=dict)
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -235,6 +236,11 @@ class Settings:
             for target,methods in custom_http_methods.items()
         ):
             raise ValueError("Invalid ATLAS_CUSTOM_HTTP_METHODS")
+        oauth_endpoints = json.loads(env.get("ATLAS_MCP_OAUTH_ENDPOINTS") or "{}")
+        if (not isinstance(oauth_endpoints,dict) or len(oauth_endpoints)>12
+                or any(target not in mcp_endpoints or not isinstance(endpoint,str) or len(endpoint)>480
+                       for target,endpoint in oauth_endpoints.items())):
+            raise ValueError("Invalid ATLAS_MCP_OAUTH_ENDPOINTS")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
@@ -246,4 +252,4 @@ class Settings:
                    bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
                    bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1",
-                   env.get("ATLAS_SHELL_SANDBOX") == "1")
+                   env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints)

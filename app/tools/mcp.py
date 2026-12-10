@@ -39,7 +39,7 @@ def secrets(state, server):
 
 
 def sensitive(values):
-    return {secret for value in values.values() for secret in (value, value.split(" ", 1)[-1]) if len(secret) >= 4}
+    return {secret for key,value in values.items() if key not in {"token_endpoint","scope"} for secret in (value, value.split(" ", 1)[-1]) if len(secret) >= 4}
 
 
 def redact(text, values):
@@ -112,9 +112,12 @@ async def connection(state, server, action):
     try:
         async with asyncio.timeout(server["connect_seconds"] + server["execution_seconds"]), state.mcp_slots:
             credentials = secrets(state,server)
-            async with transport.session(state.settings,server,credentials) as (client,caps):
+            headers = credentials
+            if server["auth_kind"] == "oauth":
+                headers = {"Authorization":await transport.oauth_token(state.settings,server,credentials)}
+            async with transport.session(state.settings,server,headers) as (client,caps):
                 async with asyncio.timeout(server["execution_seconds"]):
-                    yield client,caps,credentials
+                    yield client,caps,credentials | headers
             outcome = "success"
     except asyncio.CancelledError:
         outcome = "cancelled"
@@ -209,6 +212,8 @@ def configured(settings, server):
     try:
         if server["transport"] == "http":
             transport.endpoint(settings,server["target"])
+            if server["auth_kind"] == "oauth":
+                transport.oauth_endpoint(settings,server["target"])
         else:
             transport.profile(settings,server["target"])
     except transport.ConnectionError:

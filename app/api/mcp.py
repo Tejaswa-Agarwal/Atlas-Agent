@@ -24,6 +24,7 @@ class Server(Approval):
     connect_seconds: int = Field(8,ge=1,le=20)
     execution_seconds: int = Field(15,ge=1,le=60)
     credentials: dict[str, SecretStr] | None = None
+    auth_kind: Literal["static","oauth"] = "static"
 
 
 class Import(Approval):
@@ -40,22 +41,32 @@ class Grant(Approval):
 
 
 def validate(state, data):
+    token_url = None
     try:
         if data.transport == "http":
             transport.endpoint(state.settings,data.target)
             keys = None
+            if data.auth_kind == "oauth":
+                token_url = transport.oauth_endpoint(state.settings,data.target)
         else:
+            if data.auth_kind != "static":
+                raise transport.ConnectionError("OAuth is available for remote HTTP MCP servers.")
             *_, keys = transport.profile(state.settings,data.target)
     except transport.ConnectionError as exc:
         raise HTTPException(422,str(exc)) from None
     if data.credentials is None:
         return None
     values = {name: val.get_secret_value() for name,val in data.credentials.items()}
-    if (len(values) > 12 or any(not value or len(value) > 1024 or any(ord(char)<32 or ord(char)>126 for char in value)
-                                for value in values.values())
-            or len(values) != len({name.lower() for name in values})
-            or (keys is None and any(not re.fullmatch(r"(?i:Authorization|X-[a-zA-Z0-9-]{1,48})",name) for name in values))
-            or (keys is not None and not values.keys() <= set(keys))):
+    if (len(values)>12 or any(not value or len(value)>1024 or any(ord(char)<32 or ord(char)>126 for char in value)
+                              for value in values.values()) or len(values)!=len({name.lower() for name in values})):
+        raise HTTPException(422,"Invalid MCP credential names or values for this endpoint.")
+    if token_url:
+        if (not {"client_id","client_secret"} <= values.keys() or values.keys()-{"client_id","client_secret","scope"}
+                or ":" in values["client_id"]):
+            raise HTTPException(422,"Supply client_id, client_secret and optional scope for OAuth.")
+        values["token_endpoint"] = str(token_url)
+    elif ((keys is None and any(not re.fullmatch(r"(?i:Authorization|X-[a-zA-Z0-9-]{1,48})",name) for name in values))
+          or (keys is not None and not values.keys() <= set(keys))):
         raise HTTPException(422,"Invalid MCP credential names or values for this endpoint.")
     controller_secrets = [state.settings.token, state.settings.worker_token, state.settings.discord_token,
                           *(provider.config.key for provider in state.router.providers)]
@@ -66,7 +77,7 @@ def validate(state, data):
 
 
 def public(server):
-    return {key:server[key] for key in ("id","transport","target","enabled","connect_seconds","execution_seconds",
+    return {key:server[key] for key in ("id","transport","target","enabled","connect_seconds","execution_seconds","auth_kind",
                                         "checked_at","last_error")} | {
         "has_credentials": bool(server["encrypted_credentials"]), "catalog":mcp.catalog(server),
     }
@@ -87,7 +98,7 @@ async def status(request: Request, actor: Actor):
         keys = [name[0] for name in cursor.description]
         servers = [public(dict(zip(keys,row))) for row in await cursor.fetchall()]
     return {"available":transport.available(),"servers":servers,"http_targets":state.settings.mcp_http_endpoints,
-            "local_targets":sorted(state.settings.mcp_local_profiles)}
+            "local_targets":sorted(state.settings.mcp_local_profiles),"oauth_targets":sorted(state.settings.mcp_oauth_endpoints)}
 
 
 async def save(state, actor, entries, *, importing=False):
@@ -101,19 +112,21 @@ async def save(state, actor, entries, *, importing=False):
                 raise HTTPException(409,"An MCP server with this identifier already exists.")
             if not prior and (await one(db,"SELECT count(*) AS n FROM mcp_servers"))["n"] >= MAX_SERVERS:
                 raise HTTPException(409,"The MCP server limit has been reached.")
-            same = prior and (prior["transport"],prior["target"]) == (data.transport,data.target)
+            same = prior and (prior["transport"],prior["target"],prior["auth_kind"]) == (data.transport,data.target,data.auth_kind)
             if credentials is None:
                 encrypted = prior["encrypted_credentials"] if same else None
             else:
                 encrypted = state.vault.encrypt(json.dumps([sid,data.transport,data.target,credentials]).encode()) if credentials else None
+            if data.auth_kind == "oauth" and not encrypted:
+                raise HTTPException(422,"Save dedicated OAuth client credentials for this endpoint.")
             if prior and (not same or credentials is not None):
                 await db.execute("DELETE FROM mcp_grants WHERE server_id=?",(sid,))
-            await db.execute("""INSERT INTO mcp_servers(id,transport,target,encrypted_credentials,enabled,connect_seconds,execution_seconds)
-                VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET transport=excluded.transport,target=excluded.target,
+            await db.execute("""INSERT INTO mcp_servers(id,transport,target,encrypted_credentials,enabled,connect_seconds,execution_seconds,auth_kind)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET transport=excluded.transport,target=excluded.target,
                 encrypted_credentials=excluded.encrypted_credentials,enabled=excluded.enabled,connect_seconds=excluded.connect_seconds,
-                execution_seconds=excluded.execution_seconds,revision=revision+1,
+                execution_seconds=excluded.execution_seconds,auth_kind=excluded.auth_kind,revision=revision+1,
                 catalog=CASE WHEN ? THEN catalog ELSE NULL END,checked_at=CASE WHEN ? THEN checked_at ELSE NULL END,last_error=NULL""",
-                (sid,data.transport,data.target,encrypted,data.enabled,data.connect_seconds,data.execution_seconds,
+                (sid,data.transport,data.target,encrypted,data.enabled,data.connect_seconds,data.execution_seconds,data.auth_kind,
                  bool(same and credentials is None),bool(same and credentials is None)))
 
 

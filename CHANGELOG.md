@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added endpoint-pinned OAuth client credentials for remote MCP connections.
+
 Added import, owner review, and inline approval for bounded packaged Python and shell skill scripts.
 
 Added direct text downloads from reviewed sandbox stdout through durable chat artifact storage.

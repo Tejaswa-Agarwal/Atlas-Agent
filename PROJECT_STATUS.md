@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 44. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 45. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
@@ -73,11 +73,15 @@ The optional Python sandbox accepts a model-generated program only in personal b
 
 ZIP packages and approved Git mirrors can include short Python and shell scripts under `scripts/`. Owners can review the exact source before enabling and granting the package. A script is exposed only when the requester explicitly selects that skill in personal background chat and holds the matching enabled sandbox grant. The exact package version and script path bind to the pending approval. Import and enablement never run a script. Twelve focused tests, 13 SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The local controller fixture peaked at 87 MiB RSS.
 
+### MCP OAuth client credentials
+
+Remote MCP connections can use OAuth 2.0 client credentials. Deployments pin the exact token endpoint for each resource endpoint. The controller stores client credentials encrypted with that binding and obtains a short-lived bearer per operation. It sanitizes failure details and does not persist returned tokens. The flow passed against a disposable token endpoint and MCP server. Thirteen focused tests, 14 SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The disposable controller peaked at 96 MiB RSS. Interactive browser-delegated OAuth remains open.
+
 ### Milestone 2 completion audit
 
 | Requirement | Status | Evidence or remaining work |
 | --- | --- | --- |
-| MCP transports, authentication and discovery | Partially implemented | Streamable HTTP, isolated stdio, capability negotiation, reconnect, cancellation, dedicated headers, environment credentials, resources and argument-free prompts are tested with disposable servers. Legacy SSE and OAuth need their own destination and credential tests. Discovery follows up to three pages and keeps at most 24 entries per capability type. The owner can inspect prompts with bounded arguments. |
+| MCP transports, authentication and discovery | Partially implemented | Streamable HTTP, isolated stdio, capability negotiation, reconnect, cancellation, dedicated headers, environment credentials, resources and argument-free prompts are tested with disposable servers. Client credentials OAuth passes pinned-destination tests. Legacy SSE and interactive OAuth remain open. Discovery follows up to three pages and keeps at most 24 entries per capability type. The owner can inspect prompts with bounded arguments. |
 | Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
 | Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only and approval-only MCP. Personal read-only MCP reviews can be reused for exact arguments with owner opt-in. |
 | Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |

@@ -85,6 +85,17 @@ def remote():
     app = mcp.streamable_http_app()
 
     async def authenticated(scope, receive, send):
+        if scope["type"] == "http" and scope["path"] == "/token":
+            from base64 import b64encode
+            body = await receive()
+            expected = b"Basic " + b64encode(b"atlas-fixture-client:fixture-oauth-secret")
+            allowed = (dict(scope["headers"]).get(b"authorization") == expected
+                       and body["body"] == b"grant_type=client_credentials&scope=catalog")
+            await send({"type":"http.response.start","status":200 if allowed else 401,
+                        "headers":[(b"content-type",b"application/json")]})
+            await send({"type":"http.response.body","body":b'{"token_type":"Bearer","access_token":"fixture-remote-only"}'
+                        if allowed else b'{"error":"invalid_client"}'})
+            return
         if scope["type"] == "http" and scope["path"] == "/redirect":
             await send({"type":"http.response.start","status":307,"headers":[(b"location",b"/mcp")]})
             await send({"type":"http.response.body","body":b"Moved"})
@@ -374,3 +385,30 @@ def test_reusable_approval_is_exact_and_revocable(tmp_path,remote):
         client.request("DELETE",revoke,json={"confirm":True}).raise_for_status()
         waiting()
         assert calls == ["cobalt","cobalt"]
+
+
+def test_mcp_oauth_client_credentials_are_pinned_and_never_exposed(tmp_path,remote):
+    endpoint,calls = remote
+    url = endpoint.removesuffix("/mcp")+"/token"
+    config = {"mcp_http_endpoints":(endpoint,),"mcp_oauth_endpoints":{endpoint:url}}
+    path = BASE+"/oauth-catalog"
+    auth = {"transport":"http","auth_kind":"oauth","target":endpoint,"enabled":True,"confirm":True}
+    credentials = {"client_id":"atlas-fixture-client","client_secret":"fixture-oauth-secret","scope":"catalog"}
+    database = tmp_path/"atlas.db"
+    with app_client(database,**config) as client:
+        assert client.put(path,json=auth).status_code == 422
+        client.put(path,json={**auth,"credentials":{**credentials,"client_secret":"wrong-fixture"}}).raise_for_status()
+        failed = client.post(path+"/refresh",json={"confirm":True})
+        assert failed.status_code == 502 and "HTTP 401" in failed.text and "wrong-fixture" not in failed.text
+        info = client.put(path,json={**auth,"credentials":credentials}).raise_for_status().json()
+        assert info["auth_kind"]=="oauth" and "fixture-oauth-secret" not in json.dumps(info)
+        catalog = client.post(path+"/refresh",json={"confirm":True}).raise_for_status().json()
+        assert catalog["catalog"]["tools"] and "fixture-remote-only" not in json.dumps(catalog)
+        client.put(path+"/grants",json={"scope":"personal","subject":"owner","tool":"lookup_cobalt",
+                   "enabled":True,"confirm":True}).raise_for_status()
+        result = client.post("/v1/chat",json={"use_tools":True,"messages":[{"role":"user","content":"lookup cobalt"}]})
+        assert "Catalog record cobalt" in result.raise_for_status().json()["reply"]
+        assert calls == ["cobalt"]
+    with app_client(database,**{**config,"mcp_oauth_endpoints":{endpoint:url+"/changed"}}) as client:
+        failed = client.post(path+"/refresh",json={"confirm":True})
+        assert failed.status_code == 502 and "bound to a different token endpoint" in failed.text

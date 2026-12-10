@@ -46,6 +46,43 @@ def approved_endpoint(target, approved):
     return url
 
 
+def oauth_endpoint(settings, target):
+    token_url = settings.mcp_oauth_endpoints.get(target)
+    if not token_url:
+        raise ConnectionError("Approve an exact OAuth token endpoint for this MCP server in deployment.")
+    return approved_endpoint(token_url,(token_url,))
+
+
+async def oauth_token(settings, server, credentials):
+    url = oauth_endpoint(settings,server["target"])
+    if credentials.get("token_endpoint") != str(url):
+        raise ConnectionError("The saved OAuth credentials are bound to a different token endpoint.")
+    data = {"grant_type":"client_credentials"}
+    if credentials.get("scope"):
+        data["scope"] = credentials["scope"]
+    try:
+        async with asyncio.timeout(server["connect_seconds"]):
+            address = await pin_address(url)
+            async with httpx.AsyncClient(transport=EndpointTransport(url,address,max_wire=16384),
+                                         trust_env=False,follow_redirects=False) as client:
+                response = await client.post(url,data=data,auth=(credentials["client_id"],credentials["client_secret"]))
+    except (TimeoutError,httpx.TimeoutException):
+        raise ConnectionError("The MCP OAuth token endpoint timed out.") from None
+    except (httpx.HTTPError,KeyError):
+        raise ConnectionError("Could not reach the approved MCP OAuth token endpoint.") from None
+    if not 200 <= response.status_code < 300:
+        raise ConnectionError(f"The MCP OAuth token endpoint rejected the request (HTTP {response.status_code}).")
+    try:
+        data = response.json()
+        token = data["access_token"]
+        if (data["token_type"].lower()!="bearer" or not isinstance(token,str)
+                or not re.fullmatch(r"[A-Za-z0-9._~+/=-]{8,4096}",token)):
+            raise ValueError()
+    except (ValueError,KeyError,TypeError,AttributeError,RecursionError):
+        raise ConnectionError("The MCP OAuth endpoint did not return a valid Bearer token.") from None
+    return "Bearer " + token
+
+
 def profile(settings, target):
     spec = settings.mcp_local_profiles.get(target)
     if (not isinstance(spec, dict) or set(spec) - {"root", "command", "args", "env"}
