@@ -97,6 +97,10 @@ Atlas can send reviewed Python, shell and approved skill source to an optional s
 
 An approved Python or skill script can attach a bounded static PNG. Atlas normalizes it and stores it through the durable artifact pipeline. Chromium at 390px and 1440px confirmed a real worker-generated PNG downloaded and decoded from chat. SQLite 3.37.2 passed ten focused checks. The disposable controller and API fixture peaked at 90 MiB RSS, excluding the worker child and browser.
 
+### Managed reviewed sandbox grants
+
+Owners can enable the reviewed Python or shell profile for a managed agent. The user requires a current personal grant, and selected packaged scripts also require live skill grants for both identities. Revoking and regranting a skill invalidates a waiting approval. Inline review stays mandatory in private background chat. SQLite 3.37.2 passed 14 focused checks. Chromium exercised granting, inline review, real worker dispatch and revocation at 390px and 1440px. The disposable controller peaked at 88 MiB RSS, excluding the worker child and browser.
+
 ### Milestone 2 completion audit
 
 | Requirement | Status | Evidence or remaining work |
@@ -105,7 +109,7 @@ An approved Python or skill script can attach a bounded static PNG. Atlas normal
 | Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
 | Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only and approval-only MCP. Personal read-only MCP reviews can be reused for exact arguments with owner opt-in. |
 | Registry and management | Partially implemented | One owner inventory shows effective permissions, policy, risk, input schemas and available health and activity data. Tool-level telemetry for offline adapters remains limited. |
-| Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only GET and approval-bound write methods are supported. Managed-agent grants cover both custom HTTP and fixed executables. Personal reviewed Python and shell are supported. |
+| Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only GET and approval-bound write methods are supported. Managed-agent grants cover custom HTTP, fixed executables, and reviewed Python and shell. The user also needs a current personal grant. |
 | Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |
 | Skill installation and execution | Partially implemented | Reviewed text ZIP packages and pinned imports from approved local Git mirrors are supported. Standard YAML metadata for text packages is supported. Reviewed execution supports bounded Python and shell files. Four archived versions and disabled restoration are supported. Remote fetching stays with the deployment operator. |
 | Sandboxed user execution | Partially implemented | Linux stdio MCP and fixed Python profiles run without network or child-process creation. Personal background chat supports reviewed Python and bounded stdout. Restricted shell built-ins follow the same review. Sandbox stdout can be published as text, Markdown, CSV or JSON. An optional separate worker runs the same reviewed source profile with an independently bounded memory ceiling. Scoped raw PNG publication is verified. Arbitrary format transfer and input workspace mounts remain deferred. |

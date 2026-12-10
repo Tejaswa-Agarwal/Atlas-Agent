@@ -583,7 +583,7 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
         if "files.propose" in grants and job:
             tools.update(job_documents.tools(state, job, actor, ensure_writable, long_only=long_document(data.prompt)))
         if data.use_tools and local_execution.PERMISSION in grants:
-            file_tool = tools.get("create_chat_file") if job and not agent and not data.project_id else None
+            file_tool = tools.get("create_chat_file") if job and not data.project_id else None
             tools.update(await local_execution.bind(state,actor,data.project_id,data.prompt,agent_id=agent_id,
                                                    protected=job is not None,capture=file_tool.handler if file_tool else None,skill_id=data.skill_id))
         if "files.propose" in grants and not job:

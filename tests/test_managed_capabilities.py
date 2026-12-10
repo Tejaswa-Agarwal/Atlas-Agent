@@ -209,3 +209,60 @@ def test_managed_executable_requires_exact_profile_and_personal_grants(controlle
         assert ask(client,cid,member,"Count words") == "Counted three words."
         script.write_bytes(b"print('{}')")
         assert ask(client,cid,member,"Count words") == "No executable."
+
+
+def test_managed_source_requires_live_sandbox_and_skill_grants(controller,isolation):
+    _,start = controller
+    profile = "python-sandbox"
+
+    def model(request):
+        body = json.loads(request.content)
+        if body["messages"][-1]["role"] == "tool":
+            return frame(json.loads(body["messages"][-1]["content"])["result"])
+        for entry in body.get("tools",[]):
+            name = entry["function"]["name"]
+            if name.startswith("execute_python_sandbox_"):
+                return frame(tool=name,arguments={"script":"scripts/count.py"})
+        return frame("No sandbox available.")
+
+    with start(model,python_sandbox=True) as client:
+        uid,member = account(client,"member")
+        _,outsider = account(client,"member")
+        aid = create(client,grants=["sandbox.run","skills.read"])
+        publish(client,aid,"public")
+        cid = thread(client,aid,member).raise_for_status().json()["id"]
+        skill = "count-guide"
+        guide = "---\nname: count-guide\ndescription: Count items offline.\n---\nCount items."
+        data = package(("SKILL.md",guide),("scripts/count.py","print(sum(range(10)))"))
+        client.post("/v1/skills/import?confirm=true",content=data).raise_for_status()
+        path = "/v1/skills/manage/"+skill
+        client.put(path,json={"enabled":True,"confirm":True}).raise_for_status()
+        access = {"scope":"personal","subject":uid,"enabled":True,"confirm":True}
+        client.put(path+"/grants",json=access).raise_for_status()
+        grant(client,aid,"skill",skill).raise_for_status()
+        client.put(f"{EXECUTABLES}/{profile}/grants",json=access).raise_for_status()
+        assert ask(client,cid,member,"Count via Python",skill_id=skill) == "No sandbox available."
+        assert grant(client,aid,"executable",profile,headers=member).status_code == 403
+        grant(client,aid,"executable",profile).raise_for_status()
+
+        def waiting():
+            created = client.post("/v1/runs",headers=member,json={"conversation_id":cid,"prompt":"Count via Python",
+                                  "skill_id":skill,"use_tools":True,"execution":"background","wait_for_approval":True})
+            rid = created.raise_for_status().json()["id"]
+            observe(client,rid,lambda task:task["status"]=="waiting_approval",auth=member)
+            item, = client.get("/v1/write-proposals",headers=member,params={"request_id":rid}).json()
+            return rid,f"/v1/write-proposals/{item['id']}/decision"
+
+        denied,decision = waiting()
+        allow = {"confirm":True,"approve":True}
+        assert client.post(decision,headers=outsider,json=allow).status_code in {403,404}
+        grant(client,aid,"skill",skill,enabled=False).raise_for_status()
+        grant(client,aid,"skill",skill).raise_for_status()
+        assert client.post(decision,headers=member,json=allow).status_code == 403
+        client.post(decision,headers=member,json={**allow,"approve":False}).raise_for_status()
+        observe(client,denied,lambda task:task["status"] in {"succeeded","partially_completed","failed"},auth=member)
+        rid,decision = waiting()
+        client.post(decision,headers=member,json=allow).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded",auth=member)
+        history = client.get("/v1/session",headers=member,params={"conversation_id":cid}).raise_for_status().json()
+        assert "45" in history[-1]["reply"]

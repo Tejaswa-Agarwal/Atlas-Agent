@@ -369,7 +369,7 @@ async def capability_catalog(agent_id: str, request: Request, actor: Actor):
                 if custom_http.permitted(state.settings,{"target":target,"method":method}):
                     available["http","",sid,"read"] = revision
     if local_execution.PERMISSION in agent["grants"]:
-        for name in state.settings.executable_profiles.keys() - local_execution.SOURCE_PROFILES.keys():
+        for name in local_execution.profile_names(state.settings):
             try:
                 profile = local_execution.profile(state.settings,name)
             except ToolFailure:
@@ -422,7 +422,7 @@ async def capability_grant(agent_id: str, data: CapabilityGrant, request: Reques
                     raise HTTPException(409,"Enable custom HTTP on the agent and select an approved tool.")
                 definition = tool["revision"]
             if data.enabled and data.kind == "executable":
-                if local_execution.PERMISSION not in agent["grants"] or data.name in local_execution.SOURCE_PROFILES:
+                if local_execution.PERMISSION not in agent["grants"]:
                     raise HTTPException(409,"Enable approved executables on the agent first.")
                 try:
                     definition = local_execution.profile(state.settings,data.name).version

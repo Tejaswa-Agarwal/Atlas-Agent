@@ -115,8 +115,8 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
                     raise HTTPException(403, "HTTP tool grant or definition changed")
                 if permission == mcp.PROTECTED and not await mcp.approval_active(db, config, actor.id, pid, name, agent_id=agent_id, reusable=decision.remember):
                     raise HTTPException(403, "MCP tool grant or definition changed")
-                if permission == local_execution.PERMISSION and (pid or agent_id or
-                        not await local_execution.approval_active(db,request.app.state,actor,name,skill_id)):
+                if permission == local_execution.PERMISSION and (pid or
+                        not await local_execution.approval_active(db,request.app.state,actor,name,skill_id,agent_id=agent_id)):
                     raise HTTPException(403,"Source sandbox access changed")
                 if decision.remember:
                     await db.execute("DELETE FROM reusable_tool_reviews WHERE expires<=CAST(strftime('%s','now') AS INTEGER)")

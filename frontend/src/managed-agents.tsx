@@ -267,7 +267,8 @@ function AgentCapabilities({api,item}: {api: Api; item: Managed}) {
   const capabilities = useResource<Capability[]>(api,open ? endpoint : '',revision);
   const identity = (capability: Capability) => JSON.stringify([capability.kind,capability.server,capability.name,capability.mode]);
   const label = (capability: Capability) => capability.kind === 'mcp'
-    ? 'MCP · ' + capability.server + '/' + capability.name + (capability.mode === 'review' ? ' · Ask every time' : '') : ({skill:'Skill',http:'HTTP tool',executable:'Executable'}[capability.kind]) + ' · ' + capability.name;
+    ? 'MCP · ' + capability.server + '/' + capability.name + (capability.mode === 'review' ? ' · Ask every time' : '') : ({skill:'Skill',http:'HTTP tool',executable:'Executable'}[capability.kind]) + ' · ' + capability.name
+      + (capability.kind === 'executable' && ['python-sandbox','shell-sandbox'].includes(capability.name) ? ' · Ask every time' : '');
   async function update(capability: Capability, enabled: boolean) {
     const {kind,server,name,mode} = capability;
     await api(endpoint,'PUT',{kind,server,name,mode,enabled,confirm:true});

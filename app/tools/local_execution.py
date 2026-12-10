@@ -90,11 +90,15 @@ class ScriptWithOutput(ScriptCall):
     output_name: str | None = Field(None,pattern=OUTPUT_NAME)
 
 
-async def selected_package(state, actor, skill_id, *, db=None):
+async def selected_package(state, actor, skill_id, *, db=None, agent_id=None):
     store = state.db if db is None else db
-    allowed = next((item for item in await skills.accessible(state,actor,None,db=db) if item["id"]==skill_id),None)
+    allowed = next((item for item in await skills.accessible(state,actor,None,db=db,agent_id=agent_id) if item["id"]==skill_id),None)
     package = await skills.read(store,skill_id) if allowed else None
-    return package if package and skills.alias(package)==skills.alias(allowed) else None
+    if not package:
+        return None
+    if allowed.get("agent_epoch"):
+        package["agent_epoch"] = allowed["agent_epoch"]
+    return package if skills.alias(package)==skills.alias(allowed) else None
 
 
 def scripts_for(package, name):
@@ -249,12 +253,12 @@ async def bind(state, actor, pid, prompt, *, agent_id=None, protected=False, cap
     if agent_id and PERMISSION not in (await agents.lookup(state.db,agent_id,actor.id,available=True))["grants"]:
         return {}
     scope = ("project",pid) if pid else ("personal",actor.id)
-    package = await selected_package(state,actor,skill_id) if skill_id and protected and not pid and not agent_id else None
+    package = await selected_package(state,actor,skill_id,agent_id=agent_id) if skill_id and protected and not pid else None
     words = set(re.findall(r"[a-z0-9]+",prompt.lower()))
     matches = []
     async with state.db.execute(SELECTION,scope) as cursor:
         async for name, version, epoch in cursor:
-            if name in SOURCE_PROFILES and (not protected or pid or agent_id):
+            if name in SOURCE_PROFILES and (not protected or pid):
                 continue
             try:
                 selected = profile(state.settings,name)
@@ -279,8 +283,12 @@ def alias(selected, epoch, managed_epoch=None, package=None):
     return "execute_" + selected.name.replace("-","_") + "_" + fingerprint
 
 
-async def approval_active(db,state,actor,name,skill_id):
-    package = await selected_package(state,actor,skill_id,db=db) if skill_id else None
+async def approval_active(db,state,actor,name,skill_id,*,agent_id=None):
+    package = await selected_package(state,actor,skill_id,db=db,agent_id=agent_id) if skill_id else None
+    if agent_id:
+        agent = await agents.lookup(db,agent_id,actor.id,available=True)
+        if PERMISSION not in agent["grants"]:
+            return False
     settings,uid = state.settings,actor.id
     for profile_name in SOURCE_PROFILES:
         try:
@@ -289,7 +297,10 @@ async def approval_active(db,state,actor,name,skill_id):
             continue
         grant = await one(db,SELECTION+" AND profile=?",("personal",uid,profile_name))
         bound_package = package if scripts_for(package,profile_name) else None
-        if grant and grant["version"] == selected.version and alias(selected,grant["epoch"],package=bound_package) == name:
+        managed_epoch = await agent_capabilities.epoch(db,"executable",agent_id,profile_name,selected.version) if agent_id else None
+        if agent_id and not managed_epoch:
+            continue
+        if grant and grant["version"] == selected.version and alias(selected,grant["epoch"],managed_epoch,bound_package) == name:
             return True
     return False
 
@@ -306,7 +317,8 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
         if agent_id:
             agent = await agents.lookup(db,agent_id,actor.id,available=True)
             live_epoch = await agent_capabilities.epoch(db,"executable",agent_id,selected.name,selected.version)
-            if PERMISSION not in agent["grants"] or live_epoch != managed_epoch:
+            permissions = permissions.intersection(agent["grants"])
+            if PERMISSION not in permissions or live_epoch != managed_epoch:
                 raise ToolFailure("Managed executable access changed.")
         grant = await one(db,SELECTION+" AND profile=?",(*scope,selected.name))
         if not grant or (grant["version"],grant["epoch"]) != (selected.version,epoch):
@@ -314,7 +326,7 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
         if getattr(args,"output_name",None) and (not capture or "files.propose" not in permissions):
             raise ToolFailure("Sandbox download permission changed.")
         if package:
-            latest = await selected_package(state,actor,package["id"],db=db)
+            latest = await selected_package(state,actor,package["id"],db=db,agent_id=agent_id)
             if not latest or skills.alias(latest)!=skills.alias(package):
                 raise ToolFailure("The selected skill or its grant changed.")
         if profile(state.settings,selected.name).version != selected.version:

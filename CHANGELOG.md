@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Grant reviewed sandbox profiles and selected skill scripts to individual managed agents with inline review and live scope checks.
+
 - Attach small reviewed sandbox PNG visualizations to chat without sending binary output to a model.
 
 - Run reviewed Python, shell and skill scripts on an optional separate authenticated sandbox worker.
