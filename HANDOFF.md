@@ -32,9 +32,11 @@ The previous checkpoint adds bounded YAML support to `app/tools/skills.py` and p
 
 The previous checkpoint adds exact 24-hour reusable approvals for personal, opt-in verified read-only MCP tools. `app/api/writes.py` manages approval and revocation. The queue uses an exact argument digest and atomically checks the saved allowance when reserving dispatch. Scope or definition changes invalidate the binding. Twenty-four focused tests, 13 SQLite checks and Chromium at 390px/1440px passed. The scheduler emitted its existing task cancellation message during fixture teardown.
 
-The current checkpoint adds optional reviewed Python execution. Set `ATLAS_PYTHON_SANDBOX=1`, test the profile, and grant personal access under Approved executables. `app/tools/local_execution.py` uses the existing worker with a reduced mount set and default-deny syscall policy. Bubblewrap initialization required wait syscalls for the isolated init process. No child-process creation is allowed in the program.
+The previous checkpoint adds optional reviewed Python execution. Set `ATLAS_PYTHON_SANDBOX=1`, test the profile, and grant personal access under Approved executables. `app/tools/local_execution.py` uses the existing worker with a reduced mount set and default-deny syscall policy. Bubblewrap initialization required wait syscalls for the isolated init process. No child-process creation is allowed in the program.
 
-Next, qualify a similarly isolated shell profile and direct artifact capture with output quotas. Keep packaged script execution disabled until it passes isolation and execution tests. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The current checkpoint adds a separately enabled and granted shell profile using the same strict worker. Preserve the existing Python profile version when the syscall policy stays unchanged. The worker runs shell built-ins and denies process creation.
+
+Next, capture sandbox stdout as a durable, bounded chat download. Keep packaged script execution disabled until it passes isolation and execution tests. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

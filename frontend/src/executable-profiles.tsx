@@ -21,6 +21,7 @@ export function ExecutableProfiles({api}: {api: Api}) {
 }
 
 function ProfileCard({api,profile,grants,reload}: {api: Api; profile: Profile; grants: Grant[]; reload: () => void}) {
+  const reviewed = ['python-sandbox','shell-sandbox'].includes(profile.id);
   const endpoint = path + '/' + encodeURIComponent(profile.id);
   const [scope,setScope] = useState<Scope>('personal');
   const [open,setOpen] = useState(false);
@@ -46,7 +47,7 @@ function ProfileCard({api,profile,grants,reload}: {api: Api; profile: Profile; g
   return <article className="policy-panel mt-3">
     <strong>{profile.id}</strong>
     <p>{profile.description}</p>
-    {profile.id === 'python-sandbox' && <p className="muted">Personal background chats request approval before running each program.</p>}
+    {reviewed && <p className="muted">Personal background chats request approval before running each program.</p>}
     <ErrorNotice message={profile.error || error}/>
     {!profile.error && <Button disabled={busy} onClick={() => void test()}>Test isolation</Button>}
     {notice && <p role="status">{notice}</p>}
@@ -58,7 +59,7 @@ function ProfileCard({api,profile,grants,reload}: {api: Api; profile: Profile; g
       </div>)}
       {open && !profile.error && <ActionForm action="Grant executable access" onSubmit={form => update(scope,String(form.get('subject')),true)}>
         <Field name="Executable scope"><select value={scope} onChange={event => setScope(event.target.value === 'project' ? 'project' : 'personal')}>
-          <option value="personal">Personal chats</option>{profile.id !== 'python-sandbox' && <option value="project">Project chats</option>}
+          <option value="personal">Personal chats</option>{!reviewed && <option value="project">Project chats</option>}
         </select></Field>
         <Field name="Executable recipient"><select name="subject" key={scope} required defaultValue="">
           <option value="">Select a recipient</option>

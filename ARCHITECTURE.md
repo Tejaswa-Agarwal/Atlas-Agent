@@ -40,6 +40,8 @@ Schema 44 adds optional reusable authorization to personal, approval-only MCP gr
 
 Generated Python uses the existing executable scope and durable approval tables. The distinct deployment opt-in exposes a synthetic, versioned Python profile for private background chat. Bubblewrap mounts only the interpreter and system libraries and uses a default-deny syscall allowlist for that profile. Source is validated and approved per call. The result is bounded stdout. Existing fixed-profile and MCP stdio filters retain their separate policies.
 
+The shell profile reuses the strict worker and selects the deployed system dash interpreter. It has its own installation toggle, exact grant and source review. Shell built-ins can operate in bounded scratch space. Creating subprocesses or networking is denied.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

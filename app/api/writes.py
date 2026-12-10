@@ -117,7 +117,7 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
                     raise HTTPException(403, "MCP tool grant or definition changed")
                 if permission == local_execution.PERMISSION and (pid or agent_id or
                         not await local_execution.approval_active(db,config,actor.id,name)):
-                    raise HTTPException(403,"Python sandbox access changed")
+                    raise HTTPException(403,"Source sandbox access changed")
                 if decision.remember:
                     await db.execute("DELETE FROM reusable_tool_reviews WHERE expires<=CAST(strftime('%s','now') AS INTEGER)")
                     async with db.execute("SELECT count(*) FROM reusable_tool_reviews WHERE owner_id=?",(actor.id,)) as cursor:

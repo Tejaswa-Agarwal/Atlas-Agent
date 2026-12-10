@@ -49,7 +49,7 @@ async def probe(name:str, data:Approval, request:Request, actor:Actor):
     try:
         profile = tools.profile(state.settings,name)
         async with state.executable_slot:
-            await tools.run(profile.program,b"",timeout=4,probe=True,strict=name==tools.GENERATED)
+            await tools.run(profile.program,b"",timeout=4,probe=True,strict=name in tools.SOURCE_PROFILES,shell=name==tools.SHELL_PROFILE)
     except ToolFailure as exc:
         raise HTTPException(422,str(exc)) from None
     return {"ready":True}
@@ -64,8 +64,8 @@ async def grant(name:str, data:Grant, request:Request, actor:Actor):
             await db.execute("DELETE FROM executable_grants WHERE profile=? AND scope=? AND subject=?",
                              (name,data.scope,data.subject))
             return {"saved":True}
-        if name == tools.GENERATED and data.scope != "personal":
-            raise HTTPException(422,"Reviewed Python execution requires a personal chat grant.")
+        if name in tools.SOURCE_PROFILES and data.scope != "personal":
+            raise HTTPException(422,"Reviewed source execution requires a personal chat grant.")
         try:
             selected = tools.profile(state.settings,name)
         except ToolFailure as exc:

@@ -140,3 +140,38 @@ print(sum(range(10)))
         client.post(url+"/decision",json={"confirm":True,"approve":True}).raise_for_status()
         observe(client,rid,lambda task:task["status"]=="succeeded")
         assert result and "45" in result[-1]
+
+
+def test_reviewed_shell_is_a_separate_grant_and_rejects_fork(controller,isolation):
+    _,start = controller
+    output = []
+
+    async def verify_process_limit():
+        assert b"safe" in await local_execution.run(b"test ! -e /etc/passwd && printf '%s' safe",b"",shell=True)
+        with pytest.raises(ToolFailure):
+            await local_execution.run(b"(: & wait)",b"",shell=True)
+    asyncio.run(verify_process_limit())
+
+    def model(request):
+        body = json.loads(request.content)
+        if body["messages"][-1]["role"] == "tool":
+            output.append(body["messages"][-1]["content"])
+            return frame("Shell finished.")
+        tool = next((item["function"]["name"] for item in body.get("tools",[])
+                     if item["function"]["name"].startswith("execute_shell_sandbox_")),None)
+        return frame(tool=tool,arguments={"source":"printf 'shell fixture'"}) if tool else frame("No shell.")
+
+    with start(model,shell_sandbox=True) as client:
+        path = BASE+"/shell-sandbox"
+        grant = {"scope":"personal","subject":"owner","enabled":True,"confirm":True}
+        assert client.put(BASE+"/python-sandbox/grants",json=grant).status_code == 422
+        client.post(path+"/test",json={"confirm":True}).raise_for_status()
+        client.put(path+"/grants",json=grant).raise_for_status()
+        _,rid = begin(client,"Run a shell built-in",tools=True)
+        observe(client,rid,lambda task:task["status"]=="waiting_approval")
+        item, = client.get("/v1/write-proposals",params={"request_id":rid}).json()
+        url = "/v1/write-proposals/"+item["id"]
+        assert "Shell program" in client.get(url).json()["content"] and not output
+        client.post(url+"/decision",json={"approve":True,"confirm":True}).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        assert "shell fixture" in output[-1]
