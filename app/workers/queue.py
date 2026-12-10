@@ -152,9 +152,9 @@ class Queue:
             user.require("owner","admin","member")
             permissions = self.state.settings.tool_permissions if spec["use_tools"] else frozenset()
             tools = bind(self.state, user, job["project_id"], jid, [], durable=True) if permissions else {}
-            if "mcp.read" in permissions:
+            if {"mcp.read", "mcp.call"} & permissions:
                 from app.tools import mcp
-                tools.update(await mcp.bind(self.state,user,job["project_id"],spec["prompt"]))
+                tools.update(await mcp.bind(self.state,user,job["project_id"],spec["prompt"], protected=True))
             if "skills.read" in permissions:
                 from app.tools import skills
                 tools.update(await skills.bind(self.state,user,job["project_id"],spec["prompt"]))
@@ -270,7 +270,7 @@ class Queue:
         jid = job["id"]
         async def run(args):
             await self.require_lease(job)
-            key = (jid, tool.name, json.dumps(args.model_dump(mode="json"),sort_keys=True))
+            key = (jid, tool.receipt_name or tool.name, json.dumps(args.model_dump(mode="json"),sort_keys=True))
             if tool.review:
                 await self.tool_review(job, tool, args, key[-1])
             claimed = await one(self.db, f"""INSERT INTO job_tool_calls(job_id,name,arguments)
@@ -294,13 +294,18 @@ class Queue:
                 saved = await one(self.db, """SELECT result FROM job_tool_calls WHERE job_id=? AND name=?
                                  AND arguments=?""",key)
                 if saved and saved["result"] is not None:
-                    return saved["result"]
+                    if not tool.receipt_name:
+                        return saved["result"]
+                    stored = json.loads(saved["result"])
+                    if stored["definition"] != tool.name:
+                        raise ToolFailure("Atlas already performed this operation under an earlier grant.")
+                    return stored["result"]
                 if not saved or tool.name not in {"save_document_section", "export_task_document", "create_chat_file", "file_create"}:
                     raise ToolFailure("The prior tool outcome is unknown. Atlas did not repeat the operation.")
             result = await tool.handler(args)
             await self.require_lease(job)
             await self.db.execute("UPDATE job_tool_calls SET result=? WHERE job_id=? AND name=? AND arguments=?",
-                                  (result,*key))
+                                  (json.dumps({"definition":tool.name,"result":result}) if tool.receipt_name else result,*key))
             return result
         return run
 

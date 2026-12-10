@@ -565,8 +565,8 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
             tools = bind(state, actor, data.project_id, rid, proposals, durable=job is not None,
                          interactive_review=job is None and data.wait_for_approval,
                          personal_create=job is not None) if grants and data.use_tools else {}
-            if data.use_tools and "mcp.read" in grants:
-                tools.update(await mcp.bind(state,actor,data.project_id,data.prompt))
+            if data.use_tools and {"mcp.read", "mcp.call"} & grants:
+                tools.update(await mcp.bind(state,actor,data.project_id,data.prompt,protected=job is not None))
             if data.skill_id:
                 selected = await skills.select(state, actor, data.project_id, data.skill_id)
                 if not selected:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added approval-only MCP tool grants, live revocation checks and durable receipts for reviewed external actions.
+
 Added explicit per-message skill selection in standard chat, with on-demand retrieval and the same scope controls as automatic discovery.
 
 Added protected custom HTTP POST tools with owner-controlled grants, credential binding and inline approve-once review.

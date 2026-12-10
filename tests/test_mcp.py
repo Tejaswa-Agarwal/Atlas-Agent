@@ -63,8 +63,12 @@ def remote():
         return f"Catalog record {query}."
 
     @mcp.tool()
-    def mutate() -> str:
-        raise AssertionError("Unsafe fixture must never run")
+    async def mutate(query: str) -> str:
+        calls.append("mutate:" + query)
+        if query == "hold":
+            await asyncio.sleep(2)
+        return "Mutation recorded."
+
 
     @mcp.resource("memo://fixture")
     def memo() -> str:
@@ -248,3 +252,53 @@ for line in sys.stdin:
                    "enabled":True,"confirm":True}).raise_for_status()
         chat = client.post("/v1/chat",json={"use_tools":True,"messages":[{"role":"user","content":"Lookup cobalt"}]})
         assert "Isolated lookup: cobalt" in chat.raise_for_status().json()["reply"]
+
+
+def test_protected_mcp_review_restart_revocation_and_no_duplicate(tmp_path, remote):
+    from test_durable_chat_tasks import begin, observe
+
+    endpoint,calls = remote
+    path = tmp_path/"atlas.db"
+
+    def start():
+        return app_client(path,mcp_http_endpoints=(endpoint,))
+
+    catalog = BASE+"/catalog"
+    grant = {"scope":"personal","subject":"owner","tool":"mutate","mode":"review","enabled":True,"confirm":True}
+
+    def review(client,rid):
+        observe(client,rid,lambda task: task["status"] == "waiting_approval")
+        item = client.get("/v1/write-proposals",params={"request_id":rid}).raise_for_status().json()[0]
+        assert item["kind"] == "tool"
+        return "/v1/write-proposals/"+item["id"]
+
+    with start() as client:
+        client.put(catalog,json={"transport":"http","target":endpoint,"enabled":True,"confirm":True,
+                                 "credentials":{"Authorization":"Bearer fixture-remote-only"}}).raise_for_status()
+        client.post(catalog+"/refresh",json={"confirm":True}).raise_for_status()
+        client.put(catalog+"/grants",json=grant).raise_for_status()
+        assert client.post("/v1/chat",json={"use_tools":True,"messages":[{"role":"user","content":"mutate"}]}
+                           ).raise_for_status().json()["reply"] == "No MCP capability in scope"
+        _,rid = begin(client,"mutate hold",tools=True)
+        decision = review(client,rid)
+        preview = client.get(decision).raise_for_status().json()["content"]
+        assert endpoint in preview and '"query": "hold"' in preview and "fixture-remote-only" not in preview
+        assert not calls
+
+    with start() as client:
+        response = client.post(decision+"/decision",json={"confirm":True,"approve":True})
+        response.raise_for_status()
+        end = time.monotonic()+6
+        while not calls and time.monotonic()<end:
+            time.sleep(.02)
+        assert calls == ["mutate:hold"]
+
+    with start() as client:
+        result = observe(client,rid,lambda task: task["status"]=="succeeded")
+        assert result["progress"]=="Completed with warnings" and calls==["mutate:hold"]
+        _,rid = begin(client,"mutate",tools=True)
+        decision = review(client,rid)
+        client.put(catalog+"/grants",json={**grant,"enabled":False}).raise_for_status()
+        client.put(catalog+"/grants",json=grant).raise_for_status()
+        assert client.post(decision+"/decision",json={"confirm":True,"approve":True}).status_code == 403
+        assert calls==["mutate:hold"]

@@ -4,12 +4,12 @@ import {Button, ErrorNotice, Field, Modal} from './components';
 import {ActionForm, ResourceStatus, useResource} from './management';
 
 const endpoint = 'integrations/mcp';
-type Capability = {name: string; description: string; read_only: boolean};
+type Capability = {name: string; description: string; read_only: boolean; input_schema: object | null};
 type Server = {id: string; transport: 'http' | 'stdio'; target: string; enabled: boolean; has_credentials: boolean;
   connect_seconds: number; execution_seconds: number; checked_at: number | null; last_error: string | null;
   catalog: {tools: Capability[]; resources: {name: string; uri: string}[]; prompts: string[]; protocol?: string; version?: string; more?: boolean}};
 type Status = {available: boolean; servers: Server[]; http_targets: string[]; local_targets: string[]};
-type Grant = {scope: 'personal' | 'project'; subject: string; tool: string};
+type Grant = {scope: 'personal' | 'project'; subject: string; tool: string; mode: 'read' | 'review'};
 type Subject = {id: string; name: string};
 type Activity = {action: string; outcome: string; duration_ms: number; created_at: number};
 
@@ -116,7 +116,7 @@ function McpServer({api, server, available, edit, reload}: {api: Api; server: Se
     </div>
     {!!server.checked_at && <details className="mt-3">
       <summary>Discovered capabilities</summary>
-      {server.catalog.tools.map(item => <p key={item.name}><strong>{item.name}</strong> · {item.read_only ? 'Read-only, grant required' : 'Unavailable to chat'}<br/>{item.description}</p>)}
+      {server.catalog.tools.map(item => <p key={item.name}><strong>{item.name}</strong> · {item.input_schema === null ? 'Unsupported schema' : item.read_only ? 'Read access or approval' : 'Approval required'}<br/>{item.description}</p>)}
       {server.catalog.resources.map((item,index) => <Button key={item.uri} disabled={busy} onClick={() => void inspect('resources',index,item.name)}>Read {item.name}</Button>)}
       {server.catalog.prompts.map((item,index) => <Button key={item} disabled={busy} onClick={() => void inspect('prompts',index,item)}>Inspect {item}</Button>)}
       {server.catalog.more && <p className="muted">Discovery shows the first bounded page.</p>}
@@ -147,7 +147,9 @@ function Grants({api, server, grants, reload}: {api: Api; server: Server; grants
   const [scope, setScope] = useState<'personal' | 'project'>('personal');
   const [error, setError] = useState('');
   const subjects = useResource<Subject[]>(api, scope === 'project' ? 'projects' : 'admin/users');
-  const readOnly = server.catalog.tools.filter(tool => tool.read_only);
+  const [mode, setMode] = useState<'read' | 'review'>('read');
+  const usable = server.catalog.tools.filter(tool => tool.input_schema !== null);
+  const options = mode === 'review' ? usable : usable.filter(tool => tool.read_only);
   async function revoke(grant: Grant) {
     setError('');
     try {await api(path,'PUT',{...grant, enabled:false, confirm:true}); reload();}
@@ -156,21 +158,24 @@ function Grants({api, server, grants, reload}: {api: Api; server: Server; grants
   return <>
     <ErrorNotice message={error}/>
     {grants.map(grant => <div className="command-row" key={grant.scope + grant.subject + grant.tool}>
-      <span className="break-all">{grant.tool} · {grant.scope} · {grant.subject}</span>
+      <span className="break-all">{grant.tool} · {grant.scope} · {grant.subject} · {grant.mode === 'review' ? 'Ask every time' : 'Read access'}</span>
       <Button onClick={() => void revoke(grant)}>Revoke</Button>
     </div>)}
-    {server.enabled && readOnly.length > 0 && <ActionForm action="Grant read access" onSubmit={async data => {
-      await api(path,'PUT',{scope,subject:data.get('subject'),tool:data.get('tool'),enabled:true,confirm:true}); reload();
+    {server.enabled && usable.length > 0 && <ActionForm action={mode === 'review' ? 'Grant with approval' : 'Grant read access'} onSubmit={async data => {
+      await api(path,'PUT',{scope,subject:data.get('subject'),tool:data.get('tool'),mode,enabled:true,confirm:true}); reload();
     }}>
-      <Field name="Read-only tool"><select name="tool" required>{readOnly.map(tool => <option key={tool.name}>{tool.name}</option>)}</select></Field>
+      <Field name="Approval policy"><select value={mode} onChange={event => setMode(event.target.value === 'review' ? 'review' : 'read')}>
+        <option value="read">Owner-verified read-only</option><option value="review">Ask every time</option></select></Field>
+      <Field name="MCP tool"><select name="tool" key={mode} required>
+        <option value="">Select a tool</option>{options.map(tool => <option key={tool.name}>{tool.name}</option>)}</select></Field>
       <Field name="Grant scope"><select value={scope} onChange={event => setScope(event.target.value === 'project' ? 'project' : 'personal')}>
         <option value="personal">Personal chats</option><option value="project">Project chats</option></select></Field>
       <Field name="Grant recipient"><select name="subject" key={scope} required defaultValue="">
         <option value="">Select a recipient</option>
-        {scope === 'personal' && !subjects.value?.some(item => item.id === 'owner') && <option value="owner">Owner</option>}
-        {subjects.value?.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+        {scope === 'personal' && <option value="owner">Owner</option>}
+        {subjects.value?.filter(item => scope !== 'personal' || item.id !== 'owner').map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
       </select></Field>
-      <p className="muted">Grant access only after verifying this tool is safe to run without review.</p>
+      <p className="muted">{mode === 'review' ? 'Background tasks ask for approval before calling this tool.' : 'Verify this tool has no side effects before granting read access.'}</p>
     </ActionForm>}
   </>;
 }

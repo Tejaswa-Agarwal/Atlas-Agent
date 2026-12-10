@@ -1,8 +1,9 @@
-"""Owner administration for explicit MCP endpoints and read-only tool grants."""
+"""Owner administration for explicit MCP endpoints and scoped tool grants."""
 import json
 import re
 import time
 from typing import Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field, SecretStr
@@ -33,6 +34,7 @@ class Grant(Approval):
     scope: Literal["personal","project"]
     subject: str = Field(min_length=1,max_length=64)
     tool: str = Field(min_length=1,max_length=64)
+    mode: Literal["read","review"] = "read"
     enabled: bool
 
 
@@ -186,8 +188,8 @@ async def grants(server_id: str, request: Request, actor: Actor):
     actor.require("owner")
     state = request.app.state
     await get_server(state,server_id)
-    async with state.db.execute("SELECT scope,subject,tool_name FROM mcp_grants WHERE server_id=? ORDER BY scope,subject,tool_name",(server_id,)) as cursor:
-        return [{"scope":scope,"subject":subject,"tool":tool} for scope,subject,tool in await cursor.fetchall()]
+    async with state.db.execute("SELECT scope,subject,tool_name,mode FROM mcp_grants WHERE server_id=? ORDER BY scope,subject,tool_name",(server_id,)) as cursor:
+        return [{"scope":scope,"subject":subject,"tool":tool,"mode":mode} for scope,subject,tool,mode in await cursor.fetchall()]
 
 
 @routes.put("/{server_id}/grants")
@@ -201,11 +203,15 @@ async def grant(server_id: str, data: Grant, request: Request, actor: Actor):
             subjects = "projects" if data.scope == "project" else "users"
             if not await one(db,f"SELECT id FROM {subjects} WHERE id=?",(data.subject,)):
                 raise HTTPException(422,"Choose an existing user or project ID.")
-            if not server["enabled"] or not any(item["name"]==data.tool and item["read_only"] for item in mcp.catalog(server)["tools"]):
-                raise HTTPException(409,"Only discovered read-only tools on enabled servers can be granted.")
+            item = next((item for item in mcp.catalog(server)["tools"] if item["name"] == data.tool), None)
+            if not server["enabled"] or not item or not mcp.grantable(item,data.mode):
+                raise HTTPException(409,"Choose a discovered tool with a supported schema and a compatible approval policy.")
             if (await one(db,"SELECT count(*) AS n FROM mcp_grants WHERE server_id=?",(server_id,)))["n"] >= 100:
                 raise HTTPException(409,"The server grant limit has been reached.")
-            await db.execute("INSERT OR IGNORE INTO mcp_grants VALUES(?,?,?,?)",(server_id,data.tool,data.scope,data.subject))
+            await db.execute("""INSERT INTO mcp_grants(server_id,tool_name,scope,subject,mode,epoch)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(server_id,tool_name,scope,subject) DO UPDATE
+                SET mode=excluded.mode,epoch=excluded.epoch WHERE mcp_grants.mode!=excluded.mode""",
+                (server_id,data.tool,data.scope,data.subject,data.mode,uuid4().hex))
         else:
             await db.execute("DELETE FROM mcp_grants WHERE server_id=? AND tool_name=? AND scope=? AND subject=?",
                              (server_id,data.tool,data.scope,data.subject))

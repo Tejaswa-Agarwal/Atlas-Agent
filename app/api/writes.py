@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from app.api.team import Actor, Approval
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import tool_policy
-from app.tools import custom_http
+from app.tools import custom_http, mcp
 from app.tools.workspace import directory, publish
 
 routes = APIRouter(prefix="/v1/write-proposals", tags=["File approvals"])
@@ -83,6 +83,8 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
                     raise HTTPException(403, "Tool permission changed")
                 if permission == custom_http.PERMISSION and not await custom_http.approval_active(db, config, actor.id, pid, name):
                     raise HTTPException(403, "HTTP tool grant or definition changed")
+                if permission == mcp.PROTECTED and not await mcp.approval_active(db, config, actor.id, pid, name):
+                    raise HTTPException(403, "MCP tool grant or definition changed")
                 await db.execute("UPDATE write_proposals SET status=? WHERE id=?", (target,proposal_id))
                 await db.commit()
                 return {"status": target}

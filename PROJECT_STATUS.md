@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 37. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 38. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
@@ -23,7 +23,27 @@ Atlas v0.9.3 uses SQLite schema 37. The active goal is a stable, lightweight, mu
 
 Owners can configure multiple preapproved Streamable HTTP endpoints or sandboxed local stdio profiles in **Integrations & Connectors → MCP connections**. The optional official MCP SDK negotiates capabilities. Owners can test connections, browse tools, read resources, inspect argument-free prompts, manage personal or project read grants, and view sanitized activity. Imported configurations start disabled. The host policy blocks redirects and unapproved addresses. Chat and its background queue select up to four relevant tools from explicitly granted read-only capabilities. Revoking a grant or changing a definition fences in-flight and saved results.
 
-The execution foundation now supports this read-only slice. Before enabling protected external adapters, qualify each adapter's effects, safe review summaries and resume-time authorization. Legacy SSE, MCP write tools, managed-agent MCP grants and custom tools remain open. The local sandbox currently runs approved single-process MCP bundles. General-purpose shell and Python workers remain open.
+### Protected MCP tools
+
+Schema 38 preserves existing read grants and adds an owner policy for approval-only grants. Tools with unknown or destructive effects require review. An annotated tool can run without review only after the owner explicitly grants verified read access. Ordinary background chat supports approval-only grants. Review displays the target, tool and validated JSON arguments. Atlas checks the current grant at approval, before invoking the tool, and before publishing its result. A new grant cannot reactivate an old review. A durable receipt prevents resending the same operation within the same task after an ambiguous result. An accepted remote call can continue on its server after Atlas disconnects.
+
+Chromium passed discovery, protected grants, inline approval, real Streamable HTTP dispatch and revocation at 390px and 1440px. The disposable controller process peaked at 94 MiB RSS after two calls with deterministic inference. The SQLite 3.37.2 focused suite passed 22 checks. The full suite passed 211 tests with ten opt-in live checks skipped.
+
+### Milestone 2 completion audit
+
+| Requirement | Status | Evidence or remaining work |
+| --- | --- | --- |
+| MCP transports, authentication and discovery | Partially implemented | Streamable HTTP, isolated stdio, capability negotiation, reconnect, cancellation, dedicated headers, environment credentials, resources and argument-free prompts are tested with disposable servers. Legacy SSE and OAuth need their own destination and credential tests. Paginated discovery and prompts with arguments remain open. |
+| Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
+| Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Agent-specific grants and narrowly scoped persistent approval remain open. |
+| Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |
+| Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Read-only HTTP, additional methods and executable profiles remain open. |
+| Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |
+| Skill installation and execution | Partially implemented | Reviewed text ZIP packages are supported. Standard manifest extensions, Git imports, script execution, package version history and managed-agent grants remain open. |
+| Sandboxed user execution | Partially implemented | Linux stdio MCP profiles run without network or subprocess creation. General-purpose Python and shell, resource-intensive external workers and script artifact handling require a separately qualified sandbox. |
+| Inline review and recovery | Partially implemented | Durable approve-once and denial, lease checks, revocation, and duplicate protection are verified with controlled fixtures. Narrow persistent allow policies and owner revocation controls remain open. |
+| Hosted and deployment qualification | Implemented features awaiting live qualification | Fixture tests use real local MCP transports and deterministic inference. Production OAuth, load, provider and VPS checks remain pending. |
+| Web search milestone and autonomy | Explicitly deferred | Web search expansion waits for the extensible execution gate. Autonomous-agent development remains frozen at the owner's request. |
 
 The offline suite passed 202 cases with ten opt-in live checks skipped. The separate MCP and protected extension checks passed, including cancellation and reconnect on a disposable HTTP server and filesystem, socket and subprocess isolation on a disposable stdio profile. SQLite 3.37.2 passed 17 targeted checks. The production build and Chromium MCP management checks at 390px and 1440px passed. Production performance was outside this qualification.
 
