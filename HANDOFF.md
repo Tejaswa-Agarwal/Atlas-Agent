@@ -42,9 +42,11 @@ The previous checkpoint accepts inert Python and shell package scripts in `scrip
 
 The prior checkpoint adds OAuth client credentials for remote MCP. Configure `ATLAS_MCP_OAUTH_ENDPOINTS` with exact resource-to-token URL bindings. Credentials are encrypted and route-bound. The OAuth and resource traffic reuse pinned egress, and the bearer never enters the database. Pin changes require re-entering credentials.
 
-The latest checkpoint supports legacy MCP SSE with the SDK. `ATLAS_MCP_SSE_ENDPOINTS` pins a same-origin message endpoint and the saved configuration records its exact URL. The SDK session query is bounded and omitted from HTTPX logs. Reject mismatched ports, query keys and message paths.
+The previous checkpoint supports legacy MCP SSE with the SDK. `ATLAS_MCP_SSE_ENDPOINTS` pins a same-origin message endpoint and the saved configuration records its exact URL. The SDK session query is bounded and omitted from HTTPX logs. Reject mismatched ports, query keys and message paths.
 
-Next, consolidate capability metadata and health into a single owner inspection surface. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The latest checkpoint adds an owner capability inventory in `app/tools/capability_inventory.py` and Integrations & Connectors. It shows ordinary-chat policy and scoped grants without invoking any capabilities. API scope tests and Chromium at 390px and 1440px passed.
+
+Next, add bounded skill version history and a reviewed restore flow. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

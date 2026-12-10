@@ -50,6 +50,8 @@ Schema 45 distinguishes static MCP credentials from OAuth client credentials. Fo
 
 Schema 46 stores an optional exact legacy SSE message URL. The deployment pins both legacy routes and the SDK uses a single validated origin and address. Only GET on the stream and POST to the saved message URL with one valid connection session query are accepted. Redirects, other query names and session changes are denied. Client logging omits URLs carrying the session value.
 
+The owner capability inventory projects ordinary chat tool metadata and current user or project restrictions. It reads the same adapter definitions, grants and policy as dispatch. It does not invoke tools or expose secrets and user content. MCP and HTTP supply recent persisted activity. Local executable isolation health remains a separate explicit probe.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

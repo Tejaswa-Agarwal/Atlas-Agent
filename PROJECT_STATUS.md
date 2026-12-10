@@ -81,6 +81,10 @@ Remote MCP connections can use OAuth 2.0 client credentials. Deployments pin the
 
 Atlas supports the MCP SDK's legacy SSE transport when deployment pins both the stream and a separate same-origin message endpoint. The SDK can only send one bounded session query to that approved message path. Endpoint changes invalidate the stored connection until reconfigured. Session identifiers stay out of client logs. Discovery and a real tool invocation passed against a disposable legacy server. Ten focused tests, 11 SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The fixture controller peaked at 95 MiB RSS.
 
+### Unified capability inventory
+
+Owners can inspect builtin, MCP, custom HTTP, sandbox and skill capabilities from one section under Integrations & Connectors. The view shows origin, scope restrictions for a selected user and project, approval mode, risk, available input schemas, connection diagnostics and recorded activity where adapters provide it. It does not disclose credentials, prompts or package contents. The owner API and Chromium at 390px and 1440px passed. The local controller fixture peaked at 91 MiB RSS.
+
 ### Milestone 2 completion audit
 
 | Requirement | Status | Evidence or remaining work |
@@ -88,7 +92,7 @@ Atlas supports the MCP SDK's legacy SSE transport when deployment pins both the 
 | MCP transports, authentication and discovery | Partially implemented | Streamable HTTP, isolated stdio, capability negotiation, reconnect, cancellation, dedicated headers, environment credentials, resources and argument-free prompts are tested with disposable servers. Client credentials OAuth passes pinned-destination tests. Legacy SSE is verified with explicit egress pins. Interactive OAuth remains open. Discovery follows up to three pages and keeps at most 24 entries per capability type. The owner can inspect prompts with bounded arguments. |
 | Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
 | Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only and approval-only MCP. Personal read-only MCP reviews can be reused for exact arguments with owner opt-in. |
-| Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |
+| Registry and management | Partially implemented | One owner inventory shows effective permissions, policy, risk, input schemas and available health and activity data. Tool-level telemetry for offline adapters remains limited. |
 | Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only GET and approval-bound write methods are supported. Managed-agent grants cover both custom HTTP and fixed executables. Personal reviewed Python and shell are supported. |
 | Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |
 | Skill installation and execution | Partially implemented | Reviewed text ZIP packages and pinned imports from approved local Git mirrors are supported. Standard YAML metadata for text packages is supported. Reviewed execution supports bounded Python and shell files. Remote fetching and package version history remain open. |

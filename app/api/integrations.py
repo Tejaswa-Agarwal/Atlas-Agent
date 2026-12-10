@@ -1,16 +1,28 @@
 import asyncio
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import Field, SecretStr
 
 from app.api.team import Actor, Approval
 from app.core.discord_connection import MessageMode, configuration
 from app.core.tool_policy import tool_policy
+from app.tools.capability_inventory import inventory
 from app.tools.integrations import Repository, Search, SearchUnavailable, repository, search
 
 routes = APIRouter(prefix="/v1/integrations", tags=["Integrations"])
 ROLES = ("owner", "admin")
+
+
+@routes.get("/capabilities")
+async def capabilities(request: Request, response: Response, actor: Actor,
+                       user_id: str | None = Query(None,max_length=64),
+                       project_id: str | None = Query(None,max_length=64)):
+    actor.require("owner")
+    state = request.app.state
+    subject = await state.team.access(user_id or actor.id,project_id)
+    response.headers["Cache-Control"] = "no-store"
+    return {"user":subject.id,"project":project_id,"capabilities":await inventory(state,subject,project_id)}
 
 
 class DiscordSettings(Approval):

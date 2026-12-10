@@ -51,6 +51,8 @@ Click **Browse models** beside the route selector to search current models by ID
 
 API clients create and list named conversations at `/v1/conversations`. Pass `conversation_id` to the existing `GET` or `POST /v1/session` endpoints, together with `project_id` for shared conversations. History returns the latest 15 turns. For earlier turns, pass the oldest returned turn ID as `before`.
 
+Open **Integrations & Connectors → Capability inventory** to inspect available tools, approval and risk policies, and configuration health. Choose a user and scope to see why a specific capability is restricted. Existing adapter panels still manage their definitions and grants.
+
 ## Connect MCP servers
 
 Install the optional SDK in the controller environment.

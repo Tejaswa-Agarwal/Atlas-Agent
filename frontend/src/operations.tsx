@@ -5,6 +5,7 @@ import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from '
 import { McpConnections } from './mcp-connections';
 import { HttpTools } from './http-tools';
 import { ExecutableProfiles } from './executable-profiles';
+import { CapabilityInventory } from './capability-inventory';
 import { SkillCatalog } from './skill-catalog';
 
 type Props = {api: Api; user: User};
@@ -502,6 +503,7 @@ export function Integrations({api,user}: Props) {
     finally { setReconnecting(false); }
   }
   return <Screen title="Integrations & Connectors" description="Manage workspace connections.">
+    {user.role === 'owner' && <CapabilityInventory api={api}/>}
     {toolConnectors.map(connector => <ToolIntegration key={connector.endpoint} api={api} canTest={canManage} policy={policy} connector={connector}/>)}
     {user.role === 'owner' && <McpConnections api={api}/>}
     {user.role === 'owner' && <SkillCatalog api={api}/>}
