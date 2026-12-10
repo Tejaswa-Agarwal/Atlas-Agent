@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Atlas v0.9.3 uses schema 41. The current milestone is MCP, tools, skills and secure execution. The previous checkpoint adds five bundled guides plus owner-managed, text-only ZIP packages with personal and project grants. `app/tools/skills.py` validates packages and binds on-demand reads. `app/api/skills.py` manages grants and `frontend/src/skill-catalog.tsx` implements the dashboard. Archive content stays inert. Unauthorized users receive the existing project visibility response. Scope tests initially expected a forbidden response and now assert the correct 404.
+Atlas v0.9.3 uses schema 42. The current milestone is MCP, tools, skills and secure execution. The previous checkpoint adds five bundled guides plus owner-managed, text-only ZIP packages with personal and project grants. `app/tools/skills.py` validates packages and binds on-demand reads. `app/api/skills.py` manages grants and `frontend/src/skill-catalog.tsx` implements the dashboard. Archive content stays inert. Unauthorized users receive the existing project visibility response. Scope tests initially expected a forbidden response and now assert the correct 404.
 
 The execution safety audit is in PROJECT_STATUS.md. See `app/core/executor.py` and `app/workers/queue.py` for durable reviews and receipts. Scoped adapters need a live authorization check and a transactional publication guard. The first fixture lost guard and review metadata in a wrapper. The wrapper now preserves the full tool definition. Restart tests cover review persistence and ambiguous receipts, and revoked data is fenced during replay.
 
@@ -22,9 +22,11 @@ The previous checkpoint adds managed-agent grants for read-only MCP and skills. 
 
 The previous checkpoint adds managed approval-only MCP. Review resolves the agent through the durable job and binds both grants to the request. The denial test must wait for the first run to finish before starting another in the same conversation.
 
-The current checkpoint adds bounded MCP discovery and prompt arguments. See `app/tools/mcp.py`, `app/api/mcp.py` and the MCP connection screen. Discovery and live verification share pagination limits. Owner prompt previews match the saved name and the live argument schema. The old prompt list remains usable.
+The previous checkpoint adds bounded MCP discovery and prompt arguments. See `app/tools/mcp.py`, `app/api/mcp.py` and the MCP connection screen. Discovery and live verification share pagination limits. Owner prompt previews match the saved name and the live argument schema. The old prompt list remains usable.
 
-Next, add bounded read-only HTTP operations. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The current checkpoint adds method-bound HTTP tools under `ATLAS_CUSTOM_HTTP_METHODS`. Existing POST configuration and encrypted credentials are compatible. GET is fixed-URL with no inputs and follows explicitly granted read policy. All write methods require durable review. Five focused HTTP tests and Chromium at 390px and 1440px passed.
+
+Next, scope custom HTTP and fixed executable grants to managed agents. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

@@ -69,13 +69,15 @@ Open **Integrations & Connectors → MCP connections** as owner. Add or import a
 
 On systemd installations, set `ATLAS_CUSTOM_HTTP_ENDPOINTS` in `/etc/atlas.env` and restart `atlas.service`. On other installations, set it in the controller environment. Use a JSON list of exact URLs, for example `["https://api.example.com/atlas/notify"]`. Use a dedicated endpoint and credentials. HTTPS endpoints must resolve to public addresses. Exact literal loopback endpoints can be explicitly allowed for a local service. Keep credentials out of URLs. If you set `ATLAS_TOOL_PERMISSIONS` explicitly, include `custom_http.call`. This feature uses standard controller dependencies.
 
-As owner, open **Integrations & Connectors → Custom HTTP tools**. Register a POST endpoint, define input and output schemas, enable the tool, and grant it to a user or project. Both schemas use this flat JSON Schema subset. String values are capped at 400 characters.
+Set `ATLAS_CUSTOM_HTTP_METHODS` to a JSON object mapping exact URLs to explicitly approved methods, for example `{"https://api.example.com/atlas/status":["GET"],"https://api.example.com/atlas/notify":["PATCH"]}`. Supported methods are GET, POST, PUT, PATCH and DELETE. Reserve GET for endpoints you have verified are read-only. GET takes an empty input object and sends no body or query. The original endpoint list continues to enable POST.
+
+As owner, open **Integrations & Connectors → Custom HTTP tools**. Register an approved method and endpoint, define input and output schemas, enable the tool, and grant it to a user or project. Both schemas use this flat JSON Schema subset. String values are capped at 400 characters.
 
 ```json
 {"type":"object","properties":{"message":{"type":"string"}},"required":["message"],"additionalProperties":false}
 ```
 
-In Chat, enable **Tools** and **Run in background**, then mention the tool or its purpose. The requester can review the exact URL and body and approve once or deny. Requests have a configurable timeout and bounded JSON responses. The optional Authorization header stays encrypted and is omitted from previews and activity. Keep the remote endpoint trusted because it receives the approved payload. If an accepted request loses its connection, the remote server may still apply the effect. Check the remote result before making a new request.
+In Chat, enable **Tools**, then mention the tool or its purpose. For a write operation enable **Run in background** as well. The requester can review the exact URL and body and approve once or deny. Requests have a configurable timeout and bounded JSON responses. The optional Authorization header stays encrypted and is omitted from previews and activity. Keep the remote endpoint trusted because it receives the approved payload. If an accepted request loses its connection, the remote server may still apply the effect. Check the remote result before making a new request.
 
 ## Configure approved executables
 

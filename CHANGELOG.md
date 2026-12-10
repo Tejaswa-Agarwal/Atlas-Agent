@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added method-specific HTTP tool policies for read-only GET and reviewable PUT, PATCH, and DELETE.
+
 Added bounded MCP catalog pagination and owner previews for prompts with arguments.
 
 Added approval-only MCP tools to managed background chats with live agent-scope validation.

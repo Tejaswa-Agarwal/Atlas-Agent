@@ -565,8 +565,8 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
             tools = bind(state, actor, data.project_id, rid, proposals, durable=job is not None,
                          interactive_review=job is None and data.wait_for_approval,
                          personal_create=job is not None) if grants and data.use_tools else {}
-            if job is not None and data.use_tools and custom_http.PERMISSION in grants:
-                tools.update(await custom_http.bind(state,actor,data.project_id,data.prompt))
+            if data.use_tools and custom_http.PERMISSION in grants:
+                tools.update(await custom_http.bind(state,actor,data.project_id,data.prompt,protected=job is not None))
             if data.use_tools and local_execution.PERMISSION in grants:
                 tools.update(await local_execution.bind(state,actor,data.project_id,data.prompt))
         agent_id = agent["id"] if agent else None

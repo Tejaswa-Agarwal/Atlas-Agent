@@ -18,7 +18,7 @@ async def tool_policy(db, config, role, uid=None, pid=None):
             sources.append("search configuration")
         if grant in {"mcp.read", "mcp.call"} and not (config.mcp_http_endpoints or config.mcp_local_profiles):
             sources.append("MCP deployment configuration")
-        if grant == "custom_http.call" and not config.custom_http_endpoints:
+        if grant == "custom_http.call" and not (config.custom_http_endpoints or config.custom_http_methods):
             sources.append("custom HTTP deployment configuration")
         if grant == "sandbox.run" and not config.executable_profiles:
             sources.append("executable deployment configuration")

@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 41. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 42. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
@@ -49,6 +49,10 @@ Owners can authorize approval-only MCP tools for a managed agent separately from
 
 Atlas follows bounded catalog pages during discovery and live tool verification. The owner can fill the published prompt arguments and preview returned text. Atlas validates field names and lengths, checks that the live argument definition still matches and keeps the existing connection credential and response limits. Nine focused tests passed. Chromium verified the real SDK prompt preview at 390px and 1440px. The controller fixture peaked at 96 MiB RSS.
 
+### Scoped HTTP methods
+
+Owners can configure fixed read-only GET endpoints and explicitly approved PUT, PATCH or DELETE operations. GET sends no arguments and can run in standard chat under an explicit tool grant. Other methods require durable per-call approval. Atlas binds credentials to the method and endpoint and clears them when either changes. Existing POST tools retain their prior configuration and approval flow. Chromium verified GET management and execution at 390px and 1440px. The local fixture controller peaked at 84 MiB RSS.
+
 ### Milestone 2 completion audit
 
 | Requirement | Status | Evidence or remaining work |
@@ -57,7 +61,7 @@ Atlas follows bounded catalog pages during discovery and live tool verification.
 | Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
 | Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only and approval-only MCP. Narrowly scoped persistent approvals remain open. |
 | Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |
-| Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only HTTP, additional methods, generated scripts and managed-agent grants remain open. |
+| Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only GET and approval-bound write methods are supported. Generated scripts and managed-agent grants remain open. |
 | Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |
 | Skill installation and execution | Partially implemented | Reviewed text ZIP packages and pinned imports from approved local Git mirrors are supported. Standard manifest extensions, remote fetching, script execution, and package version history remain open. |
 | Sandboxed user execution | Partially implemented | Linux stdio MCP and fixed Python profiles run without network or child-process creation. General-purpose Python and shell, resource-intensive external workers and script artifact handling require further qualification. |

@@ -9,6 +9,8 @@ import os
 from dotenv import dotenv_values
 from pydantic import SecretStr
 
+HTTP_TOOL_METHODS = frozenset({"GET","POST","PUT","PATCH","DELETE"})
+
 TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.create", "files.propose", "mcp.read", "mcp.call", "skills.read", "custom_http.call", "sandbox.run",
                          "github.read", "web.search", "system.read", "terminal.diagnostic"})
 
@@ -133,6 +135,7 @@ class Settings:
     custom_http_endpoints: tuple[str, ...] = ()
     executable_profiles: dict = field(default_factory=dict)
     git_skill_sources: dict = field(default_factory=dict)
+    custom_http_methods: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -223,6 +226,13 @@ class Settings:
         git_skill_sources = json.loads(env.get("ATLAS_GIT_SKILL_SOURCES") or "{}")
         if not isinstance(git_skill_sources,dict) or len(git_skill_sources)>24:
             raise ValueError("Invalid ATLAS_GIT_SKILL_SOURCES")
+        custom_http_methods = json.loads(env.get("ATLAS_CUSTOM_HTTP_METHODS") or "{}")
+        if not isinstance(custom_http_methods,dict) or len(custom_http_methods)>20 or any(
+            len(target)>480 or not isinstance(methods,list) or not 1<=len(methods)<=5
+            or any(not isinstance(method,str) or method not in HTTP_TOOL_METHODS for method in methods)
+            for target,methods in custom_http_methods.items()
+        ):
+            raise ValueError("Invalid ATLAS_CUSTOM_HTTP_METHODS")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
@@ -233,4 +243,4 @@ class Settings:
                    bound("ATLAS_ATTACHMENT_LIMIT_BYTES", 50_000_000, 50_000_000),
                    bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
-                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources)
+                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods)

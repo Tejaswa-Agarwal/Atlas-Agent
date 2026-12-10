@@ -30,6 +30,8 @@ Schema 41 adds a review mode to managed MCP grants. The user's grant mode must m
 
 MCP discovery follows at most three pages and retains 24 entries per capability type. Live tool and prompt checks use the same page bounds. The saved catalog carries sanitized prompt argument names and constraints. Preview remains an owner-only invocation, validates the exact prompt selection and fails closed if arguments change on the server.
 
+Schema 42 adds an HTTP method to saved custom tools. Previously saved tools retain POST and their existing credential binding. Deployments can allow exact URL and method pairs. A GET tool takes an empty schema and sends no body or query arguments. POST, PUT, PATCH and DELETE retain durable per-call review. Credentials, egress checks, grant identity and diagnostics are scoped to the configured method and target.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.
