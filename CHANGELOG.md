@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Attach small reviewed sandbox PNG visualizations to chat without sending binary output to a model.
+
 - Run reviewed Python, shell and skill scripts on an optional separate authenticated sandbox worker.
 
 Added bounded skill version history with owner previews and disabled restoration.

@@ -236,3 +236,62 @@ def test_packaged_script_runs_only_with_skill_and_sandbox_grants(controller,isol
         _,stale = pending()
         client.post("/v1/skills/import?confirm=true&replace=true",content=payload).raise_for_status()
         assert client.post(stale+"/decision",json={"approve":True,"confirm":True}).status_code == 403
+
+
+PNG_PROGRAM = """
+import struct, sys, zlib
+def chunk(name, data):
+    return struct.pack('>I',len(data)) + name + data + struct.pack('>I',zlib.crc32(name+data))
+header = struct.pack('>IIBBBBB',2,1,8,2,0,0,0)
+pixels = bytes((0,255,0,0,0,127,0))
+image = bytes.fromhex('89504e470d0a1a0a')
+image += chunk(b'IHDR',header) + chunk(b'IDAT',zlib.compress(pixels)) + chunk(b'IEND',b'')
+sys.stdout.buffer.write(image)
+""".strip()
+
+
+def test_reviewed_png_download(controller,isolation):
+    from io import BytesIO
+    Image = pytest.importorskip("PIL.Image")
+    _, start = controller
+    results = []
+
+    def model(request):
+        body = json.loads(request.content)
+        last = body["messages"][-1]
+        if last["role"] == "tool":
+            results.append(last["content"])
+            return frame("Download prepared.")
+        tool = next(entry["function"]["name"] for entry in body["tools"]
+                    if entry["function"]["name"].startswith("execute_python_sandbox_"))
+        return frame(tool=tool,arguments={"source":PNG_PROGRAM,"output_name":"chart.png"})
+
+    with start(model,python_sandbox=True) as client:
+        client.put(BASE+"/python-sandbox/grants",json={"enabled":True,"confirm":True,
+                   "scope":"personal","subject":"owner"}).raise_for_status()
+        cid,rid = begin(client,"Create a small visualization with Python",tools=True)
+        observe(client,rid,lambda task:task["status"]=="waiting_approval")
+        item, = client.get("/v1/write-proposals",params={"request_id":rid}).json()
+        client.post(f"/v1/write-proposals/{item['id']}/decision",
+                    json={"confirm":True,"approve":True}).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        assert "chart.png" in results[0] and "89504e47" not in results[0]
+        history = client.get("/v1/session",params={"conversation_id":cid,"include_ids":True}).raise_for_status().json()
+        artifact, = history[0]["artifacts"]
+        response = client.get(f"/v1/runs/{rid}/artifacts/{artifact['id']}").raise_for_status()
+        assert response.headers["content-type"] == "application/octet-stream"
+        with Image.open(BytesIO(response.content)) as image:
+            assert image.getpixel((0,0)) == (255,0,0,255)
+            assert image.getpixel((1,0)) == (0,127,0,255)
+
+
+def test_png_check_rejects_wrong_format_and_large_dimensions():
+    from io import BytesIO
+    from app.tools.artifacts import sandbox_image
+    Image = pytest.importorskip("PIL.Image")
+    with pytest.raises(ValueError,match="Invalid"):
+        sandbox_image(b"<html>")
+    output = BytesIO()
+    Image.new("RGB",(1025,2)).save(output,format="PNG")
+    with pytest.raises(ValueError,match="1024"):
+        sandbox_image(output.getvalue())

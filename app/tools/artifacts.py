@@ -22,6 +22,27 @@ class Draft(NoArguments):
     content: str = Field(min_length=1, max_length=16000)
 
 
+def sandbox_image(data):
+    """Decode and normalize a small PNG without retaining supplied metadata."""
+    from PIL import Image
+
+    if not 0 < len(data) <= 16 * 1024:
+        raise ValueError("Sandbox image exceeds the output limit")
+    try:
+        with Image.open(BytesIO(data), formats=["PNG"]) as image:
+            if not 0 < image.width <= 1024 or not 0 < image.height <= 1024 or image.is_animated:
+                raise ValueError("Use a static PNG at most 1024 by 1024")
+            pixels = Image.new("RGBA",image.size)
+            pixels.paste(image.convert("RGBA"))
+            output = BytesIO()
+            pixels.save(output,format="PNG")
+    except (OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("Invalid sandbox PNG") from exc
+    if output.tell() > 16 * 1024:
+        raise ValueError("Normalized PNG exceeds the output limit")
+    return output.getvalue()
+
+
 def word_document(text, *, pages=None):
     def page(content):
         return "".join(
