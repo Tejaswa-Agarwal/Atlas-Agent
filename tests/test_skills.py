@@ -139,3 +139,45 @@ def test_explicit_skill_selection_overrides_matching_and_checks_access(tmp_path)
         rid = response.raise_for_status().json()["id"]
         assert observe(client,rid,lambda task: task["status"] == "succeeded")
         assert len(definitions) == 2
+
+
+def test_standard_skill_metadata_stays_inert_and_supports_long_names(tmp_path):
+    import sqlite3
+
+    name = "a"*58
+    manifest = f"""---
+name: {name}
+description: >-
+  Draft release notes
+  from verified sources.
+license: MIT
+compatibility: Requires a separate build tool.
+allowed-tools: shell custom-command
+metadata:
+  version: 2.1
+  maintainer: Fixture
+---
+Write the notes using authorized sources.
+"""
+    with fixture_client(tmp_path) as client:
+        response = client.post("/v1/skills/import?confirm=true",content=package(("SKILL.md",manifest)))
+        assert response.raise_for_status().json()["id"] == name
+        item = client.get("/v1/skills/manage/"+name).raise_for_status().json()
+        assert item["description"] == "Draft release notes from verified sources."
+        assert not item["permissions"] and not item["enabled"]
+        assert item["package_info"]["allowed-tools"] == "shell custom-command"
+        assert item["package_info"]["metadata"]["version"] == "2.1"
+    with sqlite3.connect(tmp_path/"atlas.db") as db:
+        assert db.execute("SELECT count(*) FROM skill_grants").fetchone() == (0,)
+
+
+def test_standard_skill_metadata_rejects_alias_tags_and_duplicate_keys(tmp_path):
+    with fixture_client(tmp_path) as client:
+        for header in (
+            "name: &alias example\ndescription: *alias",
+            "name: !!str example\ndescription: tagged",
+            "name: example\nname: duplicate\ndescription: duplicated",
+            "name: example\ndescription: mapping\nmetadata:\n  version: [1,2]",
+        ):
+            data = package(("SKILL.md","---\n"+header+"\n---\nSome guidance."))
+            assert client.post("/v1/skills/import?confirm=true",content=data).status_code == 422

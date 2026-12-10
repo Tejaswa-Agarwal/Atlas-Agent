@@ -223,7 +223,7 @@ class RunPrompt(Prompt):
     source_turn: int | None = Field(None, ge=1)
     file_id: str | None = Field(None, max_length=64)
     wait_for_approval: bool = False
-    skill_id: str | None = Field(None, pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    skill_id: str | None = Field(None, pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")
     execution: Literal["interactive", "auto", "background"] = "interactive"
 
 

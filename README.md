@@ -107,7 +107,7 @@ description: Prepare a quarterly review from project notes.
 Summarize decisions and link to the source notes.
 ```
 
-An optional `required-permissions` field takes a comma-separated list of existing Atlas tool permissions. Those permissions must already be granted to the caller. Skill content is treated as untrusted. Execution of packaged scripts remains pending.
+The owner review also shows standard YAML metadata such as `license`, `compatibility`, `metadata.version` and `allowed-tools`. Tool and dependency declarations are informational. The controller uses PyYAML, installed with the existing requirements. An optional `required-permissions` field takes a comma-separated list of existing Atlas tool permissions. Those permissions must already be granted to the caller. Skill content is treated as untrusted. Execution of packaged scripts remains pending.
 
 ### Import a pinned Git skill
 

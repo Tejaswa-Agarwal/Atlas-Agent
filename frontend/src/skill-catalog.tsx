@@ -7,7 +7,8 @@ type Skill = {id: string; description: string; enabled: boolean; builtin: boolea
 type Scope = 'personal' | 'project';
 type Grant = {scope: Scope; subject: string};
 type Source = {id: string; commit: string; directory: string};
-type Detail = Skill & {instructions: string; references: string[]; grants: Grant[]; source?: Source | null};
+type Detail = Skill & {instructions: string; references: string[]; grants: Grant[]; source?: Source | null;
+  package_info?: {license?: string; compatibility?: string; metadata?: Record<string,string>; "allowed-tools"?: string}};
 
 export function SkillCatalog({api}: {api: Api}) {
   const list = useResource<Skill[]>(api, 'skills/manage');
@@ -81,6 +82,16 @@ function SkillEditor({api, id, close, reload}: {api: Api; id: string; close: () 
     {item && <>
       <p>{item.description}</p>
       {item.source && <p className="break-all">Git source {item.source.id} · <code>{item.source.commit}</code> · {item.source.directory || 'Repository root'}</p>}
+      {item.package_info && Object.keys(item.package_info).length>0 && <details>
+        <summary>Review package metadata</summary>
+        <dl className="break-all">
+          {item.package_info.license && <><dt>License</dt><dd>{item.package_info.license}</dd></>}
+          {item.package_info.compatibility && <><dt>Compatibility</dt><dd>{item.package_info.compatibility}</dd></>}
+          {item.package_info['allowed-tools'] && <><dt>Declared tools</dt><dd>{item.package_info['allowed-tools']}</dd></>}
+          {Object.entries(item.package_info.metadata ?? {}).map(([key,value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}
+        </dl>
+        <p className="muted">These declarations do not grant tool permissions or install dependencies.</p>
+      </details>}
       {!!item.permissions.length && <p>Requires {item.permissions.join(', ')}</p>}
       <details><summary>Review skill instructions</summary>
         <pre className="file-content">{item.instructions}</pre>

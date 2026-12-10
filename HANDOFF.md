@@ -26,9 +26,11 @@ The previous checkpoint adds bounded MCP discovery and prompt arguments. See `ap
 
 The previous checkpoint adds method-bound HTTP tools under `ATLAS_CUSTOM_HTTP_METHODS`. Existing POST configuration and encrypted credentials are compatible. GET is fixed-URL with no inputs and follows explicitly granted read policy. All write methods require durable review. Five focused HTTP tests and Chromium at 390px and 1440px passed.
 
-The current checkpoint adds managed HTTP and executable grants. The grant maps live in `app/core/agent_capabilities.py`; the API and dashboard reuse managed capability management. Browser execution used real Bubblewrap with deterministic inference. A full test process started at schema 42 picked up the new schema 43 migration during execution, yielding stale fixture assertions. Run the full suite against a fixed migration directory when working on subsequent checkpoints.
+The prior checkpoint adds managed HTTP and executable grants. The grant maps live in `app/core/agent_capabilities.py`; the API and dashboard reuse managed capability management. Browser execution used real Bubblewrap with deterministic inference. A full test process started at schema 42 picked up the new schema 43 migration during execution, yielding stale fixture assertions. Run the full suite against a fixed migration directory when working on subsequent checkpoints.
 
-Next, extend standard skill manifest support and qualify narrowly scoped reusable approvals. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The latest checkpoint adds bounded YAML support to `app/tools/skills.py` and package metadata to owner review. PyYAML is part of the controller requirements. Existing installed skills remain readable. The new fixture checks multiline metadata and rejects aliases, tags and duplicate keys. Seven focused tests, eight SQLite 3.37.2 checks and Chromium at 390px and 1440px passed.
+
+Next, qualify narrowly scoped reusable approvals. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

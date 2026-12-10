@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added bounded standard Agent Skills metadata and owner review for license, version, compatibility and declared tools.
+
 Added exact managed-agent grants for custom HTTP and approved executables, retaining approval and sandbox safeguards.
 
 Added method-specific HTTP tool policies for read-only GET and reviewable PUT, PATCH, and DELETE.

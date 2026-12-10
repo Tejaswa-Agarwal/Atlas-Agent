@@ -55,7 +55,11 @@ Owners can configure fixed read-only GET endpoints and explicitly approved PUT, 
 
 ### Managed HTTP and executable grants
 
-Owners can grant individual custom HTTP tools and fixed executable profiles to a managed agent. The user's personal grant and the agent's current exact grant are both required. Protected HTTP calls retain inline review, and their durable receipts suppress duplicate actions across grant revisions within a job. Executable profiles remain digest-pinned and isolated. Chromium exercised both the management control and a real sandbox invocation at 390px and 1440px. Controller process peak in the disposable fixture was 85 MiB, excluding the worker.
+Owners can grant individual custom HTTP tools and fixed executable profiles to a managed agent. The user's personal grant and the agent's current exact grant are both required. Protected HTTP calls retain inline review, and their durable receipts suppress duplicate actions across grant revisions within a job. Executable profiles remain digest-pinned and isolated. Chromium exercised both the management control and a real sandbox invocation at 390px and 1440px. Controller process peak in the disposable fixture was 85 MiB, excluding the worker. The combined full regression suite passed 222 tests with ten opt-in live checks skipped.
+
+### Standard skill metadata
+
+The text package importer supports bounded Agent Skills YAML frontmatter, including multiline descriptions, license, compatibility, declared tools and version metadata. Owners can review these declarations. They never grant permissions or install dependencies. The parser rejects YAML aliases, custom tags, duplicate keys and oversized or nested metadata. Seven focused tests and eight SQLite 3.37.2 checks passed. Chromium verified import and metadata review at 390px and 1440px. The disposable controller peaked at 81 MiB RSS.
 
 ### Milestone 2 completion audit
 
@@ -67,7 +71,7 @@ Owners can grant individual custom HTTP tools and fixed executable profiles to a
 | Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |
 | Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only GET and approval-bound write methods are supported. Managed-agent grants cover both custom HTTP and fixed executables. Generated scripts remain open. |
 | Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |
-| Skill installation and execution | Partially implemented | Reviewed text ZIP packages and pinned imports from approved local Git mirrors are supported. Standard manifest extensions, remote fetching, script execution, and package version history remain open. |
+| Skill installation and execution | Partially implemented | Reviewed text ZIP packages and pinned imports from approved local Git mirrors are supported. Standard YAML metadata for text packages is supported. Remote fetching, script execution, and package version history remain open. |
 | Sandboxed user execution | Partially implemented | Linux stdio MCP and fixed Python profiles run without network or child-process creation. General-purpose Python and shell, resource-intensive external workers and script artifact handling require further qualification. |
 | Inline review and recovery | Partially implemented | Durable approve-once and denial, lease checks, revocation, and duplicate protection are verified with controlled fixtures. Narrow persistent allow policies and owner revocation controls remain open. |
 | Hosted and deployment qualification | Implemented features awaiting live qualification | Fixture tests use real local MCP transports and deterministic inference. Production OAuth, load, provider and VPS checks remain pending. |

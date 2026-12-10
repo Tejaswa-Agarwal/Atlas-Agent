@@ -34,6 +34,8 @@ Schema 42 adds an HTTP method to saved custom tools. Previously saved tools reta
 
 Schema 43 adds managed grants for custom HTTP and approved executables. The grant binds the precise HTTP tool revision or executable digest to one managed agent and grant epoch. Runtime and approval revalidate the requesting user's personal grant and the current agent grant. New reviewed managed HTTP operations use stable receipts, while existing standard-chat receipt keys are preserved.
 
+Skill manifests use a bounded YAML loader. Standard package metadata such as license, compatibility, version and declared tools stays in the owner review projection. Only validated Atlas permission identifiers participate in access checks. The import format remains inert text and uses the existing storage schema.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

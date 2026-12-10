@@ -1,5 +1,6 @@
 """Owner management and scoped catalog for inert skills."""
 import json
+import re
 from secrets import randbits
 from typing import Literal
 
@@ -67,7 +68,7 @@ async def git_sources(request: Request, actor: Actor):
     actor.require("owner")
     sources = []
     for name,spec in sorted(request.app.state.settings.git_skill_sources.items()):
-        if not skills.SLUG.fullmatch(name):
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}",name):
             continue
         try:
             _,commit,path = git_skills.approved(spec)
@@ -121,7 +122,7 @@ async def details(sid: str, request: Request, actor: Actor):
         raise HTTPException(404,"Skill not found.")
     async with request.app.state.db.execute("SELECT scope,subject FROM skill_grants WHERE skill_id=? ORDER BY scope,subject",(sid,)) as cursor:
         grants = [{"scope":scope,"subject":subject} for scope,subject in await cursor.fetchall()]
-    return {**catalog_item(item),"instructions":item["instructions"],"references":sorted(item["files"]),"grants":grants, "source":item.get("source")}
+    return {**catalog_item(item),"instructions":item["instructions"],"references":sorted(item["files"]),"grants":grants, "source":item.get("source"), "package_info":item.get("package_info",{})}
 
 
 @routes.get("/manage/{sid}/reference")

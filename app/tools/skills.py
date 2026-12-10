@@ -9,6 +9,7 @@ import zlib
 from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from pydantic import Field
+import yaml
 
 from app.config import TOOL_GRANTS
 from app.core import agents
@@ -16,7 +17,7 @@ from app.core.tool_policy import current_grants
 from app.tools.registry import NoArguments, Tool, ToolFailure
 from app.workers.queue import one
 
-SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 PART = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 WORDS = re.compile(r"[a-z0-9]{3,}")
 COMMON = {"also","and","for","from","into","please","that","the","this","use","using","with","you","your"}
@@ -28,29 +29,66 @@ MAX_FILES = 20
 SUPPORTED = {".md", ".txt", ".csv", ".json"}
 
 
+class ManifestLoader(yaml.BaseLoader):
+    def construct_mapping(self,node,deep=False):
+        mapping = {}
+        for key_node,value_node in node.value:
+            key = self.construct_object(key_node,deep=deep)
+            if not isinstance(key,str) or key in mapping:
+                raise ValueError("Skill metadata contains an invalid or duplicate key.")
+            mapping[key] = self.construct_object(value_node,deep=deep)
+        return mapping
+
+
+def frontmatter(header):
+    if len(header.encode("utf-8"))>8192:
+        raise ValueError("Skill metadata exceeds its size limit.")
+    depth = 0
+    try:
+        for count,event in enumerate(yaml.parse(header,Loader=ManifestLoader)):
+            if isinstance(event,yaml.events.CollectionStartEvent):
+                depth += 1
+            elif isinstance(event,yaml.events.CollectionEndEvent):
+                depth -= 1
+            if (count>160 or depth>3 or getattr(event,"anchor",None) is not None
+                    or getattr(event,"tag",None) is not None):
+                raise ValueError("Skill metadata must use bounded YAML without aliases or custom tags.")
+        return yaml.load(header,Loader=ManifestLoader)
+    except yaml.YAMLError:
+        raise ValueError("SKILL.md contains invalid YAML metadata.") from None
+
+
 def manifest(text):
     if not text.startswith("---\n"):
         raise ValueError("SKILL.md requires a metadata header.")
-    split = text.split("\n---\n",1)
+    split = text[4:].split("\n---\n",1)
     if len(split) != 2:
         raise ValueError("SKILL.md requires a complete metadata header.")
     header,body = split
-    details = {}
-    for line in header.splitlines()[1:]:
-        if not line.strip():
-            continue
-        key,separator,value = line.partition(":")
-        if not separator or key not in {"name","description","required-permissions"} or key in details:
-            raise ValueError("Use name, description and optional required-permissions metadata.")
-        details[key] = value.strip().strip('"').strip("'")
+    details = frontmatter(header)
+    limits = {"name":64,"description":1024,"license":200,"compatibility":500,
+              "allowed-tools":500,"required-permissions":500}
+    if (not isinstance(details,dict) or set(details)-set(limits)-{"metadata"}
+            or any(not isinstance(details.get(key,""),str) or len(details.get(key,""))>limit
+                   for key,limit in limits.items())):
+        raise ValueError("Use supported Agent Skills metadata fields with bounded string values.")
     slug = details.get("name","")
-    note = details.get("description","")
-    if not SLUG.fullmatch(slug) or not 1 <= len(note) <= 200 or not body.strip():
-        raise ValueError("Supply a skill name, a short description and instructions.")
+    note = details.get("description","").strip()
+    if not SLUG.fullmatch(slug) or not note or not body.strip():
+        raise ValueError("Supply a skill name, a description and instructions.")
     permissions = sorted({p.strip() for p in details.get("required-permissions","").split(",") if p.strip()})
     if not set(permissions) <= TOOL_GRANTS:
         raise ValueError("Skill requirements must name known Atlas permissions.")
-    return slug, {"description":note, "instructions":body.strip(), "permissions":permissions,"files":{}}
+    metadata = details.get("metadata",{})
+    if (not isinstance(metadata,dict) or len(metadata)>12
+            or any(not key or len(key)>64 or not isinstance(value,str) or len(value)>256
+                   for key,value in metadata.items())):
+        raise ValueError("Skill metadata accepts up to 12 short string entries.")
+    package_info = {key:details[key] for key in ("license","compatibility","allowed-tools") if details.get(key)}
+    if metadata:
+        package_info["metadata"] = metadata
+    return slug,{"description":note,"instructions":body.strip(),"permissions":permissions,"files":{},
+                 "package_info":package_info}
 
 
 def archive(data):
@@ -161,7 +199,7 @@ def alias(item):
     if item.get("agent_epoch"):
         definition.append(item["agent_epoch"])
     identity = sha256(json.dumps(definition).encode()).hexdigest()[:16]
-    return "skill_" + item["id"].replace("-","_") + "_" + identity
+    return "skill_" + item["id"].replace("-","_")[:41] + "_" + identity
 
 
 async def select(state, actor, project, skill_id, *, agent_id=None):
