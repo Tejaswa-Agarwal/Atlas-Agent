@@ -22,6 +22,14 @@ SDK_LOG.addHandler(logging.NullHandler())
 SDK_LOG.propagate = False
 
 
+def omit_session_urls(record):
+    # HTTPX otherwise logs the bearer-like legacy session capability in a query string.
+    return not re.search(r"[?&](?:session_id|sessionId)=",record.getMessage())
+
+
+logging.getLogger("httpx").addFilter(omit_session_urls)
+
+
 class ConnectionError(Exception):
     """Sanitized MCP transport failure."""
 
@@ -44,6 +52,18 @@ def approved_endpoint(target, approved):
             or (url.scheme != "https" and (url.scheme != "http" or url.host not in LOOPBACK))):
         raise ConnectionError("Use an exact HTTPS endpoint or a literal loopback endpoint approved by deployment.")
     return url
+
+
+def sse_endpoint(settings, target):
+    stream = endpoint(settings,target)
+    post_url = settings.mcp_sse_endpoints.get(target)
+    if not post_url:
+        raise ConnectionError("Approve an exact legacy SSE message endpoint in deployment.")
+    messages = approved_endpoint(post_url,(post_url,))
+    if ((stream.scheme,stream.host,stream.port) != (messages.scheme,messages.host,messages.port)
+            or stream.path == messages.path):
+        raise ConnectionError("The SSE message URL must use the stream's exact origin and a separate path.")
+    return messages
 
 
 def oauth_endpoint(settings, target):
@@ -145,8 +165,11 @@ class EndpointTransport(httpx.AsyncBaseTransport):
         self.max_wire = max_wire
         self.transport = httpx.AsyncHTTPTransport(trust_env=False, retries=0, limits=httpx.Limits(max_connections=2))
 
+    def allowed(self, request):
+        return request.url == self.url
+
     async def handle_async_request(self, request):
-        if request.url != self.url:
+        if not self.allowed(request):
             raise ConnectionError("The request attempted to change the approved endpoint.")
         headers = request.headers.copy()
         headers["Accept-Encoding"] = "identity"
@@ -163,6 +186,24 @@ class EndpointTransport(httpx.AsyncBaseTransport):
 
     async def aclose(self):
         await self.transport.aclose()
+
+
+class LegacyEndpointTransport(EndpointTransport):
+    def __init__(self, url, messages, address):
+        super().__init__(url,address)
+        self.messages = messages
+        self.session_query = None
+        self.blocked = False
+
+    def allowed(self, request):
+        authorized = request.method == "GET" and request.url == self.url
+        if (request.method == "POST" and request.url.copy_with(query=None)==self.messages
+                and re.fullmatch(rb"(?:session_id|sessionId)=[A-Za-z0-9_-]{1,128}",request.url.query)):
+            if self.session_query is None:
+                self.session_query = request.url.query
+            authorized = request.url.query == self.session_query
+        self.blocked |= not authorized
+        return authorized
 
 
 def network_filter(*, allow=None):
@@ -292,6 +333,31 @@ async def session(settings, server, credentials):
     url = endpoint(settings, server["target"])
     async with asyncio.timeout(server["connect_seconds"]):
         address = await pin_address(url)
+    if server["sse_post"]:
+        from mcp.client.sse import sse_client
+
+        messages = sse_endpoint(settings,server["target"])
+        if str(messages) != server["sse_post"]:
+            raise ConnectionError("The approved SSE message URL changed. Update and review the server configuration.")
+
+        pinned = LegacyEndpointTransport(url,messages,address)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=pinned,trust_env=False,follow_redirects=False,**kwargs)
+
+        try:
+            async with sse_client(str(url),headers=credentials,timeout=server["connect_seconds"],
+                                  sse_read_timeout=server["connect_seconds"]+server["execution_seconds"],
+                                  httpx_client_factory=client_factory) as streams:
+                async with ClientSession(*streams,read_timeout_seconds=timedelta(seconds=server["execution_seconds"])) as client:
+                    async with asyncio.timeout(server["connect_seconds"]):
+                        capabilities = await client.initialize()
+                    yield client,capabilities
+        except Exception:
+            if pinned.blocked:
+                raise ConnectionError("The legacy SSE server advertised an unapproved message URL.") from None
+            raise
+        return
     httpx_transport = EndpointTransport(url, address)
     async with httpx.AsyncClient(transport=httpx_transport, trust_env=False, follow_redirects=False,
                                  headers=credentials, timeout=server["connect_seconds"]) as http:

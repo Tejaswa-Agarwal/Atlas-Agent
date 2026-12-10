@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Atlas v0.9.3 uses schema 45. The current milestone is MCP, tools, skills and secure execution. The previous checkpoint adds five bundled guides plus owner-managed, text-only ZIP packages with personal and project grants. `app/tools/skills.py` validates packages and binds on-demand reads. `app/api/skills.py` manages grants and `frontend/src/skill-catalog.tsx` implements the dashboard. Archive content stays inert. Unauthorized users receive the existing project visibility response. Scope tests initially expected a forbidden response and now assert the correct 404.
+Atlas v0.9.3 uses schema 46. The current milestone is MCP, tools, skills and secure execution. The previous checkpoint adds five bundled guides plus owner-managed, text-only ZIP packages with personal and project grants. `app/tools/skills.py` validates packages and binds on-demand reads. `app/api/skills.py` manages grants and `frontend/src/skill-catalog.tsx` implements the dashboard. Archive content stays inert. Unauthorized users receive the existing project visibility response. Scope tests initially expected a forbidden response and now assert the correct 404.
 
 The execution safety audit is in PROJECT_STATUS.md. See `app/core/executor.py` and `app/workers/queue.py` for durable reviews and receipts. Scoped adapters need a live authorization check and a transactional publication guard. The first fixture lost guard and review metadata in a wrapper. The wrapper now preserves the full tool definition. Restart tests cover review persistence and ambiguous receipts, and revoked data is fenced during replay.
 
@@ -40,9 +40,11 @@ The previous checkpoint lets approved source calls name a bounded stdout downloa
 
 The previous checkpoint accepts inert Python and shell package scripts in `scripts/`, with source previews in the skill owner view. Explicit selection in personal background chat can bind a script call to its installed version. The durable approval handler rechecks that version and the sandbox grant. Existing text packages and on-demand guidance remain compatible.
 
-The current checkpoint adds OAuth client credentials for remote MCP. Configure `ATLAS_MCP_OAUTH_ENDPOINTS` with exact resource-to-token URL bindings. Credentials are encrypted and route-bound. The OAuth and resource traffic reuse pinned egress, and the bearer never enters the database. Pin changes require re-entering credentials.
+The prior checkpoint adds OAuth client credentials for remote MCP. Configure `ATLAS_MCP_OAUTH_ENDPOINTS` with exact resource-to-token URL bindings. Credentials are encrypted and route-bound. The OAuth and resource traffic reuse pinned egress, and the bearer never enters the database. Pin changes require re-entering credentials.
 
-Next, qualify legacy SSE using explicit approved stream and message endpoints. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The latest checkpoint supports legacy MCP SSE with the SDK. `ATLAS_MCP_SSE_ENDPOINTS` pins a same-origin message endpoint and the saved configuration records its exact URL. The SDK session query is bounded and omitted from HTTPX logs. Reject mismatched ports, query keys and message paths.
+
+Next, consolidate capability metadata and health into a single owner inspection surface. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

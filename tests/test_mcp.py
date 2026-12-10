@@ -412,3 +412,80 @@ def test_mcp_oauth_client_credentials_are_pinned_and_never_exposed(tmp_path,remo
     with app_client(database,**{**config,"mcp_oauth_endpoints":{endpoint:url+"/changed"}}) as client:
         failed = client.post(path+"/refresh",json={"confirm":True})
         assert failed.status_code == 502 and "bound to a different token endpoint" in failed.text
+
+
+@pytest.fixture
+def legacy_mcp():
+    pytest.importorskip("mcp")
+    from mcp.server.fastmcp import FastMCP
+    from mcp.types import ToolAnnotations
+    import uvicorn
+
+    server = FastMCP("Legacy fixture")
+    calls = []
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=True,destructiveHint=False))
+    def lookup_legacy(query: str) -> str:
+        calls.append(query)
+        return "Legacy fixture output"
+
+    app = server.sse_app()
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1",0))
+        listener.listen()
+        origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        running = uvicorn.Server(uvicorn.Config(app,log_level="error"))
+        thread = threading.Thread(target=running.run,kwargs={"sockets":[listener]},daemon=True)
+        thread.start()
+        try:
+            until = time.monotonic()+5
+            while not running.started and time.monotonic()<until:
+                time.sleep(.02)
+            assert running.started
+            yield origin+"/sse",origin+"/messages/",calls
+        finally:
+            running.should_exit = True
+            thread.join(5)
+
+
+def test_legacy_sse_enforces_explicit_message_path(tmp_path,legacy_mcp,caplog):
+    caplog.set_level("INFO",logger="httpx")
+    stream,messages,calls = legacy_mcp
+    db = tmp_path/"atlas.db"
+    path = BASE+"/legacy"
+    record = {"transport":"http","http_mode":"sse","target":stream,"enabled":True,"confirm":True}
+    with app_client(db,mcp_http_endpoints=(stream,),mcp_sse_endpoints={stream:messages}) as client:
+        assert client.put(path,json=record).raise_for_status().json()["http_mode"] == "sse"
+        catalog = client.post(path+"/refresh",json={"confirm":True}).raise_for_status().json()
+        assert catalog["catalog"]["tools"][0]["name"] == "lookup_legacy"
+        client.put(path+"/grants",json={"scope":"personal","subject":"owner","tool":"lookup_legacy",
+                   "enabled":True,"confirm":True}).raise_for_status()
+        result = client.post("/v1/chat",json={"use_tools":True,"messages":[{"role":"user","content":"lookup legacy"}]})
+        assert "Legacy fixture output" in result.raise_for_status().json()["reply"]
+        assert calls == ["cobalt"]
+    with app_client(db,mcp_http_endpoints=(stream,),mcp_sse_endpoints={stream:messages+"unexpected"}) as client:
+        changed = client.post(path+"/refresh",json={"confirm":True})
+        assert changed.status_code == 502 and "message URL changed" in changed.text
+        client.put(path,json=record).raise_for_status()
+        denied = client.post(path+"/refresh",json={"confirm":True})
+        assert denied.status_code == 502 and "unapproved message URL" in denied.text
+        assert calls == ["cobalt"]
+    assert "session_id=" not in caplog.text
+
+
+def test_legacy_sse_transport_denies_unapproved_urls_and_query_keys():
+    from app.tools.mcp_transport import LegacyEndpointTransport
+
+    async def check():
+        transport = LegacyEndpointTransport(httpx.URL("https://service.test/sse"),
+                                            httpx.URL("https://service.test/messages"),"127.0.0.1")
+        try:
+            assert transport.allowed(httpx.Request("GET","https://service.test/sse"))
+            assert transport.allowed(httpx.Request("POST","https://service.test/messages?session_id=fixture_1"))
+            assert not transport.allowed(httpx.Request("POST","https://service.test/messages?session_id=fixture_2"))
+            assert not transport.allowed(httpx.Request("POST","https://service.test/messages?other=fixture_1"))
+            assert not transport.allowed(httpx.Request("POST","https://else.test/messages?session_id=fixture_1"))
+        finally:
+            await transport.aclose()
+
+    asyncio.run(check())

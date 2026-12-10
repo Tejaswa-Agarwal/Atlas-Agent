@@ -212,6 +212,8 @@ def configured(settings, server):
     try:
         if server["transport"] == "http":
             transport.endpoint(settings,server["target"])
+            if server["sse_post"] and str(transport.sse_endpoint(settings,server["target"]))!=server["sse_post"]:
+                return False
             if server["auth_kind"] == "oauth":
                 transport.oauth_endpoint(settings,server["target"])
         else:
@@ -322,7 +324,8 @@ def extension(state, actor, pid, key, bound, item, *, agent_id=None):
             raise ToolFailure("These MCP arguments cannot be reviewed safely.") from None
         if len(body) > 2100 or body != redact(body,secrets(state,bound)):
             raise ToolFailure("These MCP arguments cannot be reviewed safely.")
-        return f"MCP tool {server_id}/{name}\nTarget {bound['target']}\n\nJSON arguments\n{body}"
+        route = f"\nMessages {bound['sse_post']}" if bound["sse_post"] else ""
+        return f"MCP tool {server_id}/{name}\nTarget {bound['target']}{route}\n\nJSON arguments\n{body}"
 
     async def invoke(args):
         server = await verify(args)

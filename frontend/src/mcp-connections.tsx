@@ -6,10 +6,10 @@ import {ActionForm, ResourceStatus, useResource} from './management';
 const endpoint = 'integrations/mcp';
 type Capability = {name: string; description: string; read_only: boolean; input_schema: object | null};
 type PromptField = {name: string; required: boolean; description: string};
-type Server = {id: string; transport: 'http' | 'stdio'; target: string; auth_kind: "static" | "oauth"; enabled: boolean; has_credentials: boolean;
+type Server = {id: string; transport: 'http' | 'stdio'; target: string; auth_kind: "static" | "oauth"; http_mode: "streamable" | "sse"; enabled: boolean; has_credentials: boolean;
   connect_seconds: number; execution_seconds: number; checked_at: number | null; last_error: string | null;
   catalog: {tools: Capability[]; resources: {name: string; uri: string}[]; prompts: string[]; prompt_arguments?: Record<string,PromptField[]>; protocol?: string; version?: string; more?: boolean}};
-type Status = {available: boolean; servers: Server[]; http_targets: string[]; local_targets: string[]; oauth_targets: string[]};
+type Status = {available: boolean; servers: Server[]; http_targets: string[]; local_targets: string[]; oauth_targets: string[]; sse_targets: string[]};
 type Grant = {scope: 'personal' | 'project'; subject: string; tool: string; mode: 'read' | 'review'; allow_reuse: boolean};
 type Subject = {id: string; name: string};
 type Activity = {action: string; outcome: string; duration_ms: number; created_at: number};
@@ -49,8 +49,11 @@ export function McpConnections({api}: {api: Api}) {
 function Editor({api, status, server, close, saved}: {api: Api; status: Status; server?: Server; close: () => void; saved: () => void}) {
   const [transport, setTransport] = useState<'http' | 'stdio'>(server?.transport ?? (status.http_targets.length ? 'http' : 'stdio'));
   const [auth,setAuth] = useState(server?.auth_kind ?? 'static');
+  const [remoteMode,setRemoteMode] = useState(server?.http_mode ?? 'streamable');
+  const httpMode = transport === 'http' ? remoteMode : 'streamable';
   const selectedAuth = transport === 'http' ? auth : 'static';
-  const choices = selectedAuth === 'oauth' ? status.oauth_targets : transport === 'http' ? status.http_targets : status.local_targets;
+  const choices = (selectedAuth === 'oauth' ? status.oauth_targets : transport === 'http' ? status.http_targets : status.local_targets)
+    .filter(target => httpMode !== 'sse' || status.sse_targets.includes(target));
   return <Modal title={server ? 'Configure MCP server' : 'Add MCP server'} close={close}>
     <ActionForm action="Save MCP server" onSubmit={async form => {
       const identifier = server?.id ?? String(form.get('id')).trim();
@@ -59,7 +62,7 @@ function Editor({api, status, server, close, saved}: {api: Api; status: Status; 
       try {if (secret) credentials = JSON.parse(secret);}
       catch {throw new Error('Enter credentials as a one-line JSON object.');}
       await api(endpoint + '/' + encodeURIComponent(identifier), 'PUT', {
-        confirm: true, transport, auth_kind:selectedAuth, target: form.get('target'), enabled: form.has('enabled'),
+        confirm: true, transport, auth_kind:selectedAuth, http_mode:httpMode, target: form.get('target'), enabled: form.has('enabled'),
         connect_seconds: Number(form.get('connect_seconds')), execution_seconds: Number(form.get('execution_seconds')),
         ...(secret ? {credentials} : {}),
       });
@@ -67,15 +70,20 @@ function Editor({api, status, server, close, saved}: {api: Api; status: Status; 
     }}>
       {!server && <Field name="Server identifier"><input name="id" required maxLength={32} pattern="[a-z0-9][a-z0-9_-]{0,31}" autoFocus/></Field>}
       <Field name="Transport"><select value={transport} onChange={event => setTransport(event.target.value === 'stdio' ? 'stdio' : 'http')}>
-        <option value="http" disabled={!status.http_targets.length}>Streamable HTTP</option>
+        <option value="http" disabled={!status.http_targets.length}>Remote HTTP</option>
         <option value="stdio" disabled={!status.local_targets.length}>Sandboxed local profile</option>
       </select></Field>
+      {transport === 'http' && status.sse_targets.length>0 && <Field name="Remote protocol">
+        <select value={httpMode} onChange={event => setRemoteMode(event.target.value === 'sse' ? 'sse' : 'streamable')}>
+          <option value="streamable">Streamable HTTP</option><option value="sse">Legacy SSE</option>
+        </select>
+      </Field>}
       {transport === 'http' && status.oauth_targets.length>0 && <Field name="Authentication">
         <select value={selectedAuth} onChange={event => setAuth(event.target.value === 'oauth' ? 'oauth' : 'static')}>
           <option value="static">Static headers</option><option value="oauth">OAuth client credentials</option>
         </select>
       </Field>}
-      <Field name="Approved target"><select name="target" key={transport + selectedAuth} required defaultValue={server?.target ?? ''}>
+      <Field name="Approved target"><select name="target" key={transport + selectedAuth + httpMode} required defaultValue={server?.target ?? ''}>
         <option value="">Select a target</option>
         {choices.map(target => <option key={target} value={target}>{target}</option>)}
       </select></Field>
@@ -115,7 +123,7 @@ function McpServer({api, server, available, edit, reload}: {api: Api; server: Se
     finally {setBusy(false); activity.reload();}
   }
   return <article className="policy-panel mt-3">
-    <div className="command-row"><strong>{server.id}</strong><span className="muted">{server.enabled ? 'Enabled' : 'Disabled'}{server.auth_kind === 'oauth' && ' · OAuth'}</span></div>
+    <div className="command-row"><strong>{server.id}</strong><span className="muted">{server.enabled ? 'Enabled' : 'Disabled'}{server.auth_kind === 'oauth' && ' · OAuth'}{server.http_mode === 'sse' && ' · Legacy SSE'}</span></div>
     <p className="break-all muted">{server.target}{server.catalog.protocol ? ' · ' + server.catalog.protocol : ''}</p>
     <ErrorNotice message={error || server.last_error || ''}/>
     <div className="command-row">

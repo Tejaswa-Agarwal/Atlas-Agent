@@ -48,6 +48,8 @@ Packaged scripts live in inert skill records separately from reference text. An 
 
 Schema 45 distinguishes static MCP credentials from OAuth client credentials. For OAuth, deployment maps a pinned resource endpoint to a pinned token endpoint. Encrypted client credentials include the exact token endpoint. Each operation obtains a bounded bearer response using the same pinned, redirect-free transport. Only the bearer reaches the resource endpoint. OAuth metadata discovery and interactive authorization are separate features and remain unavailable.
 
+Schema 46 stores an optional exact legacy SSE message URL. The deployment pins both legacy routes and the SDK uses a single validated origin and address. Only GET on the stream and POST to the saved message URL with one valid connection session query are accepted. Redirects, other query names and session changes are denied. Client logging omits URLs carrying the session value.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

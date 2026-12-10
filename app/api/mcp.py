@@ -25,6 +25,7 @@ class Server(Approval):
     execution_seconds: int = Field(15,ge=1,le=60)
     credentials: dict[str, SecretStr] | None = None
     auth_kind: Literal["static","oauth"] = "static"
+    http_mode: Literal["streamable","sse"] = "streamable"
 
 
 class Import(Approval):
@@ -42,20 +43,25 @@ class Grant(Approval):
 
 def validate(state, data):
     token_url = None
+    sse_post = None
     try:
         if data.transport == "http":
             transport.endpoint(state.settings,data.target)
             keys = None
+            if data.http_mode == "sse":
+                sse_post = str(transport.sse_endpoint(state.settings,data.target))
             if data.auth_kind == "oauth":
                 token_url = transport.oauth_endpoint(state.settings,data.target)
         else:
+            if data.http_mode != "streamable":
+                raise transport.ConnectionError("Legacy SSE is only available for remote HTTP servers.")
             if data.auth_kind != "static":
                 raise transport.ConnectionError("OAuth is available for remote HTTP MCP servers.")
             *_, keys = transport.profile(state.settings,data.target)
     except transport.ConnectionError as exc:
         raise HTTPException(422,str(exc)) from None
     if data.credentials is None:
-        return None
+        return None,sse_post
     values = {name: val.get_secret_value() for name,val in data.credentials.items()}
     if (len(values)>12 or any(not value or len(value)>1024 or any(ord(char)<32 or ord(char)>126 for char in value)
                               for value in values.values()) or len(values)!=len({name.lower() for name in values})):
@@ -73,13 +79,13 @@ def validate(state, data):
     if any(value in mcp.sensitive(values) for secret in controller_secrets if secret
            if (value := secret.get_secret_value())):
         raise HTTPException(422,"Use credentials dedicated to this MCP server.")
-    return values
+    return values,sse_post
 
 
 def public(server):
     return {key:server[key] for key in ("id","transport","target","enabled","connect_seconds","execution_seconds","auth_kind",
                                         "checked_at","last_error")} | {
-        "has_credentials": bool(server["encrypted_credentials"]), "catalog":mcp.catalog(server),
+        "has_credentials": bool(server["encrypted_credentials"]), "http_mode":"sse" if server["sse_post"] else "streamable", "catalog":mcp.catalog(server),
     }
 
 
@@ -98,13 +104,14 @@ async def status(request: Request, actor: Actor):
         keys = [name[0] for name in cursor.description]
         servers = [public(dict(zip(keys,row))) for row in await cursor.fetchall()]
     return {"available":transport.available(),"servers":servers,"http_targets":state.settings.mcp_http_endpoints,
-            "local_targets":sorted(state.settings.mcp_local_profiles),"oauth_targets":sorted(state.settings.mcp_oauth_endpoints)}
+            "local_targets":sorted(state.settings.mcp_local_profiles),"oauth_targets":sorted(state.settings.mcp_oauth_endpoints),
+            "sse_targets":sorted(state.settings.mcp_sse_endpoints)}
 
 
 async def save(state, actor, entries, *, importing=False):
     prepared = [(sid,data,validate(state,data)) for sid,data in entries]
     async with state.team.change(actor,"import_mcp" if importing else "configure_mcp","installation",("owner",)) as db:
-        for sid,data,credentials in prepared:
+        for sid,data,(credentials,sse_post) in prepared:
             if not mcp.IDENTIFIER.fullmatch(sid):
                 raise HTTPException(422,"Use a lowercase MCP identifier with letters, numbers, dashes or underscores.")
             prior = await one(db,"SELECT * FROM mcp_servers WHERE id=?",(sid,))
@@ -112,7 +119,7 @@ async def save(state, actor, entries, *, importing=False):
                 raise HTTPException(409,"An MCP server with this identifier already exists.")
             if not prior and (await one(db,"SELECT count(*) AS n FROM mcp_servers"))["n"] >= MAX_SERVERS:
                 raise HTTPException(409,"The MCP server limit has been reached.")
-            same = prior and (prior["transport"],prior["target"],prior["auth_kind"]) == (data.transport,data.target,data.auth_kind)
+            same = prior and (prior["transport"],prior["target"],prior["auth_kind"],prior["sse_post"]) == (data.transport,data.target,data.auth_kind,sse_post)
             if credentials is None:
                 encrypted = prior["encrypted_credentials"] if same else None
             else:
@@ -121,12 +128,12 @@ async def save(state, actor, entries, *, importing=False):
                 raise HTTPException(422,"Save dedicated OAuth client credentials for this endpoint.")
             if prior and (not same or credentials is not None):
                 await db.execute("DELETE FROM mcp_grants WHERE server_id=?",(sid,))
-            await db.execute("""INSERT INTO mcp_servers(id,transport,target,encrypted_credentials,enabled,connect_seconds,execution_seconds,auth_kind)
-                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET transport=excluded.transport,target=excluded.target,
+            await db.execute("""INSERT INTO mcp_servers(id,transport,target,encrypted_credentials,enabled,connect_seconds,execution_seconds,auth_kind,sse_post)
+                VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET transport=excluded.transport,target=excluded.target,
                 encrypted_credentials=excluded.encrypted_credentials,enabled=excluded.enabled,connect_seconds=excluded.connect_seconds,
-                execution_seconds=excluded.execution_seconds,auth_kind=excluded.auth_kind,revision=revision+1,
+                execution_seconds=excluded.execution_seconds,auth_kind=excluded.auth_kind,sse_post=excluded.sse_post,revision=revision+1,
                 catalog=CASE WHEN ? THEN catalog ELSE NULL END,checked_at=CASE WHEN ? THEN checked_at ELSE NULL END,last_error=NULL""",
-                (sid,data.transport,data.target,encrypted,data.enabled,data.connect_seconds,data.execution_seconds,data.auth_kind,
+                (sid,data.transport,data.target,encrypted,data.enabled,data.connect_seconds,data.execution_seconds,data.auth_kind,sse_post,
                  bool(same and credentials is None),bool(same and credentials is None)))
 
 
@@ -143,8 +150,9 @@ async def import_servers(data: Import, request: Request, actor: Actor):
         for sid,item in mapping.items():
             if not isinstance(item,dict) or set(item) - {"command","args","url","env","headers","type"}:
                 raise ValueError
-            if "url" in item and not set(item) & {"command","args","env"} and item.get("type","http") in {"http","streamable-http"}:
-                entries.append((sid,Server(confirm=True,transport="http",target=item["url"],credentials=item.get("headers"))))
+            if "url" in item and not set(item) & {"command","args","env"} and item.get("type","http") in {"http","streamable-http","sse"}:
+                entries.append((sid,Server(confirm=True,transport="http",target=item["url"],credentials=item.get("headers"),
+                                           http_mode="sse" if item.get("type")=="sse" else "streamable")))
             elif "command" in item and not set(item) & {"url","headers"} and item.get("type","stdio") == "stdio":
                 target = next(key for key,spec in state.settings.mcp_local_profiles.items()
                               if isinstance(spec,dict) and spec.get("command")==item["command"] and spec.get("args",[])==item.get("args",[]))
