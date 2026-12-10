@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added approval-only MCP tools to managed background chats with live agent-scope validation.
+
 Added owner-controlled managed-agent grants for read-only MCP tools and skills, with version checks and the scoped chat skill picker.
 
 Added owner-reviewed skill imports from pinned commits in approved bare Git mirrors and reference previews before activation.

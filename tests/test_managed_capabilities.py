@@ -16,15 +16,17 @@ def model(request):
     for item in body.get("tools",[]):
         name = item["function"]["name"]
         if name.startswith("mcp_"):
+            if "mutate" in name:
+                return frame(tool=name,arguments={"query":"cobalt"})
             return frame(tool=name,arguments={"query":"hold" if "hold" in message["content"] else "cobalt"})
         if name.startswith("skill_"):
             return frame(tool=name,arguments={})
     return frame("No scoped capability.")
 
 
-def grant(client, agent, kind, name, *, server="", enabled=True, headers=None):
+def grant(client, agent, kind, name, *, server="", mode="read", enabled=True, headers=None):
     return client.put(f"/v1/agents/manage/{agent}/capabilities",headers=headers,
-                      json={"kind":kind,"server":server,"name":name,"enabled":enabled,"confirm":True})
+                      json={"kind":kind,"server":server,"name":name,"mode":mode,"enabled":enabled,"confirm":True})
 
 
 def ask(client,cid,auth,prompt,**extra):
@@ -108,3 +110,44 @@ def test_managed_skill_picker_is_scoped_and_version_pinned(controller):
         assert client.get(catalog,headers=alice).json() == []
         grant(client,aid,"skill","scout-guide").raise_for_status()
         assert [item["id"] for item in client.get(catalog,headers=alice).json()] == ["scout-guide"]
+
+
+def test_managed_mcp_approval_binds_both_grants_and_job(controller,remote):
+    _,start = controller
+    endpoint,calls = remote
+    with start(model,mcp_http_endpoints=(endpoint,)) as client:
+        uid, member = account(client,"member")
+        _, outsider = account(client,"member")
+        aid = create(client,grants=["mcp.call"])
+        publish(client,aid,"public")
+        cid = thread(client,aid,member).raise_for_status().json()["id"]
+        path = BASE+"/catalog"
+        client.put(path,json={"transport":"http","target":endpoint,"enabled":True,"confirm":True,
+                             "credentials":{"Authorization":"Bearer fixture-remote-only"}}).raise_for_status()
+        client.post(path+"/refresh",json={"confirm":True}).raise_for_status()
+        client.put(path+"/grants",json={"scope":"personal","subject":uid,"tool":"mutate",
+                   "mode":"review","enabled":True,"confirm":True}).raise_for_status()
+        options = {"server":"catalog","mode":"review"}
+        grant(client,aid,"mcp","mutate",**options).raise_for_status()
+        assert ask(client,cid,member,"mutate") == "No scoped capability."
+
+        def waiting():
+            _,rid = begin(client,"mutate",cid=cid,auth=member,tools=True)
+            observe(client,rid,lambda task:task["status"]=="waiting_approval",auth=member)
+            record, = client.get("/v1/write-proposals",params={"request_id":rid},headers=member).json()
+            return rid, "/v1/write-proposals/"+record["id"]+"/decision"
+
+        denied,proposal = waiting()
+        decision = {"approve":True,"confirm":True}
+        assert client.post(proposal,headers=outsider,json=decision).status_code == 404
+        grant(client,aid,"mcp","mutate",enabled=False,**options).raise_for_status()
+        grant(client,aid,"mcp","mutate",**options).raise_for_status()
+        assert client.post(proposal,headers=member,json=decision).status_code == 403
+        assert not calls
+        client.post(proposal,headers=member,json={**decision,"approve":False}).raise_for_status()
+        observe(client,denied,lambda task:task["status"]=="succeeded",auth=member)
+
+        rid,proposal = waiting()
+        client.post(proposal,headers=member,json=decision).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded",auth=member)
+        assert calls == ["mutate:cobalt"]

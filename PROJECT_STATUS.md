@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 40. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 41. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
@@ -39,7 +39,11 @@ Owners can import inert skills from deployment-approved bare Git mirrors at exac
 
 ### Managed-agent MCP and skill grants
 
-Owners can grant a specific read-only MCP tool or enabled skill to a managed agent. Private managed chat intersects the agent's permissions and exact versioned grants with the user's personal scope and installation policy. The executor rechecks these grants before a call, checkpoint replay and publication. The managed chat skill picker shows only authorized skills. Scheduled and autonomous execution retain their previous capabilities. Protected MCP calls, custom HTTP, sandboxed executables, and shared managed chats remain outside this slice. Chromium passed grant, skill selection and revoke at 390px and 1440px. The disposable controller peaked at about 97 MiB RSS. Sixteen focused checks passed on SQLite 3.37.2. A delayed MCP fixture verified that revocation during a call suppresses the returned data. The full suite passed 217 tests with ten opt-in live checks skipped. The additional in-flight revocation assertion passed separately.
+Owners can grant a specific read-only MCP tool or enabled skill to a managed agent. Private managed chat intersects the agent's permissions and exact versioned grants with the user's personal scope and installation policy. The executor rechecks these grants before a call, checkpoint replay and publication. The managed chat skill picker shows only authorized skills. Scheduled and autonomous execution retain their previous capabilities. Custom HTTP, sandboxed executables, and shared managed chats remain outside this slice. Chromium passed grant, skill selection and revoke at 390px and 1440px. The disposable controller peaked at about 97 MiB RSS. Sixteen focused checks passed on SQLite 3.37.2. A delayed MCP fixture verified that revocation during a call suppresses the returned data. The full suite passed 217 tests with ten opt-in live checks skipped. The additional in-flight revocation assertion passed separately.
+
+### Protected MCP in managed chat
+
+Owners can authorize approval-only MCP tools for a managed agent separately from read-only access. The user must also hold a matching approval-only grant. Durable review resolves the agent from the originating conversation, checks the agent's limits and current access, and matches both grant versions before approving. Revoking or changing the agent grant invalidates pending reviews and blocks reuse of results. Chromium verified approval and revocation at 390px and 1440px with a disposable MCP server. The fixture controller peaked at 97 MiB RSS. Nine focused checks passed on SQLite 3.37.2.
 
 ### Milestone 2 completion audit
 
@@ -47,7 +51,7 @@ Owners can grant a specific read-only MCP tool or enabled skill to a managed age
 | --- | --- | --- |
 | MCP transports, authentication and discovery | Partially implemented | Streamable HTTP, isolated stdio, capability negotiation, reconnect, cancellation, dedicated headers, environment credentials, resources and argument-free prompts are tested with disposable servers. Legacy SSE and OAuth need their own destination and credential tests. Paginated discovery and prompts with arguments remain open. |
 | Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
-| Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only MCP. Protected managed-agent calls and narrowly scoped persistent approval remain open. |
+| Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only and approval-only MCP. Narrowly scoped persistent approvals remain open. |
 | Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |
 | Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only HTTP, additional methods, generated scripts and managed-agent grants remain open. |
 | Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |

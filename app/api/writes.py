@@ -4,6 +4,7 @@ import aiosqlite
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.api.team import Actor, Approval
+from app.core import agents
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import tool_policy
 from app.tools import custom_http, mcp
@@ -68,14 +69,21 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
         if decision.approve:
             async with db.execute("""SELECT j.turns,j.calls,
                 j.status IN ('running','waiting_approval','queued') AND j.paused=0 AND
-                (j.deadline>CAST(strftime('%s','now') AS INTEGER) OR j.active_remaining>0)
-                FROM jobs j JOIN write_proposals p ON p.request_id=j.id WHERE p.id=?""", (proposal_id,)) as cursor:
+                (j.deadline>CAST(strftime('%s','now') AS INTEGER) OR j.active_remaining>0),
+                c.agent_id
+                FROM jobs j JOIN write_proposals p ON p.request_id=j.id
+                LEFT JOIN chat_runs r ON r.id=j.chat_run LEFT JOIN conversations c ON c.id=r.conversation_id
+                WHERE p.id=?""", (proposal_id,)) as cursor:
                 job_budget = await cursor.fetchone()
             if job_budget:
-                turns, calls, active = job_budget
+                turns, calls, active, agent_id = job_budget
                 if not active:
                     raise HTTPException(409, "The background job is no longer active")
-                turn_limit, call_limit = await current_limits(db, actor.id, pid, request.app.state.execution.background)
+                ceiling = request.app.state.execution.background
+                if agent_id:
+                    agent = await agents.lookup(db,agent_id,actor.id,available=True)
+                    ceiling = (min(ceiling[0],agent["turns"]),min(ceiling[1],agent["calls"]))
+                turn_limit, call_limit = await current_limits(db, actor.id, pid, ceiling)
                 if turns >= turn_limit or calls > call_limit:
                     raise HTTPException(409, "The background job reached its execution limit")
             if kind == "tool":
@@ -83,7 +91,7 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
                     raise HTTPException(403, "Tool permission changed")
                 if permission == custom_http.PERMISSION and not await custom_http.approval_active(db, config, actor.id, pid, name):
                     raise HTTPException(403, "HTTP tool grant or definition changed")
-                if permission == mcp.PROTECTED and not await mcp.approval_active(db, config, actor.id, pid, name):
+                if permission == mcp.PROTECTED and not await mcp.approval_active(db, config, actor.id, pid, name, agent_id=agent_id):
                     raise HTTPException(403, "MCP tool grant or definition changed")
                 await db.execute("UPDATE write_proposals SET status=? WHERE id=?", (target,proposal_id))
                 await db.commit()

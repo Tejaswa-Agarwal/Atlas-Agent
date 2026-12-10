@@ -192,18 +192,26 @@ async def scoped(db, uid, pid):
         return [dict(zip(columns,row)) for row in await cursor.fetchall()]
 
 
-async def approval_active(db, settings, uid, pid, name):
-    return transport.available() and any(
-        server["mode"] == "review" and configured(settings,server)
-        and (item := granted_item(server)) and alias(server,item) == name
-        for server in await scoped(db,uid,pid)
-    )
+async def approval_active(db, settings, uid, pid, name, *, agent_id=None):
+    if not transport.available():
+        return False
+    if agent_id:
+        agent = await agents.lookup(db,agent_id,uid,available=True)
+        if PROTECTED not in agent["grants"]:
+            return False
+    for server in await scoped(db,uid,pid):
+        if server["mode"] != "review" or not configured(settings,server) or not (item := granted_item(server)):
+            continue
+        epoch = await agent_epoch(db,agent_id,server,item) if agent_id else None
+        if (not agent_id or epoch) and alias(server,item,epoch) == name:
+            return True
+    return False
 
 
 async def agent_epoch(db, agent_id, server, item):
-    grant = await one(db,"""SELECT definition,epoch FROM agent_mcp_grants
+    grant = await one(db,"""SELECT definition,epoch,mode FROM agent_mcp_grants
         WHERE agent_id=? AND server_id=? AND tool_name=?""",(agent_id,server["id"],item["name"]))
-    if grant and grant["definition"] == definition_identity(server,item):
+    if grant and grant["mode"] == server["mode"] and grant["definition"] == definition_identity(server,item):
         return grant["epoch"]
     return None
 
@@ -214,7 +222,7 @@ async def bind(state, actor, pid, prompt, *, protected=False, agent_id=None):
     permissions = await current_grants(state,actor,pid)
     if agent_id:
         profile = await agents.lookup(state.db,agent_id,actor.id,available=True)
-        permissions = permissions.intersection(profile["grants"],{"mcp.read"})
+        permissions = permissions.intersection(profile["grants"])
     if not permissions.intersection(GRANTS.values()):
         return {}
     words = set(QUERY_WORD.findall(prompt.lower()))
@@ -248,7 +256,7 @@ def extension(state, actor, pid, key, bound, item, *, agent_id=None):
         db = state.db if db is None else db
         if agent_id:
             profile = await agents.lookup(db,agent_id,actor.id,available=True)
-            if permission != "mcp.read" or permission not in profile["grants"]:
+            if permission not in profile["grants"]:
                 raise ToolFailure("The managed agent's MCP permission changed.")
         server = await one(db, SELECTION + " AND s.id=? AND g.tool_name=?",(*scope,server_id,name))
         if not server or not configured(state.settings,server) or not (current := granted_item(server)):

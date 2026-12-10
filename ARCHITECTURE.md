@@ -26,6 +26,8 @@ Git skills use the existing skills schema. Deployment supplies a bare mirror, fu
 
 Schema 40 adds separate managed-agent grants for read-only MCP tools and skills. Each grant binds an exact definition and has its own epoch. Standard interactive and queued managed chats intersect installation and user policy, agent permissions and publication, personal capability grants, and the matching agent grant. Bundled skills use their existing installation permission. Guarded invocation and publication recheck the snapshot. Skill selection is resolved against the conversation agent server-side. No grant is installed automatically for existing agents, and this path is limited to user-requested private chat.
 
+Schema 41 adds a review mode to managed MCP grants. The user's grant mode must match the agent's grant mode. Approval resolves the current managed agent through the durable job's originating chat and checks its current availability and budget. The bound tool name includes both grant epochs, so recreated permissions cannot authorize an earlier review. Existing read grants keep their mode.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

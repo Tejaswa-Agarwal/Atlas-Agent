@@ -337,6 +337,7 @@ class CapabilityGrant(Approval):
     kind: Literal["mcp","skill"]
     name: str = Field(min_length=1,max_length=64)
     server: str = Field(default="",max_length=32)
+    mode: Literal["read","review"] = "read"
     enabled: bool
 
 
@@ -348,24 +349,25 @@ async def capability_catalog(agent_id: str, request: Request, actor: Actor):
     state = request.app.state
     agent = await agents.lookup(state.db,agent_id,actor.id,management=True)
     available = {}
-    if "mcp.read" in agent["grants"]:
+    if set(mcp.GRANTS.values()).intersection(agent["grants"]):
         async with state.db.execute("SELECT * FROM mcp_servers WHERE enabled=1 ORDER BY id") as cursor:
             columns = [column[0] for column in cursor.description]
             async for values in cursor:
                 server = dict(zip(columns,values))
                 for item in mcp.catalog(server)["tools"]:
-                    if mcp.grantable(item,"read"):
-                        available["mcp",server["id"],item["name"]] = mcp.definition_identity(server,item)
+                    for mode,permission in mcp.GRANTS.items():
+                        if permission in agent["grants"] and mcp.grantable(item,mode):
+                            available["mcp",server["id"],item["name"],mode] = mcp.definition_identity(server,item)
     if "skills.read" in agent["grants"]:
         for item in await skills.list_all(state.db):
             if item["enabled"] and set(item["permissions"]) <= set(agent["grants"]):
-                available["skill","",item["id"]] = skills.alias(item)
-    async with state.db.execute("""SELECT 'mcp',server_id,tool_name,definition FROM agent_mcp_grants WHERE agent_id=?
-        UNION ALL SELECT 'skill','',skill_id,definition FROM agent_skill_grants WHERE agent_id=?""",(agent_id,agent_id)) as cursor:
-        saved = {(kind,server,name):definition for kind,server,name,definition in await cursor.fetchall()}
-    return [{"kind":kind,"server":server,"name":name,"grant":key in saved,
+                available["skill","",item["id"],"read"] = skills.alias(item)
+    async with state.db.execute("""SELECT 'mcp',server_id,tool_name,mode,definition FROM agent_mcp_grants WHERE agent_id=?
+        UNION ALL SELECT 'skill','',skill_id,'read',definition FROM agent_skill_grants WHERE agent_id=?""",(agent_id,agent_id)) as cursor:
+        saved = {(kind,server,name,mode):definition for kind,server,name,mode,definition in await cursor.fetchall()}
+    return [{"kind":kind,"server":server,"name":name,"mode":mode,"grant":key in saved,
              "eligible":key in available,"current":key in available and saved.get(key)==available[key]}
-            for key in sorted(available.keys() | saved.keys()) for kind,server,name in (key,)]
+            for key in sorted(available.keys() | saved.keys()) for kind,server,name,mode in (key,)]
 
 
 @routes.put("/manage/{agent_id}/capabilities")
@@ -375,7 +377,7 @@ async def capability_grant(agent_id: str, data: CapabilityGrant, request: Reques
 
     actor.require("owner")
     state = request.app.state
-    if bool(data.server) != (data.kind == "mcp"):
+    if bool(data.server) != (data.kind == "mcp") or (data.kind == "skill" and data.mode != "read"):
         raise HTTPException(422,"Supply a server only for an MCP grant.")
     async with state.team.change(actor,"agent_capability",agent_id,("owner",)) as db:
         agent = await agents.lookup(db,agent_id,actor.id,management=True)
@@ -384,9 +386,9 @@ async def capability_grant(agent_id: str, data: CapabilityGrant, request: Reques
             if data.enabled:
                 server = await one(db,"SELECT * FROM mcp_servers WHERE id=? AND enabled=1",(data.server,))
                 item = next((item for item in mcp.catalog(server)["tools"] if item["name"]==data.name
-                             and mcp.grantable(item,"read")),None) if server else None
-                if not item or "mcp.read" not in agent["grants"]:
-                    raise HTTPException(409,"Enable read-only MCP access on the agent and select a supported tool.")
+                             and mcp.grantable(item,data.mode)),None) if server else None
+                if not item or mcp.GRANTS[data.mode] not in agent["grants"]:
+                    raise HTTPException(409,"Enable the matching MCP permission and select a supported tool.")
                 definition = mcp.definition_identity(server,item)
         else:
             table,columns,keys = "agent_skill_grants","agent_id,skill_id",(agent_id,data.name)
@@ -398,10 +400,19 @@ async def capability_grant(agent_id: str, data: CapabilityGrant, request: Reques
                 definition = skills.alias(item)
         if not data.enabled:
             where = " AND ".join(column+"=?" for column in columns.split(","))
+            if data.kind == "mcp":
+                where += " AND mode=?"
+                keys = (*keys,data.mode)
             await db.execute(f"DELETE FROM {table} WHERE {where}",keys)
         else:
             placeholders = ",".join("?" for _ in keys)
-            await db.execute(f"""INSERT INTO {table}({columns},definition,epoch) VALUES({placeholders},?,?)
-                ON CONFLICT({columns}) DO UPDATE SET definition=excluded.definition,epoch=excluded.epoch
-                WHERE definition!=excluded.definition""",(*keys,definition,uuid4().hex))
+            if data.kind == "mcp":
+                await db.execute("""INSERT INTO agent_mcp_grants(agent_id,server_id,tool_name,definition,epoch,mode)
+                    VALUES(?,?,?,?,?,?) ON CONFLICT(agent_id,server_id,tool_name) DO UPDATE SET
+                    definition=excluded.definition,epoch=excluded.epoch,mode=excluded.mode
+                    WHERE definition!=excluded.definition OR mode!=excluded.mode""",(*keys,definition,uuid4().hex,data.mode))
+            else:
+                await db.execute(f"""INSERT INTO {table}({columns},definition,epoch) VALUES({placeholders},?,?)
+                    ON CONFLICT({columns}) DO UPDATE SET definition=excluded.definition,epoch=excluded.epoch
+                    WHERE definition!=excluded.definition""",(*keys,definition,uuid4().hex))
     return {"saved":True}
