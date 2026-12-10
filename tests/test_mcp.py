@@ -334,3 +334,43 @@ def test_catalog_paging_caps_entries_and_repeated_cursor():
 
     assert asyncio.run(catalog_pages(repeated,"tools")) == ([None,"again"],True)
     assert calls == [None,"again"]
+
+
+def test_reusable_approval_is_exact_and_revocable(tmp_path,remote):
+    from test_durable_chat_tasks import begin, observe
+
+    endpoint,calls = remote
+    with app_client(tmp_path/"atlas.db",mcp_http_endpoints=(endpoint,)) as client:
+        path = BASE+"/catalog"
+        client.put(path,json={"transport":"http","target":endpoint,"enabled":True,"confirm":True,
+                             "credentials":{"Authorization":"Bearer fixture-remote-only"}}).raise_for_status()
+        client.post(path+"/refresh",json={"confirm":True}).raise_for_status()
+        user = client.post("/v1/users",json={"name":"Member","confirm":True}).raise_for_status().json()
+        member = {"Authorization":"Bearer "+user["token"]}
+        grant = {"scope":"personal","subject":"owner","mode":"review","allow_reuse":True,"enabled":True,"confirm":True}
+        assert client.put(path+"/grants",json={**grant,"tool":"mutate"}).status_code == 422
+        client.put(path+"/grants",json={**grant,"tool":"lookup_cobalt"}).raise_for_status()
+        client.put(path+"/grants",json={**grant,"tool":"lookup_cobalt","subject":user["id"]}).raise_for_status()
+
+        def waiting(prompt="lookup cobalt",auth=None):
+            _,rid = begin(client,prompt,tools=True,auth=auth)
+            observe(client,rid,lambda task:task["status"]=="waiting_approval",auth=auth)
+            record, = client.get("/v1/write-proposals",params={"request_id":rid},headers=auth).json()
+            return rid, "/v1/write-proposals/"+record["id"]
+
+        rid,proposal = waiting()
+        assert client.get(proposal).json()["reusable"]
+        client.post(proposal+"/decision",json={"approve":True,"remember":True,"confirm":True}).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        _,rid = begin(client,"lookup cobalt",tools=True)
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        assert calls == ["cobalt","cobalt"]
+        waiting("lookup cobalt hold")
+        waiting(auth=member)
+        reusable, = client.get("/v1/write-proposals/reusable").json()
+        assert client.get("/v1/write-proposals/reusable",headers=member).json() == []
+        revoke = f"/v1/write-proposals/reusable/{reusable['id']}"
+        assert client.request("DELETE",revoke,json={"confirm":True},headers=member).status_code == 404
+        client.request("DELETE",revoke,json={"confirm":True}).raise_for_status()
+        waiting()
+        assert calls == ["cobalt","cobalt"]

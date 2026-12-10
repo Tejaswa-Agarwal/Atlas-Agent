@@ -36,6 +36,8 @@ Schema 43 adds managed grants for custom HTTP and approved executables. The gran
 
 Skill manifests use a bounded YAML loader. Standard package metadata such as license, compatibility, version and declared tools stays in the owner review projection. Only validated Atlas permission identifiers participate in access checks. The import format remains inert text and uses the existing storage schema.
 
+Schema 44 adds optional reusable authorization to personal, approval-only MCP grants whose tools the owner has verified read-only. The saved row uses the requesting user, the versioned tool name and a canonical argument digest. It expires after 24 hours. The versioned name binds the target, definition, personal grant and any managed-agent grant. Reservation atomically checks the reusable authorization before dispatch. Existing approve-once and deny semantics remain the default.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

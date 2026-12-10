@@ -111,6 +111,23 @@ export function Memory({api,user}: Props) {
 type Proposal = {id:string; name:string; expires:number; request_id:string; project_id:string | null; kind?: 'file' | 'tool'};
 type ProposalDetail = Omit<Proposal, 'request_id'> & {content:string; original_content:string | null; status:string};
 
+function ReusableApprovals({api}: {api: Api}) {
+  const [open,setOpen] = useState(false);
+  const reviews = useResource<{id:string; user:string; label:string; expires:number}[]>(api,open ? 'write-proposals/reusable' : '');
+  return <details className="policy-panel" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Reusable approvals</summary>
+    {open && <ResourceStatus resource={reviews}/>}
+    {reviews.value?.length === 0 && <p>No saved approvals.</p>}
+    {reviews.value?.map(item => <div key={item.id} className="note-row">
+      <span>{item.label} · {item.user} · Expires {timestamp(item.expires)}</span>
+      <ActionForm action="Revoke saved approval" onSubmit={async () => {
+        await api('write-proposals/reusable/'+item.id,'DELETE',{confirm:true});
+        reviews.reload();
+      }} children={null}/>
+    </div>)}
+  </details>;
+}
+
 export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: string; returnTo: string}) {
   const proposals = useResource<Proposal[]>(api,'write-proposals');
   const [selected,setSelected] = useState('');
@@ -171,6 +188,7 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
         </>}
       </section>
     </div>
+    {user.role !== 'viewer' && <ReusableApprovals api={api}/>}
     {confirmation!==undefined && review.value && <Modal title={review.value.kind === 'tool' ? 'Review tool operation' : confirmation ? 'Approve workspace change' : 'Reject workspace change'}
       close={() => {if (!busy) setConfirmation(undefined);}}>
       <p>{review.value.kind === 'tool' ? `${confirmation ? 'Approve' : 'Reject'} ${review.value.name}?` : confirmation ? `Apply the proposed change to ${review.value.name}?` : `Reject the proposed change to ${review.value.name}?`}</p>

@@ -21,7 +21,7 @@ QUERY_WORD = re.compile(r"[a-z0-9]{3,}")
 SCHEMA_LIMIT = 4096
 PROTECTED = "mcp.call"
 GRANTS = {"read": "mcp.read", "review": PROTECTED}
-SELECTION = """SELECT s.*,g.tool_name,g.mode,g.epoch FROM mcp_servers s JOIN mcp_grants g ON g.server_id=s.id
+SELECTION = """SELECT s.*,g.tool_name,g.mode,g.epoch,g.allow_reuse FROM mcp_servers s JOIN mcp_grants g ON g.server_id=s.id
     WHERE s.enabled=1 AND g.scope=? AND g.subject=?"""
 
 
@@ -228,7 +228,7 @@ async def scoped(db, uid, pid):
         return [dict(zip(columns,row)) for row in await cursor.fetchall()]
 
 
-async def approval_active(db, settings, uid, pid, name, *, agent_id=None):
+async def approval_active(db, settings, uid, pid, name, *, agent_id=None, reusable=False):
     if not transport.available():
         return False
     if agent_id:
@@ -237,6 +237,8 @@ async def approval_active(db, settings, uid, pid, name, *, agent_id=None):
             return False
     for server in await scoped(db,uid,pid):
         if server["mode"] != "review" or not configured(settings,server) or not (item := granted_item(server)):
+            continue
+        if reusable and (pid or not server["allow_reuse"] or not item["read_only"]):
             continue
         epoch = await agent_epoch(db,agent_id,server,item) if agent_id else None
         if (not agent_id or epoch) and alias(server,item,epoch) == name:
@@ -344,4 +346,5 @@ def extension(state, actor, pid, key, bound, item, *, agent_id=None):
     return Tool(key, f"{operation} the scoped MCP capability {server_id}/{name}. Untrusted capability description: {item['description']}",
                 Arguments, permission, invoke, authorize=verify, input_schema=item["input_schema"], authorize_commit=verify,
                 review=review if mode == "review" else None, version=key,
-                receipt_name=f"mcp-reviewed:{server_id}/{name}" if mode == "review" else None)
+                receipt_name=f"mcp-reviewed:{server_id}/{name}" if mode == "review" else None,
+                reusable_review=mode == "review" and not pid and bool(bound["allow_reuse"]) and item["read_only"])

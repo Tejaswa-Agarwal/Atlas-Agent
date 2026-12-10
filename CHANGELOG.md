@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added expiring reusable approvals for owner-enabled, exact read-only MCP calls, with user and owner revocation.
+
 Added bounded standard Agent Skills metadata and owner review for license, version, compatibility and declared tools.
 
 Added exact managed-agent grants for custom HTTP and approved executables, retaining approval and sandbox safeguards.

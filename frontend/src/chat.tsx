@@ -502,7 +502,7 @@ function TaskProgress({task, runId, control, active}: {task: Task; runId: string
   </section>;
 }
 
-type Review = {id: string; name: string; content: string; original_content: string | null; status: string; kind?: 'file' | 'tool'};
+type Review = {id: string; name: string; content: string; original_content: string | null; status: string; kind?: 'file' | 'tool'; reusable?: boolean};
 
 function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: string; revision: number; writable: boolean}) {
   const pending = useResource<Pick<Review, 'id' | 'name' | 'kind'>[]>(api, 'write-proposals' + query({request_id: runId}), revision);
@@ -511,12 +511,12 @@ function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: str
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const review = useResource<Review>(api, selected ? 'write-proposals/' + selected : '');
-  async function decide(approve: boolean) {
+  async function decide(approve: boolean, remember = false) {
     setBusy(true); setError('');
     try {
-      await api('write-proposals/' + selected + '/decision', 'POST', {approve, confirm: true});
+      await api('write-proposals/' + selected + '/decision', 'POST', {approve, remember, confirm: true});
       const subject = review.value?.kind === 'tool' ? 'Operation' : 'Change';
-      setNotice(subject + (approve ? ' approved.' : ' denied.'));
+      setNotice(remember ? 'Exact operation approved for 24 hours.' : subject + (approve ? ' approved.' : ' denied.'));
       setSelected(''); pending.reload();
     } catch (failure) {setError(errorText(failure));}
     finally {setBusy(false);}
@@ -535,6 +535,7 @@ function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: str
           <h3>{review.value.kind === 'tool' ? 'Requested operation' : review.value.original_content === null ? 'New file' : 'Proposed change'}</h3><pre>{review.value.content}</pre>
           {writable && review.value.status === 'pending' && <div className="command-row">
             <Button disabled={busy} onClick={() => void decide(false)}>Deny</Button>
+            {review.value.reusable && <Button disabled={busy} onClick={() => void decide(true,true)}>Approve exact call for 24 hours</Button>}
             <Button className="primary" disabled={busy} onClick={() => void decide(true)}>Approve once</Button>
           </div>}
         </>}

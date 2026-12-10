@@ -41,6 +41,7 @@ class Tool:
     input_schema: dict | None = None
     authorize_commit: Callable[..., Awaitable[None]] | None = None
     receipt_name: str | None = None
+    reusable_review: bool = False
 
     def definition(self):
         return {"type": "function", "function": {"name": self.name, "description": self.description,

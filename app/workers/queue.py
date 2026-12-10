@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from hashlib import sha256
 import json
 import logging
 import math
@@ -256,10 +257,15 @@ class Queue:
             summary = tool.review(args)
             if not isinstance(summary, str) or not summary.strip() or len(summary) > 3500:
                 raise ToolFailure("This operation cannot be reviewed safely.")
+            digest = sha256(arguments.encode()).hexdigest() if tool.reusable_review and not job["project_id"] else None
+            if digest and await one(self.db,"""SELECT id FROM reusable_tool_reviews
+                WHERE owner_id=? AND tool_name=? AND argument_digest=? AND expires>CAST(strftime('%s','now') AS INTEGER)""",
+                (job["owner_id"],tool.name,digest)):
+                return digest
             await self.db.execute("""INSERT OR IGNORE INTO write_proposals
-                (id,request_id,owner_id,project_id,name,content,expires,kind,permission)
-                VALUES(?,?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER)+600,'tool',?)""",
-                (identifier,job["id"],job["owner_id"],job["project_id"],tool.name,summary,tool.permission))
+                (id,request_id,owner_id,project_id,name,content,expires,kind,permission,reusable_digest)
+                VALUES(?,?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER)+600,'tool',?,?)""",
+                (identifier,job["id"],job["owner_id"],job["project_id"],tool.name,summary,tool.permission,digest))
             raise ApprovalPending(identifier)
         if existing["expires"] <= time.time() or existing["status"] == "declined":
             raise ToolFailure("Tool approval was denied or expired.")
@@ -271,12 +277,13 @@ class Queue:
         async def run(args):
             await self.require_lease(job)
             key = (jid, tool.receipt_name or tool.name, json.dumps(args.model_dump(mode="json"),sort_keys=True))
-            if tool.review:
-                await self.tool_review(job, tool, args, key[-1])
+            reusable = await self.tool_review(job,tool,args,key[-1]) if tool.review else None
             claimed = await one(self.db, f"""INSERT INTO job_tool_calls(job_id,name,arguments)
                 SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM jobs WHERE id=? AND lease=? AND status='running'
-                AND deadline>CAST(strftime('%s','now') AS INTEGER) AND {ACCESS})
-                ON CONFLICT DO NOTHING RETURNING job_id""", (*key,jid,job["lease"]))
+                AND deadline>CAST(strftime('%s','now') AS INTEGER) AND {ACCESS}
+                AND (? IS NULL OR EXISTS (SELECT 1 FROM reusable_tool_reviews WHERE owner_id=? AND tool_name=?
+                    AND argument_digest=? AND expires>CAST(strftime('%s','now') AS INTEGER))))
+                ON CONFLICT DO NOTHING RETURNING job_id""", (*key,jid,job["lease"],reusable,job["owner_id"],tool.name,reusable))
             await self.require_lease(job)
             if tool.name == "file_write":
                 if claimed:

@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 43. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 44. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
@@ -61,19 +61,23 @@ Owners can grant individual custom HTTP tools and fixed executable profiles to a
 
 The text package importer supports bounded Agent Skills YAML frontmatter, including multiline descriptions, license, compatibility, declared tools and version metadata. Owners can review these declarations. They never grant permissions or install dependencies. The parser rejects YAML aliases, custom tags, duplicate keys and oversized or nested metadata. Seven focused tests and eight SQLite 3.37.2 checks passed. Chromium verified import and metadata review at 390px and 1440px. The disposable controller peaked at 81 MiB RSS.
 
+### Reusable exact MCP approvals
+
+An owner can make a personal approval-only grant eligible for reuse after verifying the MCP tool is read-only. In chat, the requester can approve an exact call for 24 hours. The saved authorization binds the requester, exact argument digest, configured target, tool definition and both grant versions in a managed chat. An atomic dispatch reservation rechecks expiry and revocation. Owners and requesters can inspect or revoke saved approvals. High-impact calls and project-scope calls continue to require per-call review. Twenty-four focused tests and 13 focused SQLite 3.37.2 checks passed. Chromium verified reuse and revocation at 390px and 1440px, and the controller fixture peaked at 100 MiB RSS.
+
 ### Milestone 2 completion audit
 
 | Requirement | Status | Evidence or remaining work |
 | --- | --- | --- |
 | MCP transports, authentication and discovery | Partially implemented | Streamable HTTP, isolated stdio, capability negotiation, reconnect, cancellation, dedicated headers, environment credentials, resources and argument-free prompts are tested with disposable servers. Legacy SSE and OAuth need their own destination and credential tests. Discovery follows up to three pages and keeps at most 24 entries per capability type. The owner can inspect prompts with bounded arguments. |
 | Personal and project MCP grants | Completed and verified | Owner-managed enablement, scoped tool grants, read access, durable approve-once actions and grant revocation. |
-| Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only and approval-only MCP. Narrowly scoped persistent approvals remain open. |
+| Managed-agent and persistent MCP authorization | Partially implemented | Live permission checks and approval receipts exist. Managed agents have exact grants for read-only and approval-only MCP. Personal read-only MCP reviews can be reused for exact arguments with owner opt-in. |
 | Registry and management | Partially implemented | Integration management shows source, policy, available capabilities, health and activity for the existing adapters. Unified metadata and diagnostics across every tool type remain open. |
 | Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only GET and approval-bound write methods are supported. Managed-agent grants cover both custom HTTP and fixed executables. Generated scripts remain open. |
 | Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |
 | Skill installation and execution | Partially implemented | Reviewed text ZIP packages and pinned imports from approved local Git mirrors are supported. Standard YAML metadata for text packages is supported. Remote fetching, script execution, and package version history remain open. |
 | Sandboxed user execution | Partially implemented | Linux stdio MCP and fixed Python profiles run without network or child-process creation. General-purpose Python and shell, resource-intensive external workers and script artifact handling require further qualification. |
-| Inline review and recovery | Partially implemented | Durable approve-once and denial, lease checks, revocation, and duplicate protection are verified with controlled fixtures. Narrow persistent allow policies and owner revocation controls remain open. |
+| Inline review and recovery | Partially implemented | Durable approve-once and denial, lease checks, revocation, and duplicate protection are verified with controlled fixtures. Reusable exact-argument policy and revocation are available for opt-in, personal, verified read-only MCP tools. Wider reuse is intentionally deferred pending operation-specific risk review. |
 | Hosted and deployment qualification | Implemented features awaiting live qualification | Fixture tests use real local MCP transports and deterministic inference. Production OAuth, load, provider and VPS checks remain pending. |
 | Web search milestone and autonomy | Explicitly deferred | Web search expansion waits for the extensible execution gate. Autonomous-agent development remains frozen at the owner's request. |
 

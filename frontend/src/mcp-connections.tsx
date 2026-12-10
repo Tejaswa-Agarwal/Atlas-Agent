@@ -10,7 +10,7 @@ type Server = {id: string; transport: 'http' | 'stdio'; target: string; enabled:
   connect_seconds: number; execution_seconds: number; checked_at: number | null; last_error: string | null;
   catalog: {tools: Capability[]; resources: {name: string; uri: string}[]; prompts: string[]; prompt_arguments?: Record<string,PromptField[]>; protocol?: string; version?: string; more?: boolean}};
 type Status = {available: boolean; servers: Server[]; http_targets: string[]; local_targets: string[]};
-type Grant = {scope: 'personal' | 'project'; subject: string; tool: string; mode: 'read' | 'review'};
+type Grant = {scope: 'personal' | 'project'; subject: string; tool: string; mode: 'read' | 'review'; allow_reuse: boolean};
 type Subject = {id: string; name: string};
 type Activity = {action: string; outcome: string; duration_ms: number; created_at: number};
 
@@ -176,11 +176,11 @@ function Grants({api, server, grants, reload}: {api: Api; server: Server; grants
   return <>
     <ErrorNotice message={error}/>
     {grants.map(grant => <div className="command-row" key={grant.scope + grant.subject + grant.tool}>
-      <span className="break-all">{grant.tool} · {grant.scope} · {grant.subject} · {grant.mode === 'review' ? 'Ask every time' : 'Read access'}</span>
+      <span className="break-all">{grant.tool} · {grant.scope} · {grant.subject} · {grant.allow_reuse ? 'Eligible for reuse' : grant.mode === 'review' ? 'Ask every time' : 'Read access'}</span>
       <Button onClick={() => void revoke(grant)}>Revoke</Button>
     </div>)}
     {server.enabled && usable.length > 0 && <ActionForm action={mode === 'review' ? 'Grant with approval' : 'Grant read access'} onSubmit={async data => {
-      await api(path,'PUT',{scope,subject:data.get('subject'),tool:data.get('tool'),mode,enabled:true,confirm:true}); reload();
+      await api(path,'PUT',{scope,subject:data.get('subject'),tool:data.get('tool'),mode,allow_reuse:data.has('reuse'),enabled:true,confirm:true}); reload();
     }}>
       <Field name="Approval policy"><select value={mode} onChange={event => setMode(event.target.value === 'review' ? 'review' : 'read')}>
         <option value="read">Owner-verified read-only</option><option value="review">Ask every time</option></select></Field>
@@ -193,6 +193,9 @@ function Grants({api, server, grants, reload}: {api: Api; server: Server; grants
         {scope === 'personal' && <option value="owner">Owner</option>}
         {subjects.value?.filter(item => scope !== 'personal' || item.id !== 'owner').map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
       </select></Field>
+      {mode === 'review' && scope === 'personal' && <label>
+        <input type="checkbox" name="reuse"/> Allow 24-hour reuse of approved exact arguments for this verified read-only tool
+      </label>}
       <p className="muted">{mode === 'review' ? 'Background tasks ask for approval before calling this tool.' : 'Verify this tool has no side effects before granting read access.'}</p>
     </ActionForm>}
   </>;

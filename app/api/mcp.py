@@ -35,6 +35,7 @@ class Grant(Approval):
     subject: str = Field(min_length=1,max_length=64)
     tool: str = Field(min_length=1,max_length=64)
     mode: Literal["read","review"] = "read"
+    allow_reuse: bool = False
     enabled: bool
 
 
@@ -188,8 +189,8 @@ async def grants(server_id: str, request: Request, actor: Actor):
     actor.require("owner")
     state = request.app.state
     await get_server(state,server_id)
-    async with state.db.execute("SELECT scope,subject,tool_name,mode FROM mcp_grants WHERE server_id=? ORDER BY scope,subject,tool_name",(server_id,)) as cursor:
-        return [{"scope":scope,"subject":subject,"tool":tool,"mode":mode} for scope,subject,tool,mode in await cursor.fetchall()]
+    async with state.db.execute("SELECT scope,subject,tool_name,mode,allow_reuse FROM mcp_grants WHERE server_id=? ORDER BY scope,subject,tool_name",(server_id,)) as cursor:
+        return [{"scope":scope,"subject":subject,"tool":tool,"mode":mode,"allow_reuse":bool(reuse)} for scope,subject,tool,mode,reuse in await cursor.fetchall()]
 
 
 @routes.put("/{server_id}/grants")
@@ -206,12 +207,15 @@ async def grant(server_id: str, data: Grant, request: Request, actor: Actor):
             item = next((item for item in mcp.catalog(server)["tools"] if item["name"] == data.tool), None)
             if not server["enabled"] or not item or not mcp.grantable(item,data.mode):
                 raise HTTPException(409,"Choose a discovered tool with a supported schema and a compatible approval policy.")
+            if data.allow_reuse and (data.scope != "personal" or data.mode != "review" or not item["read_only"]):
+                raise HTTPException(422,"Reusable approval requires a personal, reviewed grant for a verified read-only tool.")
             if (await one(db,"SELECT count(*) AS n FROM mcp_grants WHERE server_id=?",(server_id,)))["n"] >= 100:
                 raise HTTPException(409,"The server grant limit has been reached.")
-            await db.execute("""INSERT INTO mcp_grants(server_id,tool_name,scope,subject,mode,epoch)
-                VALUES(?,?,?,?,?,?) ON CONFLICT(server_id,tool_name,scope,subject) DO UPDATE
-                SET mode=excluded.mode,epoch=excluded.epoch WHERE mcp_grants.mode!=excluded.mode""",
-                (server_id,data.tool,data.scope,data.subject,data.mode,uuid4().hex))
+            await db.execute("""INSERT INTO mcp_grants(server_id,tool_name,scope,subject,mode,epoch,allow_reuse)
+                VALUES(?,?,?,?,?,?,?) ON CONFLICT(server_id,tool_name,scope,subject) DO UPDATE
+                SET mode=excluded.mode,epoch=excluded.epoch,allow_reuse=excluded.allow_reuse
+                WHERE mcp_grants.mode!=excluded.mode OR mcp_grants.allow_reuse!=excluded.allow_reuse""",
+                (server_id,data.tool,data.scope,data.subject,data.mode,uuid4().hex,data.allow_reuse))
         else:
             await db.execute("DELETE FROM mcp_grants WHERE server_id=? AND tool_name=? AND scope=? AND subject=?",
                              (server_id,data.tool,data.scope,data.subject))
