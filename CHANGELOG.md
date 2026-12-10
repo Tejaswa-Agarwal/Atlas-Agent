@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added exact managed-agent grants for custom HTTP and approved executables, retaining approval and sandbox safeguards.
+
 Added method-specific HTTP tool policies for read-only GET and reviewable PUT, PATCH, and DELETE.
 
 Added bounded MCP catalog pagination and owner previews for prompts with arguments.

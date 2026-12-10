@@ -32,6 +32,8 @@ MCP discovery follows at most three pages and retains 24 entries per capability 
 
 Schema 42 adds an HTTP method to saved custom tools. Previously saved tools retain POST and their existing credential binding. Deployments can allow exact URL and method pairs. A GET tool takes an empty schema and sends no body or query arguments. POST, PUT, PATCH and DELETE retain durable per-call review. Credentials, egress checks, grant identity and diagnostics are scoped to the configured method and target.
 
+Schema 43 adds managed grants for custom HTTP and approved executables. The grant binds the precise HTTP tool revision or executable digest to one managed agent and grant epoch. Runtime and approval revalidate the requesting user's personal grant and the current agent grant. New reviewed managed HTTP operations use stable receipts, while existing standard-chat receipt keys are preserved.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

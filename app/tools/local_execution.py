@@ -12,6 +12,7 @@ import stat
 
 from pydantic import Field
 
+from app.core import agent_capabilities, agents
 from app.core.tool_policy import current_grants
 from app.tools.mcp_transport import network_filter
 from app.tools.registry import NoArguments, Tool, ToolFailure
@@ -147,8 +148,10 @@ async def run(program, payload, *, timeout=8, probe=False):
 SELECTION = "SELECT profile,version,epoch FROM executable_grants WHERE scope=? AND subject=?"
 
 
-async def bind(state, actor, pid, prompt):
+async def bind(state, actor, pid, prompt, *, agent_id=None):
     if not state.settings.executable_profiles or PERMISSION not in await current_grants(state,actor,pid):
+        return {}
+    if agent_id and PERMISSION not in (await agents.lookup(state.db,agent_id,actor.id,available=True))["grants"]:
         return {}
     scope = ("project",pid) if pid else ("personal",actor.id)
     words = set(re.findall(r"[a-z0-9]+",prompt.lower()))
@@ -161,22 +164,30 @@ async def bind(state, actor, pid, prompt):
                 continue
             relevance = set(re.findall(r"[a-z0-9]+",name + " " + selected.description.lower()))
             if version == selected.version and (score := len(words & relevance)):
-                matches.append((score,selected,epoch))
+                managed_epoch = await agent_capabilities.epoch(state.db,"executable",agent_id,name,version) if agent_id else None
+                if not agent_id or managed_epoch:
+                    matches.append((score,selected,epoch,managed_epoch))
     tools = {}
-    for _, selected, epoch in sorted(matches,key=lambda item:(-item[0],item[1].name))[:2]:
-        tool = extension(state,actor,pid,scope,selected,epoch)
+    for _, selected, epoch, managed_epoch in sorted(matches,key=lambda item:(-item[0],item[1].name))[:2]:
+        tool = extension(state,actor,pid,scope,selected,epoch,agent_id=agent_id,managed_epoch=managed_epoch)
         tools[tool.name] = tool
     return tools
 
 
-def extension(state,actor,pid,scope,selected,epoch):
-    fingerprint = sha256((selected.version+epoch).encode()).hexdigest()[:16]
+def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch=None):
+    fingerprint = sha256((selected.version+epoch+(managed_epoch or "")).encode()).hexdigest()[:16]
     key = "execute_" + selected.name.replace("-","_") + "_" + fingerprint
 
     async def authorize(_, db=None):
         if PERMISSION not in await current_grants(state,actor,pid,db=db):
             raise ToolFailure("Executable access changed.")
-        grant = await one(state.db if db is None else db,SELECTION+" AND profile=?",(*scope,selected.name))
+        db = state.db if db is None else db
+        if agent_id:
+            agent = await agents.lookup(db,agent_id,actor.id,available=True)
+            live_epoch = await agent_capabilities.epoch(db,"executable",agent_id,selected.name,selected.version)
+            if PERMISSION not in agent["grants"] or live_epoch != managed_epoch:
+                raise ToolFailure("Managed executable access changed.")
+        grant = await one(db,SELECTION+" AND profile=?",(*scope,selected.name))
         if not grant or (grant["version"],grant["epoch"]) != (selected.version,epoch):
             raise ToolFailure("Executable access changed.")
         if profile(state.settings,selected.name).version != selected.version:

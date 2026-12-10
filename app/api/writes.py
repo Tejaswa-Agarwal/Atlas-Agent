@@ -89,7 +89,7 @@ async def decide(proposal_id: str, decision: Decision, request: Request, actor: 
             if kind == "tool":
                 if not job_budget or (await tool_policy(db, config, role, actor.id, pid)).get(permission, ["unknown"]):
                     raise HTTPException(403, "Tool permission changed")
-                if permission == custom_http.PERMISSION and not await custom_http.approval_active(db, config, actor.id, pid, name):
+                if permission == custom_http.PERMISSION and not await custom_http.approval_active(db, config, actor.id, pid, name, agent_id=agent_id):
                     raise HTTPException(403, "HTTP tool grant or definition changed")
                 if permission == mcp.PROTECTED and not await mcp.approval_active(db, config, actor.id, pid, name, agent_id=agent_id):
                     raise HTTPException(403, "MCP tool grant or definition changed")

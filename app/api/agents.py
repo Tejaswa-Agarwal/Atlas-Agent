@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field
 
 from app.api.team import Actor, Approval, Name
-from app.core import agents, cognitive_workspace
+from app.core import agent_capabilities, agents, cognitive_workspace
 from app.core.team import row
 
 routes = APIRouter(prefix="/v1/agents", tags=["Agents"])
@@ -334,7 +334,7 @@ async def forget(aid: str, mid: int, data: Approval, request: Request, actor: Ac
 
 
 class CapabilityGrant(Approval):
-    kind: Literal["mcp","skill"]
+    kind: Literal["mcp","skill","http","executable"]
     name: str = Field(min_length=1,max_length=64)
     server: str = Field(default="",max_length=32)
     mode: Literal["read","review"] = "read"
@@ -343,7 +343,8 @@ class CapabilityGrant(Approval):
 
 @routes.get("/manage/{agent_id}/capabilities")
 async def capability_catalog(agent_id: str, request: Request, actor: Actor):
-    from app.tools import mcp, skills
+    from app.tools import custom_http, local_execution, mcp, skills
+    from app.tools.registry import ToolFailure
 
     actor.require("owner")
     state = request.app.state
@@ -362,8 +363,22 @@ async def capability_catalog(agent_id: str, request: Request, actor: Actor):
         for item in await skills.list_all(state.db):
             if item["enabled"] and set(item["permissions"]) <= set(agent["grants"]):
                 available["skill","",item["id"],"read"] = skills.alias(item)
+    if custom_http.PERMISSION in agent["grants"]:
+        async with state.db.execute("SELECT id,revision,target,method FROM custom_http_tools WHERE enabled=1") as cursor:
+            async for sid,revision,target,method in cursor:
+                if custom_http.permitted(state.settings,{"target":target,"method":method}):
+                    available["http","",sid,"read"] = revision
+    if local_execution.PERMISSION in agent["grants"]:
+        for name in state.settings.executable_profiles:
+            try:
+                profile = local_execution.profile(state.settings,name)
+            except ToolFailure:
+                continue
+            available["executable","",name,"read"] = profile.version
     async with state.db.execute("""SELECT 'mcp',server_id,tool_name,mode,definition FROM agent_mcp_grants WHERE agent_id=?
-        UNION ALL SELECT 'skill','',skill_id,'read',definition FROM agent_skill_grants WHERE agent_id=?""",(agent_id,agent_id)) as cursor:
+        UNION ALL SELECT 'skill','',skill_id,'read',definition FROM agent_skill_grants WHERE agent_id=?
+        UNION ALL SELECT 'http','',name,'read',definition FROM agent_http_grants WHERE agent_id=?
+        UNION ALL SELECT 'executable','',name,'read',definition FROM agent_executable_grants WHERE agent_id=?""",(agent_id,agent_id,agent_id,agent_id)) as cursor:
         saved = {(kind,server,name,mode):definition for kind,server,name,mode,definition in await cursor.fetchall()}
     return [{"kind":kind,"server":server,"name":name,"mode":mode,"grant":key in saved,
              "eligible":key in available,"current":key in available and saved.get(key)==available[key]}
@@ -372,12 +387,13 @@ async def capability_catalog(agent_id: str, request: Request, actor: Actor):
 
 @routes.put("/manage/{agent_id}/capabilities")
 async def capability_grant(agent_id: str, data: CapabilityGrant, request: Request, actor: Actor):
-    from app.tools import mcp, skills
+    from app.tools import custom_http, local_execution, mcp, skills
+    from app.tools.registry import ToolFailure
     from app.workers.queue import one
 
     actor.require("owner")
     state = request.app.state
-    if bool(data.server) != (data.kind == "mcp") or (data.kind == "skill" and data.mode != "read"):
+    if bool(data.server) != (data.kind == "mcp") or (data.kind != "mcp" and data.mode != "read"):
         raise HTTPException(422,"Supply a server only for an MCP grant.")
     async with state.team.change(actor,"agent_capability",agent_id,("owner",)) as db:
         agent = await agents.lookup(db,agent_id,actor.id,management=True)
@@ -390,7 +406,7 @@ async def capability_grant(agent_id: str, data: CapabilityGrant, request: Reques
                 if not item or mcp.GRANTS[data.mode] not in agent["grants"]:
                     raise HTTPException(409,"Enable the matching MCP permission and select a supported tool.")
                 definition = mcp.definition_identity(server,item)
-        else:
+        elif data.kind == "skill":
             table,columns,keys = "agent_skill_grants","agent_id,skill_id",(agent_id,data.name)
             if data.enabled:
                 item = await skills.read(db,data.name)
@@ -398,6 +414,20 @@ async def capability_grant(agent_id: str, data: CapabilityGrant, request: Reques
                 if not item or not item["enabled"] or not required <= set(agent["grants"]):
                     raise HTTPException(409,"Enable the skill and its required permissions on this agent.")
                 definition = skills.alias(item)
+        else:
+            table,columns,keys = agent_capabilities.TABLES[data.kind],"agent_id,name",(agent_id,data.name)
+            if data.enabled and data.kind == "http":
+                tool = await one(db,"SELECT revision,target,method FROM custom_http_tools WHERE id=? AND enabled=1",(data.name,))
+                if custom_http.PERMISSION not in agent["grants"] or not tool or not custom_http.permitted(state.settings,tool):
+                    raise HTTPException(409,"Enable custom HTTP on the agent and select an approved tool.")
+                definition = tool["revision"]
+            if data.enabled and data.kind == "executable":
+                if local_execution.PERMISSION not in agent["grants"]:
+                    raise HTTPException(409,"Enable approved executables on the agent first.")
+                try:
+                    definition = local_execution.profile(state.settings,data.name).version
+                except ToolFailure as exc:
+                    raise HTTPException(409,str(exc)) from None
         if not data.enabled:
             where = " AND ".join(column+"=?" for column in columns.split(","))
             if data.kind == "mcp":

@@ -1,7 +1,11 @@
 import json
 import time
 
+from hashlib import sha256
+
 from test_chat_runs import wait
+from test_custom_http import TOOL, definition, provider as http_provider, review, service, approve
+from test_executables import BASE as EXECUTABLES, PROGRAM, isolation
 from test_durable_chat_tasks import begin, controller, frame, observe
 from test_managed_agents import account, create, publish, thread
 from test_mcp import BASE, remote
@@ -151,3 +155,57 @@ def test_managed_mcp_approval_binds_both_grants_and_job(controller,remote):
         client.post(proposal,headers=member,json=decision).raise_for_status()
         observe(client,rid,lambda task:task["status"]=="succeeded",auth=member)
         assert calls == ["mutate:cobalt"]
+
+
+def test_managed_http_approval_rechecks_tool_and_agent_grants(controller,service):
+    _,start = controller
+    url,calls,_,_ = service
+    target = url+"/effect"
+    with start(http_provider([]),custom_http_endpoints=(target,)) as client:
+        uid, member = account(client,"member")
+        aid = create(client,grants=["custom_http.call"])
+        publish(client,aid,"public")
+        cid = thread(client,aid,member).raise_for_status().json()["id"]
+        client.put(TOOL,json=definition(target)).raise_for_status()
+        client.put(TOOL+"/grants",json={"scope":"personal","subject":uid,"enabled":True,"confirm":True}).raise_for_status()
+        assert ask(client,cid,member,"Dispatch cobalt") == "No HTTP tool."
+        grant(client,aid,"http","dispatch-cobalt").raise_for_status()
+        _,rid = begin(client,"Dispatch cobalt",cid=cid,auth=member,tools=True)
+        proposal = review(client,rid,auth=member)
+        grant(client,aid,"http","dispatch-cobalt",enabled=False).raise_for_status()
+        grant(client,aid,"http","dispatch-cobalt").raise_for_status()
+        assert approve(client,proposal,auth=member).status_code == 403
+        assert not calls
+        cid = thread(client,aid,member).raise_for_status().json()["id"]
+        _,rid = begin(client,"Dispatch cobalt",cid=cid,auth=member,tools=True)
+        approve(client,review(client,rid,auth=member),auth=member).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded",auth=member)
+        assert len(calls) == 1
+
+
+def test_managed_executable_requires_exact_profile_and_personal_grants(controller,tmp_path,isolation):
+    _,start = controller
+    script = tmp_path/"words.py"
+    script.write_bytes(PROGRAM)
+    spec = {"script":str(script),"sha256":sha256(PROGRAM).hexdigest(),"description":"Count words offline."}
+
+    def provider(request):
+        body = json.loads(request.content)
+        if body["messages"][-1]["role"] == "tool":
+            assert '"words": 3' in json.loads(body["messages"][-1]["content"])["result"]
+            return frame("Counted three words.")
+        name = next((item["function"]["name"] for item in body.get("tools",[])
+                     if item["function"]["name"].startswith("execute_words_")),None)
+        return frame(tool=name,arguments={"text":"one two three"}) if name else frame("No executable.")
+
+    with start(provider,executable_profiles={"words":spec}) as client:
+        uid,member = account(client,"member")
+        aid = create(client,grants=["sandbox.run"])
+        publish(client,aid,"public")
+        cid = thread(client,aid,member).raise_for_status().json()["id"]
+        grant(client,aid,"executable","words").raise_for_status()
+        assert ask(client,cid,member,"Count words") == "No executable."
+        client.put(EXECUTABLES+"/words/grants",json={"scope":"personal","subject":uid,"enabled":True,"confirm":True}).raise_for_status()
+        assert ask(client,cid,member,"Count words") == "Counted three words."
+        script.write_bytes(b"print('{}')")
+        assert ask(client,cid,member,"Count words") == "No executable."

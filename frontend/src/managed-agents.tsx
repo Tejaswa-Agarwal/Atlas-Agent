@@ -130,7 +130,7 @@ function SettingsForm({api, item, routes, done}: {
     </details>
     <details><summary>Tools and limits</summary>
       <div className="stack mt-3">
-        {([['clock.read','Current time'],['calendar.calculate','Calendar calculations'],['files.read','Read authorized agent attachments'],['web.search','Search the web through SearXNG'],['mcp.read','Allow individually granted read-only MCP tools'],['mcp.call','Allow MCP actions with approval'],['skills.read','Allow individually granted skills']] as const).map(([grant, label]) => <label key={grant}>
+        {([['clock.read','Current time'],['calendar.calculate','Calendar calculations'],['files.read','Read authorized agent attachments'],['web.search','Search the web through SearXNG'],['mcp.read','Allow individually granted read-only MCP tools'],['mcp.call','Allow MCP actions with approval'],['skills.read','Allow individually granted skills'],['custom_http.call','Allow individually granted HTTP tools'],['sandbox.run','Allow approved executables']] as const).map(([grant, label]) => <label key={grant}>
           <input type="checkbox" name="grants" value={grant} defaultChecked={item?.grants.includes(grant)}/>
           {' ' + label}
         </label>)}
@@ -258,7 +258,7 @@ export function ManageAgents({api}: {api: Api}) {
 }
 
 
-type Capability = {kind: 'mcp' | 'skill'; mode: 'read' | 'review'; server: string; name: string; grant: boolean; eligible: boolean; current: boolean};
+type Capability = {kind: 'mcp' | 'skill' | 'http' | 'executable'; mode: 'read' | 'review'; server: string; name: string; grant: boolean; eligible: boolean; current: boolean};
 
 function AgentCapabilities({api,item}: {api: Api; item: Managed}) {
   const endpoint = base + '/' + item.id + '/capabilities';
@@ -267,7 +267,7 @@ function AgentCapabilities({api,item}: {api: Api; item: Managed}) {
   const capabilities = useResource<Capability[]>(api,open ? endpoint : '',revision);
   const identity = (capability: Capability) => JSON.stringify([capability.kind,capability.server,capability.name,capability.mode]);
   const label = (capability: Capability) => capability.kind === 'mcp'
-    ? 'MCP · ' + capability.server + '/' + capability.name + (capability.mode === 'review' ? ' · Ask every time' : '') : 'Skill · ' + capability.name;
+    ? 'MCP · ' + capability.server + '/' + capability.name + (capability.mode === 'review' ? ' · Ask every time' : '') : ({skill:'Skill',http:'HTTP tool',executable:'Executable'}[capability.kind]) + ' · ' + capability.name;
   async function update(capability: Capability, enabled: boolean) {
     const {kind,server,name,mode} = capability;
     await api(endpoint,'PUT',{kind,server,name,mode,enabled,confirm:true});
@@ -278,7 +278,7 @@ function AgentCapabilities({api,item}: {api: Api; item: Managed}) {
     <h2>Granted tools and skills</h2>
     <details onToggle={event => setOpen(event.currentTarget.open)}>
       <summary>Manage capability grants</summary>
-      <p className="muted">Enable MCP or skills in the agent's Tools and limits settings first. Chat users also need access to each capability.</p>
+      <p className="muted">Enable the capability type in the agent's Tools and limits settings first. Chat users also need access to each capability.</p>
       {open && <ResourceStatus resource={capabilities}/>}
       {capabilities.value?.filter(capability => capability.grant).map(capability =>
         <div className="note-row" key={identity(capability)}>

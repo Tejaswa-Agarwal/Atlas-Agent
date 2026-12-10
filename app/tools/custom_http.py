@@ -9,6 +9,7 @@ from time import monotonic
 import httpx
 from pydantic import RootModel
 
+from app.core import agent_capabilities, agents
 from app.core.tool_policy import current_grants
 from app.tools import mcp_transport as transport
 from app.tools.registry import Tool, ToolFailure
@@ -95,8 +96,11 @@ async def record(state, sid, outcome, started):
         (SELECT id FROM custom_http_activity WHERE tool_id=? ORDER BY id DESC LIMIT 50)""", (sid, sid))
 
 
-def alias(tool):
-    fingerprint = sha256(encode([tool["revision"],tool["grant_revision"]]).encode()).hexdigest()[:20]
+def alias(tool, epoch=None):
+    identity = [tool["revision"],tool["grant_revision"]]
+    if epoch:
+        identity.append(epoch)
+    fingerprint = sha256(encode(identity).encode()).hexdigest()[:20]
     return "http_" + tool["id"].replace("-", "_") + "_" + fingerprint
 
 
@@ -122,19 +126,26 @@ SELECTION = """SELECT t.*,g.revision AS grant_revision FROM custom_http_tools t
     JOIN custom_http_grants g ON g.tool_id=t.id WHERE t.enabled=1 AND g.scope=? AND g.subject=?"""
 
 
-async def approval_active(db, settings, actor, project, name):
+async def approval_active(db, settings, actor, project, name, *, agent_id=None):
+    if agent_id:
+        agent = await agents.lookup(db,agent_id,actor,available=True)
+        if PERMISSION not in agent["grants"]:
+            return False
     scope = ("project",project) if project else ("personal",actor)
     async with db.execute(SELECTION, scope) as cursor:
         columns = [field[0] for field in cursor.description]
         async for row in cursor:
             tool = dict(zip(columns, row))
-            if tool["method"] != "GET" and permitted(settings,tool) and alias(tool) == name:
+            epoch = await agent_capabilities.epoch(db,"http",agent_id,tool["id"],tool["revision"]) if agent_id else None
+            if (not agent_id or epoch) and tool["method"] != "GET" and permitted(settings,tool) and alias(tool,epoch) == name:
                 return True
     return False
 
 
-async def bind(state, actor, project, prompt, *, protected=False):
+async def bind(state, actor, project, prompt, *, protected=False, agent_id=None):
     if PERMISSION not in await current_grants(state, actor, project):
+        return {}
+    if agent_id and PERMISSION not in (await agents.lookup(state.db,agent_id,actor.id,available=True))["grants"]:
         return {}
     scope = ("project",project) if project else ("personal",actor.id)
     words = set(WORDS.findall(prompt.lower()))
@@ -147,12 +158,14 @@ async def bind(state, actor, project, prompt, *, protected=False):
                 continue
             relevant = set(WORDS.findall(item["id"] + " " + item["description"].lower()))
             if score := len(words & relevant):
-                matches.append((score, alias(item), item))
-    return {key: extension(state, actor, project, scope, key, tool)
+                epoch = await agent_capabilities.epoch(state.db,"http",agent_id,item["id"],item["revision"]) if agent_id else None
+                if not agent_id or epoch:
+                    matches.append((score, alias(item,epoch), item))
+    return {key: extension(state, actor, project, scope, key, tool, agent_id=agent_id)
             for _, key, tool in sorted(matches, key=lambda item: (-item[0], item[1]))[:3]}
 
 
-def extension(state, actor, project, scope, key, tool):
+def extension(state, actor, project, scope, key, tool, *, agent_id=None):
     sid, method = tool["id"],tool["method"]
     read_only = method == "GET"
     uncertain = "" if read_only else " The external effect may have occurred."
@@ -162,8 +175,12 @@ def extension(state, actor, project, scope, key, tool):
     async def verify(_, db=None):
         if PERMISSION not in await current_grants(state,actor,project,db=db):
             raise ToolFailure("HTTP tool access changed.")
-        live = await one(state.db if db is None else db, SELECTION + " AND t.id=?", (*scope,sid))
-        if not live or alias(live) != key or not permitted(state.settings,live):
+        db = state.db if db is None else db
+        if agent_id and PERMISSION not in (await agents.lookup(db,agent_id,actor.id,available=True))["grants"]:
+            raise ToolFailure("Managed HTTP tool access changed.")
+        live = await one(db,SELECTION + " AND t.id=?",(*scope,sid))
+        epoch = await agent_capabilities.epoch(db,"http",agent_id,sid,live["revision"]) if agent_id and live else None
+        if not live or (agent_id and not epoch) or alias(live,epoch) != key or not permitted(state.settings,live):
             raise ToolFailure("The HTTP tool grant or definition changed.")
         return live
 
@@ -220,4 +237,5 @@ def extension(state, actor, project, scope, key, tool):
 
     return Tool(key, f"Use {sid} ({method}). Owner description: {tool['description']}",
                 Arguments, PERMISSION, invoke, timeout=tool["timeout_seconds"], authorize=verify, review=None if read_only else review,
-                version=tool["revision"], input_schema=input_schema, authorize_commit=verify)
+                version=tool["revision"], input_schema=input_schema, authorize_commit=verify,
+                receipt_name=f"http-managed:{sid}" if agent_id and not read_only else None)
