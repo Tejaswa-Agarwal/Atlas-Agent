@@ -52,6 +52,8 @@ Schema 46 stores an optional exact legacy SSE message URL. The deployment pins b
 
 The owner capability inventory projects ordinary chat tool metadata and current user or project restrictions. It reads the same adapter definitions, grants and policy as dispatch. It does not invoke tools or expose secrets and user content. MCP and HTTP supply recent persisted activity. Local executable isolation health remains a separate explicit probe.
 
+Schema 47 stores at most four archived snapshots per imported skill. Replacements and restores save the prior package transactionally. Restoring creates a fresh disabled version and clears scope grants. Agent and script authorizations continue to match exact installed versions.
+
 ## Implementation as of v0.9.3
 
 - The navigation footer reads the running FastAPI version from authenticated browser session and sign-in responses. Public health probes retain their existing response contract.

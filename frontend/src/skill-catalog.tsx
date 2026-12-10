@@ -104,6 +104,9 @@ function SkillEditor({api, id, close, reload}: {api: Api; id: string; close: () 
           {reference && contents.value && <pre className="file-content">{contents.value.text}</pre>}
         </>}
       </details>
+      {!item.builtin && <SkillVersions api={api} path={path} refreshed={() => {
+        setReference(''); details.reload(); reload();
+      }}/>}
       <ActionForm action={item.enabled ? 'Disable skill' : 'Enable skill'} onSubmit={async () => {
         await api(path, 'PUT', {enabled:!item.enabled,confirm:true}); details.reload(); reload();
       }}><p>{item.builtin ? 'Bundled guidance is available in tool-enabled chats.' : 'Imported guidance requires a user or project grant.'}</p></ActionForm>
@@ -126,4 +129,36 @@ function SkillEditor({api, id, close, reload}: {api: Api; id: string; close: () 
       }}><p>Remove this skill package and its grants?</p></ActionForm> : <Button onClick={() => setRemoving(true)}>Remove imported skill</Button>)}
     </>}
   </Modal>;
+}
+
+
+type ArchivedSkill = {id: number; archived_at: number; description: string; commit?: string; package_version?: string};
+
+function SkillVersions({api,path,refreshed}: {api: Api; path: string; refreshed: () => void}) {
+  const [open,setOpen] = useState(false);
+  const [selected,setSelected] = useState('');
+  const endpoint = path + '/versions';
+  const history = useResource<ArchivedSkill[]>(api,open ? endpoint : '');
+  const version = useResource<{instructions:string;references:string[];scripts:string[]}>(api,selected ? endpoint+'/'+selected : '');
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Version history</summary>
+    {open && <ResourceStatus resource={history}/>}
+    {history.value?.length === 0 && <p>No archived versions.</p>}
+    {!!history.value?.length && <Field name="Archived skill version">
+      <select value={selected} onChange={event => setSelected(event.target.value)}>
+        <option value="">Select a version</option>
+        {history.value.map(item => <option value={item.id} key={item.id}>
+          {[item.package_version,item.commit?.slice(0,12),new Date(item.archived_at*1000).toLocaleString()].filter(Boolean).join(' · ')}
+        </option>)}
+      </select>
+    </Field>}
+    {selected && <ResourceStatus resource={version}/>}
+    {selected && version.value && <ActionForm action="Restore as disabled" onSubmit={async () => {
+      await api(endpoint+'/'+selected+'/restore','POST',{confirm:true});
+      setSelected(''); history.reload(); refreshed();
+    }}>
+      <pre className="file-content">{version.value.instructions}</pre>
+      <p className="muted">Restoring replaces the current package and revokes its grants. Review the restored version before enabling it again.</p>
+    </ActionForm>}
+  </details>;
 }

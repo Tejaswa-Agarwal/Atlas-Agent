@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Atlas v0.9.3 uses schema 46. The current milestone is MCP, tools, skills and secure execution. The previous checkpoint adds five bundled guides plus owner-managed, text-only ZIP packages with personal and project grants. `app/tools/skills.py` validates packages and binds on-demand reads. `app/api/skills.py` manages grants and `frontend/src/skill-catalog.tsx` implements the dashboard. Archive content stays inert. Unauthorized users receive the existing project visibility response. Scope tests initially expected a forbidden response and now assert the correct 404.
+Atlas v0.9.3 uses schema 47. The current milestone is MCP, tools, skills and secure execution. The previous checkpoint adds five bundled guides plus owner-managed, text-only ZIP packages with personal and project grants. `app/tools/skills.py` validates packages and binds on-demand reads. `app/api/skills.py` manages grants and `frontend/src/skill-catalog.tsx` implements the dashboard. Archive content stays inert. Unauthorized users receive the existing project visibility response. Scope tests initially expected a forbidden response and now assert the correct 404.
 
 The execution safety audit is in PROJECT_STATUS.md. See `app/core/executor.py` and `app/workers/queue.py` for durable reviews and receipts. Scoped adapters need a live authorization check and a transactional publication guard. The first fixture lost guard and review metadata in a wrapper. The wrapper now preserves the full tool definition. Restart tests cover review persistence and ambiguous receipts, and revoked data is fenced during replay.
 
@@ -44,9 +44,11 @@ The prior checkpoint adds OAuth client credentials for remote MCP. Configure `AT
 
 The previous checkpoint supports legacy MCP SSE with the SDK. `ATLAS_MCP_SSE_ENDPOINTS` pins a same-origin message endpoint and the saved configuration records its exact URL. The SDK session query is bounded and omitted from HTTPX logs. Reject mismatched ports, query keys and message paths.
 
-The latest checkpoint adds an owner capability inventory in `app/tools/capability_inventory.py` and Integrations & Connectors. It shows ordinary-chat policy and scoped grants without invoking any capabilities. API scope tests and Chromium at 390px and 1440px passed.
+The previous checkpoint adds an owner capability inventory in `app/tools/capability_inventory.py` and Integrations & Connectors. It shows ordinary-chat policy and scoped grants without invoking any capabilities. API scope tests and Chromium at 390px and 1440px passed.
 
-Next, add bounded skill version history and a reviewed restore flow. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
+The latest checkpoint adds four archived versions per imported skill through schema 47. Restores preserve the prior package and create a new disabled version without carrying over grants. Focused API, SQLite and Chromium checks passed.
+
+Next, qualify a separately deployable worker for reviewed source execution and enforce cancellation and output limits across the network. Legacy SSE, OAuth, remote Git fetching, skill scripts, and general-purpose sandbox execution remain open.
 
 For local qualification run `.venv/bin/python -m pytest -q tests/test_managed_capabilities.py tests/test_git_skills.py tests/test_executables.py tests/test_custom_http.py tests/test_skills.py tests/test_mcp.py tests/test_durable_chat_tasks.py tests/test_sqlite_compatibility.py` and `npm run build --prefix frontend`. Follow README for deployment, including the optional MCP SDK and approved endpoint or stdio profiles.
 

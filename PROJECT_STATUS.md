@@ -2,7 +2,7 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 46. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
@@ -85,6 +85,10 @@ Atlas supports the MCP SDK's legacy SSE transport when deployment pins both the 
 
 Owners can inspect builtin, MCP, custom HTTP, sandbox and skill capabilities from one section under Integrations & Connectors. The view shows origin, scope restrictions for a selected user and project, approval mode, risk, available input schemas, connection diagnostics and recorded activity where adapters provide it. It does not disclose credentials, prompts or package contents. The owner API and Chromium at 390px and 1440px passed. The local controller fixture peaked at 91 MiB RSS.
 
+### Skill version history
+
+Atlas retains the four previous versions of each imported skill. Owners can preview and restore a snapshot into a new disabled version. Restoring revokes existing user grants and invalidates old managed-agent or script approvals. Deleting a skill removes its snapshots. Thirteen focused tests, nine SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The controller fixture peaked at 82 MiB RSS.
+
 ### Milestone 2 completion audit
 
 | Requirement | Status | Evidence or remaining work |
@@ -95,7 +99,7 @@ Owners can inspect builtin, MCP, custom HTTP, sandbox and skill capabilities fro
 | Registry and management | Partially implemented | One owner inventory shows effective permissions, policy, risk, input schemas and available health and activity data. Tool-level telemetry for offline adapters remains limited. |
 | Custom tools | Partially implemented | Approval-bound POST tools with bounded schemas and pinned destinations are verified. Fixed local Python profiles are supported. Read-only GET and approval-bound write methods are supported. Managed-agent grants cover both custom HTTP and fixed executables. Personal reviewed Python and shell are supported. |
 | Skill selection and loading | Completed and verified | Automatic relevance matching, a manual chat picker, scoped on-demand reads and five bundled guides. |
-| Skill installation and execution | Partially implemented | Reviewed text ZIP packages and pinned imports from approved local Git mirrors are supported. Standard YAML metadata for text packages is supported. Reviewed execution supports bounded Python and shell files. Remote fetching and package version history remain open. |
+| Skill installation and execution | Partially implemented | Reviewed text ZIP packages and pinned imports from approved local Git mirrors are supported. Standard YAML metadata for text packages is supported. Reviewed execution supports bounded Python and shell files. Four archived versions and disabled restoration are supported. Remote fetching stays with the deployment operator. |
 | Sandboxed user execution | Partially implemented | Linux stdio MCP and fixed Python profiles run without network or child-process creation. Personal background chat supports reviewed Python and bounded stdout. Restricted shell built-ins follow the same review. Sandbox stdout can be published as text, Markdown, CSV or JSON. Resource-intensive external workers and binary artifacts remain open. |
 | Inline review and recovery | Partially implemented | Durable approve-once and denial, lease checks, revocation, and duplicate protection are verified with controlled fixtures. Reusable exact-argument policy and revocation are available for opt-in, personal, verified read-only MCP tools. Wider reuse is intentionally deferred pending operation-specific risk review. The full suite at this checkpoint passed 225 tests with ten opt-in live checks skipped. |
 | Hosted and deployment qualification | Implemented features awaiting live qualification | Fixture tests use real local MCP transports and deterministic inference. Production OAuth, load, provider and VPS checks remain pending. |

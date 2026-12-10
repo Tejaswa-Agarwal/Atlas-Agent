@@ -86,3 +86,30 @@ def test_import_rejects_unapproved_and_unsafe_sources(controller, skill_mirror):
         for source in ("unsafe","submodule","bad-path","branch","missing"):
             assert client.post(ENDPOINT,json={"source":source,"confirm":True}).status_code == 422
         assert client.get("/v1/skills/manage/tidy").status_code == 404
+
+
+def test_skill_versions_can_be_restored_disabled(controller,skill_mirror):
+    _,start = controller
+    with start(lambda _:frame("Ready"),git_skill_sources=skill_mirror) as client:
+        path = "/v1/skills/manage/tidy"
+        client.post(ENDPOINT,json={"source":"original","confirm":True}).raise_for_status()
+        client.post(ENDPOINT,json={"source":"update","confirm":True,"replace":True}).raise_for_status()
+        saved, = client.get(path+"/versions").raise_for_status().json()
+        assert saved["commit"] == skill_mirror["original"]["commit"]
+        archive = path+f"/versions/{saved['id']}"
+        assert client.get(archive).raise_for_status().json()["instructions"] == "Original pinned instructions."
+        client.put(path,json={"enabled":True,"confirm":True}).raise_for_status()
+        client.put(path+"/grants",json={"enabled":True,"confirm":True,"scope":"personal","subject":"owner"}).raise_for_status()
+        member = client.post("/v1/users",json={"name":"Reader","confirm":True}).raise_for_status().json()
+        auth = {"Authorization":"Bearer "+member["token"]}
+        assert client.get(archive,headers=auth).status_code == 403
+        assert client.post(archive+"/restore",headers=auth,json={"confirm":True}).status_code == 403
+        client.post(archive+"/restore",json={"confirm":True}).raise_for_status()
+        restored = client.get(path).raise_for_status().json()
+        assert not restored["enabled"] and not restored["grants"]
+        assert restored["instructions"] == "Original pinned instructions."
+        for _ in range(5):
+            client.post(ENDPOINT,json={"source":"update","confirm":True,"replace":True}).raise_for_status()
+        assert len(client.get(path+"/versions").raise_for_status().json()) == 4
+        client.request("DELETE",path,json={"confirm":True}).raise_for_status()
+        assert client.get(path+"/versions").raise_for_status().json() == []

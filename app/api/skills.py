@@ -102,15 +102,61 @@ async def save(state, actor, sid, item, replace):
     if sid in skills.BUILTIN:
         raise HTTPException(409,"Bundled skills cannot be replaced.")
     async with state.team.change(actor,"import_skill",sid,("owner",)) as db:
-        exists = await one(db,"SELECT id FROM skills WHERE id=?",(sid,))
+        exists = await one(db,"SELECT settings FROM skills WHERE id=?",(sid,))
         if exists and not replace:
             raise HTTPException(409,"This skill already exists. Select update to replace it.")
         if not exists and (await one(db,"SELECT count(*) AS n FROM skills"))["n"] >= 24:
             raise HTTPException(409,"The installation skill limit has been reached.")
-        await db.execute("""INSERT INTO skills(id,version,settings) VALUES(?,?,?) ON CONFLICT(id)
-            DO UPDATE SET version=excluded.version,settings=excluded.settings,enabled=0""",
-            (sid,randbits(54)+1,json.dumps(item,ensure_ascii=False)))
-        await db.execute("DELETE FROM skill_grants WHERE skill_id=?",(sid,))
+        if exists:
+            await archive_version(db,sid,exists["settings"])
+        await install(db,sid,json.dumps(item,ensure_ascii=False))
+    return {"id":sid,"enabled":False}
+
+
+async def archive_version(db, sid, settings):
+    await db.execute("INSERT INTO skill_versions(skill_id,settings) VALUES(?,?)",(sid,settings))
+    await db.execute("""DELETE FROM skill_versions WHERE skill_id=? AND id NOT IN
+        (SELECT id FROM skill_versions WHERE skill_id=? ORDER BY id DESC LIMIT 4)""",(sid,sid))
+
+
+async def install(db, sid, settings):
+    await db.execute("""INSERT INTO skills(id,version,settings) VALUES(?,?,?) ON CONFLICT(id)
+        DO UPDATE SET version=excluded.version,settings=excluded.settings,enabled=0""",
+        (sid,randbits(54)+1,settings))
+    await db.execute("DELETE FROM skill_grants WHERE skill_id=?",(sid,))
+
+
+@routes.get("/manage/{sid}/versions")
+async def versions(sid: str, request: Request, actor: Actor):
+    actor.require("owner")
+    async with request.app.state.db.execute("""SELECT id,archived_at,json_extract(settings,'$.description'),
+        json_extract(settings,'$.source.commit'),json_extract(settings,'$.package_info.metadata.version')
+        FROM skill_versions WHERE skill_id=? ORDER BY id DESC""",(sid,)) as cursor:
+        return [{"id":version,"archived_at":when,"description":summary,"commit":commit,"package_version":label}
+                async for version,when,summary,commit,label in cursor]
+
+
+@routes.get("/manage/{sid}/versions/{version}")
+async def preview(sid: str, version: int, request: Request, actor: Actor):
+    actor.require("owner")
+    selected = await one(request.app.state.db,"SELECT settings FROM skill_versions WHERE skill_id=? AND id=?",(sid,version))
+    if not selected:
+        raise HTTPException(404,"Archived skill version not found.")
+    item = json.loads(selected["settings"])
+    return {"instructions":item["instructions"],"references":sorted(item["files"]),
+            "scripts":sorted(item.get("scripts",{}))}
+
+
+@routes.post("/manage/{sid}/versions/{version}/restore")
+async def restore(sid: str, version: int, data: Approval, request: Request, actor: Actor):
+    actor.require("owner")
+    async with request.app.state.team.change(actor,"restore_skill_version",sid,("owner",)) as db:
+        current = await one(db,"SELECT settings FROM skills WHERE id=?",(sid,))
+        selected = await one(db,"SELECT settings FROM skill_versions WHERE skill_id=? AND id=?",(sid,version))
+        if not current or not selected:
+            raise HTTPException(404,"Archived skill version not found.")
+        await archive_version(db,sid,current["settings"])
+        await install(db,sid,selected["settings"])
     return {"id":sid,"enabled":False}
 
 

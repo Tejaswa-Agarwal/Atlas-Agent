@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Added bounded skill version history with owner previews and disabled restoration.
+
 Added an owner inventory for capability metadata, scope restrictions and adapter health.
 
 Added legacy MCP SSE with distinct pinned stream and message endpoints.
