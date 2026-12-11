@@ -302,18 +302,20 @@ export function Team({api,user}: Props) {
   const [search,setSearch] = useState('');
   const [roleFilter,setRoleFilter] = useState('');
   const [showMail,setShowMail] = useState(false);
+  const [showRegistration,setShowRegistration] = useState(false);
   const [statusFilter,setStatusFilter] = useState('');
   const [management,setManagement] = useState<Member>();
   const [recovery,setRecovery] = useState('');
   const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset),q:search,role:roleFilter,status:statusFilter}));
   const [mode,setMode]=useState<'invite'|'token'|Member>();
   const [invitation,setInvitation]=useState('');
+  const [invitationDelivery,setInvitationDelivery]=useState('');
   const [token,setToken]=useState('');
   const [revokeDiscord, setRevokeDiscord] = useState<Member>();
   const roles=user.role==='owner' ? ['member','viewer','admin'] : ['member','viewer'];
   return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
-    action={<div className="command-row">{user.role==='owner' && <Button onClick={()=>setShowMail(true)}>Account email</Button>}<Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
-      <Button className="primary" onClick={() => {setInvitation('');setMode('invite');}}>Invite teammate</Button></div>}>
+    action={<div className="command-row">{user.role==='owner' && <><Button onClick={()=>setShowMail(true)}>Account email</Button><Button onClick={()=>setShowRegistration(true)}>Registration policy</Button></>}<Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
+      <Button className="primary" onClick={() => {setInvitation('');setInvitationDelivery('');setMode('invite');}}>Invite teammate</Button></div>}>
     <div className="command-row">
       <Field name="Search users"><input type="search" value={search} maxLength={100}
         onChange={event=>{setSearch(event.target.value);setOffset(0);}}/></Field>
@@ -336,6 +338,7 @@ export function Team({api,user}: Props) {
       </div></div>)}</div>
     <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
       <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
+    {showRegistration && <RegistrationSettings api={api} close={()=>setShowRegistration(false)}/>}
     {showMail && <MailSettings api={api} close={()=>setShowMail(false)}/>}
     {management && <Modal title={'Manage '+management.name} close={()=>{setManagement(undefined);setRecovery('');}}>
       {recovery ? <div className="stack"><p>Share this single-use link privately. It expires in 15 minutes.</p>
@@ -369,12 +372,13 @@ export function Team({api,user}: Props) {
       }}><p>Disconnect Discord for {revokeDiscord.name}?</p></ActionForm>
     </Modal>}
     {mode && <Modal title={mode==='invite' ? 'Invite teammate' : mode==='token' ? 'Add bearer member' : 'Change role'} close={() => {setMode(undefined);setInvitation('');setToken('');}}>
-      {invitation ? <><p>Share this single-use invitation privately.</p><input aria-label="Invitation link" value={invitation} readOnly onFocus={event => event.currentTarget.select()}/></> :
+      {invitation ? <><p>Share this single-use invitation privately.</p>{invitationDelivery && <p role="status">{invitationDelivery}</p>}<input aria-label="Invitation link" value={invitation} readOnly onFocus={event => event.currentTarget.select()}/></> :
         token ? <><p>Share this bearer token privately. Atlas displays it once.</p>
           <input aria-label="Generated bearer token" value={token} readOnly onFocus={event => event.currentTarget.select()}/></> :
         <ActionForm action={mode==='invite' ? 'Create invitation' : mode==='token' ? 'Create bearer member' : 'Save role'} onSubmit={async data => {
           if (mode==='invite') {
-            const {code}=await api<{code:string}>('browser/invitations','POST',{name:data.get('name'),role:data.get('role'),confirm:true});
+            const {code,email_status}=await api<{code:string;email_status?:string}>('browser/invitations','POST',{name:data.get('name'),role:data.get('role'),email:data.get('email') || null,confirm:true});
+            setInvitationDelivery(email_status ?? '');
             const url=new URL('/dashboard/',location.origin);url.hash=new URLSearchParams({invite:code}).toString();setInvitation(url.href);
           } else if (mode==='token') {
             const result = await api<{token:string}>('users','POST',{
@@ -384,11 +388,29 @@ export function Team({api,user}: Props) {
           } else {await api('users/'+mode.id+'/role','PUT',{role:data.get('role'),confirm:true});setMode(undefined);}
           members.reload();
         }}>
+          {mode==='invite' && <Field name="Send to email (optional)"><input name="email" type="email" maxLength={254}/></Field>}
           {typeof mode==='string' && <Field name="Name"><input name="name" required maxLength={100}/></Field>}
           <Field name="Role"><select name="role" defaultValue={typeof mode==='string' ? 'member' : mode.role}>{roles.map(role => <option key={role}>{role}</option>)}</select></Field>
         </ActionForm>}
     </Modal>}
   </Screen>;
+}
+
+function RegistrationSettings({api,close}:{api:Api;close:()=>void}) {
+  const policy=useResource<{enabled:boolean;account_limit:number;mail_ready:boolean}>(api,'admin/registration');
+  return <Modal title="Registration policy" close={close}>
+    <ResourceStatus resource={policy}/>
+    {policy.value && <ActionForm action="Save registration policy" onSubmit={async form=>{
+      await api('admin/registration','PUT',{enabled:form.has('enabled'),account_limit:Number(form.get('limit')),confirm:true});
+      close();
+    }}>
+      <p className="muted">Invitation-only is the default. Public registration links require a working email relay.</p>
+      <label className="account-checkbox"><input name="enabled" type="checkbox" defaultChecked={policy.value.enabled}
+        disabled={!policy.value.mail_ready}/> Allow verified public registration</label>
+      <Field name="Maximum accounts for public registration"><input name="limit" type="number" min={2} max={10000}
+        required defaultValue={policy.value.account_limit}/></Field>
+    </ActionForm>}
+  </Modal>;
 }
 
 type Relay = {host:string;mode:'tls'|'starttls';sender:string;username:string;public_origin:string};

@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+Schema 51 stores public-registration policy and pending mailbox proofs separately. Existing users and default invitation policies are preserved. Verify the account browser flow with scripts/check_account_browser.py. Next add TOTP and transactional recovery-code consumption without weakening password recovery.
+
 Schema 50 adds SMTP configuration in app/api/mail.py, verified email and generic forgot-password requests. Only sanitized diagnostics reach the owner. Browser fixtures cover test send and email verification on desktop and mobile. Next add owner-configured public registration with verified addresses and account limits.
 
 Schema 49 adds owner-assisted recovery and administrative suspension in app/api/account_admin.py and app/api/browser.py. Preserve in-flight run and job fences for account lifecycle changes. The browser fixture needed an exact recovery-link field selector and fragment handling for same-document navigation. Next build SMTP configuration and verified email recovery.

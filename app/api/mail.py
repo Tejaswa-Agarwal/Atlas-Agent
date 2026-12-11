@@ -68,6 +68,8 @@ async def save(data: Relay, request: Request, actor: Actor):
 async def remove(data: Approval, request: Request, actor: Actor):
     async with request.app.state.team.change(actor,"account_mail_removed","installation",("owner",)) as db:
         await db.execute("DELETE FROM account_mail")
+        await db.execute("DELETE FROM registration_requests")
+        await db.execute("UPDATE registration_policy SET enabled=0 WHERE id=1")
     return {"removed":True}
 
 

@@ -76,6 +76,39 @@ def exercise(browser,url,token,width):
         relay.get_by_role("button",name="Send test email").click()
         expect(relay.get_by_text("The relay accepted the test message.")).to_be_visible()
         relay.get_by_role("button",name="Close",exact=True).click()
+        visitor=browser.new_page(viewport={"width":width,"height":850})
+        try:
+            visitor.goto(url+"/dashboard/")
+            expect(visitor.get_by_role("button",name="Create an account")).to_have_count(0)
+            operator.get_by_role("button",name="Registration policy").click()
+            policy=operator.get_by_role("dialog",name="Registration policy")
+            policy.get_by_label("Allow verified public registration").check()
+            policy.get_by_role("button",name="Save registration policy").click()
+            visitor.reload()
+            visitor.get_by_role("button",name="Create an account").click()
+            visitor.get_by_label("Email address",exact=True).fill(f"open-{width}@example.test")
+            visitor.get_by_role("button",name="Send registration link").click()
+            expect(visitor.get_by_text("If registration is available",exact=False)).to_be_visible()
+            link=None
+            for _ in range(50):
+                record=json.loads(Path(os.environ["ATLAS_BROWSER_MAIL_FIXTURE"]).read_text().splitlines()[-1])
+                if record[1]=="Join your Atlas workspace":
+                    link=record[2].splitlines()[-1]
+                    break
+                visitor.wait_for_timeout(20)
+            assert link
+            visitor.goto(link)
+            visitor.get_by_label("Display name").fill(f"Open member {width}")
+            visitor.get_by_label("Operator login").fill(f"open-member-{width}")
+            visitor.get_by_label("Passphrase").fill(PASSWORD)
+            visitor.get_by_role("button",name="Create account",exact=True).click()
+            expect(visitor.get_by_role("heading",name="Start a conversation")).to_be_visible()
+            operator.get_by_role("button",name="Registration policy").click()
+            policy.get_by_label("Allow verified public registration").uncheck()
+            policy.get_by_role("button",name="Save registration policy").click()
+        finally:
+            visitor.close()
+
 
         second.get_by_role("button",name="Account settings").click()
         second.get_by_role("link",name="Account",exact=True).click()

@@ -69,3 +69,14 @@ def normalize_address(value):
     if len(value)>254 or not re.fullmatch(ADDRESS,value):
         raise ValueError("Use one email address")
     return value.lower()
+
+
+async def password_notice(state, uid):
+    relay=await settings(state)
+    recipient=await row(state.db,"SELECT email FROM account_emails WHERE user_id=?",(uid,))
+    if relay and recipient:
+        try:
+            await deliver(state,relay,recipient[0],"Your Atlas password changed",
+                          "Your Atlas account password was changed. Contact the installation owner if you did not make this change.")
+        except DeliveryError:
+            pass

@@ -8,6 +8,7 @@ import aiosqlite
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
+from app.api.registration import available as registration_available
 from app.api.team import Actor, Input, Registration
 from app.core import account_mail as mail
 from app.core.team import User, digest, principal, row
@@ -36,7 +37,10 @@ async def state(request:Request,response:Response):
     try:
         user=await cookie_user(request)
     except HTTPException:
-        return {"setup":mode=="unclaimed","user":None}
+        result={"setup":mode=="unclaimed","user":None}
+        if mode!="unclaimed" and await registration_available(request.app.state.db):
+            result["registration"]=True
+        return result
     return {"setup":False,"user":{"id":user.id,"role":user.role},"csrf":csrf_value(request.cookies[COOKIE]),
             "version":request.app.version}
 
@@ -73,8 +77,20 @@ async def logout(request:Request,response:Response):
     return {"signed_out":True}
 
 
+class Invitation(Registration):
+    email: str | None = Field(default=None,max_length=254)
+
+
 @routes.post("/invitations",status_code=201)
-async def invite(data:Registration,request:Request,actor:Actor,response:Response):
+async def invite(data:Invitation,request:Request,actor:Actor,response:Response):
+    state=request.app.state
+    try:
+        email=mail.normalize_address(data.email) if data.email else None
+    except ValueError as error:
+        raise HTTPException(422,str(error)) from None
+    relay=await mail.settings(state) if email else None
+    if email and not relay:
+        raise HTTPException(409,"Configure the account email relay before sending an invitation.")
     uid=uuid4().hex
     code=token_urlsafe(32)
     async with request.app.state.team.change(actor,"invite",uid,("admin","owner")) as db:
@@ -83,7 +99,15 @@ async def invite(data:Registration,request:Request,actor:Actor,response:Response
         await db.execute("INSERT INTO users(id,name,role,discord_id) VALUES(?,?,?,?)",(uid,data.name,data.role,data.discord_id))
         await db.execute("INSERT INTO invitations VALUES(?,?,?)",(digest(code),uid,int(time.time())+86400))
     response.headers["Cache-Control"]="no-store"
-    return {"code":code,"id":uid}
+    result={"code":code,"id":uid}
+    if email:
+        try:
+            await mail.deliver(state,relay,email,"Atlas workspace invitation",
+                               "Accept your invitation within 24 hours.\n"+mail.link(relay[5],"invite",code))
+            result["email_status"]="The relay accepted the invitation."
+        except mail.DeliveryError as error:
+            result["email_status"]=str(error)
+    return result
 
 
 @routes.post("/claim")
@@ -142,7 +166,7 @@ class PasswordReset(Input):
 
 
 @routes.post("/reset")
-async def reset_password(data: PasswordReset, request: Request, response: Response):
+async def reset_password(data: PasswordReset, request: Request, response: Response, background: BackgroundTasks):
     origin_check(request)
     limit_login_attempts(request)
     state = request.app.state
@@ -164,6 +188,7 @@ async def reset_password(data: PasswordReset, request: Request, response: Respon
         await db.execute("DELETE FROM web_sessions WHERE user_id=?",(uid,))
     response.delete_cookie(COOKIE,path="/")
     response.headers["Cache-Control"]="no-store"
+    background.add_task(mail.password_notice,state,uid)
     return {"updated":True}
 
 
@@ -214,7 +239,7 @@ async def send_recovery(state, email):
             if found!=await row(db,match,(email,)):
                 return
             existing=await row(db,"SELECT expires FROM account_recovery WHERE user_id=?",(uid,))
-            if existing and existing[0]>int(time.time())+840:
+            if existing and existing[0]>int(time.time()):
                 return
             await db.execute("""INSERT INTO account_recovery VALUES(?,?,?)
                 ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest,expires=excluded.expires""",

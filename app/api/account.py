@@ -3,7 +3,7 @@ import os
 from secrets import compare_digest, token_urlsafe
 import time
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
 from app.api.team import Approval, Input, Name
@@ -114,7 +114,7 @@ async def change_profile(data: Profile, request: Request):
 
 
 @routes.put("/password")
-async def change_password(data: Password, request: Request, response: Response):
+async def change_password(data: Password, request: Request, response: Response, background: BackgroundTasks):
     user = await cookie_user(request)
     state = request.app.state
     limit_login_attempts(request)
@@ -130,6 +130,7 @@ async def change_password(data: Password, request: Request, response: Response):
         await db.execute("DELETE FROM account_email_challenges WHERE user_id=?",(user.id,))
     response.delete_cookie(COOKIE,path="/")
     response.headers["Cache-Control"]="no-store"
+    background.add_task(mail.password_notice,state,user.id)
     return {"signed_out":True}
 
 

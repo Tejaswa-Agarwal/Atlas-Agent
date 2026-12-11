@@ -40,14 +40,15 @@ function App() {
   const refreshHistory = useCallback(() => setHistoryRevision(value => value + 1), []);
   const [invite,setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
   const [recovery,setRecovery] = useState(() => new URLSearchParams(location.hash.slice(1)).get('reset') ?? '');
+  const [enrollment,setEnrollment] = useState(() => new URLSearchParams(location.hash.slice(1)).get('register') ?? '');
   const [verification,setVerification] = useState(() => new URLSearchParams(location.hash.slice(1)).get('verify') ?? '');
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
   useEffect(() => {
     client()<Session>('browser/state').then(setSession).catch(failure => setError(errorText(failure)));
   }, []);
   useEffect(() => {
-    if (invite || recovery || verification) { history.replaceState(null, '', location.pathname); setPage('chat'); }
-  }, [invite,recovery,verification]);
+    if (invite || recovery || verification || enrollment) { history.replaceState(null, '', location.pathname); setPage('chat'); }
+  }, [invite,recovery,verification,enrollment]);
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: light)');
     function update() {
@@ -68,6 +69,7 @@ function App() {
       const verify = intent.get('verify');
       if (reset) setRecovery(reset);
       else if (verify) setVerification(verify);
+      else if (intent.get('register')) setEnrollment(intent.get('register')!);
       else setPage(hash || 'chat');
     };
     window.addEventListener('hashchange', change);
@@ -83,9 +85,14 @@ function App() {
     return () => window.removeEventListener('keydown', command);
   }, [session?.user]);
   if (!session) return <div className="boot"><Brand/><ErrorNotice message={error}/>{!error && <span role="status">Loading workspace…</span>}</div>;
-  if (!session.user || recovery || verification) return <Access setup={session.setup} invite={invite} recovery={recovery} verification={verification}
+  function signedOut() {
+    setSession({setup:false,user:null});
+    client()<Session>('browser/state').then(setSession).catch(failure=>setError(errorText(failure)));
+  }
+  if (!session.user || recovery || verification || enrollment) return <Access setup={session.setup} invite={invite} recovery={recovery}
+    verification={verification} enrollment={enrollment} publicRegistration={Boolean(session.registration)}
     verified={() => setVerification('')}
-    recovered={() => {setRecovery('');setSession({setup:false,user:null});}} signedIn={value => {setSession(value);setInvite('');setRecovery('');}}/>;
+    recovered={() => {setRecovery('');signedOut();}} signedIn={value => {setSession(value);setInvite('');setRecovery('');setEnrollment('');}}/>;
   const user = session.user;
   function closeSearch() {setSearch(false);setCommand('');setSelection(0);}
   function navigate(target: string) {location.hash = target;setPage(target);closeSearch();}
@@ -121,7 +128,7 @@ function App() {
        screen === 'agent-documents' ? <AgentDocuments api={api}/> :
        screen === 'agents' ? <Agents key={page} api={api} initialProject={params.get('scope') === 'installation' ? 'installation' : params.get('project') ?? ''} approvals={() => navigate('tools')}/> : screen === 'account' ?
         <AccountSettings api={api} user={user} section={params.get('section') ?? ''}
-          signedOut={() => setSession({setup:false,user:null})} preferences={
+          signedOut={signedOut} preferences={
             <section className="policy-panel"><h2>Appearance</h2><p className="muted">Choose a theme for this browser.</p>
               <div className="segments">{themeModes.map(mode => <Button key={mode} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{mode}</Button>)}</div>
               <label className="field"><span>Palette</span><select aria-label="Palette" value={palette} onChange={event => setPalette(parseThemeSelection(event.target.value, null).name)}>

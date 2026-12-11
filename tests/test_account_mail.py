@@ -61,3 +61,41 @@ def test_encrypted_relay_verified_email_and_generic_recovery(tmp_path,monkeypatc
     with sqlite3.connect(config.database) as db:
         added="\n".join(db.iterdump())
         assert all(secret not in added for secret in (relay_password,verify,reset))
+
+
+def test_public_registration_default_policy_limit_and_single_use(tmp_path,monkeypatch):
+    messages=[]
+    monkeypatch.setattr(account_mail,"send",lambda relay,secret,address,title,message:messages.append((address,message)))
+    configuration=Settings(SecretStr(""),tmp_path/"atlas.sqlite3",())
+    accepted={"confirm":True}
+    with open_client(configuration) as owner, open_client(configuration) as guest:
+        claim(owner)
+        request="/v1/browser/register-request"
+        policy="/v1/admin/registration"
+        first={"email":"first@example.test"}
+        second={"email":"second@example.test"}
+        assert not guest.get("/v1/browser/state").json().get("registration")
+        assert guest.post(request,json=first).status_code==202 and not messages
+        rule={**accepted,"enabled":True,"account_limit":2}
+        assert owner.put(policy,json=rule).status_code==409
+        assert guest.put(policy,json=rule).status_code==401
+        owner.put("/v1/admin/account-mail",json={**accepted,"host":"smtp.gmail.com","mode":"tls",
+            "sender":"atlas@example.test","username":"atlas@example.test","password":"fixture mail password",
+            "public_origin":"https://atlas.test"}).raise_for_status()
+        owner.put(policy,json=rule).raise_for_status()
+        assert guest.get("/v1/browser/state").json()["registration"]
+        for item in (first,first,second):
+            assert guest.post(request,json=item).json()=={"accepted":True}
+        assert [email for email,_ in messages]==[first["email"],second["email"]]
+        code=proof(messages[0][1],"register")
+        enroll="/v1/browser/register"
+        payload={"code":code,"name":"Registered","login":"registered","password":PASSWORD}
+        guest.post(enroll,json=payload).raise_for_status()
+        assert guest.get("/v1/account/email").json()["email"]==first["email"]
+        assert guest.post(enroll,json=payload).status_code==400
+        assert guest.post(enroll,json={**payload,"code":proof(messages[1][1],"register"),"login":"second"}).status_code==400
+        assert guest.get("/v1/admin/registration").status_code==403
+        owner.put(policy,json={**rule,"enabled":False}).raise_for_status()
+        assert not owner.get(policy).json()["enabled"]
+        invite=owner.post("/v1/browser/invitations",json={**accepted,"name":"Email invite","email":"invite@example.test"}).raise_for_status().json()
+        assert proof(messages[-1][1],"invite")==invite["code"]

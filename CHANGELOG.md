@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add verified, opt-in public registration with an account limit, email invitations and password-change notices.
+
 - Configure TLS account email, verify a new email address and recover a password through a verified mailbox.
 
 - Add user search, security filters, suspension, administrative credential revocation and single-use owner-assisted recovery links.
