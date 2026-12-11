@@ -10,7 +10,7 @@ The comparative audit, four implementation checkpoints and final verification ar
 
 ### Approved public webpage retrieval
 
-Tool-enabled browser chat and its durable jobs can retrieve HTML or text from exact HTTPS hosts listed in `ATLAS_WEB_FETCH_HOSTS`. Installation, user and project restrictions apply, and managed agents require their own grant. DNS answers must all be public and the connection uses a validated address. Up to two same-host redirects are validated separately. The returned text is bounded and labeled as untrusted. Query strings, authenticated pages, dynamic rendering and cross-host redirects are outside the current contract. The focused transport, MCP and inventory suite passed 26 checks. Chromium passed the setting and tool workflow at 390px and 1280px on disposable fixtures, and the production frontend built.
+Tool-enabled browser chat and its durable jobs can retrieve HTML or text from exact HTTPS hosts listed in `ATLAS_WEB_FETCH_HOSTS`. Installation, user and project restrictions apply, and managed agents require their own grant. DNS answers must all be public and the connection uses a validated address. Up to two same-host redirects are validated separately. The returned text is bounded and labeled as untrusted. Query strings, authenticated pages, dynamic rendering and cross-host redirects are outside the current contract. The focused transport, MCP and inventory suite passed 26 checks. Chromium passed the setting and tool workflow at 390px and 1280px on disposable fixtures, and the production frontend built. The final offline suite passed 259 tests, including 33 focused checks exercised separately on SQLite 3.37.2. Ten opt-in live checks were skipped. Hosted HTTPS retrieval remains pending.
 
 ### SearXNG fallback
 
