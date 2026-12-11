@@ -28,6 +28,7 @@ class Login(Input):
     password: SecretStr = Field(default=SecretStr(""),max_length=256)
     token: SecretStr = Field(default=SecretStr(""),max_length=512)
     remember: bool = False
+    factor: SecretStr = Field(default=SecretStr(""),max_length=32)
 
 
 @routes.get("/state")
@@ -66,7 +67,7 @@ async def login(data:Login,request:Request,response:Response):
             raise HTTPException(401,"Invalid login")
         user=User(*saved[:2])
         password_proof = (data.login,*saved[2:])
-    return await issue(request,response,user,remember=data.remember,password_proof=password_proof,bearer_proof=bearer_proof)
+    return await issue(request,response,user,remember=data.remember,password_proof=password_proof,bearer_proof=bearer_proof,factor=data.factor.get_secret_value().strip())
 
 
 @routes.post("/logout")
@@ -122,7 +123,7 @@ async def accept(data:Account,request:Request,response:Response):
 
 async def activate(data,request,response,owner):
     origin_check(request)
-    limit_login_attempts(request)
+    limit_login_attempts(request,purpose="invitation")
     state=request.app.state
     code=data.code.get_secret_value()
     if owner:
@@ -168,7 +169,7 @@ class PasswordReset(Input):
 @routes.post("/reset")
 async def reset_password(data: PasswordReset, request: Request, response: Response, background: BackgroundTasks):
     origin_check(request)
-    limit_login_attempts(request)
+    limit_login_attempts(request,purpose="recovery")
     state = request.app.state
     key = digest(data.code.get_secret_value())
     match = """SELECT r.user_id FROM account_recovery r JOIN users u ON u.id=r.user_id
@@ -185,6 +186,7 @@ async def reset_password(data: PasswordReset, request: Request, response: Respon
         await db.execute("UPDATE web_accounts SET salt=?,verifier=? WHERE user_id=?",(salt,derived,uid))
         await db.execute("DELETE FROM account_recovery WHERE user_id=?",(uid,))
         await db.execute("DELETE FROM account_email_challenges WHERE user_id=?",(uid,))
+        await db.execute("DELETE FROM account_totp WHERE user_id=? AND enabled=0",(uid,))
         await db.execute("DELETE FROM web_sessions WHERE user_id=?",(uid,))
     response.delete_cookie(COOKIE,path="/")
     response.headers["Cache-Control"]="no-store"
@@ -199,7 +201,7 @@ class EmailProof(Input):
 @routes.post("/verify-email")
 async def verify_email(data: EmailProof, request: Request):
     origin_check(request)
-    limit_login_attempts(request)
+    limit_login_attempts(request,purpose="verify-email")
     state=request.app.state
     key=digest(data.code.get_secret_value())
     match="""SELECT c.user_id,c.address FROM account_email_challenges c JOIN users u ON u.id=c.user_id
@@ -255,7 +257,7 @@ async def send_recovery(state, email):
 @routes.post("/forgot-password",status_code=202)
 async def forgot_password(data: ForgotPassword, request: Request, background: BackgroundTasks):
     origin_check(request)
-    limit_login_attempts(request)
+    limit_login_attempts(request,purpose="recovery")
     try:
         email=mail.normalize_address(data.email)
     except ValueError:

@@ -1,5 +1,5 @@
 import asyncio
-from collections import deque
+from collections import defaultdict, deque
 from hashlib import scrypt
 import os
 from pathlib import Path
@@ -9,6 +9,7 @@ import time
 from cryptography.fernet import Fernet
 from fastapi import HTTPException
 
+from app.core import account_factor
 from app.core.team import User, digest, row
 
 COOKIE = "atlas_session"
@@ -37,7 +38,7 @@ def private_file(path: Path, generate, *, create=True):
 
 async def initialize(state):
     config = state.settings
-    state.auth_attempts = deque()
+    state.auth_attempts = defaultdict(deque)
     state.password_slots = asyncio.Semaphore(2)
     state.claim_path = Path(str(config.database) + ".claim")
     if config.token.get_secret_value():
@@ -53,7 +54,8 @@ async def initialize(state):
     existing = await row(state.db, """SELECT 1 FROM managed_providers WHERE encrypted_key IS NOT NULL
         UNION ALL SELECT 1 FROM discord_integration WHERE encrypted_token IS NOT NULL
         UNION ALL SELECT 1 FROM mcp_servers WHERE encrypted_credentials IS NOT NULL
-        UNION ALL SELECT 1 FROM account_mail LIMIT 1""")
+        UNION ALL SELECT 1 FROM account_mail
+        UNION ALL SELECT 1 FROM account_totp LIMIT 1""")
     state.vault = Fernet(private_file(keyfile,Fernet.generate_key,create=not existing))
 
 
@@ -105,7 +107,7 @@ def device_label(request):
     return f"{browser} on {platform}" if platform else browser
 
 
-async def issue(request,response,user,*,remember=False,password_proof=None,bearer_proof=None):
+async def issue(request,response,user,*,remember=False,password_proof=None,bearer_proof=None,factor=""):
     raw = token_urlsafe(32)
     state = request.app.state
     now = int(time.time())
@@ -116,6 +118,7 @@ async def issue(request,response,user,*,remember=False,password_proof=None,beare
             raise HTTPException(401,"Invalid login")
         if bearer_proof and not await row(db,"SELECT 1 FROM users WHERE id=? AND token_hash=?",(user.id,bearer_proof)):
             raise HTTPException(401,"Invalid login")
+        await account_factor.require(db,state.vault,user.id,factor)
         role, = await row(db,"SELECT role FROM users WHERE id=?",(user.id,))
         await db.execute("DELETE FROM web_sessions WHERE expires<=? OR digest=?",(now,session_digest(request)))
         await db.execute("""INSERT INTO web_sessions(digest,user_id,expires,public_id,issued_at,device)
@@ -131,13 +134,13 @@ async def verifier(state,password,salt):
         return await asyncio.to_thread(scrypt,password.encode(),salt=salt,n=2**15,r=8,p=1,maxmem=48*1024*1024,dklen=32)
 
 
-def limit_login_attempts(request):
+def limit_login_attempts(request, *, purpose="login"):
     # Limit expensive password verifications before queueing them, including behind a proxy.
-    attempts = request.app.state.auth_attempts
+    attempts = request.app.state.auth_attempts[purpose]
     now = time.monotonic()
     while attempts and attempts[0][0] <= now - 60:
         attempts.popleft()
     host = request.client.host if request.client else "unknown"
     if len(attempts) >= 240 or sum(addr == host for _, addr in attempts) >= 30:
-        raise HTTPException(429, "Too many sign-in attempts. Try again in a minute.", headers={"Retry-After":"60"})
+        raise HTTPException(429, "Too many account requests. Try again in a minute.", headers={"Retry-After":"60"})
     attempts.append((now,host))

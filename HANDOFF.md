@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+Schema 52 adds optional TOTP in app/core/account_factor.py and account settings. Provisioning is manual in an authenticator and returns eight one-use recovery codes. The browser fixture originally shared one controller across widths and hit the sign-in limiter. It now uses isolated installations, and traffic categories use separate throttle buckets. Next add profile pictures, personal export and durable deletion.
+
 Schema 51 stores public-registration policy and pending mailbox proofs separately. Existing users and default invitation policies are preserved. Verify the account browser flow with scripts/check_account_browser.py. Next add TOTP and transactional recovery-code consumption without weakening password recovery.
 
 Schema 50 adds SMTP configuration in app/api/mail.py, verified email and generic forgot-password requests. Only sanitized diagnostics reach the owner. Browser fixtures cover test send and email verification on desktop and mobile. Next add owner-configured public registration with verified addresses and account limits.

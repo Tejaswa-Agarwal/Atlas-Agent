@@ -490,7 +490,7 @@ def exercise(browser, url, token, width):
     print(f"{width}px · chat, PDF, inline approval, task pause/resume, SSE reconnect and history controls")
 
 
-def browser_check():
+def browser_check(widths=(1280,390)):
     from playwright.sync_api import sync_playwright
     token = secrets.token_urlsafe(32)
     with socket.socket() as listener:
@@ -514,7 +514,7 @@ def browser_check():
                 raise RuntimeError("Controller did not become healthy")
             with sync_playwright() as p:
                 browser=p.chromium.launch(executable_path=shutil.which("chromium"))
-                for width in (1280,390):
+                for width in widths:
                     exercise(browser,url,token,width)
                 browser.close()
         finally:

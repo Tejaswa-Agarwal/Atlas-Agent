@@ -6,6 +6,8 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 ## Current development priority
 
+Schema 52 adds optional TOTP, replay protection, one-use hashed recovery codes and distinct throttling buckets for login, recovery, invitation, registration and sensitive settings. Password rotation and resets preserve an enrolled factor. A deployment bearer credential remains a separate machine credential. Twenty-six focused tests and disposable Chromium at 390px and 1280px passed.
+
 Schema 51 adds owner-opted-in public registration with a configurable account ceiling. The emailed token verifies the mailbox before the new member chooses a username and password. Invitation-only remains the default. Optional invitation email and password-change notifications use the same relay. Twenty-three focused API tests and the 390px/1280px Chromium signup workflow passed with disposable email.
 
 Schema 50 adds owner-configured TLS SMTP, encrypted relay passwords, test delivery, verified email changes and generic email recovery requests. The previous address stays active until confirmation. Relay and token flows passed 22 API tests and Chromium at 390px and 1280px with disposable mail fixtures. Gmail and Zoho delivery remain production-unverified.

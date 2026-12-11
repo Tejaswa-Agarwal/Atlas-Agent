@@ -103,6 +103,8 @@ Production serves prebuilt assets without a Node.js server. Paginate lists and l
 
 ## Setup, identity and administration
 
+TOTP provisioning is encrypted in the installation vault. The login transaction consumes an accepted TOTP step or a recovery-code digest before issuing a session. Password recovery preserves an enabled factor. Enabling TOTP retires the member’s bearer credential and other browser sessions. The installation bearer remains a separate machine credential.
+
 Schema 50 stores owner SMTP settings and encrypts the app password in the installation vault. Verified addresses and pending challenge digests are separate. Email links use the explicitly configured Atlas origin and put tokens in URL fragments. Forgot-password returns a generic acknowledgement before background recovery work.
 
 Schema 49 stores suspended account state on the user, so bearer, Discord, browser sessions, job claims and result writes can enforce it. Suspension retires credentials and ends active work. The protected installation owner is excluded from admin actions. Owner-assisted recovery stores only a short-lived challenge digest and hands the link to the owner for private delivery. Redemption is transactional.

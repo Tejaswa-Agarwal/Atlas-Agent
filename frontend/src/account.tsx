@@ -49,7 +49,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
             <Field name="New password"><input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256}/></Field>
             <Field name="Confirm new password"><input name="repeat" type="password" autoComplete="new-password" required minLength={12} maxLength={256}/></Field>
           </ActionForm> : <p className="muted">This account signs in with a bearer token.</p>}
-        </section>}</>}
+        </section>}{profile.value?.login && <TwoFactor api={api}/>}</>}
         {active==='sessions' && <BrowserSessions api={api} signedOut={signedOut}/>}
         {active==='preferences' && <>{preferences}<a href="/dashboard/next/licenses/clawui.txt">Third-party licence</a></>}
         {active==='connected' && <DiscordAccountLink api={api} user={user}/>}
@@ -122,5 +122,43 @@ function EmailSettings({api}:{api:Api}) {
         <Field name="Current password"><input type="password" name="password" required maxLength={256} autoComplete="current-password"/></Field>
       </ActionForm> : <p className="muted">A password account and a configured installation email relay are required.</p>}
     </>}
+  </section>;
+}
+
+function TwoFactor({api}:{api:Api}) {
+  const status=useResource<{enabled:boolean;available:boolean}>(api,'account/factor');
+  const [secret,setSecret]=useState('');
+  const [codes,setCodes]=useState<string[]>([]);
+  const [disabling,setDisabling]=useState(false);
+  return <section className="policy-panel">
+    <h2>Two-factor authentication</h2>
+    <ResourceStatus resource={status}/>
+    {codes.length ? <>
+      <p role="status">Two-factor authentication is on. Store these one-time recovery codes in a safe place.</p>
+      <pre aria-label="Recovery codes">{codes.join('\n')}</pre><Button onClick={()=>setCodes([])}>Done</Button>
+    </> : status.value?.enabled ? <>
+      <p className="muted">Sign-in requires your authenticator or an unused recovery code.</p>
+      <Button onClick={()=>setDisabling(true)}>Disable two-factor authentication</Button>
+    </> : status.value?.available && (secret ? <ActionForm action="Enable two-factor authentication" onSubmit={async form=>{
+      const result=await api<{recovery_codes:string[]}>('account/factor/enable','POST',Object.fromEntries(form));
+      setSecret('');setCodes(result.recovery_codes);status.reload();
+    }}>
+      <p>In an authenticator app, add a time-based entry named Atlas and enter this setup key.</p>
+      <Field name="Setup key"><input readOnly value={secret} onFocus={event=>event.currentTarget.select()}/></Field>
+      <Field name="Current password"><input name="password" type="password" autoComplete="current-password" required/></Field>
+      <Field name="Authenticator code"><input name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"/></Field>
+    </ActionForm> : <ActionForm action="Set up two-factor authentication" onSubmit={async form=>{
+      const result=await api<{secret:string}>('account/factor/setup','POST',Object.fromEntries(form));setSecret(result.secret);
+    }}>
+      <Field name="Password for two-factor setup"><input name="password" type="password" autoComplete="current-password" required/></Field>
+    </ActionForm>)}
+    {disabling && <Modal title="Disable two-factor authentication" close={()=>setDisabling(false)}>
+      <ActionForm action="Confirm disable" onSubmit={async form=>{
+        await api('account/factor','DELETE',Object.fromEntries(form));setDisabling(false);status.reload();
+      }}>
+        <Field name="Current password"><input name="password" type="password" autoComplete="current-password" required/></Field>
+        <Field name="Authenticator or recovery code"><input name="code" autoComplete="one-time-code" required/></Field>
+      </ActionForm>
+    </Modal>}
   </section>;
 }

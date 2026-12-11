@@ -91,7 +91,7 @@ async def send_registration(state,email):
 @routes.post("/v1/browser/register-request",status_code=202)
 async def request_registration(data:RegistrationRequest,request:Request,background:BackgroundTasks):
     origin_check(request)
-    limit_login_attempts(request)
+    limit_login_attempts(request,purpose="registration")
     state=request.app.state
     try:
         email=mail.normalize_address(data.email)
@@ -105,7 +105,7 @@ async def request_registration(data:RegistrationRequest,request:Request,backgrou
 @routes.post("/v1/browser/register")
 async def register(data:Register,request:Request,response:Response):
     origin_check(request)
-    limit_login_attempts(request)
+    limit_login_attempts(request,purpose="registration")
     state=request.app.state
     key=digest(data.code.get_secret_value())
     match="SELECT email FROM registration_requests WHERE digest=? AND expires>?"

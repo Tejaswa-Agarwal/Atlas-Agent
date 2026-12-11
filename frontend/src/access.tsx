@@ -9,6 +9,7 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
   const [error, setError] = useState('');
   const [notice,setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [factorRequired,setFactorRequired] = useState(false);
   useEffect(() => {if (recovery && !setup) setMode('reset');
     else if (verification && !setup) setMode('verify');
     else if (enrollment && !setup) setMode('register');},[recovery,verification,enrollment,setup]);
@@ -42,7 +43,11 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
       }
       const {csrf, id, role, version} = await client()<Pick<Session, 'csrf' | 'version'> & User>('browser/' + mode, 'POST', mode === 'login' ? {...fields,remember:remember !== undefined} : mode==='register' ? {...fields,code:enrollment} : fields);
       signedIn({setup: false, user: {id, role}, csrf, version});
-    } catch (failure) { setError(errorText(failure)); }
+    } catch (failure) {
+      const reason=errorText(failure);
+      if (reason==='Two-factor code required') setFactorRequired(true);
+      else setError(reason);
+    }
     finally { setBusy(false); }
   }
   return <div className="login-gate">
@@ -54,7 +59,7 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
         <Button key={key} aria-pressed={mode === key} disabled={setup ? key !== 'claim' : key === 'claim'} onClick={() => {setMode(key); setError('');}}>{label}</Button>)}</div>}
       {notice && <p role="status">{notice}</p>}
       <form onSubmit={submit} key={mode} className="login-gate__form">
-        {mode === 'login' && <Field name="Access method"><select value={token ? 'token' : 'account'} onChange={e => setToken(e.target.value === 'token')}><option value="account">Account</option><option value="token">Bearer token</option></select></Field>}
+        {mode === 'login' && <Field name="Access method"><select value={token ? 'token' : 'account'} onChange={e => {setToken(e.target.value === 'token');setFactorRequired(false);}}><option value="account">Account</option><option value="token">Bearer token</option></select></Field>}
         {mode==='verify' ? <p>Confirm this email address for your Atlas account.</p> :
           mode==='signup' ? <Field name="Email address"><input type="email" name="email" required maxLength={254} autoComplete="email"/></Field> :
           mode==='forgot' ? <><Field name="Verified email address"><input type="email" name="email" required maxLength={254} autoComplete="email"/></Field>
@@ -68,6 +73,8 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
           <Field name="Passphrase"><input name="password" type="password" required minLength={mode === 'login' ? undefined : 12} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}/></Field>
           {(mode==='claim' || mode==='accept') && <Field name={mode === 'claim' ? 'Owner setup code' : 'Invitation code'}><input type="password" name="code" defaultValue={mode === 'accept' ? invite : ''} required autoComplete="off"/></Field>}
         </>}
+        {mode === 'login' && factorRequired && <Field name="Authenticator or recovery code"><input name="factor" required
+          maxLength={32} autoFocus autoComplete="one-time-code"/></Field>}
         {mode === 'login' && <label className="account-checkbox"><input name="remember" type="checkbox"/> Remember me on this device</label>}
         <ErrorNotice message={error}/>
         <Button className="primary" type="submit" disabled={busy}><ShieldCheck size={16}/>{busy ? 'Connecting…' : mode === 'claim' ? 'Initialize Sovereign Workspace' : mode==='reset' ? 'Reset password' : mode==='verify' ? 'Verify email' : mode==='forgot' ? 'Send recovery link' : mode==='signup' ? 'Send registration link' : mode==='register' ? 'Create account' : 'Continue'}</Button>

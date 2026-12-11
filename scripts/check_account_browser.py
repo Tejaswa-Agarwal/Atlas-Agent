@@ -1,12 +1,18 @@
 """Exercise account settings on desktop and mobile with disposable credentials."""
+from base64 import b32decode
 import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import time
+import sys
 
 from playwright.sync_api import expect
 
 import check_chat_browser as fixture
+
+sys.path.insert(0,str(fixture.ROOT))
+from app.core.account_factor import code
 
 PASSWORD = "disposable browser password"
 CHANGED = "changed disposable browser password"
@@ -92,7 +98,7 @@ def exercise(browser,url,token,width):
             link=None
             for _ in range(50):
                 record=json.loads(Path(os.environ["ATLAS_BROWSER_MAIL_FIXTURE"]).read_text().splitlines()[-1])
-                if record[1]=="Join your Atlas workspace":
+                if record[0]==f"open-{width}@example.test" and record[1]=="Join your Atlas workspace":
                     link=record[2].splitlines()[-1]
                     break
                 visitor.wait_for_timeout(20)
@@ -137,6 +143,26 @@ def exercise(browser,url,token,width):
         page.get_by_role("button",name="Reset password").click()
         expect(page.get_by_text("Password reset. Sign in with your new password.")).to_be_visible()
         sign_in(page,url,username+"-new",PASSWORD)
+        page.get_by_role("button",name="Account settings").click()
+        page.get_by_role("link",name="Security").click()
+        page.get_by_label("Password for two-factor setup").fill(PASSWORD)
+        page.get_by_role("button",name="Set up two-factor authentication").click()
+        key=page.get_by_label("Setup key").input_value()
+        setup=page.get_by_role("heading",name="Two-factor authentication").locator("..")
+        setup.get_by_label("Current password").fill(PASSWORD)
+        setup.get_by_label("Authenticator code").fill(code(b32decode(key),int(time())//30))
+        setup.get_by_role("button",name="Enable two-factor authentication").click()
+        recovery_codes=page.get_by_label("Recovery codes").inner_text().splitlines()
+        assert len(recovery_codes)==8
+        page.get_by_role("button",name="Sign out",exact=True).click()
+        expect(page.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
+        page.get_by_label("Operator login").fill(username+"-new")
+        page.get_by_label("Passphrase").fill(PASSWORD)
+        page.get_by_role("button",name="Continue").click()
+        page.get_by_label("Authenticator or recovery code").fill(recovery_codes[0])
+        page.get_by_role("button",name="Continue").click()
+        expect(page.get_by_role("heading",name="Account Settings")).to_be_visible()
+
         operator.get_by_role("button",name="Close",exact=True).click()
         operator.get_by_role("button",name="Manage Updated fixture profile").click()
         operator.get_by_label("Action").select_option("suspend")
@@ -146,7 +172,7 @@ def exercise(browser,url,token,width):
         expect(page.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
 
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        print(f"{width}px passed profile, remembered session, device revocation, email verification, password rotation, recovery and suspension",flush=True)
+        print(f"{width}px passed profile, remembered session, device revocation, email verification, registration, password rotation, two-factor sign-in, recovery and suspension",flush=True)
     finally:
         operator.close()
         second.close()
@@ -157,4 +183,5 @@ if __name__=="__main__":
     fixture.exercise=exercise
     with TemporaryDirectory() as directory:
         os.environ["ATLAS_BROWSER_MAIL_FIXTURE"]=str(Path(directory)/"fixture-mail.jsonl")
-        fixture.browser_check()
+        for width in (1280,390):
+            fixture.browser_check((width,))

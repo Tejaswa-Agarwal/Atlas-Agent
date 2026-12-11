@@ -1,13 +1,14 @@
 """Cookie-authenticated personal account settings."""
+from base64 import b32encode
 import os
-from secrets import compare_digest, token_urlsafe
+from secrets import compare_digest, token_hex, token_urlsafe
 import time
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
 from app.api.team import Approval, Input, Name
-from app.core import account_mail as mail
+from app.core import account_factor, account_mail as mail
 from app.core.team import digest, row
 from app.core.web_identity import COOKIE, cookie_user, limit_login_attempts, require_current_session, session_digest, verifier
 
@@ -70,7 +71,7 @@ async def email_status(request: Request, response: Response):
 async def change_email(data: EmailChange, request: Request):
     user = await cookie_user(request)
     state = request.app.state
-    limit_login_attempts(request)
+    limit_login_attempts(request,purpose="settings")
     try:
         address=mail.normalize_address(data.email)
     except ValueError as error:
@@ -102,7 +103,7 @@ async def change_profile(data: Profile, request: Request):
     user = await cookie_user(request)
     state = request.app.state
     if data.login is not None:
-        limit_login_attempts(request)
+        limit_login_attempts(request,purpose="settings")
     saved = await verify_password(state,user.id,data.password.get_secret_value()) if data.login is not None else None
     async with state.team.change(user,"account_profile",user.id,ALL_ROLES) as db:
         await require_current_session(db,request,user.id)
@@ -117,7 +118,7 @@ async def change_profile(data: Profile, request: Request):
 async def change_password(data: Password, request: Request, response: Response, background: BackgroundTasks):
     user = await cookie_user(request)
     state = request.app.state
-    limit_login_attempts(request)
+    limit_login_attempts(request,purpose="settings")
     saved = await verify_password(state,user.id,data.current.get_secret_value())
     salt = os.urandom(16)
     replacement = await verifier(state,data.password.get_secret_value(),salt)
@@ -128,6 +129,7 @@ async def change_password(data: Password, request: Request, response: Response, 
         await db.execute("DELETE FROM web_sessions WHERE user_id=?",(user.id,))
         await db.execute("DELETE FROM account_recovery WHERE user_id=?",(user.id,))
         await db.execute("DELETE FROM account_email_challenges WHERE user_id=?",(user.id,))
+        await db.execute("DELETE FROM account_totp WHERE user_id=? AND enabled=0",(user.id,))
     response.delete_cookie(COOKIE,path="/")
     response.headers["Cache-Control"]="no-store"
     background.add_task(mail.password_notice,state,user.id)
@@ -162,3 +164,82 @@ async def revoke_sessions(data: Approval, request: Request, response: Response, 
     if signed_out:
         response.delete_cookie(COOKIE,path="/")
     return {"signed_out":signed_out}
+
+
+class FactorPassword(Input):
+    password: SecretStr = Field(max_length=256)
+
+
+class FactorProof(FactorPassword):
+    code: SecretStr = Field(min_length=6,max_length=32)
+
+
+@routes.get("/factor")
+async def factor_status(request: Request, response: Response):
+    user=await cookie_user(request)
+    db=request.app.state.db
+    enabled=await row(db,"SELECT 1 FROM account_totp WHERE user_id=? AND enabled=1",(user.id,))
+    account=await row(db,"SELECT 1 FROM web_accounts WHERE user_id=?",(user.id,))
+    response.headers["Cache-Control"]="no-store"
+    return {"enabled":bool(enabled),"available":bool(account)}
+
+
+@routes.post("/factor/setup")
+async def start_factor(data: FactorPassword, request: Request, response: Response):
+    user=await cookie_user(request)
+    state=request.app.state
+    limit_login_attempts(request,purpose="settings")
+    saved=await verify_password(state,user.id,data.password.get_secret_value())
+    secret=os.urandom(20)
+    async with state.team.change(user,"account_totp_setup",user.id,ALL_ROLES) as db:
+        await require_current_session(db,request,user.id)
+        await keep_password(db,user.id,saved)
+        if await row(db,"SELECT 1 FROM account_totp WHERE user_id=? AND enabled=1",(user.id,)):
+            raise HTTPException(409,"Two-factor authentication is already enabled")
+        await db.execute("""INSERT INTO account_totp(user_id,encrypted_secret,enabled,expires) VALUES(?,?,0,?)
+            ON CONFLICT(user_id) DO UPDATE SET encrypted_secret=excluded.encrypted_secret,expires=excluded.expires""",
+            (user.id,state.vault.encrypt(secret),int(time.time())+600))
+    response.headers["Cache-Control"]="no-store"
+    return {"secret":b32encode(secret).decode("ascii")}
+
+
+@routes.post("/factor/enable")
+async def enable_factor(data: FactorProof, request: Request, response: Response):
+    user=await cookie_user(request)
+    state=request.app.state
+    limit_login_attempts(request,purpose="settings")
+    saved=await verify_password(state,user.id,data.password.get_secret_value())
+    codes=[token_hex(9) for _ in range(8)]
+    async with state.team.change(user,"account_totp_enabled",user.id,ALL_ROLES) as db:
+        await require_current_session(db,request,user.id)
+        await keep_password(db,user.id,saved)
+        pending=await row(db,"SELECT encrypted_secret FROM account_totp WHERE user_id=? AND enabled=0 AND expires>?",
+                          (user.id,int(time.time())))
+        if not pending:
+            raise HTTPException(409,"Start two-factor setup again")
+        step=account_factor.matching_step(state.vault.decrypt(pending[0]),data.code.get_secret_value().strip())
+        if step is None:
+            raise HTTPException(403,"Two-factor code invalid")
+        await db.execute("UPDATE account_totp SET enabled=1,expires=NULL,last_step=? WHERE user_id=?",(step,user.id))
+        await db.executemany("INSERT INTO account_recovery_codes VALUES(?,?)",
+                             [(user.id,digest("atlas/recovery-code/"+code)) for code in codes])
+        await db.execute("UPDATE users SET token_hash=NULL WHERE id=?",(user.id,))
+        await db.execute("DELETE FROM web_sessions WHERE user_id=? AND digest!=?",(user.id,session_digest(request)))
+    response.headers["Cache-Control"]="no-store"
+    return {"recovery_codes":codes}
+
+
+@routes.delete("/factor")
+async def disable_factor(data: FactorProof, request: Request):
+    user=await cookie_user(request)
+    state=request.app.state
+    limit_login_attempts(request,purpose="settings")
+    saved=await verify_password(state,user.id,data.password.get_secret_value())
+    async with state.team.change(user,"account_totp_disabled",user.id,ALL_ROLES) as db:
+        await require_current_session(db,request,user.id)
+        await keep_password(db,user.id,saved)
+        await account_factor.require(db,state.vault,user.id,data.code.get_secret_value().strip(),enrolled=True)
+        await db.execute("DELETE FROM account_totp WHERE user_id=?",(user.id,))
+        await db.execute("DELETE FROM account_recovery_codes WHERE user_id=?",(user.id,))
+        await db.execute("DELETE FROM web_sessions WHERE user_id=? AND digest!=?",(user.id,session_digest(request)))
+    return {"disabled":True}

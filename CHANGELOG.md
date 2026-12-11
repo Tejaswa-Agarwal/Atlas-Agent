@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add optional authenticator-based sign-in, one-time recovery codes and separated account rate limits.
+
 - Add verified, opt-in public registration with an account limit, email invitations and password-change notices.
 
 - Configure TLS account email, verify a new email address and recover a password through a verified mailbox.
