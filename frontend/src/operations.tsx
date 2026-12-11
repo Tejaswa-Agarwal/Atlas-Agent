@@ -301,6 +301,7 @@ export function Team({api,user}: Props) {
   const [offset,setOffset] = useState(0);
   const [search,setSearch] = useState('');
   const [roleFilter,setRoleFilter] = useState('');
+  const [showMail,setShowMail] = useState(false);
   const [statusFilter,setStatusFilter] = useState('');
   const [management,setManagement] = useState<Member>();
   const [recovery,setRecovery] = useState('');
@@ -311,7 +312,7 @@ export function Team({api,user}: Props) {
   const [revokeDiscord, setRevokeDiscord] = useState<Member>();
   const roles=user.role==='owner' ? ['member','viewer','admin'] : ['member','viewer'];
   return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
-    action={<div className="command-row"><Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
+    action={<div className="command-row">{user.role==='owner' && <Button onClick={()=>setShowMail(true)}>Account email</Button>}<Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
       <Button className="primary" onClick={() => {setInvitation('');setMode('invite');}}>Invite teammate</Button></div>}>
     <div className="command-row">
       <Field name="Search users"><input type="search" value={search} maxLength={100}
@@ -335,6 +336,7 @@ export function Team({api,user}: Props) {
       </div></div>)}</div>
     <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
       <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
+    {showMail && <MailSettings api={api} close={()=>setShowMail(false)}/>}
     {management && <Modal title={'Manage '+management.name} close={()=>{setManagement(undefined);setRecovery('');}}>
       {recovery ? <div className="stack"><p>Share this single-use link privately. It expires in 15 minutes.</p>
         <Field name="Recovery link"><input readOnly value={recovery} onFocus={event=>event.currentTarget.select()}/></Field></div> :
@@ -387,6 +389,43 @@ export function Team({api,user}: Props) {
         </ActionForm>}
     </Modal>}
   </Screen>;
+}
+
+type Relay = {host:string;mode:'tls'|'starttls';sender:string;username:string;public_origin:string};
+function MailSettings({api,close}:{api:Api;close:()=>void}) {
+  const config=useResource<{hosts:string[];relay:Relay | null}>(api,'admin/account-mail');
+  const [sent,setSent]=useState(false);
+  const [removing,setRemoving]=useState(false);
+  const relay=config.value?.relay;
+  return <Modal title="Account email" close={close}>
+    <ResourceStatus resource={config}/>
+    {config.value && <>
+      {!config.value.hosts.length ? <p className="muted">Configure approved SMTP relay hosts in the controller.</p> :
+        <ActionForm key={JSON.stringify(relay)} action="Save email relay" onSubmit={async form=>{
+          await api('admin/account-mail','PUT',{...Object.fromEntries(form),confirm:true});setSent(false);config.reload();
+        }}>
+          <Field name="SMTP relay"><select name="host" defaultValue={relay?.host} required>
+            {config.value.hosts.map(host=><option key={host}>{host}</option>)}</select></Field>
+          <Field name="Transport"><select name="mode" defaultValue={relay?.mode}><option value="tls">TLS · port 465</option>
+            <option value="starttls">STARTTLS · port 587</option></select></Field>
+          <Field name="Sender address"><input type="email" name="sender" required defaultValue={relay?.sender}/></Field>
+          <Field name="Relay username"><input name="username" required defaultValue={relay?.username} autoComplete="off"/></Field>
+          <Field name="App password"><input type="password" name="password" autoComplete="new-password"
+            required={!relay} placeholder={relay ? 'Leave blank to retain' : undefined}/></Field>
+          <Field name="Atlas public origin"><input type="url" name="public_origin" required defaultValue={relay?.public_origin ?? location.origin}/></Field>
+        </ActionForm>}
+      {relay && <ActionForm action="Send test email" onSubmit={async form=>{
+        setSent(false);await api('admin/account-mail/test','POST',{recipient:form.get('recipient'),confirm:true});setSent(true);
+      }}>
+        <Field name="Test recipient"><input name="recipient" type="email" required/></Field>
+        {sent && <p role="status">The relay accepted the test message.</p>}
+      </ActionForm>}
+      {relay && (removing ? <ActionForm action="Confirm remove relay" onSubmit={async ()=>{
+        await api('admin/account-mail','DELETE',{confirm:true});setRemoving(false);config.reload();
+      }}><p>Email verification and email recovery will be unavailable.</p></ActionForm> :
+        <Button onClick={()=>setRemoving(true)}>Remove email relay</Button>)}
+    </>}
+  </Modal>;
 }
 
 type RequestLog = {id:string; created_at:string; outcome:string; model:string | null; provider:string | null; duration_ms:number};

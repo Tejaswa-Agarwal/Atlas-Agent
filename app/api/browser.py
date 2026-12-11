@@ -5,10 +5,11 @@ import time
 from uuid import uuid4
 
 import aiosqlite
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
 from app.api.team import Actor, Input, Registration
+from app.core import account_mail as mail
 from app.core.team import User, digest, principal, row
 from app.core.web_identity import COOKIE, cookie_user, csrf_value, issue, limit_login_attempts, origin_check, verifier
 
@@ -159,7 +160,81 @@ async def reset_password(data: PasswordReset, request: Request, response: Respon
             raise HTTPException(400,"Invalid or expired recovery link")
         await db.execute("UPDATE web_accounts SET salt=?,verifier=? WHERE user_id=?",(salt,derived,uid))
         await db.execute("DELETE FROM account_recovery WHERE user_id=?",(uid,))
+        await db.execute("DELETE FROM account_email_challenges WHERE user_id=?",(uid,))
         await db.execute("DELETE FROM web_sessions WHERE user_id=?",(uid,))
     response.delete_cookie(COOKIE,path="/")
     response.headers["Cache-Control"]="no-store"
     return {"updated":True}
+
+
+class EmailProof(Input):
+    code: SecretStr = Field(min_length=20,max_length=256)
+
+
+@routes.post("/verify-email")
+async def verify_email(data: EmailProof, request: Request):
+    origin_check(request)
+    limit_login_attempts(request)
+    state=request.app.state
+    key=digest(data.code.get_secret_value())
+    match="""SELECT c.user_id,c.address FROM account_email_challenges c JOIN users u ON u.id=c.user_id
+        WHERE c.digest=? AND c.expires>? AND u.suspended_at IS NULL"""
+    record=await row(state.db,match,(key,int(time.time())))
+    if not record:
+        raise HTTPException(400,"Invalid or expired verification link")
+    uid,address=record
+    async with state.team.change(User(uid,"member"),"account_email_verified",uid,("owner","admin","member","viewer")) as db:
+        if record!=await row(db,match,(key,int(time.time()))):
+            raise HTTPException(400,"Invalid or expired verification link")
+        await db.execute("""INSERT INTO account_emails VALUES(?,?,?)
+            ON CONFLICT(user_id) DO UPDATE SET email=excluded.email,verified_at=excluded.verified_at""",(uid,address,int(time.time())))
+        await db.execute("DELETE FROM account_email_challenges WHERE user_id=?",(uid,))
+        await db.execute("DELETE FROM account_recovery WHERE user_id=?",(uid,))
+    return {"verified":True}
+
+
+class ForgotPassword(Input):
+    email: str = Field(max_length=254)
+
+
+async def send_recovery(state, email):
+    relay=await mail.settings(state)
+    if not relay or state.mail_slot.locked():
+        return
+    match="""SELECT e.user_id FROM account_emails e JOIN users u ON u.id=e.user_id
+        JOIN web_accounts a ON a.user_id=u.id WHERE e.email=? AND u.suspended_at IS NULL"""
+    found=await row(state.db,match,(email,))
+    if not found:
+        return
+    uid,=found
+    code=token_urlsafe(32)
+    key=digest(code)
+    try:
+        async with state.team.change(User(uid,"member"),"account_recovery_requested",uid,("owner","admin","member","viewer")) as db:
+            if found!=await row(db,match,(email,)):
+                return
+            existing=await row(db,"SELECT expires FROM account_recovery WHERE user_id=?",(uid,))
+            if existing and existing[0]>int(time.time())+840:
+                return
+            await db.execute("""INSERT INTO account_recovery VALUES(?,?,?)
+                ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest,expires=excluded.expires""",
+                (uid,key,int(time.time())+900))
+        await mail.deliver(state,relay,email,"Reset your Atlas password",
+                           "Reset your password within 15 minutes.\n"+mail.link(relay[5],"reset",code))
+    except mail.DeliveryError:
+        await state.db.execute("DELETE FROM account_recovery WHERE user_id=? AND digest=?",(uid,key))
+    except HTTPException:
+        return
+
+
+@routes.post("/forgot-password",status_code=202)
+async def forgot_password(data: ForgotPassword, request: Request, background: BackgroundTasks):
+    origin_check(request)
+    limit_login_attempts(request)
+    try:
+        email=mail.normalize_address(data.email)
+    except ValueError:
+        pass
+    else:
+        background.add_task(send_recovery,request.app.state,email)
+    return {"accepted":True}

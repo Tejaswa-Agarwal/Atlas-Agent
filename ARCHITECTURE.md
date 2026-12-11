@@ -103,6 +103,8 @@ Production serves prebuilt assets without a Node.js server. Paginate lists and l
 
 ## Setup, identity and administration
 
+Schema 50 stores owner SMTP settings and encrypts the app password in the installation vault. Verified addresses and pending challenge digests are separate. Email links use the explicitly configured Atlas origin and put tokens in URL fragments. Forgot-password returns a generic acknowledgement before background recovery work.
+
 Schema 49 stores suspended account state on the user, so bearer, Discord, browser sessions, job claims and result writes can enforce it. Suspension retires credentials and ends active work. The protected installation owner is excluded from admin actions. Owner-assisted recovery stores only a short-lived challenge digest and hands the link to the owner for private delivery. Redemption is transactional.
 
 Personal settings use cookie-only account routes with CSRF and a live session check during mutations. Schema 48 adds separate public session IDs, coarse browser labels and timestamps. The opaque session secret remains a digest in SQLite. Scrypt and existing verifiers remain compatible. Password changes invalidate all browser sessions in the same transaction as verifier rotation.

@@ -40,13 +40,14 @@ function App() {
   const refreshHistory = useCallback(() => setHistoryRevision(value => value + 1), []);
   const [invite,setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
   const [recovery,setRecovery] = useState(() => new URLSearchParams(location.hash.slice(1)).get('reset') ?? '');
+  const [verification,setVerification] = useState(() => new URLSearchParams(location.hash.slice(1)).get('verify') ?? '');
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
   useEffect(() => {
     client()<Session>('browser/state').then(setSession).catch(failure => setError(errorText(failure)));
   }, []);
   useEffect(() => {
-    if (invite || recovery) { history.replaceState(null, '', location.pathname); setPage('chat'); }
-  }, [invite,recovery]);
+    if (invite || recovery || verification) { history.replaceState(null, '', location.pathname); setPage('chat'); }
+  }, [invite,recovery,verification]);
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: light)');
     function update() {
@@ -62,8 +63,11 @@ function App() {
   useEffect(() => {
     const change = () => {
       const hash = location.hash.slice(1);
-      const reset = new URLSearchParams(hash).get('reset');
+      const intent = new URLSearchParams(hash);
+      const reset = intent.get('reset');
+      const verify = intent.get('verify');
       if (reset) setRecovery(reset);
+      else if (verify) setVerification(verify);
       else setPage(hash || 'chat');
     };
     window.addEventListener('hashchange', change);
@@ -79,7 +83,8 @@ function App() {
     return () => window.removeEventListener('keydown', command);
   }, [session?.user]);
   if (!session) return <div className="boot"><Brand/><ErrorNotice message={error}/>{!error && <span role="status">Loading workspace…</span>}</div>;
-  if (!session.user || recovery) return <Access setup={session.setup} invite={invite} recovery={recovery}
+  if (!session.user || recovery || verification) return <Access setup={session.setup} invite={invite} recovery={recovery} verification={verification}
+    verified={() => setVerification('')}
     recovered={() => {setRecovery('');setSession({setup:false,user:null});}} signedIn={value => {setSession(value);setInvite('');setRecovery('');}}/>;
   const user = session.user;
   function closeSearch() {setSearch(false);setCommand('');setSelection(0);}

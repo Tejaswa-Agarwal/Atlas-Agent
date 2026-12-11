@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Configure TLS account email, verify a new email address and recover a password through a verified mailbox.
+
 - Add user search, security filters, suspension, administrative credential revocation and single-use owner-assisted recovery links.
 
 - Add personal profile editing, password rotation, remembered sign-in and device session management.

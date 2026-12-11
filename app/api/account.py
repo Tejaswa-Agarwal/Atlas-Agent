@@ -1,13 +1,14 @@
 """Cookie-authenticated personal account settings."""
 import os
-from secrets import compare_digest
+from secrets import compare_digest, token_urlsafe
 import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, SecretStr
 
 from app.api.team import Approval, Input, Name
-from app.core.team import row
+from app.core import account_mail as mail
+from app.core.team import digest, row
 from app.core.web_identity import COOKIE, cookie_user, limit_login_attempts, require_current_session, session_digest, verifier
 
 routes = APIRouter(prefix="/v1/account", tags=["Account"])
@@ -47,6 +48,55 @@ async def profile(request: Request, response: Response):
     return {"name":name,"login":login,"role":user.role}
 
 
+class EmailChange(Input):
+    email: str = Field(max_length=254)
+    password: SecretStr = Field(max_length=256)
+
+
+@routes.get("/email")
+async def email_status(request: Request, response: Response):
+    user = await cookie_user(request)
+    state = request.app.state
+    current = await row(state.db,"SELECT email FROM account_emails WHERE user_id=?",(user.id,))
+    pending = await row(state.db,"SELECT address FROM account_email_challenges WHERE user_id=? AND expires>?",
+                        (user.id,int(time.time())))
+    account = await row(state.db,"SELECT 1 FROM web_accounts WHERE user_id=?",(user.id,))
+    response.headers["Cache-Control"]="no-store"
+    return {"email":current[0] if current else None,"pending":pending[0] if pending else None,
+            "available":bool(account and await mail.settings(state))}
+
+
+@routes.put("/email")
+async def change_email(data: EmailChange, request: Request):
+    user = await cookie_user(request)
+    state = request.app.state
+    limit_login_attempts(request)
+    try:
+        address=mail.normalize_address(data.email)
+    except ValueError as error:
+        raise HTTPException(422,str(error)) from None
+    relay=await mail.settings(state)
+    if not relay:
+        raise HTTPException(409,"The installation has no configured account mail relay.")
+    saved=await verify_password(state,user.id,data.password.get_secret_value())
+    code=token_urlsafe(32)
+    hashed=digest(code)
+    async with state.team.change(user,"account_email_requested",user.id,ALL_ROLES) as db:
+        await require_current_session(db,request,user.id)
+        await keep_password(db,user.id,saved)
+        await db.execute("""INSERT INTO account_email_challenges VALUES(?,?,?,?)
+            ON CONFLICT(user_id) DO UPDATE SET address=excluded.address,digest=excluded.digest,expires=excluded.expires""",
+            (user.id,address,hashed,int(time.time())+1800))
+    try:
+        await mail.deliver(state,relay,address,"Verify your Atlas email address",
+                           "Confirm this address within 30 minutes.\n"+mail.link(relay[5],"verify",code))
+    except mail.DeliveryError as error:
+        await state.db.execute("DELETE FROM account_email_challenges WHERE user_id=? AND digest=?",(user.id,hashed))
+        raise HTTPException(502,str(error)) from None
+    return {"accepted":True}
+
+
+
 @routes.put("")
 async def change_profile(data: Profile, request: Request):
     user = await cookie_user(request)
@@ -77,6 +127,7 @@ async def change_password(data: Password, request: Request, response: Response):
         await db.execute("UPDATE web_accounts SET salt=?,verifier=? WHERE user_id=?",(salt,replacement,user.id))
         await db.execute("DELETE FROM web_sessions WHERE user_id=?",(user.id,))
         await db.execute("DELETE FROM account_recovery WHERE user_id=?",(user.id,))
+        await db.execute("DELETE FROM account_email_challenges WHERE user_id=?",(user.id,))
     response.delete_cookie(COOKIE,path="/")
     response.headers["Cache-Control"]="no-store"
     return {"signed_out":True}

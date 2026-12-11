@@ -165,6 +165,7 @@ class Settings:
     web_fetch_hosts: tuple[str, ...] = ()
     session_hours: int = 12
     remember_days: int = 30
+    smtp_hosts: tuple[str, ...] = ("smtp.gmail.com","smtp.zoho.com","smtp.zoho.eu","smtp.zoho.in","smtp.zoho.com.au")
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -222,6 +223,12 @@ class Settings:
             name,
         ) for name in web_fetch_hosts):
             raise ValueError("ATLAS_WEB_FETCH_HOSTS accepts up to 32 exact HTTPS hostnames")
+        smtp_hosts = tuple(dict.fromkeys(host.strip().lower()
+            for host in env.get("ATLAS_SMTP_HOSTS",",".join(cls.smtp_hosts)).split(",") if host.strip()))
+        if len(smtp_hosts)>16 or any(not re.fullmatch(
+            r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?",host
+        ) for host in smtp_hosts):
+            raise ValueError("ATLAS_SMTP_HOSTS requires exact relay hostnames")
         worker = env.get("ATLAS_WORKER_TOKEN") or None
         if worker and (worker == token or len(worker) < 32 or not all(33 <= ord(c) <= 126 for c in worker)):
             raise ValueError("Use a distinct ATLAS_WORKER_TOKEN of at least 32 printable ASCII characters")
@@ -294,4 +301,4 @@ class Settings:
                    bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1",
                    env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints, sse_endpoints, sandbox_url or None,
                    SecretStr(sandbox_token) if sandbox_token else None, search_fallback_url, web_fetch_hosts,
-                   bound("ATLAS_SESSION_HOURS", 12, 168), bound("ATLAS_REMEMBER_DAYS", 30, 90))
+                   bound("ATLAS_SESSION_HOURS", 12, 168), bound("ATLAS_REMEMBER_DAYS", 30, 90), smtp_hosts)

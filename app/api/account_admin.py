@@ -33,7 +33,7 @@ async def manage_user(uid: str, action: Literal["suspend","reactivate","revoke-s
         suspended = await manageable(db,actor,uid)
         if action=="suspend":
             await db.execute("UPDATE users SET suspended_at=?,token_hash=NULL,discord_id=NULL WHERE id=?",(suspended or now,uid))
-            for table in ("web_sessions","invitations","discord_link_challenges","account_recovery","reusable_tool_reviews"):
+            for table in ("web_sessions","invitations","discord_link_challenges","account_recovery","account_email_challenges","reusable_tool_reviews"):
                 key = "owner_id" if table=="reusable_tool_reviews" else "user_id"
                 await db.execute(f"DELETE FROM {table} WHERE {key}=?",(uid,))
             await db.execute("UPDATE job_schedules SET enabled=0 WHERE owner_id=?",(uid,))

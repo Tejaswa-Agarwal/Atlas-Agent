@@ -23,6 +23,7 @@ def serve(fd):
     from app.config import ProviderConfig, Settings
     from app.main import create_app
     from app.tools import web_fetch
+    from app.core import account_mail
 
     class Tokens(httpx.AsyncByteStream):
         def __init__(self, prompt, delay=None):
@@ -39,6 +40,13 @@ def serve(fd):
                 if finish is None:
                     await asyncio.sleep(self.delay if self.delay is not None else 25 if self.prompt=="Stop this run" else .25)
             yield b"data: [DONE]\n\n"
+
+    if mail_fixture := os.environ.get("ATLAS_BROWSER_MAIL_FIXTURE"):
+        def capture_mail(relay,password,recipient,title,content):
+            assert relay[0]=="smtp.gmail.com" and password=="disposable email relay password"
+            with Path(mail_fixture).open("a") as log:
+                log.write(json.dumps([recipient,title,content])+"\n")
+        account_mail.send = capture_mail
 
     horde_model = "koboldcpp/Fixture-Chat"
     horde_job = "00000000-0000-4000-8000-000000000001"

@@ -1,12 +1,12 @@
 import {useState, type ReactNode} from 'react';
-import {KeyRound, Laptop, Link2, Settings2, UserRound} from 'lucide-react';
+import {KeyRound, Laptop, Link2, Mail, Settings2, UserRound} from 'lucide-react';
 import {query, errorText, type Api, type User} from './api';
 import {Button, ErrorNotice, Field, Modal} from './components';
 import {ActionForm, ResourceStatus, Screen, useResource} from './management';
 import {DiscordAccountLink} from './operations';
 
 const sections = [
-  ['profile','Profile',UserRound], ['security','Security',KeyRound],
+  ['profile','Profile',UserRound], ['account','Account',Mail], ['security','Security',KeyRound],
   ['sessions','Sessions and devices',Laptop], ['preferences','Preferences',Settings2],
   ['connected','Connected accounts',Link2],
 ] as const;
@@ -37,6 +37,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
         {active==='profile' && <><ResourceStatus resource={profile}/>{profile.value && <ProfileForm
           key={JSON.stringify(profile.value)} api={api} value={profile.value}
           saved={profileSaved} reload={() => {setProfileSaved(true);profile.reload();}}/>}</>}
+        {active==='account' && <EmailSettings api={api}/>}
         {active==='security' && <><ResourceStatus resource={profile}/>{profile.value && <section className="policy-panel">
           <h2>Change password</h2>
           {profile.value.login ? <ActionForm action="Change password" onSubmit={async form=>{
@@ -103,5 +104,23 @@ function BrowserSessions({api,signedOut}:{api:Api;signedOut:()=>void}) {
         <p>{selection==='all' ? 'All browser sessions, including this one, will end.' : 'This browser session will end immediately.'}</p>
       </ActionForm>
     </Modal>}
+  </section>;
+}
+
+function EmailSettings({api}:{api:Api}) {
+  const email=useResource<{email:string | null;pending:string | null;available:boolean}>(api,'account/email');
+  return <section className="policy-panel">
+    <h2>Email address</h2>
+    <ResourceStatus resource={email}/>
+    {email.value && <>
+      <p>{email.value.email ? 'Verified address · '+email.value.email : 'No verified email address'}</p>
+      {email.value.pending && <p role="status">Check {email.value.pending} for a verification link.</p>}
+      {email.value.available ? <ActionForm action="Send verification link" onSubmit={async form=>{
+        await api('account/email','PUT',{email:form.get('email'),password:form.get('password')});email.reload();
+      }}>
+        <Field name="New email address"><input type="email" name="email" required maxLength={254} autoComplete="email"/></Field>
+        <Field name="Current password"><input type="password" name="password" required maxLength={256} autoComplete="current-password"/></Field>
+      </ActionForm> : <p className="muted">A password account and a configured installation email relay are required.</p>}
+    </>}
   </section>;
 }

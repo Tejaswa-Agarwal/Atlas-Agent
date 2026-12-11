@@ -3,19 +3,30 @@ import { ShieldCheck } from 'lucide-react';
 import { client, errorText, type Session, type User } from './api';
 import { Brand, Button, ErrorNotice, Field } from './components';
 
-export function Access({setup, invite, recovery, recovered, signedIn}: {setup: boolean; invite: string; recovery:string; recovered:()=>void; signedIn: (session: Session) => void}) {
-  const [mode, setMode] = useState(setup ? 'claim' : recovery ? 'reset' : invite ? 'accept' : 'login');
+export function Access({setup, invite, recovery, recovered, verification, verified, signedIn}: {setup: boolean; invite: string; recovery:string; recovered:()=>void; verification:string; verified:()=>void; signedIn: (session: Session) => void}) {
+  const [mode, setMode] = useState(setup ? 'claim' : recovery ? 'reset' : verification ? 'verify' : invite ? 'accept' : 'login');
   const [token, setToken] = useState(false);
   const [error, setError] = useState('');
   const [notice,setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => {if (recovery && !setup) setMode('reset');},[recovery,setup]);
+  useEffect(() => {if (recovery && !setup) setMode('reset');
+    else if (verification && !setup) setMode('verify');},[recovery,verification,setup]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const {remember, repeat, ...fields} = Object.fromEntries(form);
     setBusy(true); setError('');
     try {
+      if (mode === 'verify') {
+        await client()('browser/verify-email','POST',{code:verification});
+        setMode('login');setNotice('Email address verified.');verified();
+        return;
+      }
+      if (mode === 'forgot') {
+        await client()('browser/forgot-password','POST',fields);
+        setNotice('If a verified account can receive email, Atlas will send a recovery link.');
+        return;
+      }
       if (mode === 'reset') {
         if (fields.password !== repeat) throw new Error('The new passwords must match.');
         await client()('browser/reset','POST',{...fields,code:recovery});
@@ -31,17 +42,17 @@ export function Access({setup, invite, recovery, recovered, signedIn}: {setup: b
   return <div className="login-gate">
     <section className="login-gate__card">
       <header className="login-gate__header"><Brand/>
-      <h1 className="login-gate__title">{mode === 'claim' ? 'Sovereign Workspace' : mode === 'accept' ? 'Accept invitation' : mode === 'reset' ? 'Reset password' : mode === 'forgot' ? 'Recover your account' : 'Sign in to Atlas'}</h1>
+      <h1 className="login-gate__title">{mode === 'claim' ? 'Sovereign Workspace' : mode === 'accept' ? 'Accept invitation' : mode === 'reset' ? 'Reset password' : mode === 'forgot' ? 'Recover your account' : mode==='verify' ? 'Verify your email' : 'Sign in to Atlas'}</h1>
       <p className="login-gate__sub">{mode === 'claim' ? 'Initialize your self-hosted Atlas workspace.' : 'Access your Atlas workspace.'}</p></header>
-      {!['reset','forgot'].includes(mode) && <div className="segments">{[['claim', 'Owner Setup'], ['accept', 'Accept Invite'], ['login', 'Operator Login']].map(([key, label]) =>
+      {!['reset','forgot','verify'].includes(mode) && <div className="segments">{[['claim', 'Owner Setup'], ['accept', 'Accept Invite'], ['login', 'Operator Login']].map(([key, label]) =>
         <Button key={key} aria-pressed={mode === key} disabled={setup ? key !== 'claim' : key === 'claim'} onClick={() => {setMode(key); setError('');}}>{label}</Button>)}</div>}
       {notice && <p role="status">{notice}</p>}
-      {mode==='forgot' ? <div className="stack">
-        <p>Contact your Atlas installation owner for a private recovery link.</p>
-        <Button onClick={()=>setMode('login')}>Back to sign in</Button>
-      </div> : <form onSubmit={submit} key={mode} className="login-gate__form">
+      <form onSubmit={submit} key={mode} className="login-gate__form">
         {mode === 'login' && <Field name="Access method"><select value={token ? 'token' : 'account'} onChange={e => setToken(e.target.value === 'token')}><option value="account">Account</option><option value="token">Bearer token</option></select></Field>}
-        {mode==='reset' ? <>
+        {mode==='verify' ? <p>Confirm this email address for your Atlas account.</p> :
+          mode==='forgot' ? <><Field name="Verified email address"><input type="email" name="email" required maxLength={254} autoComplete="email"/></Field>
+            <p className="muted">If the installation has no email relay, contact its owner for a private recovery link.</p></> :
+          mode==='reset' ? <>
           <Field name="New password"><input name="password" type="password" required minLength={12} maxLength={256} autoComplete="new-password"/></Field>
           <Field name="Confirm new password"><input name="repeat" type="password" required minLength={12} maxLength={256} autoComplete="new-password"/></Field>
         </> : mode === 'login' && token ? <Field name="Bearer token"><input type="password" name="token" required autoComplete="off"/></Field> : <>
@@ -51,9 +62,10 @@ export function Access({setup, invite, recovery, recovered, signedIn}: {setup: b
         </>}
         {mode === 'login' && <label className="account-checkbox"><input name="remember" type="checkbox"/> Remember me on this device</label>}
         <ErrorNotice message={error}/>
-        <Button className="primary" type="submit" disabled={busy}><ShieldCheck size={16}/>{busy ? 'Connecting…' : mode === 'claim' ? 'Initialize Sovereign Workspace' : mode==='reset' ? 'Reset password' : 'Continue'}</Button>
+        <Button className="primary" type="submit" disabled={busy}><ShieldCheck size={16}/>{busy ? 'Connecting…' : mode === 'claim' ? 'Initialize Sovereign Workspace' : mode==='reset' ? 'Reset password' : mode==='verify' ? 'Verify email' : mode==='forgot' ? 'Send recovery link' : 'Continue'}</Button>
         {mode==='login' && !token && <Button onClick={()=>{setError('');setMode('forgot');}}>Forgot password?</Button>}
-      </form>}
+        {mode==='forgot' && <Button onClick={()=>{setMode('login');setNotice('');}}>Back to sign in</Button>}
+      </form>
     </section>
   </div>;
 }

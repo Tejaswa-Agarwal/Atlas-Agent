@@ -1,0 +1,63 @@
+from urllib.parse import parse_qs, urlsplit
+import sqlite3
+
+from app.config import Settings
+from app.core import account_mail
+from pydantic import SecretStr
+
+from test_account import PASSWORD, NEW_PASSWORD, claim, login
+from test_browser_access import open_client
+
+
+def proof(message, key):
+    return parse_qs(urlsplit(message.splitlines()[-1]).fragment)[key][0]
+
+
+def test_encrypted_relay_verified_email_and_generic_recovery(tmp_path,monkeypatch):
+    captures=[]
+    relay_password="disposable mail app password"
+    verified_email="member@example.test"
+
+    def send(relay,secret,recipient,title,message):
+        assert relay[0]=="smtp.gmail.com" and secret==relay_password
+        captures.append((recipient,title,message))
+
+    monkeypatch.setattr(account_mail,"send",send)
+    config=Settings(SecretStr(""),tmp_path/"atlas.sqlite3",())
+    with open_client(config) as owner, open_client(config) as member:
+        claim(owner)
+        invite=owner.post("/v1/browser/invitations",json={"name":"Member","confirm":True}).raise_for_status().json()
+        member.post("/v1/browser/accept",json={"login":"mail-member","password":PASSWORD,"code":invite["code"]}).raise_for_status()
+        login(member,"mail-member",PASSWORD).raise_for_status()
+        endpoint="/v1/admin/account-mail"
+        relay={"host":"smtp.gmail.com","mode":"tls","sender":"atlas@example.test","username":"atlas@example.test",
+               "password":relay_password,"public_origin":"https://atlas.test","confirm":True}
+        assert member.put(endpoint,json=relay).status_code==403
+        assert owner.put(endpoint,json={**relay,"host":"elsewhere.test"}).status_code==422
+        owner.put(endpoint,json=relay).raise_for_status()
+        assert relay_password not in owner.get(endpoint).text
+        assert owner.put(endpoint,json={**relay,"password":"","username":"different"}).status_code==422
+        owner.post(endpoint+"/test",json={"recipient":"owner@example.test","confirm":True}).raise_for_status()
+        assert len(captures)==1
+        path="/v1/browser/forgot-password"
+        assert member.post(path,json={"email":verified_email}).json()=={"accepted":True}
+        assert member.post(path,json={"email":"unknown@example.test"}).json()=={"accepted":True}
+        assert len(captures)==1
+        member.put("/v1/account/email",json={"email":verified_email,"password":PASSWORD}).raise_for_status()
+        assert member.get("/v1/account/email").json()=={"email":None,"pending":verified_email,"available":True}
+        verify=proof(captures[-1][2],"verify")
+        member.post("/v1/browser/verify-email",json={"code":verify}).raise_for_status()
+        assert member.post("/v1/browser/verify-email",json={"code":verify}).status_code==400
+        assert member.get("/v1/account/email").json()["email"]==verified_email
+        assert member.post(path,json={"email":verified_email}).json()=={"accepted":True}
+        reset=proof(captures[-1][2],"reset")
+        sent=len(captures)
+        assert member.post(path,json={"email":verified_email}).json()=={"accepted":True}
+        assert len(captures)==sent
+        member.post("/v1/browser/reset",json={"code":reset,"password":NEW_PASSWORD}).raise_for_status()
+        assert member.get("/v1/me").status_code==401
+        login(member,"mail-member",NEW_PASSWORD).raise_for_status()
+
+    with sqlite3.connect(config.database) as db:
+        added="\n".join(db.iterdump())
+        assert all(secret not in added for secret in (relay_password,verify,reset))

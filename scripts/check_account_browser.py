@@ -1,4 +1,9 @@
 """Exercise account settings on desktop and mobile with disposable credentials."""
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from playwright.sync_api import expect
 
 import check_chat_browser as fixture
@@ -61,6 +66,32 @@ def exercise(browser,url,token,width):
         operator.get_by_role("button",name="Continue").click()
         expect(operator.get_by_role("heading",name="Start a conversation")).to_be_visible()
         operator.evaluate("location.hash='team'")
+        operator.get_by_role("button",name="Account email",exact=True).click()
+        relay=operator.get_by_role("dialog",name="Account email")
+        relay.get_by_label("Sender address").fill("atlas@example.test")
+        relay.get_by_label("Relay username").fill("atlas@example.test")
+        relay.get_by_label("App password").fill("disposable email relay password")
+        relay.get_by_role("button",name="Save email relay").click()
+        relay.get_by_label("Test recipient").fill("tester@example.test")
+        relay.get_by_role("button",name="Send test email").click()
+        expect(relay.get_by_text("The relay accepted the test message.")).to_be_visible()
+        relay.get_by_role("button",name="Close",exact=True).click()
+
+        second.get_by_role("button",name="Account settings").click()
+        second.get_by_role("link",name="Account",exact=True).click()
+        email=f"fixture-{width}@example.test"
+        second.get_by_label("New email address").fill(email)
+        second.get_by_label("Current password").fill(CHANGED)
+        second.get_by_role("button",name="Send verification link").click()
+        expect(second.get_by_text(f"Check {email} for a verification link.")).to_be_visible()
+        address,title,content=json.loads(Path(os.environ["ATLAS_BROWSER_MAIL_FIXTURE"]).read_text().splitlines()[-1])
+        assert address==email and title=="Verify your Atlas email address"
+        page.goto(content.splitlines()[-1])
+        page.get_by_role("button",name="Verify email",exact=True).click()
+        expect(page.get_by_text("Email address verified.")).to_be_visible()
+        second.reload()
+        expect(second.get_by_text("Verified address · "+email)).to_be_visible()
+
         operator.get_by_label("Search users").fill(username+"-new")
         operator.get_by_role("button",name="Manage Updated fixture profile").click()
         operator.get_by_label("Action").select_option("recover")
@@ -82,7 +113,7 @@ def exercise(browser,url,token,width):
         expect(page.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
 
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        print(f"{width}px passed profile, remembered session, device revocation password rotation, recovery and suspension",flush=True)
+        print(f"{width}px passed profile, remembered session, device revocation, email verification, password rotation, recovery and suspension",flush=True)
     finally:
         operator.close()
         second.close()
@@ -91,4 +122,6 @@ def exercise(browser,url,token,width):
 
 if __name__=="__main__":
     fixture.exercise=exercise
-    fixture.browser_check()
+    with TemporaryDirectory() as directory:
+        os.environ["ATLAS_BROWSER_MAIL_FIXTURE"]=str(Path(directory)/"fixture-mail.jsonl")
+        fixture.browser_check()
