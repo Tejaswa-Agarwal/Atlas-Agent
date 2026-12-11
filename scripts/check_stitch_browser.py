@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.request import urlopen
@@ -906,7 +907,7 @@ uvicorn.run(create_app(settings), fd=int(sys.argv[2]), log_level="warning")
         fd = listener.fileno()
         url = f"http://127.0.0.1:{listener.getsockname()[1]}"
         process = subprocess.Popen(
-            [fixture.ROOT / ".venv/bin/python", "-c", source, str(database), str(fd)],
+            [sys.executable, "-c", source, str(database), str(fd)],
             cwd=fixture.ROOT, pass_fds=(fd,),
         )
         try:

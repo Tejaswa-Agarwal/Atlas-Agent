@@ -35,3 +35,13 @@
 5. Continue larger backlog work in its existing milestone order. This includes safe open-web fetch, provider accounting, account lifecycle, autonomous development freeze, and live VPS qualification. The audit makes no production change.
 
 Update the status, roadmap and handoff at each checkpoint. Keep one build, disposable browser workflows, and tests for newly changed security boundaries.
+
+## Delivery and measured trade-offs
+
+The full offline suite passed 244 tests with ten live opt-in skips. SQLite 3.37.2 passed 18 focused checks. Chromium passed the seven-width dashboard sweep and owner setup, plus the separate chat and focused workspace workflows at 390px and 1280px.
+
+The scoped implementation is saved as four independent checkpoints after the audit commit. The destination catalog drives role-aware search and deep links, Integrations loads its selected administrative section, Chat preserves a reader's position during streaming, and the existing web-search adapter can fall back to one explicitly configured endpoint. The code is Atlas-authored. The inherited ClawUI notice, public API contracts and schema 47 remain in place.
+
+In the production Vite builds, the initial script grew from 170.02 to 171.35 kB gzip. The operations chunk dropped from 14.64 to 8.44 kB gzip. Five owner panels now load separately on demand. The startup bundle warning remains. A disposable controller and separate sandbox API process peaked at about 68 and 47 MiB RSS respectively after startup and a sandbox probe. This excludes the sandbox child and does not qualify sustained 1 GB deployment load.
+
+The scoped follow-up sequence starts with safe open-web retrieval. The audit also leaves per-conversation draft recovery, expanded provider accounting, delegated MCP OAuth, broader sandbox interchange and production qualification in their existing roadmap items. No production deployment or live provider comparison occurred.

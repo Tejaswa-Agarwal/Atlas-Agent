@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify the updated workspace and one-time owner setup across the desktop and mobile browser suite.
+
 - Add an optional SearXNG fallback for ordinary search with one bounded retry and sanitized connection diagnostics.
 
 - Keep transcript position while reading during streaming and add a keyboard-accessible Jump to latest control.

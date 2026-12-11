@@ -6,6 +6,8 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 ## Current development priority
 
+The comparative audit, four implementation checkpoints and final verification are complete for the scoped pass. The full offline suite passed 244 tests with ten live opt-in skips. SQLite 3.37.2 passed 18 focused checks. Chromium passed the seven-width dashboard sweep and owner setup, plus the separate chat and focused workspace workflows at 390px and 1280px. The expected Vite chunk-size warning remains. Production provider and VPS qualification remain pending.
+
 ### SearXNG fallback
 
 An optional deployment-controlled fallback is available for ordinary and managed chat search under the existing `web.search` permission. The controller makes at most two requests within ten seconds. It can fail over on rate limits, timeouts, network failures and transient service errors. A successful empty response and configuration errors keep their original behavior. The connection check displays a sanitized primary issue when the backup responds. Twenty-three focused tests and Chromium at 390px and 1280px passed with deterministic responses. No live provider requests were made.
