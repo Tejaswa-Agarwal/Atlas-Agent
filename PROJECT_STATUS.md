@@ -6,6 +6,8 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 ## Current development priority
 
+A pinned source comparison with official OpenClaw identifies the current UI and Milestone 3 improvements. See [the comparative audit](OPENCLAW_AUDIT.md) for findings, references, and acceptance checks. No architecture or production changes are part of the audit checkpoint.
+
 ### Execution-engine audit for extensible tools
 
 | Requirement | Status | Verified behavior or remaining work |

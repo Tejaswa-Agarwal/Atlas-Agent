@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Audit Atlas against a pinned official OpenClaw revision and record prioritized UX, execution and retrieval improvements.
+
 - Approve bounded input from the current private chat attachment for reviewed local and remote sandbox execution.
 
 - Import normalized static PNG assets in reviewed skill ZIPs and pinned Git packages, with authenticated downloads.

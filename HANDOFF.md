@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+The [OpenClaw comparative audit](OPENCLAW_AUDIT.md) pins the two source baselines. Start its implementation with one role-aware destination catalog and keyboard-accessible page search. Keep existing route hashes, shell and backend policies.
+
 Atlas v0.9.3 uses schema 47. The Milestone 2 core gate is qualified on disposable installations. See the audit in PROJECT_STATUS.md for deferred items and hosted qualification. The latest implementation allows an inline-approved worker to read the original attachment on the current private chat message up to 16 KiB. The worker returns small authenticated text or PNG downloads through the durable job. Local and separate worker probes, authorization and cancellation are verified. The final full run passed 241 tests with ten opt-in skips. SQLite 3.37.2 passed 54 focused checks. Vite and Chromium at 390px and 1440px passed. The unchanged Vite chunk warning remains.
 
 The next development task is Milestone 3. Start by auditing the current SearXNG adapter and the existing MCP destination policy, then add a bounded fallback search route with sanitized diagnostics and deterministic tests. Keep delegated OAuth and broader sandbox interchange in the backlog, and keep autonomous development frozen. Use the README setup and rollback instructions and run the offline tests with the optional MCP and document libraries for the covered adapters.
