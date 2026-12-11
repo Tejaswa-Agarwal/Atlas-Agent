@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep transcript position while reading during streaming and add a keyboard-accessible Jump to latest control.
+
 - Organize Integrations into six bookmarkable sections and load owner tools only when opened.
 
 - Consolidate role-aware navigation and make the workspace finder searchable by feature, with keyboard selection.

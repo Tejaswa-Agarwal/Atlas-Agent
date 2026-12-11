@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -11,6 +11,7 @@ type RouteOptions = {managed?: boolean; preferred: [string | null, string | null
 type Attachment = {id: string; name: string; size: number; processing_state?: string};
 const MAX_ATTACHMENT_BYTES = 50_000_000;
 const MODEL_IMAGE_BYTES = 1024 * 1024;
+const FOLLOW_DISTANCE = 100;
 const isImage = (name: string) => /\.(png|jpe?g)$/i.test(name);
 const fileActivity: Record<string, string> = {
   index_chat_document: 'Indexing document…',
@@ -74,6 +75,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const [dialog, setDialog] = useState<'settings' | 'clear' | 'delete' | 'attachments' | 'model' | 'catalog'>();
   const [inspector, setInspector] = useState(false);
   const [older, setOlder] = useState(true);
+  const [showLatest, setShowLatest] = useState(false);
   const [fetchingHistory, setFetchingHistory] = useState(false);
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -129,7 +131,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     if (scopeChanged) {
       setLoading(true); setOlder(true); setOutput(''); setEvents([]); setCanStop(false); setRun(undefined);
       setTurns([]); setDetail(undefined); setRoutes(undefined);setFiles([]);setStored('');
-      follow.current = true;
+      follow.current = true;setShowLatest(false);
     }
     const signal = controller.signal;
     Promise.all([
@@ -190,8 +192,25 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     return () => {controller.abort(); clearTimeout(timer);};
   }, [active, api, durableRun, run?.id]);
   useEffect(() => {
-    if (feed.current && follow.current) feed.current.scrollTop = feed.current.scrollHeight;
+    const viewport = feed.current;
+    if (!viewport) return;
+    if (follow.current) viewport.scrollTop = viewport.scrollHeight;
+    else setShowLatest(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop >= FOLLOW_DISTANCE);
   }, [turns, output, run]);
+
+  function followTranscript(viewport: HTMLDivElement) {
+    follow.current = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < FOLLOW_DISTANCE;
+    setShowLatest(!follow.current);
+  }
+
+  function jumpToLatest() {
+    const viewport = feed.current;
+    if (!viewport) return;
+    follow.current = true;
+    viewport.scrollTop = viewport.scrollHeight;
+    viewport.focus({preventScroll:true});
+    setShowLatest(false);
+  }
   function select(id: string, pid = project) {
     location.hash = 'chat' + query({project: pid, thread: id});
   }
@@ -378,7 +397,8 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
         <ErrorNotice message={error}/>
         {loading ? <div className="loading-feed" role="status">Loading conversation…</div> :
           turns.length || active ? <>
-            <div className="feed chat-thread" ref={feed} onScroll={event => {const element=event.currentTarget;follow.current=element.scrollHeight-element.clientHeight-element.scrollTop<100;}}>
+            <div className="feed chat-thread" ref={feed} role="region" aria-label="Conversation transcript" tabIndex={-1}
+              onScroll={event => followTranscript(event.currentTarget)}>
               {older && turns.length>=15 && <Button onClick={() => void earlier()} disabled={fetchingHistory}>Load earlier messages</Button>}
               {turns.flatMap(turn => [
                 <div className="chat-group user" key={turn.id + 'user'}><div className="chat-group-messages"><div className="chat-bubble user-message">{turn.prompt}
@@ -404,6 +424,9 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
                     {events.some(event => event.kind === 'approval') && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
                 </div></>}
             </div>
+            {showLatest && <div className="chat-latest-control"><Button onClick={jumpToLatest}>
+              <ArrowDown size={15} aria-hidden="true"/>Jump to latest
+            </Button></div>}
             <div className="pinned-composer">{composer}</div>
           </> : <div className="empty-chat"><h1>{writable ? 'Start a conversation' : 'No messages yet'}</h1>
             {composer}

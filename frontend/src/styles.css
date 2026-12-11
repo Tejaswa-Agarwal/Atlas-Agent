@@ -368,3 +368,10 @@ summary {color:var(--muted);margin-top:6px}
   .integration-navigation {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
   .integration-navigation a {min-height:44px;padding-inline:8px}
 }
+
+.chat-latest-control {position:relative;height:0;flex:none;z-index:1}
+.chat-latest-control .button {
+  position:absolute;right:max(14px,calc((100% - var(--conversation-width))/2));bottom:10px;
+  min-height:42px;gap:7px;padding-inline:12px;border-radius:999px;background:var(--raised);color:var(--ink);
+  border:1px solid var(--border-strong);
+}

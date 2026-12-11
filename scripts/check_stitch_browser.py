@@ -98,11 +98,15 @@ def exercise(browser, url, token, _):
                 page.get_by_label("Attach file").set_input_files({
                     "name": "large-image.png", "mimeType": "image/png", "buffer": image,
                 })
-                expect(page.get_by_text("Model analysis accepts images up to 1 MiB.", exact=False)).to_be_visible()
+                resize = page.request.get(url + "/v1/conversations/attachment-capabilities").json()["image_resize"]
+                guidance = ("Atlas prepares a smaller image for the model and keeps the original."
+                            if resize else "Model analysis accepts images up to 1 MiB.")
+                expect(page.get_by_text(guidance, exact=False)).to_be_visible()
                 page.get_by_role("button", name="Save to chat").click()
                 expect(page.get_by_text("large-image.png saved to this conversation.")).to_be_visible()
                 paperclip.click()
-                expect(page.get_by_text("Download only", exact=True)).to_be_visible()
+                if not resize:
+                    expect(page.get_by_text("Download only", exact=True)).to_be_visible()
                 with page.expect_download() as saved:
                     page.get_by_role("link", name="large-image.png", exact=True).click()
                 assert saved.value.path().read_bytes() == image

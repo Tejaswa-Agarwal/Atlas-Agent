@@ -12,6 +12,29 @@ def sign_in(page, url, token):
     expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
 
 
+
+def verify_transcript(page):
+    message = page.get_by_label("Message", exact=True)
+    message.fill("\n\n".join(f"Transcript history paragraph {number}." for number in range(1,42)))
+    page.get_by_role("button", name="Send message").click()
+    expect(page.get_by_text("Transcript history paragraph 41.", exact=True).last).to_be_visible()
+    expect(page.get_by_role("button", name="Send message")).to_be_visible()
+    message.fill("Follow the live transcript")
+    page.get_by_role("button", name="Send message").click()
+    expect(page.get_by_text("First live paragraph.", exact=True)).to_be_visible()
+    transcript = page.get_by_role("region", name="Conversation transcript")
+    transcript.evaluate("node => {node.scrollTop = 0;}")
+    jump = page.get_by_role("button",name="Jump to latest")
+    expect(jump).to_be_visible()
+    expect(page.get_by_text("New streaming paragraph.", exact=True)).to_be_attached()
+    assert transcript.evaluate("node => node.scrollTop") <= 1
+    jump.focus()
+    jump.press("Enter")
+    expect(transcript).to_be_focused()
+    expect(page.get_by_text("Final live paragraph.", exact=True)).to_be_visible()
+    assert transcript.evaluate("node => node.scrollHeight - node.clientHeight - node.scrollTop") < 8
+    expect(jump).to_have_count(0)
+
 def exercise(browser, url, token, width):
     page = browser.new_page(viewport={"width":width,"height":850})
     errors = []
@@ -88,9 +111,11 @@ def exercise(browser, url, token, width):
             expect(operator.get_by_text("No matching pages.")).to_be_visible()
         finally:
             operator.close()
+        page.evaluate("location.hash = 'chat'")
+        verify_transcript(page)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors,errors
-        print(f"{width}px passed role-aware navigation, search, keyboard selection, integration deep links and scoped loading",flush=True)
+        print(f"{width}px passed role-aware navigation, search, keyboard selection, integration deep links, scoped loading and transcript following",flush=True)
     finally:
         page.close()
 

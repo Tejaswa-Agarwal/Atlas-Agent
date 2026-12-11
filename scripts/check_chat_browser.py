@@ -29,7 +29,10 @@ def serve(fd):
             self.delay = delay
 
         async def __aiter__(self):
-            for text, finish in [("**Received** ", None), (self.prompt, "stop")]:
+            frames = [("**Received** ", None), (self.prompt, "stop")]
+            if self.prompt == "Follow the live transcript":
+                frames = [("First live paragraph.",None),("\n\nNew streaming paragraph.",None),("\n\nFinal live paragraph.","stop")]
+            for text, finish in frames:
                 frame = {"choices":[{"delta":{"content":text},"finish_reason":finish}]}
                 yield ("data: "+json.dumps(frame)+"\n\n").encode()
                 if finish is None:
@@ -212,7 +215,7 @@ def serve(fd):
         if isinstance(content, list):
             assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
             content = "Image route verified"
-        return httpx.Response(200, stream=Tokens(content))
+        return httpx.Response(200, stream=Tokens(content,delay=1.8 if content=="Follow the live transcript" else None))
 
     from contextlib import asynccontextmanager
     from app.core import discord_connection
@@ -356,13 +359,13 @@ def exercise(browser, url, token, width):
     with page.expect_download() as saved:
         pdf.click()
     assert saved.value.path().read_bytes().startswith(b"%PDF")
-    expect(page.get_by_role("region", name="Workspace approval")).to_have_count(0)
+    expect(page.get_by_role("region", name="Task approval")).to_have_count(0)
     headers = {"Authorization": "Bearer " + token}
     assert page.request.put(url + f"/v1/workspace/protected-{width}.md", headers=headers,
                             data={"content": "Workspace original.", "confirm": True}).ok
     message.fill(f"Save a protected file for {width}")
     message.press("Enter")
-    request = page.get_by_role("region", name="Workspace approval")
+    request = page.get_by_role("region", name="Task approval")
     expect(request).to_be_visible()
     page.reload()
     request.get_by_role("button", name="Review change").click()
