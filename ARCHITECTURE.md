@@ -238,6 +238,10 @@ Image routing uses an exact provider/model capability table. Automatic routes om
 
 ## Integration configuration
 
+`app/tools/web_fetch.py` serves user-requested browser and durable chat through the existing run executor. An empty `ATLAS_WEB_FETCH_HOSTS` disables the tool. An exact hostname must be listed and the current installation, user or project policy must allow `web.fetch`. Managed chat also requires the agent's explicit grant. The dispatcher rechecks authorization during fetch, at checkpoint replay and at publication.
+
+The fetcher performs unauthenticated HTTPS GET with a deadline, one pinned public address per hop and up to two same-host redirects. It checks every DNS answer before connecting and separates the TLS hostname from the pinned connection address. Each hop has a fresh direct transport and no shared cookies. Compressed, downloadable and unsupported response types are rejected. Static HTML and UTF-8 text are bounded to 256 KiB, then excerpted to 6,000 characters with an explicit truncation flag and an untrusted-data label. The same-host redirect rule allows checkpoint replay to revalidate the fetched source using the original hostname. Scheduled execution and experimental cognition keep their existing tool paths.
+
 Ordinary and managed chat search can use one optional deployment-configured SearXNG fallback. Search retains the existing installation and scoped grant checks. A transient primary issue can trigger one fallback attempt within a combined ten-second deadline. Endpoint configuration failures and valid empty results stop the chain. The connector test calls the same chain with a fixed public query and reports only a sanitized primary reason when fallback succeeds.
 
 Schema 15 adds a singleton encrypted Discord configuration. A browser override can disable an environment-configured bot, retain or replace its token, or restore the deployment state. The optional Discord task starts independently of FastAPI. A failed login or missing optional library leaves the controller available. Admin-only integration endpoints show sanitized health and audit changes. Jobs use the current active connection.

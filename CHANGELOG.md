@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read bounded static webpages from deployment-approved public HTTPS hosts in tool-enabled chat.
+
 - Verify the updated workspace and one-time owner setup across the desktop and mobile browser suite.
 
 - Add an optional SearXNG fallback for ordinary search with one bounded retry and sanitized connection diagnostics.

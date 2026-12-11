@@ -130,7 +130,7 @@ function SettingsForm({api, item, routes, done}: {
     </details>
     <details><summary>Tools and limits</summary>
       <div className="stack mt-3">
-        {([['clock.read','Current time'],['calendar.calculate','Calendar calculations'],['files.read','Read authorized agent attachments'],['web.search','Search the web through SearXNG'],['mcp.read','Allow individually granted read-only MCP tools'],['mcp.call','Allow MCP actions with approval'],['skills.read','Allow individually granted skills'],['custom_http.call','Allow individually granted HTTP tools'],['sandbox.run','Allow approved executables']] as const).map(([grant, label]) => <label key={grant}>
+        {([['clock.read','Current time'],['calendar.calculate','Calendar calculations'],['files.read','Read authorized agent attachments'],['web.search','Search the web through SearXNG'],['web.fetch','Read approved public webpages'],['mcp.read','Allow individually granted read-only MCP tools'],['mcp.call','Allow MCP actions with approval'],['skills.read','Allow individually granted skills'],['custom_http.call','Allow individually granted HTTP tools'],['sandbox.run','Allow approved executables']] as const).map(([grant, label]) => <label key={grant}>
           <input type="checkbox" name="grants" value={grant} defaultChecked={item?.grants.includes(grant)}/>
           {' ' + label}
         </label>)}

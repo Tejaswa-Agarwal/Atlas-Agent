@@ -12,7 +12,7 @@ from pydantic import SecretStr
 HTTP_TOOL_METHODS = frozenset({"GET","POST","PUT","PATCH","DELETE"})
 
 TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.create", "files.propose", "mcp.read", "mcp.call", "skills.read", "custom_http.call", "sandbox.run",
-                         "github.read", "web.search", "system.read", "terminal.diagnostic"})
+                         "github.read", "web.search", "web.fetch", "system.read", "terminal.diagnostic"})
 
 DEFAULTS = {
     "nvidia": ("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b"),
@@ -162,6 +162,7 @@ class Settings:
     remote_sandbox_url: str | None = None
     remote_sandbox_token: SecretStr | None = None
     search_fallback_url: str | None = None
+    web_fetch_hosts: tuple[str, ...] = ()
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -212,6 +213,13 @@ class Settings:
         search_fallback_url = configured_search_url(env, "ATLAS_SEARCH_FALLBACK_URL")
         if search_fallback_url and (not search_url or urlsplit(search_fallback_url)==urlsplit(search_url)):
             raise ValueError("ATLAS_SEARCH_FALLBACK_URL requires a distinct primary search endpoint")
+        web_fetch_hosts = tuple(dict.fromkeys(name.strip().lower()
+            for name in env.get("ATLAS_WEB_FETCH_HOSTS", "").split(",") if name.strip()))
+        if len(web_fetch_hosts) > 32 or any(not re.fullmatch(
+            r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?",
+            name,
+        ) for name in web_fetch_hosts):
+            raise ValueError("ATLAS_WEB_FETCH_HOSTS accepts up to 32 exact HTTPS hostnames")
         worker = env.get("ATLAS_WORKER_TOKEN") or None
         if worker and (worker == token or len(worker) < 32 or not all(33 <= ord(c) <= 126 for c in worker)):
             raise ValueError("Use a distinct ATLAS_WORKER_TOKEN of at least 32 printable ASCII characters")
@@ -283,4 +291,4 @@ class Settings:
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
                    bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1",
                    env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints, sse_endpoints, sandbox_url or None,
-                   SecretStr(sandbox_token) if sandbox_token else None, search_fallback_url)
+                   SecretStr(sandbox_token) if sandbox_token else None, search_fallback_url, web_fetch_hosts)

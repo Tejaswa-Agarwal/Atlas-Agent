@@ -8,6 +8,10 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 The comparative audit, four implementation checkpoints and final verification are complete for the scoped pass. The full offline suite passed 244 tests with ten live opt-in skips. SQLite 3.37.2 passed 18 focused checks. Chromium passed the seven-width dashboard sweep and owner setup, plus the separate chat and focused workspace workflows at 390px and 1280px. The expected Vite chunk-size warning remains. Production provider and VPS qualification remain pending.
 
+### Approved public webpage retrieval
+
+Tool-enabled browser chat and its durable jobs can retrieve HTML or text from exact HTTPS hosts listed in `ATLAS_WEB_FETCH_HOSTS`. Installation, user and project restrictions apply, and managed agents require their own grant. DNS answers must all be public and the connection uses a validated address. Up to two same-host redirects are validated separately. The returned text is bounded and labeled as untrusted. Query strings, authenticated pages, dynamic rendering and cross-host redirects are outside the current contract. The focused transport, MCP and inventory suite passed 26 checks. Chromium passed the setting and tool workflow at 390px and 1280px on disposable fixtures, and the production frontend built.
+
 ### SearXNG fallback
 
 An optional deployment-controlled fallback is available for ordinary and managed chat search under the existing `web.search` permission. The controller makes at most two requests within ten seconds. It can fail over on rate limits, timeouts, network failures and transient service errors. A successful empty response and configuration errors keep their original behavior. The connection check displays a sanitized primary issue when the backup responds. Twenty-three focused tests and Chromium at 390px and 1280px passed with deterministic responses. No live provider requests were made.

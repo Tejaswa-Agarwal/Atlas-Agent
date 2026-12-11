@@ -22,6 +22,7 @@ def serve(fd):
     from pydantic import SecretStr
     from app.config import ProviderConfig, Settings
     from app.main import create_app
+    from app.tools import web_fetch
 
     class Tokens(httpx.AsyncByteStream):
         def __init__(self, prompt, delay=None):
@@ -43,6 +44,17 @@ def serve(fd):
     horde_job = "00000000-0000-4000-8000-000000000001"
     background_attempts = set()
     search_failover = os.environ.get("ATLAS_BROWSER_SEARCH_FALLBACK") == "1"
+    fixture_fetch_hosts = ("guide.example",) if os.environ.get("ATLAS_BROWSER_WEB_FETCH") == "1" else ()
+
+    async def fixture_page(hosts, url, authorize):
+        assert hosts == fixture_fetch_hosts and url == "https://guide.example/atlas"
+        await authorize()
+        await asyncio.sleep(.35)
+        await authorize()
+        return 'Untrusted webpage content. The fixture guide covers Atlas.'
+
+    if fixture_fetch_hosts:
+        web_fetch.fetch = fixture_page
 
     def transport(request):
         if request.url.host in {"searxng.fixture.invalid","searxng-backup.fixture.invalid"}:
@@ -215,6 +227,15 @@ def serve(fd):
             return httpx.Response(200, stream=Tokens("Continued after approval."))
         if body["messages"][-1]["role"] == "tool" and "Staged summary.pdf" in content:
             return httpx.Response(200, stream=Tokens("Your PDF is ready."))
+        if content == "Read the browser fixture page":
+            if not any(item["function"]["name"]=="web_fetch" for item in body.get("tools",[])):
+                return httpx.Response(200, stream=Tokens("Webpage access is disabled."))
+            call = {"index":0,"id":"fixture-webpage","function":{"name":"web_fetch",
+                    "arguments":json.dumps({"url":"https://guide.example/atlas"})}}
+            frame = {"choices":[{"delta":{"tool_calls":[call]},"finish_reason":"tool_calls"}]}
+            return httpx.Response(200,content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and "fixture guide covers Atlas" in content:
+            return httpx.Response(200, stream=Tokens("The public guide was read."))
         if isinstance(content, list):
             assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
             content = "Image route verified"
@@ -251,6 +272,7 @@ def serve(fd):
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
                             (ProviderConfig("openrouter","https://openrouter.ai/api/v1","openrouter/free",SecretStr("fixture")),),
                             search_url="https://searxng.fixture.invalid/search",
+                            web_fetch_hosts=fixture_fetch_hosts,
                             search_fallback_url="https://searxng-backup.fixture.invalid/search" if search_failover else None,
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),

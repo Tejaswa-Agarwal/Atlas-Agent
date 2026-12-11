@@ -2,7 +2,7 @@
 import json
 
 from app.core.tool_policy import tool_policy
-from app.tools import custom_http, job_documents, local_execution, mcp, skills
+from app.tools import custom_http, job_documents, local_execution, mcp, skills, web_fetch
 from app.tools.document_sections import bind_documents
 from app.tools.registry import ToolFailure
 from app.tools.scoped import bind
@@ -33,6 +33,8 @@ async def inventory(state, user, project):
     db = state.db
     policy = await tool_policy(db,state.settings,user.role,user.id,project)
     builtin = bind(state,user,project,"inventory",[],interactive_review=True)
+    if page := web_fetch.tool(state,user,project):
+        builtin[page.name] = page
     builtin.update(bind_documents(state,user,project,"inventory",None))
     chat_files = job_documents.tools(state,{"id":"inventory"},user,None)
     builtin.update(chat_files)

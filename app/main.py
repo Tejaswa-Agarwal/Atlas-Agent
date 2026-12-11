@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             app.state.started = time.monotonic()
             app.state.routing_lock = asyncio.Lock()
             app.state.document_processing = asyncio.Lock()
+            app.state.web_fetch_slots = asyncio.Semaphore(2)
             app.state.mcp_slots = asyncio.Semaphore(2)
             app.state.custom_http_slots = asyncio.Semaphore(2)
             app.state.executable_slot = asyncio.Semaphore(1)

@@ -24,6 +24,7 @@ const fileActivity: Record<string, string> = {
   copy_chat_text: 'Copying authorized text…',
   zip_chat_files: 'Packaging files…',
   web_search: 'Searching the web…',
+  web_fetch: 'Reading a public webpage…',
   file_read: 'Reading a workspace file…',
   file_create: 'Saving a personal file…',
   file_write: 'Preparing a change for review…',

@@ -127,8 +127,13 @@ def profile(settings, target):
     return root, command, args, keys
 
 
-async def pin_address(url):
+PUBLIC_FETCH_EXCLUDED = tuple(ipaddress.ip_network(value) for value in ("64:ff9b::/96", "64:ff9b:1::/48", "2002::/16", "2001::/32"))
+
+
+async def pin_address(url, *, allow_loopback=True):
     if url.host in LOOPBACK:
+        if not allow_loopback:
+            raise ConnectionError("The endpoint is outside the public network policy.")
         return url.host
     try:
         records = await asyncio.get_running_loop().getaddrinfo(url.host, url.port or 443, type=socket.SOCK_STREAM)
@@ -136,7 +141,9 @@ async def pin_address(url):
     except (OSError, ValueError):
         raise ConnectionError("Endpoint DNS lookup failed.") from None
     if not addresses or any(not item.is_global or item.is_multicast or item.is_reserved
-                            or (item.version == 6 and item.ipv4_mapped) for item in addresses):
+                            or (item.version == 6 and item.ipv4_mapped)
+                            or (not allow_loopback and item.version == 6 and
+                                any(item in network for network in PUBLIC_FETCH_EXCLUDED)) for item in addresses):
         raise ConnectionError("The endpoint resolves to an address outside the public network policy.")
     return str(addresses[0])
 
@@ -158,11 +165,12 @@ class LimitedStream(httpx.AsyncByteStream):
 
 
 class EndpointTransport(httpx.AsyncBaseTransport):
-    def __init__(self, url, address, *, max_wire=MAX_WIRE):
+    def __init__(self, url, address, *, max_wire=MAX_WIRE, allow_redirect_responses=False):
         self.url = url
         self.address = address
         self.received = 0
         self.max_wire = max_wire
+        self.allow_redirect_responses = allow_redirect_responses
         self.transport = httpx.AsyncHTTPTransport(trust_env=False, retries=0, limits=httpx.Limits(max_connections=2))
 
     def allowed(self, request):
@@ -178,7 +186,8 @@ class EndpointTransport(httpx.AsyncBaseTransport):
             request.method, target, stream=request.stream, headers=headers,
             extensions={**request.extensions, "sni_hostname": self.url.host},
         ))
-        if 300 <= reply.status_code < 400 or reply.headers.get("content-encoding", "identity") != "identity":
+        if ((300 <= reply.status_code < 400 and not self.allow_redirect_responses)
+                or reply.headers.get("content-encoding", "identity") != "identity"):
             await reply.aclose()
             raise ConnectionError("HTTP redirects and compressed responses are disabled.")
         reply.stream = LimitedStream(reply.stream, self)

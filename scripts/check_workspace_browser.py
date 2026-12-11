@@ -37,6 +37,32 @@ def verify_transcript(page):
     assert transcript.evaluate("node => node.scrollHeight - node.clientHeight - node.scrollTop") < 8
     expect(jump).to_have_count(0)
 
+
+def verify_web_fetch(page):
+    for restricted in (False,True):
+        page.evaluate("location.hash = 'agents?scope=installation'")
+        page.get_by_role("button",name="Tools & limits",exact=True).click()
+        restriction = page.get_by_role("checkbox",name="Restrict Read approved public webpages")
+        if restricted:
+            restriction.check()
+        expected = "Blocked by installation" if restricted else "Available when tools are enabled"
+        expect(restriction.locator("xpath=..")).to_contain_text(expected)
+        page.evaluate("location.hash = 'chat'")
+        tools = page.get_by_role("button",name="Tools",exact=True)
+        if tools.get_attribute("aria-pressed")=="false":
+            tools.click()
+        page.get_by_label("Message", exact=True).fill("Read the browser fixture page")
+        page.get_by_role("button",name="Send message").click()
+        reply = "Webpage access is disabled." if restricted else "The public guide was read."
+        expect(page.get_by_text(reply,exact=False).last).to_be_visible()
+
+    # The sweep shares this disposable installation across viewports.
+    page.evaluate("location.hash = 'agents?scope=installation'")
+    page.get_by_role("button",name="Tools & limits",exact=True).click()
+    restriction = page.get_by_role("checkbox",name="Restrict Read approved public webpages")
+    restriction.uncheck()
+    expect(restriction.locator("xpath=..")).to_contain_text("Available when tools are enabled")
+
 def exercise(browser, url, token, width):
     page = browser.new_page(viewport={"width":width,"height":850})
     errors = []
@@ -115,14 +141,16 @@ def exercise(browser, url, token, width):
             operator.close()
         page.evaluate("location.hash = 'chat'")
         verify_transcript(page)
+        verify_web_fetch(page)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors,errors
-        print(f"{width}px passed role-aware navigation, search, keyboard selection, integration deep links, scoped loading and transcript following",flush=True)
+        print(f"{width}px passed role-aware navigation, search, keyboard selection, integration deep links, scoped loading, transcript following, and webpage policy",flush=True)
     finally:
         page.close()
 
 
 if __name__ == "__main__":
     os.environ["ATLAS_BROWSER_SEARCH_FALLBACK"] = "1"
+    os.environ["ATLAS_BROWSER_WEB_FETCH"] = "1"
     fixture.exercise = exercise
     fixture.browser_check()

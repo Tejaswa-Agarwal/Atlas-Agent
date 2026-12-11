@@ -29,6 +29,7 @@ from app.core.team import row
 from app.tools import artifact_batch, custom_http, job_documents, local_execution, mcp, skills
 from app.tools.document_sections import bind_documents
 from app.tools.integrations import search_tool
+from app.tools import web_fetch
 from app.core.executor import authorize_checkpoint, execute, ExecutionLimit
 from app.tools.scoped import bind
 from app.tools.registry import ApprovalPending, TOOLS
@@ -566,6 +567,9 @@ async def produce(state, rid, actor, data, *, queue=None, job=None):
                          interactive_review=job is None and data.wait_for_approval,
                          personal_create=job is not None) if grants and data.use_tools else {}
         agent_id = agent["id"] if agent else None
+        if data.use_tools and web_fetch.PERMISSION in grants:
+            if page_tool := web_fetch.tool(state,actor,data.project_id,agent_id=agent_id):
+                tools[page_tool.name] = page_tool
         if data.use_tools and custom_http.PERMISSION in grants:
             tools.update(await custom_http.bind(state,actor,data.project_id,data.prompt,protected=job is not None,agent_id=agent_id))
         if data.use_tools and {"mcp.read", "mcp.call"} & grants:

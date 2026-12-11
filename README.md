@@ -234,6 +234,8 @@ Private chats have a per-user workspace. Project members share that project's wo
 
 **Manage GitHub metadata.** In **Integrations → GitHub**, the installation owner can disable or restore the public repository lookup tool. Owners and administrators can test the configured connection with a lookup of the public `github/docs` repository. Atlas uses the anonymous GitHub API and reports rate limits. Restoration removes the installation restriction and still requires the server’s `github.read` grant. Personal and project tool restrictions also apply to agent calls.
 
+**Read public webpages.** Set `ATLAS_WEB_FETCH_HOSTS` to comma-separated exact HTTPS hostnames and restart Atlas. In **Assistant Settings → Tools & limits**, use **Read approved public webpages** to restrict the tool for an installation, user or project. Managed assistants also need that grant in **Manage Agents**. In Chat, turn on **Tools** and ask to read an approved page URL. Fetch supports standard HTTPS URLs without query strings, credentials or fragments. It reads public HTML and plain text without signing in or executing scripts. Pages may redirect twice within the same host. Removing the host list and restarting disables the tool.
+
 **Manage web search.** Set `ATLAS_SEARCH_URL` to a trusted SearXNG base URL or its exact search endpoint and restart Atlas. Use HTTPS or loopback HTTP. Add `json` under `search.formats` in SearXNG’s `settings.yml`. To allow ordinary and managed chat search to fall back after a rate limit, network failure, transient server error or timeout, set `ATLAS_SEARCH_FALLBACK_URL` to a separate trusted SearXNG endpoint. Both endpoints may receive the approved search query. Atlas uses at most one request per endpoint within a combined ten-second deadline. In **Integrations → Connections → SearXNG**, owners and administrators can test the connector with a fixed public query. The dashboard reports access, JSON, rate limit, connection and engine failures. The installation owner can disable or restore web search.
 
 For managed chats such as Blaze, the owner enables **Manage Agents → Tools and limits → Search the web through SearXNG**. Then turn on **Tools** in Chat and ask for a search. Atlas applies the installation and scoped tool restrictions and sends the selected query to the configured endpoint. Cognitive research continues to use its separate owner opt-in and approved topics.
@@ -369,6 +371,7 @@ Environment variables override the repository-root `.env` file when started ther
 | ATLAS_TOOL_PERMISSIONS | Comma-separated grants from the tool access table. The default enables all listed grants, subject to role and integration configuration. An empty value disables tools |
 | ATLAS_SEARCH_URL | Optional operator-managed SearXNG search URL. Empty disables web search |
 | ATLAS_SEARCH_FALLBACK_URL | Optional distinct SearXNG fallback. Requires a primary URL |
+| ATLAS_WEB_FETCH_HOSTS | Optional comma-separated exact public HTTPS hostnames for chat webpage retrieval |
 | ATLAS_WORKER_TOKEN | Optional shared internal worker credential, distinct from the owner token, minimum 32 printable non-space ASCII characters |
 | ATLAS_CONTROLLER_URL | Worker-side private HTTPS base URL or loopback HTTP tunnel |
 | ATLAS_JOB_TIMEOUT_SECONDS | Background wall-clock budget starting at first claim, default 300, range 1–3600 seconds |
