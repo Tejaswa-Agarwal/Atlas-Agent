@@ -204,6 +204,8 @@ For restoration, verify schema compatibility, encryption-key availability and at
 
 ## Web console
 
+The destination catalog supplies role-aware navigation, feature search and integration section visibility. The former integrations hash opens Connections. Owner section hashes load their React module and API calls on demand. The API remains responsible for the role and grant checks.
+
 The browser client lives in `frontend/`. Atlas adapts ClawUI’s Lit shell, icons, theme resolver and layout styles under `frontend/src/clawui/`. `Shell` mounts the Atlas React views into the Lit content region via a portal. The shell handles grouped navigation, keyboard focus, collapse and responsive drawers. React owns session state, conversation rendering, dialogs and settings. Vite emits locally built CSS, JavaScript, fonts and the licence notice into `app/dashboard/next/`. Secondary screens load code on demand.
 
 FastAPI serves the same entry point at `/dashboard/` and `/dashboard/next/`, with hashed same-origin assets and a restrictive content security policy. The retired `/dashboard/legacy/` URL redirects to the main entry point. Hash navigation preserves deep links for conversations, project scopes and approval requests. Missing build assets return HTTP 503 with instructions.

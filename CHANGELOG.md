@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Organize Integrations into six bookmarkable sections and load owner tools only when opened.
+
 - Consolidate role-aware navigation and make the workspace finder searchable by feature, with keyboard selection.
 - Audit Atlas against a pinned official OpenClaw revision and record prioritized UX, execution and retrieval improvements.
 

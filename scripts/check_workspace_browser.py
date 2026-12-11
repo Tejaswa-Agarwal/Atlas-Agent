@@ -15,6 +15,8 @@ def sign_in(page, url, token):
 def exercise(browser, url, token, width):
     page = browser.new_page(viewport={"width":width,"height":850})
     errors = []
+    paths = []
+    page.on("request", lambda request: paths.append(request.url.removeprefix(url)))
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
         sign_in(page,url,token)
@@ -23,9 +25,26 @@ def exercise(browser, url, token, width):
         search.fill("no such destination")
         expect(page.get_by_text("No matching pages.")).to_be_visible()
         search.fill("MCP")
-        expect(page.get_by_role("option", name="Integrations", exact=False)).to_be_visible()
+        expect(page.get_by_role("option", name="MCP servers", exact=False)).to_be_visible()
         search.press("Enter")
         expect(page.get_by_role("heading", name="Integrations & Connectors")).to_be_visible()
+        navigation = page.get_by_role("navigation", name="Integration sections")
+        expect(navigation.get_by_role("link", name="MCP servers")).to_have_attribute("aria-current","page")
+        expect(page.get_by_role("heading", name="MCP connections")).to_be_visible()
+        assert "/v1/integrations/discord" not in paths and "/v1/skills/manage" not in paths
+        page.reload()
+        expect(navigation.get_by_role("link", name="MCP servers")).to_have_attribute("aria-current","page")
+        navigation.get_by_role("link", name="Connections").click()
+        expect(page.get_by_role("heading", name="Discord")).to_be_visible()
+        assert "/v1/integrations/discord" in paths
+        searxng = page.get_by_role("region", name="SearXNG")
+        searxng.get_by_role("button", name="Test SearXNG connection").click()
+        expect(searxng.get_by_text("SearXNG search succeeded.")).to_be_visible()
+        navigation.get_by_role("link", name="Skills").click()
+        expect(page.get_by_role("heading", name="Assistant skills")).to_be_visible()
+        expect(page.get_by_role("button",name="Import skill ZIP")).to_be_visible()
+        page.go_back()
+        expect(navigation.get_by_role("link", name="Connections")).to_have_attribute("aria-current","page")
         page.keyboard.press("Control+k")
         search.fill("settings")
         expect(page.get_by_role("option", name="Settings Change appearance or sign out")).to_have_attribute("aria-selected","true")
@@ -56,9 +75,22 @@ def exercise(browser, url, token, width):
             expect(member_page.get_by_role("heading", name="Page unavailable")).to_be_visible()
         finally:
             member_page.close()
+        administrator = page.request.post(url + "/v1/users",headers={"Authorization":"Bearer "+token},
+                                           data={"name":f"Workspace admin {width}","role":"admin","confirm":True}).json()
+        operator = browser.new_page(viewport={"width":width,"height":850})
+        try:
+            sign_in(operator,url,administrator["token"])
+            operator.evaluate("location.hash = 'integrations?section=skills'")
+            expect(operator.get_by_role("heading",name="Discord")).to_be_visible()
+            expect(operator.get_by_role("link",name="Skills")).to_have_count(0)
+            operator.get_by_role("button",name="Open command palette").click()
+            operator.get_by_label("Find a page").fill("MCP")
+            expect(operator.get_by_text("No matching pages.")).to_be_visible()
+        finally:
+            operator.close()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors,errors
-        print(f"{width}px passed role-aware navigation, search, keyboard selection and deep links",flush=True)
+        print(f"{width}px passed role-aware navigation, search, keyboard selection, integration deep links and scoped loading",flush=True)
     finally:
         page.close()
 

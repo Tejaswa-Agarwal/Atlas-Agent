@@ -6,7 +6,7 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 ## Current development priority
 
-A pinned source comparison with official OpenClaw identifies the current UI and Milestone 3 improvements. See [the comparative audit](OPENCLAW_AUDIT.md) for findings, references, and acceptance checks. The first UX checkpoint centralizes route visibility and adds role-aware keyword search with keyboard selection. The frontend build and disposable Chromium navigation passed at 390px and 1280px. The older full chat browser script failed at its inline workspace approval assertion on both the pinned baseline and updated frontend.
+A pinned source comparison with official OpenClaw identifies the current UI and Milestone 3 improvements. See [the comparative audit](OPENCLAW_AUDIT.md) for findings, references, and acceptance checks. The first UX checkpoint centralizes route visibility and adds role-aware keyword search with keyboard selection. The frontend build and disposable Chromium navigation passed at 390px and 1280px. Integrations now groups Connections, MCP servers, Skills, HTTP tools, Sandbox and Capability access by permission. Its sections are deep-linkable, and inactive management panels issue no requests. Chromium checked reload, back navigation, role boundaries and a real fixture connector test at 390px and 1280px. The older full chat browser script failed at its inline workspace approval assertion on both the pinned baseline and updated frontend.
 
 ### Execution-engine audit for extensible tools
 

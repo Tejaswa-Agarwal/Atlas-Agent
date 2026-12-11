@@ -19,7 +19,7 @@ const destinations = [
   {id:'agent-documents', label:'Agent Documents', group:'Administration', icon:'fileText', Icon:FolderOpen, description:'Edit assistant identity documents', keywords:'soul identity instructions', roles:owners},
   {id:'cognition', label:'Cognition', group:'Administration', icon:'brain', Icon:Brain, description:'Review experimental agent activity', keywords:'autonomy goals', roles:owners},
   {id:'providers', label:'Model Providers', group:'Administration', icon:'radio', Icon:Server, description:'Configure models and routing', keywords:'api key inference fallback nvidia openrouter', roles:operators},
-  {id:'integrations', label:'Integrations', group:'Administration', icon:'link', Icon:Cable, description:'Manage connected services and tools', keywords:'discord github searxng search', roles:operators},
+  {id:'integrations', label:'Integrations', group:'Administration', icon:'link', Icon:Cable, description:'Manage connected services and tools', keywords:'connections services extensions', roles:operators},
   {id:'team', label:'Team', group:'Administration', icon:'globe', Icon:Users, description:'Manage users and invitations', keywords:'people member invite access', roles:operators},
   {id:'infrastructure', label:'Infrastructure', group:'Administration', icon:'barChart', Icon:Activity, description:'Review system health and activity', keywords:'logs diagnostics monitoring audit', roles:operators},
 ] satisfies (NavigationItem & {group:string; Icon:typeof Bot; description:string; keywords:string; roles?:readonly User['role'][]})[];
@@ -28,14 +28,30 @@ export function availableDestinations(role: User['role']) {
   return destinations.filter(page => !page.roles || (page.roles as readonly User['role'][]).includes(role));
 }
 
+const integrationSections = [
+  {id:'connections',label:'Connections',description:'Discord, GitHub and SearXNG search',keywords:'messaging discord github searxng search',Icon:Cable},
+  {id:'mcp',label:'MCP servers',description:'Manage servers, tools and access grants',keywords:'model context protocol connectors',Icon:Server,ownerOnly:true},
+  {id:'skills',label:'Skills',description:'Review and grant skills',keywords:'import zip git templates scripts',Icon:Brain,ownerOnly:true},
+  {id:'http',label:'HTTP tools',description:'Configure approved API tools',keywords:'custom http api',Icon:Network,ownerOnly:true},
+  {id:'sandbox',label:'Sandbox',description:'Manage approved executables',keywords:'python shell scripts execution',Icon:Shield,ownerOnly:true},
+  {id:'capabilities',label:'Capability access',description:'Inspect effective tool permissions',keywords:'inventory grants risk policy',Icon:Settings,ownerOnly:true},
+];
+
+export function visibleIntegrationSections(role: User['role']) {
+  return integrationSections.filter(section => !section.ownerOnly || role === 'owner');
+}
+
 export function findDestinations(pages: ReturnType<typeof availableDestinations>, search: string, role: User['role']) {
   const term = search.trim().toLowerCase();
   const words = term.split(/\s+/).filter(Boolean);
-  return pages.filter(page => {
-    const ownerTerms = page.id === 'integrations' && role === 'owner' ? ' mcp skills sandbox executables http tools' : '';
-    const text = (page.label + ' ' + page.description + ' ' + page.keywords + ownerTerms).toLowerCase();
+  const sections = term && pages.some(page => page.id === 'integrations')
+    ? visibleIntegrationSections(role).map(section => ({
+        ...section, id:'integrations-' + section.id, target:'integrations?section=' + section.id,
+      })) : [];
+  return [...pages.map(page => ({...page,target:page.id})),...sections].filter(page => {
+    const text = (page.label + ' ' + page.description + ' ' + page.keywords).toLowerCase();
     return words.every(word => text.includes(word));
-  }).sort((a, b) => rank(a.label) - rank(b.label));
+  }).sort((a,b) => rank(a.label) - rank(b.label));
 
   function rank(label: string) {
     const value = label.toLowerCase();

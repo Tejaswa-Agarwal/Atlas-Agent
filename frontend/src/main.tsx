@@ -98,7 +98,7 @@ function App() {
        screen === 'memory' ? <Memory api={api} user={user}/> :
        screen === 'tools' ? <Approvals key={page} api={api} user={user} requestId={params.get('run') ?? undefined} returnTo={'#chat'+query({project:params.get('project') ?? '',thread:params.get('thread') ?? ''})}/> :
        screen === 'automations' ? <Automations api={api} user={user}/> :
-       screen === 'integrations' ? <Integrations api={api} user={user}/> :
+       screen === 'integrations' ? <Integrations api={api} user={user} section={params.get('section') ?? ''}/> :
        screen === 'team' ? <Team api={api} user={user}/> :
        screen === 'infrastructure' ? <Infrastructure api={api} user={user}/> :
        screen === 'agent-directory' ? <AgentDirectory api={api} user={user} open={thread => navigate('chat'+query({thread}))}/> :
@@ -139,7 +139,7 @@ function App() {
         placeholder="Find a page or feature…" value={command} onChange={event => {setCommand(event.target.value);setSelection(0);}}
         onKeyDown={event => {
           if (!matches.length || event.nativeEvent.isComposing) return;
-          if (event.key === 'Enter') {event.preventDefault();navigate(matches[selection].id);}
+          if (event.key === 'Enter') {event.preventDefault();navigate(matches[selection].target);}
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             const offset = event.key === 'ArrowDown' ? 1 : -1;
@@ -150,9 +150,9 @@ function App() {
         }}/></label>
       {!matches.length && <p className="muted" role="status">No matching pages.</p>}
       <div id="workspace-search-results" className="workspace-search-results" role="listbox" aria-label="Matching pages" hidden={!matches.length}>
-        {matches.map(({id,label,description,Icon},index) =>
+        {matches.map(({id,label,description,Icon,target},index) =>
           <div key={id} id={'workspace-result-' + id} role="option" aria-selected={index === selection}
-            className="workspace-search-option" onClick={() => navigate(id)}>
+            className="workspace-search-option" onClick={() => navigate(target)}>
             <Icon size={18} aria-hidden="true"/><div><strong>{label}</strong><small>{description}</small></div>
           </div>)}
       </div>

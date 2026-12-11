@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
-import { McpConnections } from './mcp-connections';
-import { HttpTools } from './http-tools';
-import { ExecutableProfiles } from './executable-profiles';
-import { CapabilityInventory } from './capability-inventory';
-import { SkillCatalog } from './skill-catalog';
+import { visibleIntegrationSections } from './navigation';
+
+const McpConnections = lazy(() => import('./mcp-connections').then(module => ({default:module.McpConnections})));
+const HttpTools = lazy(() => import('./http-tools').then(module => ({default:module.HttpTools})));
+const ExecutableProfiles = lazy(() => import('./executable-profiles').then(module => ({default:module.ExecutableProfiles})));
+const CapabilityInventory = lazy(() => import('./capability-inventory').then(module => ({default:module.CapabilityInventory})));
+const SkillCatalog = lazy(() => import('./skill-catalog').then(module => ({default:module.SkillCatalog})));
+
+const integrationPanels = {mcp:McpConnections,http:HttpTools,sandbox:ExecutableProfiles,capabilities:CapabilityInventory,skills:SkillCatalog};
 
 type Props = {api: Api; user: User};
 const timestamp = (value: number) => new Date(value * 1000).toLocaleString();
@@ -483,7 +487,26 @@ function ToolIntegration({api, canTest, policy, connector}: {
   </section>;
 }
 
-export function Integrations({api,user}: Props) {
+export function Integrations({api,user,section}: Props & {section: string}) {
+  const sections = visibleIntegrationSections(user.role);
+  const current = sections.find(item => item.id === section) ?? sections[0];
+  const Panel = integrationPanels[current.id as keyof typeof integrationPanels];
+  return <Screen title="Integrations & Connectors">
+    {sections.length > 1 && <nav className="integration-navigation" aria-label="Integration sections">
+      {sections.map(({id,label,Icon}) => <a key={id} href={'#integrations'+query({section:id})}
+        aria-current={current.id === id ? 'page' : undefined}>
+        <Icon size={16} aria-hidden="true"/>{label}
+      </a>)}
+    </nav>}
+    <div className="integration-content" key={current.id}>
+      <Suspense fallback={<p className="resource-empty" role="status">Loading {current.label.toLowerCase()}…</p>}>
+        {Panel ? <Panel api={api}/> : <WorkspaceConnections api={api} user={user}/>}
+      </Suspense>
+    </div>
+  </Screen>;
+}
+
+function WorkspaceConnections({api,user}: Props) {
   const canManage = admin(user);
   const policy = useResource<InstallationPolicy>(api, canManage ? 'agent-settings?scope=installation' : '');
   const config = useResource<DiscordStatus>(api, canManage ? 'integrations/discord' : '');
@@ -502,13 +525,8 @@ export function Integrations({api,user}: Props) {
     catch (failure) { setError(errorText(failure)); }
     finally { setReconnecting(false); }
   }
-  return <Screen title="Integrations & Connectors" description="Manage workspace connections.">
-    {user.role === 'owner' && <CapabilityInventory api={api}/>}
+  return <>
     {toolConnectors.map(connector => <ToolIntegration key={connector.endpoint} api={api} canTest={canManage} policy={policy} connector={connector}/>)}
-    {user.role === 'owner' && <McpConnections api={api}/>}
-    {user.role === 'owner' && <SkillCatalog api={api}/>}
-    {user.role === 'owner' && <HttpTools api={api}/>}
-    {user.role === 'owner' && <ExecutableProfiles api={api}/>}
     <section className="policy-panel" aria-label="Discord">
       <h2>Discord</h2>
       {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}
@@ -550,5 +568,5 @@ export function Integrations({api,user}: Props) {
         config.reload(); setError(''); setMode(undefined);
       }}><p>Clear the saved bot token and restore slash-command mode.</p></ActionForm>
     </Modal>}
-  </Screen>;
+  </>;
 }
