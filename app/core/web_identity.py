@@ -12,7 +12,6 @@ from fastapi import HTTPException
 from app.core.team import User, digest, row
 
 COOKIE = "atlas_session"
-LIFETIME = 12 * 60 * 60
 
 
 def private_file(path: Path, generate, *, create=True):
@@ -83,15 +82,47 @@ async def cookie_user(request):
     raise HTTPException(401,"Sign in required")
 
 
-async def issue(request,response,user):
+def session_digest(request):
+    return digest(request.cookies.get(COOKIE,""))
+
+
+async def require_current_session(db, request, user_id):
+    if not await row(db, "SELECT 1 FROM web_sessions WHERE digest=? AND user_id=? AND expires>?",
+                     (session_digest(request),user_id,int(time.time()))):
+        raise HTTPException(401,"Sign in required")
+
+
+def device_label(request):
+    agent = request.headers.get("user-agent","")[:512].lower()
+    platform = next((label for marker,label in (
+        ("android","Android"),("iphone","iPhone"),("ipad","iPad"),
+        ("windows","Windows"),("macintosh","macOS"),("linux","Linux"),
+    ) if marker in agent),None)
+    browser = next((label for marker,label in (
+        ("edg/","Edge"),("firefox/","Firefox"),("chrome/","Chrome"),("safari/","Safari"),
+    ) if marker in agent),"Browser")
+    return f"{browser} on {platform}" if platform else browser
+
+
+async def issue(request,response,user,*,remember=False,password_proof=None,bearer_proof=None):
     raw = token_urlsafe(32)
-    db=request.app.state.db
-    await db.execute("DELETE FROM web_sessions WHERE expires<=? OR digest=?",
-                     (int(time.time()),digest(request.cookies.get(COOKIE,""))))
-    await db.execute("INSERT INTO web_sessions VALUES(?,?,?)",(digest(raw),user.id,int(time.time())+LIFETIME))
-    response.set_cookie(COOKIE,raw,max_age=LIFETIME,httponly=True,secure=request.url.scheme=="https",samesite="strict",path="/")
+    state = request.app.state
+    now = int(time.time())
+    lifetime = state.settings.remember_days*86400 if remember else state.settings.session_hours*3600
+    async with state.team.change(user,"browser_sign_in",user.id,("owner","admin","member","viewer")) as db:
+        if password_proof and not await row(db, """SELECT 1 FROM web_accounts
+            WHERE user_id=? AND login=? AND salt=? AND verifier=?""",(user.id,*password_proof)):
+            raise HTTPException(401,"Invalid login")
+        if bearer_proof and not await row(db,"SELECT 1 FROM users WHERE id=? AND token_hash=?",(user.id,bearer_proof)):
+            raise HTTPException(401,"Invalid login")
+        role, = await row(db,"SELECT role FROM users WHERE id=?",(user.id,))
+        await db.execute("DELETE FROM web_sessions WHERE expires<=? OR digest=?",(now,session_digest(request)))
+        await db.execute("""INSERT INTO web_sessions(digest,user_id,expires,public_id,issued_at,device)
+            VALUES(?,?,?,?,?,?)""",(digest(raw),user.id,now+lifetime,token_hex(16),now,device_label(request)))
+    response.set_cookie(COOKIE,raw,max_age=lifetime if remember else None,httponly=True,
+                        secure=request.url.scheme=="https",samesite="strict",path="/")
     response.headers["Cache-Control"]="no-store"
-    return {"id":user.id,"role":user.role,"csrf":csrf_value(raw),"version":request.app.version}
+    return {"id":user.id,"role":role,"csrf":csrf_value(raw),"version":request.app.version}
 
 
 async def verifier(state,password,salt):

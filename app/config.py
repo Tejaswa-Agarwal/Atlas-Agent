@@ -163,6 +163,8 @@ class Settings:
     remote_sandbox_token: SecretStr | None = None
     search_fallback_url: str | None = None
     web_fetch_hosts: tuple[str, ...] = ()
+    session_hours: int = 12
+    remember_days: int = 30
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -291,4 +293,5 @@ class Settings:
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
                    bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1",
                    env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints, sse_endpoints, sandbox_url or None,
-                   SecretStr(sandbox_token) if sandbox_token else None, search_fallback_url, web_fetch_hosts)
+                   SecretStr(sandbox_token) if sandbox_token else None, search_fallback_url, web_fetch_hosts,
+                   bound("ATLAS_SESSION_HOURS", 12, 168), bound("ATLAS_REMEMBER_DAYS", 30, 90))

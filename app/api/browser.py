@@ -25,6 +25,7 @@ class Login(Input):
     login: str = Field(default="",max_length=64)
     password: SecretStr = Field(default=SecretStr(""),max_length=256)
     token: SecretStr = Field(default=SecretStr(""),max_length=512)
+    remember: bool = False
 
 
 @routes.get("/state")
@@ -45,11 +46,13 @@ async def login(data:Login,request:Request,response:Response):
     limit_login_attempts(request)
     state=request.app.state
     token=data.token.get_secret_value()
+    password_proof = bearer_proof = None
     if token:
         if compare_digest(token.encode(),state.settings.token.get_secret_value().encode()):
             user=User("owner","owner")
         else:
-            user=await principal(state.db,"token",digest(token))
+            bearer_proof = digest(token)
+            user=await principal(state.db,"token",bearer_proof)
     else:
         saved=await row(state.db,"""SELECT u.id,u.role,a.salt,a.verifier FROM web_accounts a JOIN users u
             ON u.id=a.user_id WHERE a.login=?""",(data.login,))
@@ -57,7 +60,8 @@ async def login(data:Login,request:Request,response:Response):
         if not saved or not compare_digest(calculated,saved[3]):
             raise HTTPException(401,"Invalid login")
         user=User(*saved[:2])
-    return await issue(request,response,user)
+        password_proof = (data.login,*saved[2:])
+    return await issue(request,response,user,remember=data.remember,password_proof=password_proof,bearer_proof=bearer_proof)
 
 
 @routes.post("/logout")

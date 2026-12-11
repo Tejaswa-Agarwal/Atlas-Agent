@@ -394,6 +394,8 @@ SQLite starts in WAL mode and applies the versioned migration transactionally un
 
 ## Verification
 
+Configure browser expiry with `ATLAS_SESSION_HOURS` and `ATLAS_REMEMBER_DAYS`. The defaults are 12 hours and 30 days. Remember Me opts into the longer lifetime. Personal Account Settings can update profile details, change the password and revoke browser sessions.
+
 ```sh
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q

@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Search, User as UserIcon } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Access } from './access';
 import { Chat } from './chat';
 import { ChatHistory } from './chat-history';
-import { Files, Projects, Providers, Screen } from './management';
+import { Files, Projects, Providers } from './management';
 import { Brand, Button, ErrorNotice, Modal } from './components';
 import { client, errorText, query, type Session } from './api';
 import '@fontsource-variable/geist/wght.css';
@@ -22,7 +22,7 @@ const Agents = lazy(() => import('./agents').then(module => ({default: module.Ag
 const Approvals = lazy(() => import('./operations').then(module => ({default: module.Approvals})));
 const Automations = lazy(() => import('./operations').then(module => ({default: module.Automations})));
 const Infrastructure = lazy(() => import('./operations').then(module => ({default: module.Infrastructure})));
-const DiscordAccountLink = lazy(() => import('./operations').then(module => ({default: module.DiscordAccountLink})));
+const AccountSettings = lazy(() => import('./account').then(module => ({default: module.AccountSettings})));
 const Integrations = lazy(() => import('./operations').then(module => ({default: module.Integrations})));
 const Memory = lazy(() => import('./operations').then(module => ({default: module.Memory})));
 const Team = lazy(() => import('./operations').then(module => ({default: module.Team})));
@@ -38,10 +38,12 @@ function App() {
   const [selection, setSelection] = useState(0);
   const [historyRevision, setHistoryRevision] = useState(0);
   const refreshHistory = useCallback(() => setHistoryRevision(value => value + 1), []);
-  const [invite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
+  const [invite,setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
   useEffect(() => {
     client()<Session>('browser/state').then(setSession).catch(failure => setError(errorText(failure)));
+  }, []);
+  useEffect(() => {
     if (invite) { history.replaceState(null, '', location.pathname); setPage('chat'); }
   }, [invite]);
   useEffect(() => {
@@ -71,7 +73,7 @@ function App() {
     return () => window.removeEventListener('keydown', command);
   }, [session?.user]);
   if (!session) return <div className="boot"><Brand/><ErrorNotice message={error}/>{!error && <span role="status">Loading workspace…</span>}</div>;
-  if (!session.user) return <Access setup={session.setup} invite={invite} signedIn={setSession}/>;
+  if (!session.user) return <Access setup={session.setup} invite={invite} signedIn={value => {setSession(value);setInvite('');}}/>;
   const user = session.user;
   function closeSearch() {setSearch(false);setCommand('');setSelection(0);}
   function navigate(target: string) {location.hash = target;setPage(target);closeSearch();}
@@ -106,29 +108,15 @@ function App() {
        screen === 'manage-agents' ? <ManageAgents api={api}/> :
        screen === 'agent-documents' ? <AgentDocuments api={api}/> :
        screen === 'agents' ? <Agents key={page} api={api} initialProject={params.get('scope') === 'installation' ? 'installation' : params.get('project') ?? ''} approvals={() => navigate('tools')}/> : screen === 'account' ?
-        <Screen title="Account Settings" description="Manage your Atlas session and appearance.">
-          <div className="account-layout">
-            <section className="account-primary">
-              <div className="account-identity"><span className="account-avatar"><UserIcon size={21}/></span>
-                <div><strong>Your account</strong></div>
-                <span className="mono account-role">{user.role}</span>
-              </div>
-              <DiscordAccountLink api={api} user={user}/>
+        <AccountSettings api={api} user={user} section={params.get('section') ?? ''}
+          signedOut={() => setSession({setup:false,user:null})} preferences={
+            <section className="policy-panel"><h2>Appearance</h2><p className="muted">Choose a theme for this browser.</p>
+              <div className="segments">{themeModes.map(mode => <Button key={mode} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{mode}</Button>)}</div>
+              <label className="field"><span>Palette</span><select aria-label="Palette" value={palette} onChange={event => setPalette(parseThemeSelection(event.target.value, null).name)}>
+                {Object.entries(palettes).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+              </select></label>
             </section>
-            <section className="account-options">
-              <div className="policy-panel"><h2>Appearance</h2><p className="muted">Choose a theme for this browser.</p>
-                <div className="segments">{themeModes.map(mode => <Button key={mode} aria-pressed={theme === mode} onClick={() => setTheme(mode)}>{mode}</Button>)}</div>
-                <label className="field"><span>Palette</span><select aria-label="Palette" value={palette} onChange={event => setPalette(parseThemeSelection(event.target.value, null).name)}>
-                  {Object.entries(palettes).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-                </select></label>
-              </div>
-              <div className="policy-panel"><h2>Browser Session</h2><ErrorNotice message={error}/>
-                <a className="button" href="/dashboard/next/licenses/clawui.txt">Third-party licence</a>
-                <Button onClick={() => api('browser/logout','POST').then(() => setSession({setup: false,user: null})).catch(failure => setError(errorText(failure)))}>Sign out</Button>
-              </div>
-            </section>
-          </div>
-        </Screen> : <section className="settings-page"><h1>Page unavailable</h1><Button onClick={() => navigate('chat')}>Return to chat</Button></section>}
+          }/> : <section className="settings-page"><h1>Page unavailable</h1><Button onClick={() => navigate('chat')}>Return to chat</Button></section>}
       </Suspense>
       </div>
     </Shell>

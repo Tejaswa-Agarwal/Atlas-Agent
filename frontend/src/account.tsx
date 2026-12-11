@@ -1,0 +1,107 @@
+import {useState, type ReactNode} from 'react';
+import {KeyRound, Laptop, Link2, Settings2, UserRound} from 'lucide-react';
+import {query, errorText, type Api, type User} from './api';
+import {Button, ErrorNotice, Field, Modal} from './components';
+import {ActionForm, ResourceStatus, Screen, useResource} from './management';
+import {DiscordAccountLink} from './operations';
+
+const sections = [
+  ['profile','Profile',UserRound], ['security','Security',KeyRound],
+  ['sessions','Sessions and devices',Laptop], ['preferences','Preferences',Settings2],
+  ['connected','Connected accounts',Link2],
+] as const;
+
+type Profile = {name:string;login:string | null;role:User['role']};
+type Session = {id:string;device:string;issued_at:number | null;expires:number;current:boolean};
+const formatTime = (stamp:number) => new Date(stamp*1000).toLocaleString();
+
+export function AccountSettings({api,user,section,signedOut,preferences}: {
+  api:Api;user:User;section:string;signedOut:() => void;preferences:ReactNode;
+}) {
+  const active = sections.find(([id])=>id===section)?.[0] ?? 'profile';
+  const profile = useResource<Profile>(api,active==='profile' || active==='security' ? 'account' : '');
+  const [error,setError] = useState('');
+  const [profileSaved,setProfileSaved] = useState(false);
+  async function logout() {
+    try {await api('browser/logout','POST');signedOut();}
+    catch (failure) {setError(errorText(failure));}
+  }
+  return <Screen title="Account Settings" action={<Button onClick={() => void logout()}>Sign out</Button>}>
+    <ErrorNotice message={error}/>
+    <div className="personal-settings">
+      <nav className="personal-settings-nav" aria-label="Personal settings">
+        {sections.map(([id,label,Icon])=><a key={id} href={'#account'+query({section:id})}
+          aria-current={active===id ? 'page' : undefined}><Icon size={17} aria-hidden="true"/>{label}</a>)}
+      </nav>
+      <div className="personal-settings-content" key={active}>
+        {active==='profile' && <><ResourceStatus resource={profile}/>{profile.value && <ProfileForm
+          key={JSON.stringify(profile.value)} api={api} value={profile.value}
+          saved={profileSaved} reload={() => {setProfileSaved(true);profile.reload();}}/>}</>}
+        {active==='security' && <><ResourceStatus resource={profile}/>{profile.value && <section className="policy-panel">
+          <h2>Change password</h2>
+          {profile.value.login ? <ActionForm action="Change password" onSubmit={async form=>{
+            if (form.get('password')!==form.get('repeat')) throw new Error('The new passwords must match.');
+            await api('account/password','PUT',{current:form.get('current'),password:form.get('password')});signedOut();
+          }}>
+            <p className="muted">Changing your password signs you out of all browser sessions.</p>
+            <Field name="Current password"><input name="current" type="password" autoComplete="current-password" required maxLength={256}/></Field>
+            <Field name="New password"><input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256}/></Field>
+            <Field name="Confirm new password"><input name="repeat" type="password" autoComplete="new-password" required minLength={12} maxLength={256}/></Field>
+          </ActionForm> : <p className="muted">This account signs in with a bearer token.</p>}
+        </section>}</>}
+        {active==='sessions' && <BrowserSessions api={api} signedOut={signedOut}/>}
+        {active==='preferences' && <>{preferences}<a href="/dashboard/next/licenses/clawui.txt">Third-party licence</a></>}
+        {active==='connected' && <DiscordAccountLink api={api} user={user}/>}
+      </div>
+    </div>
+  </Screen>;
+}
+
+function ProfileForm({api,value,reload,saved}:{api:Api;value:Profile;reload:()=>void;saved:boolean}) {
+  const [login,setLogin] = useState(value.login ?? '');
+  const changedLogin = value.login!==null && login.trim()!==value.login;
+  return <section className="policy-panel">
+    <h2>Profile</h2>
+    <p className="muted">Your display name appears in shared workspaces.</p>
+    <ActionForm action="Save profile" onSubmit={async form=>{
+      await api('account','PUT',{name:form.get('name'),...(changedLogin ? {login,password:form.get('password')} : {})});
+      reload();
+    }}>
+      <Field name="Display name"><input name="name" defaultValue={value.name} required maxLength={100}/></Field>
+      {value.login!==null && <Field name="Username"><input value={login} onChange={event=>setLogin(event.target.value)}
+        autoComplete="username" required minLength={3} maxLength={64}/></Field>}
+      {changedLogin && <Field name="Current password"><input name="password" type="password"
+        autoComplete="current-password" required maxLength={256}/></Field>}
+      {saved && <p role="status">Profile saved.</p>}
+    </ActionForm>
+  </section>;
+}
+
+function BrowserSessions({api,signedOut}:{api:Api;signedOut:()=>void}) {
+  const sessions = useResource<Session[]>(api,'account/sessions');
+  const [selection,setSelection] = useState<string>();
+  return <section className="policy-panel">
+    <h2>Sessions and devices</h2>
+    <ResourceStatus resource={sessions}/>
+    {sessions.value && <>
+      <ul className="device-list">
+        {sessions.value.map(item=><li className="note-row" key={item.id}>
+          <div><strong>{item.device}{item.current ? ' · This session' : ''}</strong>
+            <small>Expires {formatTime(item.expires)}</small>
+            {item.issued_at && <small>Signed in {formatTime(item.issued_at)}</small>}</div>
+          {!item.current && <Button onClick={()=>setSelection(item.id)} aria-label={'Sign out '+item.device}>Sign out</Button>}
+        </li>)}
+      </ul>
+      <Button onClick={()=>setSelection('all')}>Sign out all devices</Button>
+    </>}
+    {selection && <Modal title={selection==='all' ? 'Sign out all devices' : 'Sign out this device'} close={()=>setSelection(undefined)}>
+      <ActionForm action="Confirm sign out" onSubmit={async ()=>{
+        const result=await api<{signed_out:boolean}>('account/sessions'+(selection==='all' ? '' : '/'+selection),'DELETE',{confirm:true});
+        if (result.signed_out) signedOut();
+        else {setSelection(undefined);sessions.reload();}
+      }}>
+        <p>{selection==='all' ? 'All browser sessions, including this one, will end.' : 'This browser session will end immediately.'}</p>
+      </ActionForm>
+    </Modal>}
+  </section>;
+}

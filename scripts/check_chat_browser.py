@@ -341,6 +341,7 @@ def exercise(browser, url, token, width):
     expect(page.get_by_role("option", name="Settings", exact=False)).to_be_visible()
     search.press("Enter")
     expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
+    page.get_by_role("link", name="Preferences", exact=True).click()
     page.get_by_label("Palette", exact=True).select_option("slate")
     page.get_by_role("button", name="light", exact=True).click()
     expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")

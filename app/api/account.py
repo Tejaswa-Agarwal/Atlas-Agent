@@ -1,0 +1,111 @@
+"""Cookie-authenticated personal account settings."""
+import os
+from secrets import compare_digest
+import time
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import Field, SecretStr
+
+from app.api.team import Approval, Input, Name
+from app.core.team import row
+from app.core.web_identity import COOKIE, cookie_user, limit_login_attempts, require_current_session, session_digest, verifier
+
+routes = APIRouter(prefix="/v1/account", tags=["Account"])
+ALL_ROLES = ("owner", "admin", "member", "viewer")
+
+
+class Profile(Input):
+    name: Name
+    login: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,63}$")
+    password: SecretStr = Field(default=SecretStr(""), max_length=256)
+
+
+class Password(Input):
+    current: SecretStr = Field(max_length=256)
+    password: SecretStr = Field(min_length=12,max_length=256)
+
+
+async def verify_password(state, uid, password):
+    saved = await row(state.db,"SELECT salt,verifier FROM web_accounts WHERE user_id=?",(uid,))
+    calculated = await verifier(state,password,saved[0] if saved else bytes(16))
+    if not saved or not compare_digest(calculated,saved[1]):
+        raise HTTPException(403,"Current password is incorrect")
+    return saved
+
+
+async def keep_password(db, uid, saved):
+    if saved != await row(db,"SELECT salt,verifier FROM web_accounts WHERE user_id=?",(uid,)):
+        raise HTTPException(409,"The account password changed. Sign in again.")
+
+
+@routes.get("")
+async def profile(request: Request, response: Response):
+    user = await cookie_user(request)
+    name, login = await row(request.app.state.db, """SELECT u.name,a.login FROM users u
+        LEFT JOIN web_accounts a ON u.id=a.user_id WHERE u.id=?""",(user.id,))
+    response.headers["Cache-Control"]="no-store"
+    return {"name":name,"login":login,"role":user.role}
+
+
+@routes.put("")
+async def change_profile(data: Profile, request: Request):
+    user = await cookie_user(request)
+    state = request.app.state
+    if data.login is not None:
+        limit_login_attempts(request)
+    saved = await verify_password(state,user.id,data.password.get_secret_value()) if data.login is not None else None
+    async with state.team.change(user,"account_profile",user.id,ALL_ROLES) as db:
+        await require_current_session(db,request,user.id)
+        if data.login is not None:
+            await keep_password(db,user.id,saved)
+            await db.execute("UPDATE web_accounts SET login=? WHERE user_id=?",(data.login,user.id))
+        await db.execute("UPDATE users SET name=? WHERE id=?",(data.name,user.id))
+    return {"updated":True}
+
+
+@routes.put("/password")
+async def change_password(data: Password, request: Request, response: Response):
+    user = await cookie_user(request)
+    state = request.app.state
+    limit_login_attempts(request)
+    saved = await verify_password(state,user.id,data.current.get_secret_value())
+    salt = os.urandom(16)
+    replacement = await verifier(state,data.password.get_secret_value(),salt)
+    async with state.team.change(user,"account_password",user.id,ALL_ROLES) as db:
+        await require_current_session(db,request,user.id)
+        await keep_password(db,user.id,saved)
+        await db.execute("UPDATE web_accounts SET salt=?,verifier=? WHERE user_id=?",(salt,replacement,user.id))
+        await db.execute("DELETE FROM web_sessions WHERE user_id=?",(user.id,))
+    response.delete_cookie(COOKIE,path="/")
+    response.headers["Cache-Control"]="no-store"
+    return {"signed_out":True}
+
+
+@routes.get("/sessions")
+async def sessions(request: Request, response: Response):
+    user = await cookie_user(request)
+    response.headers["Cache-Control"]="no-store"
+    current = session_digest(request)
+    async with request.app.state.db.execute("""SELECT public_id,device,issued_at,expires,digest=? FROM web_sessions
+        WHERE user_id=? AND expires>? ORDER BY (digest=?) DESC,issued_at DESC LIMIT 100""",
+        (current,user.id,int(time.time()),current)) as cursor:
+        return [{"id":sid,"device":device,"issued_at":issued,"expires":expires,"current":bool(is_current)}
+                async for sid,device,issued,expires,is_current in cursor]
+
+
+@routes.delete("/sessions")
+@routes.delete("/sessions/{session_id}")
+async def revoke_sessions(data: Approval, request: Request, response: Response, session_id: str | None = None):
+    user = await cookie_user(request)
+    async with request.app.state.team.change(user,"account_revoke_sessions",user.id,ALL_ROLES) as db:
+        await require_current_session(db,request,user.id)
+        if session_id is None:
+            await db.execute("DELETE FROM web_sessions WHERE user_id=?",(user.id,))
+        else:
+            cursor = await db.execute("DELETE FROM web_sessions WHERE public_id=? AND user_id=?",(session_id,user.id))
+            if cursor.rowcount != 1:
+                raise HTTPException(404,"Session not found")
+        signed_out = not await row(db,"SELECT 1 FROM web_sessions WHERE digest=? AND user_id=?",(session_digest(request),user.id))
+    if signed_out:
+        response.delete_cookie(COOKIE,path="/")
+    return {"signed_out":signed_out}

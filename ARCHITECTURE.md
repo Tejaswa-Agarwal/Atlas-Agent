@@ -103,6 +103,8 @@ Production serves prebuilt assets without a Node.js server. Paginate lists and l
 
 ## Setup, identity and administration
 
+Personal settings use cookie-only account routes with CSRF and a live session check during mutations. Schema 48 adds separate public session IDs, coarse browser labels and timestamps. The opaque session secret remains a digest in SQLite. Scrypt and existing verifiers remain compatible. Password changes invalidate all browser sessions in the same transaction as verifier rotation.
+
 The installed controller must start in a setup state with no AI credential. The installer supplies a single-use owner claim or equivalent proof of installation ownership. Claiming the owner and closing setup must be atomic. Existing installations retain their owner and data. Opening an unclaimed instance to the network must never allow an arbitrary visitor to become owner.
 
 Provide secure login/logout, expiring invites, account management, scoped API token issuance, rotation and revocation, roles, project membership, user and team usage limits, and security/audit logs. Browser sessions should use revocable secure HttpOnly cookies over HTTPS, with SameSite policy, origin checks and CSRF validation on mutations. Preserve bearer authentication for existing API clients. Enforce authorization at the route and data-query boundaries, including downloads, streaming subscriptions, exports, restores and service controls.

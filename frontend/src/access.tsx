@@ -10,10 +10,11 @@ export function Access({setup, invite, signedIn}: {setup: boolean; invite: strin
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const form = new FormData(event.currentTarget);
+    const {remember, ...fields} = Object.fromEntries(form);
     setBusy(true); setError('');
     try {
-      const {csrf, id, role, version} = await client()<Pick<Session, 'csrf' | 'version'> & User>('browser/' + mode, 'POST', fields);
+      const {csrf, id, role, version} = await client()<Pick<Session, 'csrf' | 'version'> & User>('browser/' + mode, 'POST', mode === 'login' ? {...fields,remember:remember !== undefined} : fields);
       signedIn({setup: false, user: {id, role}, csrf, version});
     } catch (failure) { setError(errorText(failure)); }
     finally { setBusy(false); }
@@ -32,6 +33,7 @@ export function Access({setup, invite, signedIn}: {setup: boolean; invite: strin
           <Field name="Passphrase"><input name="password" type="password" required minLength={mode === 'login' ? undefined : 12} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}/></Field>
           {mode !== 'login' && <Field name={mode === 'claim' ? 'Owner setup code' : 'Invitation code'}><input type="password" name="code" defaultValue={mode === 'accept' ? invite : ''} required autoComplete="off"/></Field>}
         </>}
+        {mode === 'login' && <label className="account-checkbox"><input name="remember" type="checkbox"/> Remember me on this device</label>}
         <ErrorNotice message={error}/>
         <Button className="primary" type="submit" disabled={busy}><ShieldCheck size={16}/>{busy ? 'Connecting…' : mode === 'claim' ? 'Initialize Sovereign Workspace' : 'Continue'}</Button>
       </form>

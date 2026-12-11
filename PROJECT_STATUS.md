@@ -6,6 +6,8 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 ## Current development priority
 
+Schema 48 adds personal profile editing, password rotation, remembered sign-in and individual or all-device browser session revocation. Existing sessions and passwords migrate. A username change requires the current password. Nineteen focused tests, eleven SQLite 3.37.2 tests and Chromium at 390px and 1280px passed. The production frontend built. The browser found a consumed invitation remained in the UI after sign-out. A successful sign-in now clears it.
+
 Account management, identity and administration are the active release gate. Document processing is paused. The [account audit](ACCOUNT_SECURITY_AUDIT.md) records the existing controls and implementation gaps.
 
 The comparative audit, four implementation checkpoints and final verification are complete for the scoped pass. The full offline suite passed 244 tests with ten live opt-in skips. SQLite 3.37.2 passed 18 focused checks. Chromium passed the seven-width dashboard sweep and owner setup, plus the separate chat and focused workspace workflows at 390px and 1280px. The expected Vite chunk-size warning remains. Production provider and VPS qualification remain pending.

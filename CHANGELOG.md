@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add personal profile editing, password rotation, remembered sign-in and device session management.
+
 - Prioritize the account lifecycle and security milestone and record a source audit of existing identity and access controls.
 
 - Read bounded static webpages from deployment-approved public HTTPS hosts in tool-enabled chat.

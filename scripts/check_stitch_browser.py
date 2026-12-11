@@ -238,6 +238,7 @@ def exercise(browser, url, token, _):
             page.keyboard.press("Escape")
         page.get_by_role("button", name="Account settings").click()
         if width in (390, 1440):
+            page.get_by_role("link", name="Connected accounts", exact=True).click()
             link = page.get_by_role("region", name="Discord account")
             link.get_by_label("Your Discord user ID").fill("123456789")
             link.get_by_role("button", name="Generate Discord link code").click()
@@ -249,6 +250,7 @@ def exercise(browser, url, token, _):
             link.get_by_role("button", name="Cancel link code").click()
             page.get_by_role("dialog").get_by_role("button", name="Remove Discord access").click()
             expect(link.get_by_role("button", name="Generate Discord link code")).to_be_visible()
+        page.get_by_role("link", name="Preferences", exact=True).click()
         page.get_by_role("button", name="light", exact=True).click()
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         capture("account")
