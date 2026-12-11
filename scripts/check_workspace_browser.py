@@ -1,4 +1,6 @@
 """Verify changed Atlas workspace navigation on a disposable controller."""
+import os
+
 from playwright.sync_api import expect
 
 import check_chat_browser as fixture
@@ -62,7 +64,7 @@ def exercise(browser, url, token, width):
         assert "/v1/integrations/discord" in paths
         searxng = page.get_by_role("region", name="SearXNG")
         searxng.get_by_role("button", name="Test SearXNG connection").click()
-        expect(searxng.get_by_text("SearXNG search succeeded.")).to_be_visible()
+        expect(searxng.get_by_text("SearXNG fallback succeeded. Primary search: SearXNG rate limit reached.", exact=False)).to_be_visible()
         navigation.get_by_role("link", name="Skills").click()
         expect(page.get_by_role("heading", name="Assistant skills")).to_be_visible()
         expect(page.get_by_role("button",name="Import skill ZIP")).to_be_visible()
@@ -121,5 +123,6 @@ def exercise(browser, url, token, width):
 
 
 if __name__ == "__main__":
+    os.environ["ATLAS_BROWSER_SEARCH_FALLBACK"] = "1"
     fixture.exercise = exercise
     fixture.browser_check()

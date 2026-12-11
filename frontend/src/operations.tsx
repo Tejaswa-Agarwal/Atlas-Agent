@@ -439,7 +439,7 @@ const toolConnectors = [
     description: 'Read public repository metadata. No GitHub credentials are required.',
     success: 'GitHub public metadata lookup succeeded.'},
   {name: 'SearXNG', endpoint: 'searxng', permission: 'web.search',
-    description: 'Search the web using the endpoint configured on this controller.',
+    description: 'Search the web using the controller’s configured SearXNG endpoints.',
     success: 'SearXNG search succeeded.'},
 ];
 
@@ -460,8 +460,8 @@ function ToolIntegration({api, canTest, policy, connector}: {
     setBusy(true); setError(''); setResult('');
     try {
       if (restrict === undefined) {
-        await api('integrations/' + endpoint + '/test', 'POST', {confirm: true});
-        setResult(success);
+        const check = await api<{fallback?: boolean; primary_issue?: string}>('integrations/' + endpoint + '/test', 'POST', {confirm: true});
+        setResult(check.fallback ? 'SearXNG fallback succeeded. Primary search: ' + check.primary_issue : success);
       } else {
         await api('agent-settings/tools/' + permission + '?scope=installation', 'PUT', {restricted: restrict, confirm: true});
         policy.reload();

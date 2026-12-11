@@ -103,6 +103,25 @@ class ProviderConfig:
     decision_json_object: bool = False
 
 
+def configured_search_url(env, key):
+    endpoint = (env.get(key) or "").strip()
+    if not endpoint:
+        return None
+    try:
+        url = urlsplit(endpoint)
+        if (not url.hostname or url.username is not None or url.password is not None or url.query or url.fragment
+                or url.port == 0
+                or (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost","127.0.0.1","::1"}))):
+            raise ValueError()
+    except ValueError:
+        raise ValueError(f"{key} requires an HTTPS or loopback HTTP search URL without credentials or query parameters") from None
+    if not url.path.strip("/"):
+        return url._replace(path="/search").geturl()
+    if url.path.endswith("/search/"):
+        return url._replace(path=url.path.rstrip("/")).geturl()
+    return endpoint
+
+
 @dataclass(frozen=True)
 class Settings:
     token: SecretStr
@@ -142,6 +161,7 @@ class Settings:
     mcp_sse_endpoints: dict[str,str] = field(default_factory=dict)
     remote_sandbox_url: str | None = None
     remote_sandbox_token: SecretStr | None = None
+    search_fallback_url: str | None = None
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -188,16 +208,10 @@ class Settings:
         ).split(",") if s.strip())
         if grants - TOOL_GRANTS:
             raise ValueError("Unknown ATLAS_TOOL_PERMISSIONS entry")
-        search_url = (env.get("ATLAS_SEARCH_URL") or "").strip() or None
-        if search_url:
-            url = urlsplit(search_url)
-            if (not url.hostname or url.username is not None or url.password is not None or url.query or url.fragment or
-                    (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost","127.0.0.1","::1"}))):
-                raise ValueError("ATLAS_SEARCH_URL requires HTTPS or loopback HTTP")
-            if not url.path.strip("/"):
-                search_url = url._replace(path="/search").geturl()
-            elif url.path.endswith("/search/"):
-                search_url = url._replace(path=url.path.rstrip("/")).geturl()
+        search_url = configured_search_url(env, "ATLAS_SEARCH_URL")
+        search_fallback_url = configured_search_url(env, "ATLAS_SEARCH_FALLBACK_URL")
+        if search_fallback_url and (not search_url or urlsplit(search_fallback_url)==urlsplit(search_url)):
+            raise ValueError("ATLAS_SEARCH_FALLBACK_URL requires a distinct primary search endpoint")
         worker = env.get("ATLAS_WORKER_TOKEN") or None
         if worker and (worker == token or len(worker) < 32 or not all(33 <= ord(c) <= 126 for c in worker)):
             raise ValueError("Use a distinct ATLAS_WORKER_TOKEN of at least 32 printable ASCII characters")
@@ -269,4 +283,4 @@ class Settings:
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
                    bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1",
                    env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints, sse_endpoints, sandbox_url or None,
-                   SecretStr(sandbox_token) if sandbox_token else None)
+                   SecretStr(sandbox_token) if sandbox_token else None, search_fallback_url)

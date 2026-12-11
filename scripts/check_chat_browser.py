@@ -42,10 +42,13 @@ def serve(fd):
     horde_model = "koboldcpp/Fixture-Chat"
     horde_job = "00000000-0000-4000-8000-000000000001"
     background_attempts = set()
+    search_failover = os.environ.get("ATLAS_BROWSER_SEARCH_FALLBACK") == "1"
 
     def transport(request):
-        if request.url.host == "searxng.fixture.invalid":
+        if request.url.host in {"searxng.fixture.invalid","searxng-backup.fixture.invalid"}:
             assert request.url.path == "/search"
+            if search_failover and request.url.host == "searxng.fixture.invalid":
+                return httpx.Response(429)
             if request.url.params["q"] in {"History of sundials", "sundial exhibit"}:
                 return httpx.Response(200, json={"results": [{"title": "Museum sundial exhibit",
                     "url": "https://museum.example/sundials", "content": "Exhibit catalog."}]})
@@ -248,6 +251,7 @@ def serve(fd):
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
                             (ProviderConfig("openrouter","https://openrouter.ai/api/v1","openrouter/free",SecretStr("fixture")),),
                             search_url="https://searxng.fixture.invalid/search",
+                            search_fallback_url="https://searxng-backup.fixture.invalid/search" if search_failover else None,
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
                             gemini_free_tier=True, groq_free_plan=True)

@@ -238,6 +238,8 @@ Image routing uses an exact provider/model capability table. Automatic routes om
 
 ## Integration configuration
 
+Ordinary and managed chat search can use one optional deployment-configured SearXNG fallback. Search retains the existing installation and scoped grant checks. A transient primary issue can trigger one fallback attempt within a combined ten-second deadline. Endpoint configuration failures and valid empty results stop the chain. The connector test calls the same chain with a fixed public query and reports only a sanitized primary reason when fallback succeeds.
+
 Schema 15 adds a singleton encrypted Discord configuration. A browser override can disable an environment-configured bot, retain or replace its token, or restore the deployment state. The optional Discord task starts independently of FastAPI. A failed login or missing optional library leaves the controller available. Admin-only integration endpoints show sanitized health and audit changes. Jobs use the current active connection.
 
 

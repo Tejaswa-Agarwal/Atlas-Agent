@@ -6,6 +6,10 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 ## Current development priority
 
+### SearXNG fallback
+
+An optional deployment-controlled fallback is available for ordinary and managed chat search under the existing `web.search` permission. The controller makes at most two requests within ten seconds. It can fail over on rate limits, timeouts, network failures and transient service errors. A successful empty response and configuration errors keep their original behavior. The connection check displays a sanitized primary issue when the backup responds. Twenty-three focused tests and Chromium at 390px and 1280px passed with deterministic responses. No live provider requests were made.
+
 A pinned source comparison with official OpenClaw identifies the current UI and Milestone 3 improvements. See [the comparative audit](OPENCLAW_AUDIT.md) for findings, references, and acceptance checks. The first UX checkpoint centralizes route visibility and adds role-aware keyword search with keyboard selection. The frontend build and disposable Chromium navigation passed at 390px and 1280px. Integrations now groups Connections, MCP servers, Skills, HTTP tools, Sandbox and Capability access by permission. Its sections are deep-linkable, and inactive management panels issue no requests. Chromium checked reload, back navigation, role boundaries and a real fixture connector test at 390px and 1280px. The transcript displays Jump to latest when the reader scrolls away, preserves that position during streaming, and restores follow on request. Chromium verified this at 390px and 1280px. The pinned baseline exposed two stale browser assertions for the approval region and optional image resizing. The browser fixtures now use the current label and advertised resize capability.
 
 ### Execution-engine audit for extensible tools

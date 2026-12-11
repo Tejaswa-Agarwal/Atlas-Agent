@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an optional SearXNG fallback for ordinary search with one bounded retry and sanitized connection diagnostics.
+
 - Keep transcript position while reading during streaming and add a keyboard-accessible Jump to latest control.
 
 - Organize Integrations into six bookmarkable sections and load owner tools only when opened.

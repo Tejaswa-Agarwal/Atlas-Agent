@@ -376,3 +376,98 @@ def test_clearing_private_chat_keeps_other_scopes_and_existing_client_contract(s
     assert client.get(old).json() == {"available": False}
     assert client.get(old, headers=other).json() == {"available": True}
     assert len(client.get("/v1/session", params={"project_id": project, "conversation_id": shared}).json()) == 1
+
+
+def test_searxng_fallback_uses_only_operator_routes_and_preserves_policy(tmp_path):
+    token = SecretStr("test-search-fallback")
+    config = Settings(token,tmp_path/"atlas.db",(),
+                      search_url="https://primary.search.test/search",
+                      search_fallback_url="https://backup.search.test/search")
+    calls = []
+    status = {"primary.search.test":429,"backup.search.test":200}
+
+    def upstream(request):
+        calls.append(request.url.host)
+        assert request.url.path == "/search" and request.url.params["q"] == "weather"
+        assert "authorization" not in request.headers and "cookie" not in request.headers
+        return httpx.Response(status[request.url.host],json={"results":[]},headers={"Location":"https://other.test/search"})
+
+    check = "/v1/integrations/searxng/test"
+    approved = {"confirm":True}
+    with TestClient(create_app(config,httpx.MockTransport(upstream)),headers={"Authorization":"Bearer "+token.get_secret_value()}) as client:
+        result = client.post(check,json=approved).raise_for_status()
+        assert result.json() == {"reachable":True,"fallback":True,"primary_issue":"SearXNG rate limit reached. Try again later."}
+        assert calls == ["primary.search.test","backup.search.test"]
+        calls.clear()
+        status["primary.search.test"] = 302
+        result = client.post(check,json=approved)
+        assert result.status_code == 502 and "redirects" in result.json()["detail"]
+        assert calls == ["primary.search.test"]
+        calls.clear()
+        status.update({"primary.search.test":503,"backup.search.test":429})
+        result = client.post(check,json=approved)
+        assert result.status_code == 429 and "Fallback search failed." in result.text
+        assert "search.test" not in result.text
+        calls.clear()
+        client.put("/v1/agent-settings/tools/web.search?scope=installation",
+                   json={**approved,"restricted":True}).raise_for_status()
+        assert client.post(check,json=approved).status_code == 409
+        assert calls == []
+
+
+def test_search_tool_observes_shared_deadline_and_cancellation():
+    import asyncio
+    from app.tools.integrations import Search, SearchUnavailable, search_with_fallback, search_tool
+
+    async def check():
+        calls = []
+        entered = asyncio.Event()
+        settings = SimpleNamespace(search_url="https://primary.test/search",search_fallback_url="https://backup.test/search")
+
+        async def upstream(request):
+            calls.append(request.url.host)
+            if request.url.host == "primary.test":
+                await asyncio.sleep(1)
+            return httpx.Response(200,json={"results":[{"url":"https://example.org/page","title":"Fallback result"}]})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            result,issue = await search_with_fallback(client,settings,Search(query="fixture"),timeout=.15)
+        assert json.loads(result)[0]["title"] == "Fallback result"
+        assert "timeout" in issue and calls == ["primary.test","backup.test"]
+
+        async def slow(request):
+            calls.append(request.url.host)
+            entered.set()
+            await asyncio.sleep(1)
+            raise AssertionError("Search should have timed out or been cancelled")
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(slow)) as client:
+            calls.clear()
+            with pytest.raises(SearchUnavailable,match="combined deadline"):
+                await search_with_fallback(client,settings,Search(query="fixture"),timeout=.15)
+            assert calls == ["primary.test","backup.test"]
+
+            calls.clear()
+            entered.clear()
+            tool = search_tool(SimpleNamespace(settings=settings,tool_client=client))
+            task = asyncio.create_task(tool.handler(Search(query="fixture")))
+            await asyncio.wait_for(entered.wait(),timeout=1)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            assert calls == ["primary.test"]
+
+    asyncio.run(check())
+
+
+def test_search_fallback_requires_a_distinct_primary(tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ATLAS_SEARCH_URL",raising=False)
+    monkeypatch.setenv("ATLAS_SEARCH_FALLBACK_URL","https://backup.example/")
+    with pytest.raises(ValueError,match="distinct primary"):
+        Settings.load()
+    monkeypatch.setenv("ATLAS_SEARCH_URL","https://backup.example/search")
+    with pytest.raises(ValueError,match="distinct primary"):
+        Settings.load()
+    monkeypatch.setenv("ATLAS_SEARCH_URL","https://primary.example/search")
+    assert Settings.load().search_fallback_url == "https://backup.example/search"

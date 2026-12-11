@@ -8,7 +8,7 @@ from app.api.team import Actor, Approval
 from app.core.discord_connection import MessageMode, configuration
 from app.core.tool_policy import tool_policy
 from app.tools.capability_inventory import inventory
-from app.tools.integrations import Repository, Search, SearchUnavailable, repository, search
+from app.tools.integrations import Repository, Search, SearchUnavailable, repository, search_with_fallback
 
 routes = APIRouter(prefix="/v1/integrations", tags=["Integrations"])
 ROLES = ("owner", "admin")
@@ -115,15 +115,14 @@ async def test_github(data: Approval, request: Request, response: Response, acto
 async def test_searxng(data: Approval, request: Request, response: Response, actor: Actor):
     actor.require(*ROLES)
     state = request.app.state
-    endpoint = state.settings.search_url
-    if not endpoint:
+    if not state.settings.search_url:
         raise HTTPException(409, "Configure ATLAS_SEARCH_URL on the controller first")
     policy = await tool_policy(state.db, state.settings, actor.role)
     if policy["web.search"]:
         raise HTTPException(409, "Web search is blocked by installation policy")
     try:
-        await search(state.tool_client, endpoint, Search(query="weather"))
+        _, primary_issue = await search_with_fallback(state.tool_client,state.settings,Search(query="weather"))
     except SearchUnavailable as error:
         raise HTTPException(error.status, str(error)) from None
     response.headers["Cache-Control"] = "no-store"
-    return {"reachable": True}
+    return {"reachable":True,"fallback":True,"primary_issue":primary_issue} if primary_issue else {"reachable":True}
