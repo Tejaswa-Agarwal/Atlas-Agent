@@ -55,7 +55,7 @@ async def login(data:Login,request:Request,response:Response):
             user=await principal(state.db,"token",bearer_proof)
     else:
         saved=await row(state.db,"""SELECT u.id,u.role,a.salt,a.verifier FROM web_accounts a JOIN users u
-            ON u.id=a.user_id WHERE a.login=?""",(data.login,))
+            ON u.id=a.user_id WHERE a.login=? AND u.suspended_at IS NULL""",(data.login,))
         calculated=await verifier(state,data.password.get_secret_value(),saved[2] if saved else bytes(16))
         if not saved or not compare_digest(calculated,saved[3]):
             raise HTTPException(401,"Invalid login")
@@ -118,7 +118,7 @@ async def activate(data,request,response,owner):
             user=User("owner","owner")
         else:
             record=await row(db,"""SELECT u.id,u.role FROM invitations i JOIN users u ON u.id=i.user_id
-                WHERE i.digest=? AND i.expires>?""",(digest(code),int(time.time())))
+                WHERE i.digest=? AND i.expires>? AND u.suspended_at IS NULL""",(digest(code),int(time.time())))
             if not record:
                 raise HTTPException(403,"Invalid or expired invitation")
             user=User(*record)
@@ -133,3 +133,33 @@ async def activate(data,request,response,owner):
     if owner:
         state.claim_path.unlink(missing_ok=True)
     return await issue(request,response,user)
+
+
+class PasswordReset(Input):
+    code: SecretStr = Field(min_length=20,max_length=256)
+    password: SecretStr = Field(min_length=12,max_length=256)
+
+
+@routes.post("/reset")
+async def reset_password(data: PasswordReset, request: Request, response: Response):
+    origin_check(request)
+    limit_login_attempts(request)
+    state = request.app.state
+    key = digest(data.code.get_secret_value())
+    match = """SELECT r.user_id FROM account_recovery r JOIN users u ON u.id=r.user_id
+        WHERE r.digest=? AND r.expires>? AND u.suspended_at IS NULL"""
+    found = await row(state.db,match,(key,int(time.time())))
+    if not found:
+        raise HTTPException(400,"Invalid or expired recovery link")
+    uid, = found
+    salt = os.urandom(16)
+    derived = await verifier(state,data.password.get_secret_value(),salt)
+    async with state.team.change(User(uid,"member"),"account_recovered",uid,("owner","admin","member","viewer")) as db:
+        if not await row(db,match+" AND r.user_id=?",(key,int(time.time()),uid)):
+            raise HTTPException(400,"Invalid or expired recovery link")
+        await db.execute("UPDATE web_accounts SET salt=?,verifier=? WHERE user_id=?",(salt,derived,uid))
+        await db.execute("DELETE FROM account_recovery WHERE user_id=?",(uid,))
+        await db.execute("DELETE FROM web_sessions WHERE user_id=?",(uid,))
+    response.delete_cookie(COOKIE,path="/")
+    response.headers["Cache-Control"]="no-store"
+    return {"updated":True}

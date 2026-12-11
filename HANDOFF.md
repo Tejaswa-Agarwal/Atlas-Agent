@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+Schema 49 adds owner-assisted recovery and administrative suspension in app/api/account_admin.py and app/api/browser.py. Preserve in-flight run and job fences for account lifecycle changes. The browser fixture needed an exact recovery-link field selector and fragment handling for same-document navigation. Next build SMTP configuration and verified email recovery.
+
 Schema 48 implements profile and browser-session lifecycle in app/api/account.py and frontend/src/account.tsx. Password changes revoke browser sessions, and sign-in transactionally rechecks verified credentials before issuing a cookie. Nineteen focused tests and Chromium at 390px and 1280px passed. Next, add active account status and administrative credential revocation.
 
 Account lifecycle development takes priority over document processing. Start with profile changes, password rotation and revocable device sessions. The [account audit](ACCOUNT_SECURITY_AUDIT.md) documents the fixed owner identity and shared-data dependencies.

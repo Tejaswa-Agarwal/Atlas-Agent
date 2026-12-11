@@ -4,6 +4,8 @@ Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI 
 
 ## Active release gate
 
+Personal profile, password and browser session management and owner-assisted member recovery are implemented. SMTP, verified email, MFA, opt-in registration, data lifecycle and ownership transfer remain release gates.
+
 Account lifecycle and security are now the active milestone. Advanced document processing and subsequent milestones are paused until personal settings, authentication, secure recovery, SMTP, administration and deletion pass compatibility and security verification. See the [account lifecycle audit](ACCOUNT_SECURITY_AUDIT.md) for the implementation order. The autonomy freeze remains in effect.
 
 ## Development order for v1.0

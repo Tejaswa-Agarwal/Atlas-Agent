@@ -34,8 +34,8 @@ async def row(db, sql, args=()):
 
 
 async def principal(db, field, value):
-    query = {"token": "SELECT id,role FROM users WHERE token_hash=?",
-             "discord": "SELECT id,role FROM users WHERE discord_id=?"}[field]
+    query = {"token": "SELECT id,role FROM users WHERE token_hash=? AND suspended_at IS NULL",
+             "discord": "SELECT id,role FROM users WHERE discord_id=? AND suspended_at IS NULL"}[field]
     record = await row(db, query, (value,))
     if not record:
         raise HTTPException(401, "Unrecognized identity")
@@ -58,8 +58,10 @@ class Team:
         async with aiosqlite.connect(self.path) as db:
             await db.execute("PRAGMA foreign_keys=ON")
             await db.execute("BEGIN IMMEDIATE")
-            role, = await row(db, "SELECT role FROM users WHERE id=?", (actor.id,))
-            User(actor.id, role).require(*roles)
+            current = await row(db, "SELECT role FROM users WHERE id=? AND suspended_at IS NULL", (actor.id,))
+            if not current:
+                raise HTTPException(403, "Account access changed")
+            User(actor.id, current[0]).require(*roles)
             try:
                 yield db
                 await db.execute("INSERT INTO team_audit(actor,action,subject) VALUES (?,?,?)",
@@ -74,7 +76,7 @@ class Team:
         async with self.change(actor, "register", uid, ("owner", "admin")) as db:
             if role == "admin" and actor.id != "owner":
                 raise HTTPException(403, "Owner permission required")
-            await db.execute("INSERT INTO users VALUES(?,?,?,?,?)",
+            await db.execute("INSERT INTO users(id,name,role,token_hash,discord_id) VALUES(?,?,?,?,?)",
                              (uid, name, role, digest(token), discord_id))
         return {"id": uid, "name": name, "role": role, "token": token}
 
@@ -105,7 +107,7 @@ class Team:
 
     async def access(self, uid, pid, *, db=None):
         record = await row(self.db if db is None else db, """
-            SELECT role FROM users WHERE id=? AND (? IS NULL OR EXISTS
+            SELECT role FROM users WHERE id=? AND suspended_at IS NULL AND (? IS NULL OR EXISTS
             (SELECT 1 FROM project_members WHERE user_id=users.id AND project_id=?))
         """, (uid,pid,pid))
         if not record:
@@ -233,7 +235,7 @@ class Team:
     async def _save_turn(db, uid, pid, prompt, reply, cid):
         cursor = await db.execute("""
             INSERT INTO session_turns(author,project_id,prompt,reply,conversation_id)
-            SELECT id,?,?,?,? FROM users WHERE id=? AND role!='viewer' AND
+            SELECT id,?,?,?,? FROM users WHERE id=? AND role!='viewer' AND suspended_at IS NULL AND
             (? IS NULL OR EXISTS (SELECT 1 FROM project_members WHERE user_id=users.id AND project_id=?))
             AND (? IS NULL OR EXISTS (SELECT 1 FROM conversations WHERE id=? AND project_id IS ?
                 AND archived=0 AND (project_id IS NOT NULL OR creator=?)))

@@ -6,6 +6,8 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 ## Current development priority
 
+Schema 49 adds Team search and status filtering, account suspension and reactivation, admin credential revocation, and owner-assisted password recovery. Recovery links expire after 15 minutes, are stored only as digests and are consumed in the same transaction as password rotation and browser session revocation. Suspension cancels active work and revokes credentials. Twenty-three focused API tests and Chromium at 390px and 1280px passed. SMTP, verified email, MFA, deletion and transfer are pending.
+
 Schema 48 adds personal profile editing, password rotation, remembered sign-in and individual or all-device browser session revocation. Existing sessions and passwords migrate. A username change requires the current password. Nineteen focused tests, eleven SQLite 3.37.2 tests and Chromium at 390px and 1280px passed. The production frontend built. The browser found a consumed invitation remained in the UI after sign-out. A successful sign-in now clears it.
 
 Account management, identity and administration are the active release gate. Document processing is paused. The [account audit](ACCOUNT_SECURITY_AUDIT.md) records the existing controls and implementation gaps.

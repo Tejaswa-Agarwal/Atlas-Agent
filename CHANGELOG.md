@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add user search, security filters, suspension, administrative credential revocation and single-use owner-assisted recovery links.
+
 - Add personal profile editing, password rotation, remembered sign-in and device session management.
 
 - Prioritize the account lifecycle and security milestone and record a source audit of existing identity and access controls.

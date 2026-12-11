@@ -74,3 +74,63 @@ def test_schema_48_keeps_existing_browser_cookie(tmp_path):
         session,=client.get("/v1/account/sessions").raise_for_status().json()
         assert session["current"] and session["issued_at"] is None and len(session["id"])==32
         assert raw not in str(session)
+
+
+def test_admin_suspension_and_owner_recovery(tmp_path):
+    config=Settings(SecretStr(""),tmp_path/"atlas.sqlite3",())
+    confirmed={"confirm":True}
+    with open_client(config) as owner, open_client(config) as member, open_client(config) as admin:
+        claim(owner)
+        user=owner.post("/v1/browser/invitations",json={**confirmed,"name":"Recoverable Member","discord_id":"12345"}).raise_for_status().json()
+        admin_user=owner.post("/v1/users",json={**confirmed,"name":"Operator","role":"admin"}).raise_for_status().json()
+        admin.headers["Authorization"]="Bearer "+admin_user["token"]
+        member.post("/v1/browser/accept",json={"login":"recoverable","password":PASSWORD,"code":user["code"]}).raise_for_status()
+        login(member,"recoverable",PASSWORD).raise_for_status()
+        path="/v1/admin/users/"+user["id"]
+        assert owner.post("/v1/admin/users/owner/suspend",json=confirmed).status_code==403
+        assert admin.post(path+"/recover",json=confirmed).status_code==403
+        assert member.post(path+"/suspend",json=confirmed).status_code==403
+        assert admin.post("/v1/admin/users/"+admin_user["id"]+"/revoke-token",json=confirmed).status_code==403
+        assert [item["id"] for item in admin.get("/v1/admin/users",params={"q":"recoverable","role":"member","status":"active"}).json()]==[user["id"]]
+        expired=owner.post(path+"/recover",json=confirmed).raise_for_status().json()["code"]
+        with sqlite3.connect(config.database) as db:
+            db.execute("UPDATE account_recovery SET expires=0 WHERE user_id=?",(user["id"],))
+        assert member.post("/v1/browser/reset",json={"password":NEW_PASSWORD,"code":expired}).status_code==400
+        code=owner.post(path+"/recover",json=confirmed).raise_for_status().json()["code"]
+        new=owner.post(path+"/recover",json=confirmed).raise_for_status().json()["code"]
+        reset={"password":NEW_PASSWORD}
+        assert member.post("/v1/browser/reset",json={**reset,"code":code}).status_code==400
+        assert member.post("/v1/browser/reset",headers={"origin":"https://other.example"},json={**reset,"code":new}).status_code==403
+        member.post("/v1/browser/reset",json={**reset,"code":new}).raise_for_status()
+        assert member.post("/v1/browser/reset",json={**reset,"code":new}).status_code==400
+        assert member.get("/v1/me").status_code==401
+        login(member,"recoverable",NEW_PASSWORD).raise_for_status()
+        admin.post(path+"/suspend",json=confirmed).raise_for_status()
+        assert member.get("/v1/me").status_code==401
+        assert login(member,"recoverable",NEW_PASSWORD).status_code==401
+        assert owner.post(path+"/recover",json=confirmed).status_code==409
+        active=owner.get("/v1/admin/users",params={"status":"suspended"}).raise_for_status().json()
+        assert [item["id"] for item in active]==[user["id"]]
+        assert active[0]["discord_id"] is None
+        admin.post(path+"/reactivate",json=confirmed).raise_for_status()
+        login(member,"recoverable",NEW_PASSWORD).raise_for_status()
+    with sqlite3.connect(config.database) as db:
+        audit = str(tuple(db.execute("SELECT action,subject FROM team_audit")))
+        assert "account_recovered" in audit and "account_suspend" in audit
+        assert code not in audit and new not in audit
+
+
+def test_bearer_suspension_cannot_restore_retired_token(tmp_path):
+    config=Settings(SecretStr("fixture-owner"),tmp_path/"atlas.sqlite3",())
+    with open_client(config) as c:
+        headers={"Authorization":"Bearer fixture-owner"}
+        approved={"confirm":True}
+        for action in ("revoke-token","suspend"):
+            user=c.post("/v1/users",headers=headers,json={**approved,"name":"Fixture "+action}).raise_for_status().json()
+            member={"Authorization":"Bearer "+user["token"]}
+            assert c.get("/v1/me",headers=member).status_code==200
+            path="/v1/admin/users/"+user["id"]
+            c.post(path+"/"+action,headers=headers,json=approved).raise_for_status()
+            assert c.get("/v1/me",headers=member).status_code==401
+            c.post(path+"/reactivate",headers=headers,json=approved).raise_for_status()
+            assert c.get("/v1/me",headers=member).status_code==401

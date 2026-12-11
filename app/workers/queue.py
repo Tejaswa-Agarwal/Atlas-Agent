@@ -24,7 +24,7 @@ from app.tools.registry import ApprovalPending, ToolFailure
 from app.tools.scoped import bind, proposal_key
 
 log = logging.getLogger("uvicorn.error.atlas.jobs")
-ACCESS = """EXISTS (SELECT 1 FROM users u WHERE u.id=owner_id AND u.role!='viewer'
+ACCESS = """EXISTS (SELECT 1 FROM users u WHERE u.id=owner_id AND u.role!='viewer' AND u.suspended_at IS NULL
     AND (project_id IS NULL OR EXISTS (SELECT 1 FROM project_members m WHERE m.user_id=u.id
     AND m.project_id=jobs.project_id)))"""
 
@@ -64,7 +64,7 @@ class Queue:
     async def tick(self):
         now = int(time.time())
         await self.db.execute("""UPDATE job_schedules SET enabled=0 WHERE enabled=1 AND
-            (EXISTS(SELECT 1 FROM users WHERE id=owner_id AND role='viewer') OR
+            (EXISTS(SELECT 1 FROM users WHERE id=owner_id AND (role='viewer' OR suspended_at IS NOT NULL)) OR
             (project_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_members m WHERE
             m.user_id=owner_id AND m.project_id=job_schedules.project_id)))""")
         await self.db.execute("""UPDATE jobs SET status='queued', progress='Resuming after review'

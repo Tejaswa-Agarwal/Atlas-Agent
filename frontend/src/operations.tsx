@@ -291,10 +291,20 @@ export function DiscordAccountLink({api, user}: Props) {
   </section>;
 }
 
-type Member = User & {name:string; discord_id?:string};
+type Member = User & {name:string; discord_id?:string; suspended_at?:number;has_password:boolean;has_token:boolean};
+const userActions = {
+  suspend:'Suspend account',reactivate:'Reactivate account',
+  'revoke-sessions':'Revoke browser sessions','revoke-token':'Revoke bearer token',recover:'Create recovery link',
+} as const;
+type MemberAction = keyof typeof userActions;
 export function Team({api,user}: Props) {
   const [offset,setOffset] = useState(0);
-  const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset)}));
+  const [search,setSearch] = useState('');
+  const [roleFilter,setRoleFilter] = useState('');
+  const [statusFilter,setStatusFilter] = useState('');
+  const [management,setManagement] = useState<Member>();
+  const [recovery,setRecovery] = useState('');
+  const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset),q:search,role:roleFilter,status:statusFilter}));
   const [mode,setMode]=useState<'invite'|'token'|Member>();
   const [invitation,setInvitation]=useState('');
   const [token,setToken]=useState('');
@@ -303,16 +313,52 @@ export function Team({api,user}: Props) {
   return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
     action={<div className="command-row"><Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
       <Button className="primary" onClick={() => {setInvitation('');setMode('invite');}}>Invite teammate</Button></div>}>
+    <div className="command-row">
+      <Field name="Search users"><input type="search" value={search} maxLength={100}
+        onChange={event=>{setSearch(event.target.value);setOffset(0);}}/></Field>
+      <Field name="Filter by role"><select value={roleFilter} onChange={event=>{setRoleFilter(event.target.value);setOffset(0);}}>
+        <option value="">All roles</option>{['owner','admin','member','viewer'].map(item=><option key={item}>{item}</option>)}
+      </select></Field>
+      <Field name="Account status"><select value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setOffset(0);}}>
+        <option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>
+      </select></Field>
+    </div>
     <ResourceStatus resource={members}/>
     <div className="data-panel">{members.value?.map(member => <div className="note-row" key={member.id}>
-      <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p><code title="Member ID">{member.id}</code></div>
+      <div><strong>{member.name}</strong><p className="mono muted">{member.role}{member.suspended_at ? ' · Suspended' : ''}</p><code title="Member ID">{member.id}</code></div>
       <div className="command-row">
+        {member.role!=='owner' && (user.role==='owner' || member.role!=='admin') &&
+          <Button onClick={()=>{setManagement(member);setRecovery('');}}>Manage {member.name}</Button>}
         {user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}
         {member.discord_id && (user.role==='owner' || ['member','viewer'].includes(member.role)) &&
           <Button aria-label={'Revoke Discord access for ' + member.name} onClick={() => setRevokeDiscord(member)}>Revoke Discord access</Button>}
       </div></div>)}</div>
     <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
       <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
+    {management && <Modal title={'Manage '+management.name} close={()=>{setManagement(undefined);setRecovery('');}}>
+      {recovery ? <div className="stack"><p>Share this single-use link privately. It expires in 15 minutes.</p>
+        <Field name="Recovery link"><input readOnly value={recovery} onFocus={event=>event.currentTarget.select()}/></Field></div> :
+        <ActionForm action="Apply account action" onSubmit={async form=>{
+          const action=form.get('action') as MemberAction;
+          const result=await api<{code?:string}>('admin/users/'+management.id+'/'+action,'POST',{confirm:true});
+          if (result.code) {
+            const url=new URL('/dashboard/',location.origin);
+            url.hash=new URLSearchParams({reset:result.code}).toString();setRecovery(url.href);
+          } else setManagement(undefined);
+          members.reload();
+        }}>
+          <Field name="Action"><select name="action" required defaultValue="">
+            <option value="" disabled>Choose an action</option>
+            {management.suspended_at ? <option value="reactivate">{userActions.reactivate}</option> : <>
+              <option value="suspend">{userActions.suspend}</option>
+              <option value="revoke-sessions">{userActions['revoke-sessions']}</option>
+              {Boolean(management.has_token) && <option value="revoke-token">{userActions['revoke-token']}</option>}
+              {user.role==='owner' && Boolean(management.has_password) && <option value="recover">{userActions.recover}</option>}
+            </>}
+          </select></Field>
+          <p className="muted">Suspension ends sessions, revokes bearer and Discord access, and stops scheduled and active tasks.</p>
+        </ActionForm>}
+    </Modal>}
     {revokeDiscord && <Modal title="Revoke Discord access" close={() => setRevokeDiscord(undefined)}>
       <ActionForm action="Revoke Discord access" onSubmit={async () => {
         await api('users/' + revokeDiscord.id + '/discord', 'DELETE', {confirm: true});

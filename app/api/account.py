@@ -76,6 +76,7 @@ async def change_password(data: Password, request: Request, response: Response):
         await keep_password(db,user.id,saved)
         await db.execute("UPDATE web_accounts SET salt=?,verifier=? WHERE user_id=?",(salt,replacement,user.id))
         await db.execute("DELETE FROM web_sessions WHERE user_id=?",(user.id,))
+        await db.execute("DELETE FROM account_recovery WHERE user_id=?",(user.id,))
     response.delete_cookie(COOKIE,path="/")
     response.headers["Cache-Control"]="no-store"
     return {"signed_out":True}

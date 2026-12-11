@@ -39,13 +39,14 @@ function App() {
   const [historyRevision, setHistoryRevision] = useState(0);
   const refreshHistory = useCallback(() => setHistoryRevision(value => value + 1), []);
   const [invite,setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
+  const [recovery,setRecovery] = useState(() => new URLSearchParams(location.hash.slice(1)).get('reset') ?? '');
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
   useEffect(() => {
     client()<Session>('browser/state').then(setSession).catch(failure => setError(errorText(failure)));
   }, []);
   useEffect(() => {
-    if (invite) { history.replaceState(null, '', location.pathname); setPage('chat'); }
-  }, [invite]);
+    if (invite || recovery) { history.replaceState(null, '', location.pathname); setPage('chat'); }
+  }, [invite,recovery]);
   useEffect(() => {
     const preference = matchMedia('(prefers-color-scheme: light)');
     function update() {
@@ -59,7 +60,12 @@ function App() {
     return () => preference.removeEventListener('change', update);
   }, [theme, palette]);
   useEffect(() => {
-    const change = () => setPage(location.hash.slice(1) || 'chat');
+    const change = () => {
+      const hash = location.hash.slice(1);
+      const reset = new URLSearchParams(hash).get('reset');
+      if (reset) setRecovery(reset);
+      else setPage(hash || 'chat');
+    };
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, []);
@@ -73,7 +79,8 @@ function App() {
     return () => window.removeEventListener('keydown', command);
   }, [session?.user]);
   if (!session) return <div className="boot"><Brand/><ErrorNotice message={error}/>{!error && <span role="status">Loading workspace…</span>}</div>;
-  if (!session.user) return <Access setup={session.setup} invite={invite} signedIn={value => {setSession(value);setInvite('');}}/>;
+  if (!session.user || recovery) return <Access setup={session.setup} invite={invite} recovery={recovery}
+    recovered={() => {setRecovery('');setSession({setup:false,user:null});}} signedIn={value => {setSession(value);setInvite('');setRecovery('');}}/>;
   const user = session.user;
   function closeSearch() {setSearch(false);setCommand('');setSelection(0);}
   function navigate(target: string) {location.hash = target;setPage(target);closeSearch();}

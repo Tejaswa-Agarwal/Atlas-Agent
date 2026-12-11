@@ -394,6 +394,8 @@ SQLite starts in WAL mode and applies the versioned migration transactionally un
 
 ## Verification
 
+For installations without SMTP, the owner can create a 15-minute recovery link for an active password account in Team & Access Control. Share it privately. Using a link rotates the account password and ends browser sessions. The installation owner is protected from Team suspension and recovery actions.
+
 Configure browser expiry with `ATLAS_SESSION_HOURS` and `ATLAS_REMEMBER_DAYS`. The defaults are 12 hours and 30 days. Remember Me opts into the longer lifetime. Personal Account Settings can update profile details, change the password and revoke browser sessions.
 
 ```sh

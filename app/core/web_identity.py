@@ -72,7 +72,7 @@ async def cookie_user(request):
     raw = request.cookies.get(COOKIE,"")
     if raw:
         data = await row(request.app.state.db,"""SELECT u.id,u.role FROM web_sessions s JOIN users u ON u.id=s.user_id
-            WHERE s.digest=? AND s.expires>?""",(digest(raw),int(time.time())))
+            WHERE s.digest=? AND s.expires>? AND u.suspended_at IS NULL""",(digest(raw),int(time.time())))
         if data:
             if request.method not in {"GET","HEAD","OPTIONS"}:
                 origin_check(request)
