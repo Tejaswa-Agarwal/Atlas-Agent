@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Consolidate role-aware navigation and make the workspace finder searchable by feature, with keyboard selection.
 - Audit Atlas against a pinned official OpenClaw revision and record prioritized UX, execution and retrieval improvements.
 
 - Approve bounded input from the current private chat attachment for reviewed local and remote sandbox execution.

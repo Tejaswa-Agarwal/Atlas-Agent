@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Bot, Folder, FolderOpen, MessageSquare, Network, Search, Settings, Server, Brain, Cable, Shield, Users, Activity, User as UserIcon } from 'lucide-react';
+import { Search, User as UserIcon } from 'lucide-react';
 import { Access } from './access';
 import { Chat } from './chat';
 import { ChatHistory } from './chat-history';
@@ -11,7 +11,7 @@ import '@fontsource-variable/geist/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import { Shell } from './shell';
 import { palettes, parseThemeSelection, resolveTheme, themeModes, type ThemeName, type ThemeMode } from './clawui/theme';
-import type { NavigationItem } from './clawui/shell';
+import { availableDestinations, findDestinations } from './navigation';
 import './styles.css';
 
 const AgentDocuments = lazy(() => import('./agent-documents').then(module => ({default: module.AgentDocuments})));
@@ -27,19 +27,6 @@ const Integrations = lazy(() => import('./operations').then(module => ({default:
 const Memory = lazy(() => import('./operations').then(module => ({default: module.Memory})));
 const Team = lazy(() => import('./operations').then(module => ({default: module.Team})));
 
-const pages = [
-  ['chat', 'Chat', MessageSquare], ['projects', 'Projects', Folder], ['files', 'Files', FolderOpen],
-  ['agent-directory', 'Agent Directory', Bot], ['manage-agents', 'Manage Agents', Bot], ['cognition', 'Cognition', Brain], ['agents', 'Assistant Settings', Bot], ['agent-documents', 'Agent Documents', FolderOpen], ['automations', 'Automations', Network], ['providers', 'Model Providers', Server], ['memory', 'Memory', Brain],
-  ['tools', 'Approvals', Shield], ['integrations', 'Integrations', Cable], ['team', 'Team', Users],
-  ['infrastructure', 'Infrastructure', Activity], ['account', 'Settings', Settings],
-] as const;
-
-const navigation: Record<string, Record<string, NavigationItem['icon']>> = {
-  Workspace: {chat: 'messageSquare', projects: 'folder', files: 'fileText', memory: 'brain'},
-  Assistant: {'agent-directory': 'terminal', agents: 'settings', automations: 'zap', tools: 'wrench', account: 'settings'},
-  Administration: {'manage-agents': 'wrench', 'agent-documents': 'fileText', cognition: 'brain', providers: 'radio', integrations: 'link', team: 'globe', infrastructure: 'barChart'},
-};
-
 function App() {
   const [session, setSession] = useState<Session>();
   const [error, setError] = useState('');
@@ -48,6 +35,7 @@ function App() {
   const [page, setPage] = useState(() => location.hash.slice(1) || 'chat');
   const [search, setSearch] = useState(false);
   const [command, setCommand] = useState('');
+  const [selection, setSelection] = useState(0);
   const [historyRevision, setHistoryRevision] = useState(0);
   const refreshHistory = useCallback(() => setHistoryRevision(value => value + 1), []);
   const [invite] = useState(() => new URLSearchParams(location.hash.slice(1)).get('invite') ?? '');
@@ -85,25 +73,18 @@ function App() {
   if (!session) return <div className="boot"><Brand/><ErrorNotice message={error}/>{!error && <span role="status">Loading workspace…</span>}</div>;
   if (!session.user) return <Access setup={session.setup} invite={invite} signedIn={setSession}/>;
   const user = session.user;
-  function navigate(target: string) {location.hash = target; setPage(target); setSearch(false); setCommand('');}
-  const admin=['admin','owner'].includes(user.role);
-  const visiblePages=pages.filter(([id])=>['agent-documents', 'manage-agents', 'cognition'].includes(id) ? user.role === 'owner' :
-    admin || !['providers','integrations','team','infrastructure'].includes(id));
-  const params=new URLSearchParams(page.split('?')[1]);
-  const screen=page.split('?')[0];
-  const searchTerm = command.trim().toLowerCase();
-  const matches = visiblePages.filter(([, name]) => name.toLowerCase().includes(searchTerm))
-    .sort((left, right) => Number(right[1].toLowerCase() === searchTerm) - Number(left[1].toLowerCase() === searchTerm));
-  const label = visiblePages.find(([id]) => screen === id)?.[1] ?? 'Workspace';
-  const groups = Object.entries(navigation).map(([group, items]) => ({
-    label: group,
-    items: Object.entries(items).flatMap(([id, icon]) => {
-      const item = visiblePages.find(([pageId]) => pageId === id);
-      return item ? [{id, icon, label: item[1]}] : [];
-    }),
-  })).filter(group => group.items.length);
+  function closeSearch() {setSearch(false);setCommand('');setSelection(0);}
+  function navigate(target: string) {location.hash = target;setPage(target);closeSearch();}
+  const visiblePages = availableDestinations(user.role);
+  const params = new URLSearchParams(page.split('?')[1]);
+  const screen = visiblePages.find(item => item.id === page.split('?')[0])?.id;
+  const matches = findDestinations(visiblePages,command,user.role);
+  const label = visiblePages.find(item => item.id === screen)?.label ?? 'Workspace';
+  const groups = [...new Set(visiblePages.map(item => item.group))].map(group => ({
+    label:group, items:visiblePages.filter(item => item.group === group),
+  }));
   return <>
-    <Shell active={screen} title={label} groups={groups} version={session.version}
+    <Shell active={screen ?? ''} title={label} groups={groups} version={session.version}
       navigate={navigate} search={() => setSearch(true)}
       history={open => <ChatHistory key={params.get('project') ?? ''} api={api} project={params.get('project') ?? ''}
         thread={params.get('thread') ?? ''} earlier={params.get('earlier') === '1'} writable={user.role !== 'viewer'} revision={historyRevision} open={open}/> }>
@@ -113,17 +94,17 @@ function App() {
         earlierHistory={params.get('earlier') === '1'} historyChanged={refreshHistory}/> :
        screen === 'projects' ? <Projects api={api} user={user} openChat={(project,thread) => navigate('chat?'+new URLSearchParams({project,thread:thread ?? ''}))}/> :
        screen === 'files' ? <Files api={api} user={user}/> :
-       screen === 'providers' && admin ? <Providers api={api} user={user}/> :
+       screen === 'providers' ? <Providers api={api} user={user}/> :
        screen === 'memory' ? <Memory api={api} user={user}/> :
        screen === 'tools' ? <Approvals key={page} api={api} user={user} requestId={params.get('run') ?? undefined} returnTo={'#chat'+query({project:params.get('project') ?? '',thread:params.get('thread') ?? ''})}/> :
        screen === 'automations' ? <Automations api={api} user={user}/> :
-       screen === 'integrations' && admin ? <Integrations api={api} user={user}/> :
-       screen === 'team' && admin ? <Team api={api} user={user}/> :
-       screen === 'infrastructure' && admin ? <Infrastructure api={api} user={user}/> :
+       screen === 'integrations' ? <Integrations api={api} user={user}/> :
+       screen === 'team' ? <Team api={api} user={user}/> :
+       screen === 'infrastructure' ? <Infrastructure api={api} user={user}/> :
        screen === 'agent-directory' ? <AgentDirectory api={api} user={user} open={thread => navigate('chat'+query({thread}))}/> :
-       screen === 'cognition' && user.role === 'owner' ? <Cognition api={api}/> :
-       screen === 'manage-agents' && user.role === 'owner' ? <ManageAgents api={api}/> :
-       screen === 'agent-documents' && user.role === 'owner' ? <AgentDocuments api={api}/> :
+       screen === 'cognition' ? <Cognition api={api}/> :
+       screen === 'manage-agents' ? <ManageAgents api={api}/> :
+       screen === 'agent-documents' ? <AgentDocuments api={api}/> :
        screen === 'agents' ? <Agents key={page} api={api} initialProject={params.get('scope') === 'installation' ? 'installation' : params.get('project') ?? ''} approvals={() => navigate('tools')}/> : screen === 'account' ?
         <Screen title="Account Settings" description="Manage your Atlas session and appearance.">
           <div className="account-layout">
@@ -151,14 +132,30 @@ function App() {
       </Suspense>
       </div>
     </Shell>
-    {search && <Modal title="Search workspace" close={() => {setSearch(false);setCommand('');}}>
-      <label className="search-field"><Search size={15}/><input autoFocus aria-label="Find a page" placeholder="Find a page…" value={command}
-        onChange={event => setCommand(event.target.value)} onKeyDown={event => {
-          if (event.key === 'Enter' && matches.length) {event.preventDefault(); navigate(matches[0][0]);}
+    {search && <Modal title="Search workspace" close={closeSearch}>
+      <label className="search-field"><Search size={16} aria-hidden="true"/><input autoFocus role="combobox" aria-label="Find a page"
+        aria-expanded={Boolean(matches.length)} aria-controls="workspace-search-results" aria-autocomplete="list"
+        aria-activedescendant={matches[selection] ? 'workspace-result-' + matches[selection].id : undefined}
+        placeholder="Find a page or feature…" value={command} onChange={event => {setCommand(event.target.value);setSelection(0);}}
+        onKeyDown={event => {
+          if (!matches.length || event.nativeEvent.isComposing) return;
+          if (event.key === 'Enter') {event.preventDefault();navigate(matches[selection].id);}
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const offset = event.key === 'ArrowDown' ? 1 : -1;
+            const next = (selection + offset + matches.length) % matches.length;
+            setSelection(next);
+            document.getElementById('workspace-result-' + matches[next].id)?.scrollIntoView({block:'nearest'});
+          }
         }}/></label>
-      {!matches.length && <p className="muted">No matching pages.</p>}
-      {matches.map(([id,name,Icon]) =>
-      <Button key={id} onClick={() => navigate(id)}><Icon size={16}/>{name}</Button>)}
+      {!matches.length && <p className="muted" role="status">No matching pages.</p>}
+      <div id="workspace-search-results" className="workspace-search-results" role="listbox" aria-label="Matching pages" hidden={!matches.length}>
+        {matches.map(({id,label,description,Icon},index) =>
+          <div key={id} id={'workspace-result-' + id} role="option" aria-selected={index === selection}
+            className="workspace-search-option" onClick={() => navigate(id)}>
+            <Icon size={18} aria-hidden="true"/><div><strong>{label}</strong><small>{description}</small></div>
+          </div>)}
+      </div>
     </Modal>}
   </>;
 }

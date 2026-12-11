@@ -8,6 +8,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.request import urlopen
@@ -308,8 +309,7 @@ def exercise(browser, url, token, width):
     page.keyboard.press("Control+k")
     search = page.get_by_label("Find a page")
     search.fill("Account")
-    expect(page.get_by_text("No matching pages.")).to_be_visible()
-    search.fill("Settings")
+    expect(page.get_by_role("option", name="Settings", exact=False)).to_be_visible()
     search.press("Enter")
     expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
     page.get_by_label("Palette", exact=True).select_option("slate")
@@ -460,7 +460,7 @@ def browser_check():
         listener.listen()
         url = f"http://127.0.0.1:{listener.getsockname()[1]}"
         python_path = os.pathsep.join(filter(None, [str(ROOT), os.environ.get("PYTHONPATH")]))
-        process = subprocess.Popen([ROOT/".venv/bin/python",__file__,"--serve",str(listener.fileno())],
+        process = subprocess.Popen([sys.executable,__file__,"--serve",str(listener.fileno())],
             pass_fds=(listener.fileno(),), cwd=ROOT, env={**os.environ,"PYTHONPATH":python_path,"ATLAS_BROWSER_TEST_TOKEN":token})
         try:
             for _ in range(50):

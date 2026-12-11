@@ -348,3 +348,13 @@ summary {color:var(--muted);margin-top:6px}
 .chat-artifact {display:block;max-width:100%;overflow-wrap:anywhere;margin-top:8px}
 
 .assistant-sections .button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:var(--accent-subtle)}
+
+.workspace-search-results {max-height:min(54dvh,420px);overflow:auto;overscroll-behavior:contain}
+.workspace-search-results[hidden] {display:none}
+.workspace-search-option {display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;min-height:48px;cursor:pointer}
+.workspace-search-option svg {flex:none;color:var(--muted)}
+.workspace-search-option strong,.workspace-search-option small {display:block}
+.workspace-search-option strong {font-size:14px;color:var(--ink)}
+.workspace-search-option small {font-size:12px;color:var(--muted)}
+.workspace-search-option:is(:hover,[aria-selected=true]) {background:var(--hover)}
+.workspace-search-option[aria-selected=true] svg {color:var(--accent)}
