@@ -3,7 +3,7 @@ from typing import Literal
 from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from app.api.team import Actor, Approval
@@ -38,10 +38,7 @@ async def snapshot(rid: str, aid: str, action: Literal["save","revise"], data: A
             return {"id":existing[0],"name":name,"size":size}
         if size > state.settings.attachment_limit_bytes:
             raise HTTPException(413,"File exceeds the configured attachment limit")
-        used, = await row(db,f"""SELECT coalesce(sum({attachments.FILE_SIZE}),0)
-            + (SELECT coalesce(sum(size),0) FROM library_files) FROM chat_files""")
-        if used + size > state.settings.attachment_storage_bytes:
-            raise HTTPException(413,"Attachment and saved file storage quota reached")
+        await attachments.check_storage(db,state.settings,size)
         fid = uuid4().hex
         if revision:
             count, = await row(db,"SELECT count(*) FROM chat_files WHERE conversation_id=?",(cid,))
@@ -65,6 +62,28 @@ async def snapshot(rid: str, aid: str, action: Literal["save","revise"], data: A
 
 VISIBLE = """((project_id IS NULL AND author=?) OR EXISTS
     (SELECT 1 FROM project_members m WHERE m.project_id=library_files.project_id AND m.user_id=?))"""
+
+
+@routes.post("/library", status_code=201)
+async def upload(request: Request, actor: Actor, name: str = Query(min_length=1,max_length=100),
+                 project_id: str | None = None):
+    state = request.app.state
+    actor.require(*WRITERS)
+    await state.team.access(actor.id,project_id)
+    document = attachments.upload_format(name)
+    limit = state.settings.attachment_limit_bytes
+    if request.headers.get("content-length","").isdigit() and int(request.headers["content-length"])>limit:
+        raise HTTPException(413,"File exceeds the configured attachment limit")
+    fid = uuid4().hex
+    with attachments.temporary_file(state.team.path.parent) as file:
+        size = await attachments.stage(request,file,attachments.image_mime(name),document=document,maximum=limit)
+        async with state.team.change(actor,"library_upload",fid,WRITERS) as db:
+            await state.team.access(actor.id,project_id,db=db)
+            await attachments.check_storage(db,state.settings,size)
+            await db.execute("INSERT INTO library_files(id,author,project_id,name,size) VALUES(?,?,?,?,?)",
+                             (fid,actor.id,project_id,name,size))
+            await attachments.store_parts(db,fid,file,size,library=True)
+    return {"id":fid,"name":name,"size":size}
 
 
 @routes.get("/library")

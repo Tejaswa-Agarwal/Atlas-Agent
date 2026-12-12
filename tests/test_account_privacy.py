@@ -91,3 +91,26 @@ def test_deletion_revokes_access_preserves_shared_data_and_retries_files(tmp_pat
             assert db.execute("SELECT completed_at FROM account_deletions WHERE user_id=?",(uid,)).fetchone()[0]
             assert not db.execute("PRAGMA foreign_key_check").fetchall()
         assert not list(tmp_path.rglob("delete-me.md"))
+
+
+def test_library_upload_quota_export_and_account_removal(tmp_path):
+    config = Settings(SecretStr(""),tmp_path/"library.db",(),attachment_storage_bytes=300000)
+    with open_client(config) as owner, open_client(config) as member:
+        claim(owner)
+        member_account(owner,member,"library-member")
+        path = "/v1/library"
+        for name in ("../bad.txt","link.exe","invalid.pdf"):
+            assert member.post(path,params={"name":name},content=b"invalid").status_code==422
+        assert member.post(path,params={"name":"a.txt"},content=b"private",headers={"x-atlas-csrf":"wrong"}).status_code==403
+        content = b"x"*299999
+        item = member.post(path,params={"name":"large.txt"},content=content).raise_for_status().json()
+        link = path+"/"+item["id"]
+        assert member.get(link).content==content
+        assert owner.get(link).status_code==404 and owner.get(path).json()==[]
+        assert member.post(path,params={"name":"another.txt"},content=b"ab").status_code==413
+        cid = member.post("/v1/conversations",json={"name":"Library"}).json()["id"]
+        assert member.post(f"/v1/conversations/{cid}/files",params={"name":"other.txt"},content=b"ab").status_code==413
+        with ZipFile(BytesIO(member.get("/v1/account/export").raise_for_status().content)) as archive:
+            assert archive.read("library/"+item["id"])==content
+        member.request("DELETE","/v1/account",json={"password":PASSWORD,"confirm":True}).raise_for_status()
+        owner.post(path,params={"name":"replacement.txt"},content=content).raise_for_status()

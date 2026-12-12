@@ -1,6 +1,7 @@
 """Bounded storage and provider input for conversation attachments."""
 import asyncio
 import codecs
+import re
 from tempfile import TemporaryFile
 
 from fastapi import HTTPException
@@ -24,6 +25,23 @@ FILE_SIZE = "coalesce(size,length(content))"
 
 def image_mime(name):
     return IMAGE_MIME.get(name.rsplit(".", 1)[-1].lower())
+
+
+def upload_format(name):
+    suffix = office_extract.suffix(name)
+    document = suffix if suffix in office_extract.DOCUMENTS else None
+    if not re.fullmatch(r"[\w .-]+\.[a-z]+", name, re.I) or (
+        suffix not in TEXT_SUFFIXES and not image_mime(name) and not document
+    ):
+        raise HTTPException(422, "Choose a supported text, source code, Office, PDF, ZIP, PNG or JPEG file")
+    return document
+
+
+async def check_storage(db, settings, size):
+    used, = await row(db, f"""SELECT coalesce(sum({FILE_SIZE}),0)
+        + (SELECT coalesce(sum(size),0) FROM library_files) FROM chat_files""")
+    if used + size > settings.attachment_storage_bytes:
+        raise HTTPException(413, "Attachment and saved file storage quota reached")
 
 
 async def stage(request, file, mime, *, document=None, maximum=MAX_UPLOAD):
@@ -63,10 +81,11 @@ def temporary_file(directory):
     return TemporaryFile(dir=directory)
 
 
-async def store_parts(db, fid, file, size):
+async def store_parts(db, fid, file, size, *, library=False):
+    table = "library_parts" if library else "chat_file_parts"
     for index in range((size + PART_SIZE - 1) // PART_SIZE):
         part = await run_in_threadpool(file.read, PART_SIZE)
-        await db.execute("INSERT INTO chat_file_parts(file_id,part,content) VALUES(?,?,?)", (fid, index, part))
+        await db.execute(f"INSERT INTO {table}(file_id,part,content) VALUES(?,?,?)", (fid, index, part))
 
 
 async def parts(db, fid, size):

@@ -144,13 +144,42 @@ function SavedFiles({api,scope,filter,writable}:{api:Api;scope:string;filter:str
   const files = useResource<SavedFile[]>(api,'library'+scope);
   const [removing,setRemoving] = useState<SavedFile>();
   const [sort,setSort] = useState('recent');
+  const [upload,setUpload] = useState(false);
+  const [progress,setProgress] = useState('');
+  const [selection,setSelection] = useState(0);
+  const uploading = useRef<AbortController|null>(null);
+  useEffect(()=>()=>uploading.current?.abort(),[]);
   const visible = files.value?.filter(file=>file.name.toLowerCase().includes(filter.toLowerCase())) ?? [];
   if (sort==='name') visible.sort((a,b)=>a.name.localeCompare(b.name));
   if (sort==='size') visible.sort((a,b)=>b.size-a.size);
   return <>
+    {writable && <Button onClick={()=>setUpload(true)}>Upload to library</Button>}
+    {upload && <Modal title="Upload to library" close={()=>{uploading.current?.abort();setUpload(false);setProgress('');files.reload();}}>
+      <ActionForm action="Upload" onSubmit={async form=>{
+        const controller = new AbortController();
+        uploading.current = controller;
+        const selected = form.getAll('files').filter((value):value is File=>value instanceof File);
+        for (const [index,file] of selected.entries()) {
+          setProgress('Uploading '+(index+1)+' of '+selected.length+' · '+file.name);
+          try {
+            await api('library'+scope+(scope?'&':'?')+'name='+encodeURIComponent(file.name),'POST',file,controller.signal);
+          } catch (error) {
+            if (controller.signal.aborted) return;
+            setSelection(value=>value+1);
+            setProgress(index+' saved. Select the remaining files to retry.');
+            files.reload();
+            throw error;
+          }
+        }
+        files.reload();setUpload(false);setProgress('');
+      }}>
+        <Field name="Choose files"><input key={selection} type="file" name="files" multiple required/></Field>
+        {progress && <p role="status">{progress}</p>}
+      </ActionForm>
+    </Modal>}
     <ResourceStatus resource={files}/>
     {!!files.value?.length && <>
-      <Field name="Saved from chat"><select value={sort} onChange={event=>setSort(event.target.value)}>
+      <Field name="File library"><select value={sort} onChange={event=>setSort(event.target.value)}>
         <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
       </select></Field>
       {visible.map(file=><div className="command-row" key={file.id}>
@@ -179,7 +208,7 @@ export function Files({api,user}: Props) {
   const files = useResource<string[]>(api,'workspace'+scope);
   const file = useResource<WorkspaceFile>(api,selected ? 'workspace/'+encodeURIComponent(selected)+scope : '');
   const writable = user.role !== 'viewer';
-  return <Screen title="Workspace Files & Artifacts" description="Browse and edit scoped workspace text files."
+  return <Screen title="Workspace Files & Artifacts" description="Manage saved files and editable workspace notes."
     action={writable && <div className="command-row"><Button onClick={() => setMode('create')}>New file</Button><Button className="primary" onClick={() => setMode('upload')}>Upload file</Button></div>}>
     <div className="file-workbench">
       <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>

@@ -1,5 +1,4 @@
 import asyncio
-import re
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -237,13 +236,8 @@ async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min
     actor.require("member", "admin", "owner")
     if detail["archived"]:
         raise HTTPException(409, "Conversation is archived")
-    suffix = office_extract.suffix(name)
-    document = suffix if suffix in office_extract.DOCUMENTS else None
+    document = attachments.upload_format(name)
     limit = request.app.state.settings.attachment_limit_bytes
-    if not re.fullmatch(r"[\w .-]+\.[a-z]+", name, re.I) or (
-        suffix not in attachments.TEXT_SUFFIXES and not attachments.image_mime(name) and not document
-    ):
-        raise HTTPException(422, "Choose a supported text, source code, Office, PDF, ZIP, PNG or JPEG file")
     declared = request.headers.get("content-length")
     if declared:
         try:
@@ -257,9 +251,7 @@ async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min
         size = await attachments.stage(request, file, attachments.image_mime(name), document=document, maximum=limit)
         async with team.change(actor, "attach_file", cid, ("owner", "admin", "member")) as db:
             await agents.conversation_agent(db, cid, actor.id)
-            used, = await row(db, f"SELECT coalesce(sum({attachments.FILE_SIZE}),0) + (SELECT coalesce(sum(size),0) FROM library_files) FROM chat_files")
-            if used + size > request.app.state.settings.attachment_storage_bytes:
-                raise HTTPException(413, "Attachment storage quota reached")
+            await attachments.check_storage(db,request.app.state.settings,size)
             cur = await db.execute("""INSERT INTO chat_files(id,conversation_id,author,name,content,size)
                 SELECT ?,id,?,?,X'',? FROM conversations WHERE id=? AND archived=0 AND
                 ((project_id IS NULL AND creator=?) OR EXISTS
