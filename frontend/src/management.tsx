@@ -144,7 +144,7 @@ type SavedFile = {id:string;name:string;size:number;created_at:number;modified_a
 function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
   const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
   const [folder,setFolder] = useState('all');
-  const [selected,setSelected] = useState<string[]>([]);
+  const [checkedIds,setSelected] = useState<string[]>([]);
   const [folderDialog,setFolderDialog] = useState<'create'|'delete'>();
   const [batch,setBatch] = useState<{action:keyof typeof batchLabels;id:string}>();
   const [renaming,setRenaming] = useState<SavedFile>();
@@ -165,6 +165,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   options.set('offset',String(offset));
   const files = useResource<SavedFile[]>(api,'library?'+options);
   const visible = files.value?.slice(0,50) ?? [];
+  const selected = checkedIds.filter(id=>visible.some(file=>file.id===id));
   return <>
     <Field name="Folder"><select value={folder} onChange={event=>setFolder(event.target.value)}>
       <option value="all">All files</option><option value="">Unfiled</option>
