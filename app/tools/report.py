@@ -8,9 +8,9 @@ from pydantic import Field, FiniteFloat, model_validator
 from app.tools.registry import NoArguments
 
 PREFIX = "ATLAS-REPORT/1\n"
-HELP = (' Optional DOCX/XLSX/PPTX reports start with ATLAS-REPORT/1 then newline then JSON '
+HELP = (' Optional PDF/DOCX/XLSX/PPTX reports start with ATLAS-REPORT/1 then newline then JSON '
         '{"title":"Report","sections":[{"title":"Sales","rows":[["Region","Units"],["East",5]]}]}. '
-        'DOCX sections may add text and bullets. XLSX uses one sheet per section and optional total=true '
+        'PDF and DOCX sections may add text and bullets. XLSX uses one sheet per section and optional total=true '
         '(SUM column B, recalculate externally). PPTX supports notes and text. Set chart=true on XLSX/PPTX '
         'for a two-column labeled numeric bar chart.')
 
@@ -173,6 +173,8 @@ def render(ext, content):
     report = Report.model_validate_json(content[len(PREFIX):])
     if any(re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]",s) for s in strings(report.model_dump())):
         raise ValueError
+    if ext=="pdf":
+        return formatted_pdf(report)
     output = BytesIO()
     {"docx":word,"xlsx":workbook,"pptx":presentation}[ext](report).save(output)
     return output.getvalue()
@@ -184,3 +186,55 @@ def strings(value):
     if isinstance(value,(dict,list)):
         for item in value.values() if isinstance(value,dict) else value:
             yield from strings(item)
+
+
+def formatted_pdf(report):
+    from xml.sax.saxutils import escape
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus.doctemplate import LayoutError
+
+    for value in strings(report.model_dump()):
+        value.encode("cp1252")
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer,pagesize=letter,title=report.title,author="Atlas",
+                            leftMargin=48,rightMargin=48,topMargin=56,bottomMargin=54)
+    styles = getSampleStyleSheet()
+    ink = colors.HexColor("#183450")
+    styles["Heading2"].textColor = ink
+    styles["Title"].textColor = ink
+
+    def page(canvas, document):
+        canvas.saveState()
+        canvas.setFillColor(ink)
+        canvas.setFont("Helvetica",9)
+        canvas.drawRightString(564,28,f"Page {document.page}")
+        canvas.restoreState()
+
+    story = [Paragraph(escape(report.title),styles["Title"])]
+    for part in report.sections:
+        if part.chart or part.total or part.notes:
+            raise ValueError
+        story.append(Paragraph(escape(part.title),styles["Heading2"]))
+        for paragraph in part.text.splitlines():
+            story.append(Paragraph(escape(paragraph),styles["BodyText"]))
+        for bullet in part.bullets:
+            story.append(Paragraph(escape(bullet),styles["Bullet"],bulletText="•"))
+        if part.rows:
+            if len(part.rows[0])>6:
+                raise ValueError
+            cells = [[Paragraph(escape(str(value)),styles["BodyText"]) for value in row] for row in part.rows]
+            table = Table(cells,colWidths=[504/len(cells[0])]*len(cells[0]),repeatRows=1)
+            table.setStyle(TableStyle([
+                ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#dbe9f4")),
+                ("GRID",(0,0),(-1,-1),.4,colors.HexColor("#aabaca")),
+                ("VALIGN",(0,0),(-1,-1),"TOP"),
+            ]))
+            story.extend([Spacer(1,10),table])
+    try:
+        doc.build(story,onFirstPage=page,onLaterPages=page)
+    except LayoutError as exc:
+        raise ValueError("Reduce PDF table width or cell length") from exc
+    return buffer.getvalue()

@@ -64,3 +64,15 @@ def test_chart_embedded_workbook_labels_remain_text():
         assert sheet["B1"].data_type==sheet["A2"].data_type=="s"
         assert sheet["A2"].value=="=2+3" and sheet["A3"].hyperlink is None
         assert sheet["B3"].value==4
+
+
+def test_paginated_pdf_report_does_not_render_input_as_markup():
+    pytest.importorskip("reportlab")
+    pdf = pytest.importorskip("pypdf")
+    source = report("pdf",{"title":"Results","text":'<img src="file:///missing"/>',
+                           "bullets":["First"],"rows":[["Group","Count"]]+[[str(i),i] for i in range(80)]})
+    document = pdf.PdfReader(source)
+    assert len(document.pages)>1 and document.metadata.title=="Quarterly review"
+    assert '<img src="file:///missing"/>' in document.pages[0].extract_text()
+    for i,page in enumerate(document.pages,1):
+        assert f"Page {i}" in page.extract_text() and "Count" in page.extract_text()
