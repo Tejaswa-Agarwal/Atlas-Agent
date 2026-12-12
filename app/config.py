@@ -167,6 +167,8 @@ class Settings:
     remember_days: int = 30
     smtp_hosts: tuple[str, ...] = ("smtp.gmail.com","smtp.zoho.com","smtp.zoho.eu","smtp.zoho.in","smtp.zoho.com.au")
 
+    office_root: str = ""
+
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
         routes = dict(self.custom_free_routes)
@@ -301,4 +303,5 @@ class Settings:
                    bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1",
                    env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints, sse_endpoints, sandbox_url or None,
                    SecretStr(sandbox_token) if sandbox_token else None, search_fallback_url, web_fetch_hosts,
-                   bound("ATLAS_SESSION_HOURS", 12, 168), bound("ATLAS_REMEMBER_DAYS", 30, 90), smtp_hosts)
+                   bound("ATLAS_SESSION_HOURS", 12, 168), bound("ATLAS_REMEMBER_DAYS", 30, 90), smtp_hosts,
+                   env.get("ATLAS_OFFICE_ROOT","").strip())

@@ -59,6 +59,9 @@ async def execute(queue, job, stack):
         await library_zip.unpack(*args, emit=emit)
     elif data.action in ("pdf", "edit"):
         await transform(queue, data, sources, stack, emit)
+    elif data.action in ("slide","convert"):
+        from app.workers.office_render import render
+        await render(queue, data, sources, stack, emit)
     elif data.action != "copy":
         raise HTTPException(422, "Unsupported library operation")
 

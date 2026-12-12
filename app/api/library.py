@@ -208,7 +208,8 @@ async def delete_folder(folder: str, data: Approval, request: Request, actor: Ac
 
 class Batch(Approval):
     request_id: str = Field(pattern=r"^[0-9a-f-]{32,36}$")
-    action: Literal["move","copy","delete","zip","extract","pdf","edit"]
+    action: Literal["move","copy","delete","zip","extract","pdf","edit","convert","slide"]
+    slide: int = Field(default=1,ge=1,le=100)
     target: str = Field(default="",max_length=256)
     value: str = Field(default="",max_length=2000)
     sheet: str = Field(default="",max_length=64)
@@ -221,7 +222,7 @@ class Batch(Approval):
 @routes.post("/library-batch")
 async def batch(data: Batch, request: Request, actor: Actor, project_id: str | None = None):
     state = request.app.state
-    if data.action in ("pdf","edit"):
+    if data.action in ("pdf","edit","convert","slide"):
         raise HTTPException(422,"Use library jobs for document processing")
     if len(set(data.files))!=len(data.files) or any(len(fid)>64 for fid in data.files):
         raise HTTPException(422,"Select distinct files")
@@ -265,6 +266,8 @@ async def apply_files(db,actor,project_id,data,sources):
 
 def signature(project_id,data):
     key = (project_id,data.action,data.files,data.destination,data.name)
+    if data.action=="slide":
+        return digest(repr((*key,data.slide)))
     if data.action=="edit":
         return digest(repr((*key,data.target,data.value,data.sheet)))
     return digest(repr((*key,data.pages) if data.action=="pdf" else key))
@@ -291,7 +294,7 @@ async def enqueue_library(data: Batch, request: Request, actor: Actor, project_i
     state = request.app.state
     if any(len(fid)>64 for fid in data.files) or any(len(value)>400 for value in data.pages or []):
         raise HTTPException(422,"Selection too long")
-    if data.action not in ("copy","zip","extract","pdf","edit") or len(set(data.files))!=len(data.files):
+    if data.action not in ("copy","zip","extract","pdf","edit","convert","slide") or len(set(data.files))!=len(data.files):
         raise HTTPException(422,"Select distinct files to copy, package or extract")
     jid = digest("library:"+actor.id+":"+data.request_id)[:32]
     fingerprint = signature(project_id,data)
