@@ -9,7 +9,7 @@ from pydantic import Field
 
 from app.api.team import Actor, Approval
 from app.core import agents, attachments
-from app.core.team import row
+from app.core.team import digest, row
 
 routes = APIRouter(prefix="/v1", tags=["Saved files"])
 WRITERS = ("owner", "admin", "member")
@@ -67,7 +67,7 @@ VISIBLE = """((project_id IS NULL AND author=?) OR EXISTS
 
 @routes.post("/library", status_code=201)
 async def upload(request: Request, actor: Actor, name: str = Query(min_length=1,max_length=100),
-                 project_id: str | None = None):
+                 project_id: str | None = None, folder_id: str | None = None):
     state = request.app.state
     actor.require(*WRITERS)
     await state.team.access(actor.id,project_id)
@@ -80,9 +80,10 @@ async def upload(request: Request, actor: Actor, name: str = Query(min_length=1,
         size = await attachments.stage(request,file,attachments.image_mime(name),document=document,maximum=limit)
         async with state.team.change(actor,"library_upload",fid,WRITERS) as db:
             await state.team.access(actor.id,project_id,db=db)
+            await require_folder(db,actor,project_id,folder_id)
             await attachments.check_storage(db,state.settings,size)
-            await db.execute("INSERT INTO library_files(id,author,project_id,name,size) VALUES(?,?,?,?,?)",
-                             (fid,actor.id,project_id,name,size))
+            await db.execute("INSERT INTO library_files(id,author,project_id,name,size,folder_id) VALUES(?,?,?,?,?,?)",
+                             (fid,actor.id,project_id,name,size,folder_id))
             await attachments.store_parts(db,fid,file,size,library=True)
     return {"id":fid,"name":name,"size":size}
 
@@ -90,15 +91,18 @@ async def upload(request: Request, actor: Actor, name: str = Query(min_length=1,
 @routes.get("/library")
 async def listing(request: Request, response: Response, actor: Actor, project_id: str | None = None,
                   q: str = Query("",max_length=100), offset: int = Query(0,ge=0,le=2147483647),
-                  sort: Literal["recent","size","name"]="recent"):
+                  folder_id: str | None = None, sort: Literal["recent","size","name"]="recent"):
     order = {"recent":"created_at DESC","size":"size DESC","name":"name COLLATE NOCASE"}[sort]
     team = request.app.state.team
     await team.access(actor.id,project_id)
+    if folder_id:
+        await require_folder(team.db,actor,project_id,folder_id)
     response.headers["Cache-Control"]="no-store"
-    async with team.db.execute(f"""SELECT id,name,size,created_at FROM library_files
-        WHERE project_id IS ? AND {VISIBLE} AND instr(lower(name),lower(?))>0
-        ORDER BY {order},id LIMIT 51 OFFSET ?""",(project_id,actor.id,actor.id,q,offset)) as cursor:
-        return [dict(id=fid,name=name,size=size,created_at=stamp) async for fid,name,size,stamp in cursor]
+    async with team.db.execute(f"""SELECT id,name,size,created_at,folder_id,coalesce(modified_at,created_at) FROM library_files
+        WHERE project_id IS ? AND {VISIBLE} AND (? IS NULL OR coalesce(folder_id,'')=?) AND instr(lower(name),lower(?))>0
+        ORDER BY {order},id LIMIT 51 OFFSET ?""",(project_id,actor.id,actor.id,folder_id,folder_id,q,offset)) as cursor:
+        return [dict(id=fid,name=name,size=size,created_at=stamp,folder_id=folder,modified_at=modified)
+                async for fid,name,size,stamp,folder,modified in cursor]
 
 
 @routes.get("/library/{fid}")
@@ -142,8 +146,110 @@ async def rename(fid: str, data: Rename, actor: Actor, request: Request):
     if data.original.rsplit(".",1)[-1].lower()!=data.name.rsplit(".",1)[-1].lower():
         raise HTTPException(422,"Keep the original file extension")
     async with request.app.state.team.change(actor,"library_rename",fid,WRITERS) as db:
-        updated = await db.execute(f"UPDATE library_files SET name=? WHERE id=? AND name=? AND {VISIBLE}",
+        updated = await db.execute(f"UPDATE library_files SET name=?,modified_at=CAST(strftime('%s','now') AS INTEGER) WHERE id=? AND name=? AND {VISIBLE}",
                                    (data.name,fid,data.original,actor.id,actor.id))
         if not updated.rowcount:
             raise HTTPException(409,"File unavailable or renamed. Refresh Files.")
     return {"updated":True}
+
+
+class Folder(Approval):
+    name: str = Field(min_length=1, max_length=80, pattern=r"^[\w -]+$")
+
+
+async def require_folder(db, actor, project, folder):
+    if folder is None:
+        return
+    if not await row(db, """SELECT 1 FROM library_folders WHERE id=? AND project_id IS ?
+        AND (project_id IS NOT NULL OR author=?)""",(folder,project,actor.id)):
+        raise HTTPException(404,"Folder unavailable")
+
+
+@routes.get("/library-folders")
+async def folders(request: Request, response: Response, actor: Actor, project_id: str | None = None):
+    team = request.app.state.team
+    await team.access(actor.id,project_id)
+    response.headers["Cache-Control"]="no-store"
+    async with team.db.execute("""SELECT id,name FROM library_folders WHERE project_id IS ?
+        AND ((project_id IS NULL AND author=?) OR EXISTS (SELECT 1 FROM project_members m
+        WHERE m.project_id=library_folders.project_id AND m.user_id=?)) ORDER BY name""",
+        (project_id,actor.id,actor.id)) as cursor:
+        return [{"id":fid,"name":name} async for fid,name in cursor]
+
+
+@routes.post("/library-folders",status_code=201)
+async def create_folder(data: Folder, request: Request, actor: Actor, project_id: str | None = None):
+    team = request.app.state.team
+    folder = uuid4().hex
+    async with team.change(actor,"library_create_folder",folder,WRITERS) as db:
+        await team.access(actor.id,project_id,db=db)
+        count, = await row(db,"""SELECT count(*) FROM library_folders WHERE project_id IS ?
+            AND (project_id IS NOT NULL OR author=?)""",(project_id,actor.id))
+        if count>=200:
+            raise HTTPException(409,"This library already has 200 folders")
+        await db.execute("INSERT INTO library_folders VALUES(?,?,?,?)",(folder,actor.id,project_id,data.name))
+    return {"id":folder,"name":data.name}
+
+
+@routes.delete("/library-folders/{folder}")
+async def delete_folder(folder: str, data: Approval, request: Request, actor: Actor, project_id: str | None = None):
+    team = request.app.state.team
+    async with team.change(actor,"library_delete_folder",folder,WRITERS) as db:
+        await team.access(actor.id,project_id,db=db)
+        await require_folder(db,actor,project_id,folder)
+        if await row(db,"SELECT 1 FROM library_files WHERE folder_id=?",(folder,)):
+            raise HTTPException(409,"Move or remove the files before deleting this folder")
+        await db.execute("DELETE FROM library_folders WHERE id=?",(folder,))
+    return {"deleted":True}
+
+
+class Batch(Approval):
+    request_id: str = Field(pattern=r"^[0-9a-f-]{32,36}$")
+    action: Literal["move","copy","delete"]
+    files: list[str] = Field(min_length=1,max_length=50)
+    destination: str | None = Field(default=None,max_length=32)
+
+
+@routes.post("/library-batch")
+async def batch(data: Batch, request: Request, actor: Actor, project_id: str | None = None):
+    state = request.app.state
+    if len(set(data.files))!=len(data.files) or any(len(fid)>64 for fid in data.files):
+        raise HTTPException(422,"Select distinct files")
+    fingerprint = digest(repr((project_id,data.action,data.files,data.destination)))
+    async with state.team.change(actor,"library_"+data.action,data.request_id,WRITERS) as db:
+        await state.team.access(actor.id,project_id,db=db)
+        previous = await row(db,"SELECT fingerprint FROM library_operations WHERE actor=? AND request_id=?",
+                             (actor.id,data.request_id))
+        if previous:
+            if previous[0]!=fingerprint:
+                raise HTTPException(409,"This request identifier has already been used")
+            return {"processed":len(data.files)}
+        await require_folder(db,actor,project_id,data.destination)
+        placeholders = ",".join("?" for _ in data.files)
+        async with db.execute(f"""SELECT id,name,size FROM library_files WHERE project_id IS ?
+            AND {VISIBLE} AND id IN ({placeholders})""",(project_id,actor.id,actor.id,*data.files)) as cursor:
+            sources = await cursor.fetchall()
+        if len(sources)!=len(data.files):
+            raise HTTPException(404,"Selection unavailable. Refresh Files.")
+        if data.action=="copy":
+            total = sum(size for _,_,size in sources)
+            if total>state.settings.attachment_limit_bytes:
+                raise HTTPException(413,"Copy fewer files in one request")
+            await attachments.check_storage(db,state.settings,total)
+        for fid,name,size in sources:
+            if data.action=="move":
+                await db.execute("""UPDATE library_files SET folder_id=?,modified_at=CAST(strftime('%s','now') AS INTEGER)
+                    WHERE id=?""",(data.destination,fid))
+            elif data.action=="delete":
+                await db.execute("DELETE FROM library_files WHERE id=?",(fid,))
+            else:
+                target = uuid4().hex
+                await db.execute("""INSERT INTO library_files(id,author,project_id,name,size,folder_id)
+                    VALUES(?,?,?,?,?,?)""",(target,actor.id,project_id,name,size,data.destination))
+                await db.execute("INSERT INTO library_parts SELECT ?,part,content FROM library_parts WHERE file_id=?",
+                                 (target,fid))
+                copied, = await row(db,"SELECT coalesce(sum(length(content)),0) FROM library_parts WHERE file_id=?",(target,))
+                if copied!=size:
+                    raise HTTPException(409,"Incomplete source file")
+        await db.execute("INSERT INTO library_operations VALUES(?,?,?)",(actor.id,data.request_id,fingerprint))
+    return {"processed":len(sources)}

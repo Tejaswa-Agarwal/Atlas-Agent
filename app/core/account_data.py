@@ -15,7 +15,8 @@ from app.tools import workspace
 EXPORT_LIMIT = 128 * 1024 * 1024
 EXPORT_ENTRIES = 2048
 EXPORT_QUERIES = {
-    "library": "SELECT id,name,size,created_at FROM library_files WHERE author=? AND project_id IS NULL",
+    "folders": "SELECT id,name FROM library_folders WHERE author=? AND project_id IS NULL",
+    "library": "SELECT id,name,size,created_at,folder_id,modified_at FROM library_files WHERE author=? AND project_id IS NULL",
     "profile": "SELECT u.name,a.login,e.email FROM users u LEFT JOIN web_accounts a ON a.user_id=u.id LEFT JOIN account_emails e ON e.user_id=u.id WHERE u.id=?",
     "conversations": "SELECT id,name,archived,agent_id FROM conversations WHERE creator=? AND project_id IS NULL",
     "messages": "SELECT id,prompt,reply,created_at,conversation_id FROM session_turns WHERE author=? AND project_id IS NULL",
@@ -160,6 +161,8 @@ async def delete_private(db, uid):
     await db.execute("INSERT INTO account_deletions(user_id,requested_at) VALUES(?,?)",(uid,now))
     await db.execute("UPDATE users SET name='Deleted account' WHERE id=?",(uid,))
     await db.execute("DELETE FROM library_files WHERE author=? AND project_id IS NULL",(uid,))
+    await db.execute("DELETE FROM library_folders WHERE author=? AND project_id IS NULL",(uid,))
+    await db.execute("DELETE FROM library_operations WHERE actor=?",(uid,))
     await db.execute("DELETE FROM chat_runs WHERE author=? AND project_id IS NULL",(uid,))
     await db.execute("DELETE FROM conversations WHERE creator=? AND project_id IS NULL",(uid,))
     await db.execute("DELETE FROM session_turns WHERE author=? AND project_id IS NULL",(uid,))
