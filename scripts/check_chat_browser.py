@@ -436,6 +436,31 @@ def exercise(browser, url, token, width):
         expect(library.get_by_role("link",name="Download summary.pdf")).to_have_count(0)
         library.get_by_role("button",name="Upload to library").click()
         dialog=library.get_by_role("dialog",name="Upload to library")
+        from io import BytesIO
+        from openpyxl import Workbook, load_workbook
+        book = Workbook()
+        book.active["A1"] = "Before"
+        buffer = BytesIO()
+        book.save(buffer)
+        dialog.get_by_label("Choose files").set_input_files({
+            "name":"book.xlsx","mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "buffer":buffer.getvalue()})
+        dialog.get_by_role("button",name="Upload",exact=True).click()
+        library.get_by_label("Select book.xlsx",exact=True).check()
+        library.get_by_role("button",name="Edit a copy").click()
+        editor = library.get_by_role("dialog",name="Selected files")
+        editor.get_by_label("Worksheet").fill("Sheet")
+        editor.get_by_label("Existing cell").fill("A1")
+        editor.get_by_label("Replacement text").fill("After")
+        editor.get_by_role("button",name="Save edited copy").click()
+        with library.expect_download() as revised:
+            library.get_by_role("link",name="Download Edited.xlsx").click()
+        assert load_workbook(BytesIO(revised.value.path().read_bytes())).active["A1"].value == "After"
+        for filename in ("Edited.xlsx","book.xlsx"):
+            library.get_by_role("button",name="Delete "+filename).click()
+            library.get_by_role("button",name="Delete permanently").click()
+            expect(library.get_by_role("link",name="Download "+filename)).to_have_count(0)
+        library.get_by_role("button",name="Upload to library").click()
         names=[f"notes-{width}.md",f"data-{width}.tsv"]
         dialog.get_by_label("Choose files").set_input_files([
             {"name":name,"mimeType":"text/plain","buffer":b"sample"} for name in names])
