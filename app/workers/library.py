@@ -57,6 +57,8 @@ async def execute(queue, job, stack):
         await library_zip.pack(*args, data.name, emit=emit)
     elif data.action == "extract":
         await library_zip.unpack(*args, emit=emit)
+    elif data.action == "pdf":
+        await pdf_pages(queue, data, sources, stack, emit)
     elif data.action != "copy":
         raise HTTPException(422, "Unsupported library operation")
 
@@ -80,3 +82,49 @@ async def execute(queue, job, stack):
                             (now, job["id"], job["lease"], now))
         if not updated:
             raise HTTPException(409, "Task cancelled or expired")
+
+
+async def pdf_pages(queue, data, sources, stack, emit):
+    import asyncio
+    from importlib.util import find_spec
+    import os
+    import sys
+
+    if find_spec("pypdf") is None or os.name != "posix":
+        raise HTTPException(503, "PDF editing requires a POSIX controller and requirements-documents.txt")
+    if not data.name or not data.name.lower().endswith(".pdf"):
+        raise HTTPException(422, "Choose a PDF filename")
+    attachments.upload_format(data.name)
+    limit = min(queue.state.settings.attachment_limit_bytes, 24 << 20)
+    if sum(size for _, _, size in sources) > limit or len(sources) > 10:
+        raise HTTPException(413, "Choose up to ten PDFs within the 24 MiB and upload limits")
+    if data.pages and len(data.pages) != len(sources):
+        raise HTTPException(422, "Specify one page selection per file")
+
+    def temporary():
+        return stack.enter_context(attachments.temporary_file(queue.state.team.path.parent))
+
+    output = temporary()
+    descriptors = [output.fileno()]
+    for fid, name, size in sorted(sources, key=lambda item: data.files.index(item[0])):
+        if not name.lower().endswith(".pdf"):
+            raise HTTPException(422, "Choose PDF files only")
+        source = temporary()
+        await library_zip.transfer(queue.db, fid, size, source)
+        source.seek(0)
+        descriptors.append(source.fileno())
+    ranges = data.pages or [""] * len(sources)
+    child = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "app.core.pdf_pages", str(limit), str(output.fileno()), json.dumps(ranges),
+        *map(str, descriptors[1:]), pass_fds=descriptors, env={"PYTHONPATH":os.getenv("PYTHONPATH","")},
+        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        if await asyncio.wait_for(child.wait(), 12):
+            raise HTTPException(422, "Check PDF page numbers, encryption, document integrity and size limits")
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(408, "PDF processing deadline reached") from exc
+    finally:
+        if child.returncode is None:
+            child.kill()
+            await child.wait()
+    await emit(data.name, output, os.fstat(output.fileno()).st_size)
