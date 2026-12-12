@@ -3,7 +3,7 @@ import asyncio
 import json
 
 from fastapi import HTTPException
-from pydantic import Field
+from pydantic import Field, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from app.core import attachments, office_extract
@@ -22,7 +22,18 @@ class Find(Document):
 
 
 class Section(Document):
-    number: int = Field(ge=1, le=512)
+    number: int | None = Field(default=None, ge=1, le=512)
+    page: int | None = Field(default=None, ge=1, le=100)
+    slide: int | None = Field(default=None, ge=1, le=10000)
+    part: int = Field(default=1, ge=1, le=512)
+
+    @model_validator(mode="after")
+    def single_source(self):
+        if sum(value is not None for value in (self.number, self.page, self.slide)) != 1:
+            raise ValueError("Specify one section number, PDF page or slide")
+        if self.number and self.part != 1:
+            raise ValueError("Part applies only to page or slide lookup")
+        return self
 
 
 def bind_index(state, actor, project, conversation, selected, authorize):
@@ -110,19 +121,29 @@ def bind_index(state, actor, project, conversation, selected, authorize):
             return json.dumps({"error": "Document not found"})
         fid, target, name, _ = item
         current = await status(fid, name)
-        entry = await row(state.db, "SELECT location,content FROM chat_document_sections WHERE file_id=? AND ordinal=?",
-                          (fid, args.number))
+        if args.number:
+            entry = await row(state.db, """SELECT ordinal,location,content,1 FROM chat_document_sections
+                WHERE file_id=? AND ordinal=?""", (fid, args.number))
+        else:
+            expected = "pdf" if args.page else "pptx"
+            if office_extract.suffix(name) != expected:
+                return json.dumps({**current, "error": "Location does not match document type"})
+            location = f"Page {args.page}" if args.page else f"Slide {args.slide}"
+            entry = await row(state.db, """SELECT ordinal,location,content,count(*) OVER ()
+                FROM chat_document_sections WHERE file_id=? AND location=?
+                ORDER BY ordinal LIMIT 1 OFFSET ?""", (fid, location, args.part-1))
         await authorize(target)
         if entry is None:
-            return json.dumps({**current, "error": "No indexed section with that number"})
-        return json.dumps({**current, "number": args.number, "location": entry[0], "untrusted_text": entry[1]},
-                          ensure_ascii=False)
+            return json.dumps({**current, "error": "No indexed text for that section, location or part"})
+        number, location, content, count = entry
+        return json.dumps({**current, "number": number, "location": location, "part": args.part,
+                           "indexed_parts": count, "untrusted_text": content}, ensure_ascii=False)
 
     return {tool.name: tool for tool in (
         Tool("index_chat_document", "Extract and index a CSV, TSV, PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
              "Reports whether supported text was indexed or processing was partial.", Document, "files.read", build),
         Tool("search_chat_document", "Search an indexed CSV, TSV, PDF, Office or ZIP document. Cite the file name and location. Use section numbers to read matches.",
              Find, "files.read", find),
-        Tool("read_chat_document", "Read a numbered section of an indexed document and its source location.",
+        Tool("read_chat_document", "Read by section number, PDF page or slide. For long pages or slides request each indexed part starting at 1.",
              Section, "files.read", read),
     )}

@@ -121,21 +121,44 @@ def slides(archive, entries):
              if (match := re.fullmatch(r"ppt/slides/slide(\d+)\.xml", name))]
     if not names or "ppt/vbaProject.bin" in entries:
         raise ValueError("Expected a macro-free presentation")
+    presentation = "ppt/presentation.xml"
+    if presentation in entries:
+        targets = package_targets(archive, entries, presentation)
+        names = []
+        for node in xml(archive, entries[presentation]).iter():
+            if local(node.tag) == "sldId":
+                key = next((v for k,v in node.attrib.items() if k.endswith("}id")), None)
+                target = targets.get(key, "")
+                if target not in entries or not re.fullmatch(r"ppt/slides/slide[0-9]+\.xml", target):
+                    raise ValueError("Invalid slide relationship")
+                if len(names) >= MAX_ENTRIES or any(path == target for _, path in names):
+                    raise ValueError("Duplicate or excessive slide references")
+                names.append((len(names)+1, target))
+        if not names:
+            raise ValueError("No displayed slides")
     for number, name in sorted(names):
         slide = xml(archive, entries[name])
         yield Section(f"Slide {number}", "\n".join(text(node) for node in slide.iter() if local(node.tag) == "p"))
 
 
-def worksheet_names(archive, entries):
-    workbook = "xl/workbook.xml"
-    relationships = "xl/_rels/workbook.xml.rels"
-    if workbook not in entries or relationships not in entries:
+def package_targets(archive, entries, document):
+    folder, filename = document.split("/")
+    relationships = f"{folder}/_rels/{filename}.rels"
+    if relationships not in entries:
         return {}
     targets = {}
     for rel in xml(archive, entries[relationships]):
         target = rel.get("Target", "")
         if rel.get("TargetMode") != "External" and rel.get("Id"):
-            targets[rel.get("Id")] = target[1:] if target.startswith("/") else "xl/" + target
+            targets[rel.get("Id")] = target[1:] if target.startswith("/") else folder + "/" + target
+    return targets
+
+
+def worksheet_names(archive, entries):
+    workbook = "xl/workbook.xml"
+    if workbook not in entries:
+        return {}
+    targets = package_targets(archive, entries, workbook)
     labels = {}
     for node in xml(archive, entries[workbook]).iter():
         if local(node.tag) == "sheet":

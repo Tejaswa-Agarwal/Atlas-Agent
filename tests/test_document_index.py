@@ -184,3 +184,35 @@ def test_indexed_datasets_share_retrieval_and_keep_formulas_inert(team):
     assert len(hits)==4 and {hit[0] for hit in hits[:2]}=={"one.csv","two.tsv"}
     assert not c.portal.call(matching_sections,c.app.state.db,"outsider",None,"Lark")
     assert render(Draft(name="out.tsv",content="Lark\t=2+3"))==b"Lark\t'=2+3\r\n"
+
+
+def test_slide_lookup_keeps_parts_and_rejects_ambiguous_locations(team):
+    import pytest
+
+    with pytest.raises(ValueError):
+        Section(number=2, page=2)
+    c, _ = team
+    cid = c.post("/v1/conversations",json={"name":"Slides"}).raise_for_status().json()["id"]
+    package = archive({"ppt/slides/slide1.xml":"<slide><p><t>"+"x"*4000+"tail</t></p></slide>",
+                       "ppt/slides/slide2.xml":"<slide><p><t>Second slide</t></p></slide>"})
+    fid = c.post(f"/v1/conversations/{cid}/files",params={"name":"deck.pptx"},content=package).raise_for_status().json()["id"]
+    tools = bind_documents(c.app.state,User("owner","owner"),None,cid,fid)
+    c.portal.call(tools["index_chat_document"].handler,Document())
+    def read(**location):
+        return json.loads(c.portal.call(tools["read_chat_document"].handler,Section(**location)))
+    assert read(slide=1)["indexed_parts"]==2
+    assert read(slide=1,part=2)["untrusted_text"]=="tail"
+    assert read(slide=2)["number"]==3
+    assert "error" in read(page=2)
+    assert "error" in read(slide=3)
+
+
+def test_presentation_order_uses_relationships():
+    package = archive({
+        "ppt/presentation.xml": '<deck xmlns:r="urn:r"><sldId id="10" r:id="second"/></deck>',
+        "ppt/_rels/presentation.xml.rels": '<Relationships><Relationship Id="second" Target="slides/slide2.xml"/></Relationships>',
+        "ppt/slides/slide1.xml":"<slide><p><t>Orphan</t></p></slide>",
+        "ppt/slides/slide2.xml":"<slide><p><t>First</t></p></slide>",
+    })
+    sections, partial = office_extract.extract(BytesIO(package),"pptx",set())
+    assert not partial and sections == [office_extract.Section("Slide 1","First")]
