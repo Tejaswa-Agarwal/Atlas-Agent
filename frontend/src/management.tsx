@@ -11,7 +11,8 @@ export function useResource<T>(api: Api, path: string, refresh = 0): Resource<T>
   const [result, setResult] = useState<{path: string; value?: T; error: string}>();
   const [revision, setRevision] = useState(0);
   useEffect(() => {
-    if (!path) return;
+    // Reopening a job after cancellation must fetch its new state before acting on it.
+    if (!path) { setResult(undefined); return; }
     const controller = new AbortController();
     api<T>(path, 'GET', undefined, controller.signal).then(value => {
       if (!controller.signal.aborted) setResult({path, value, error: ''});
@@ -172,7 +173,8 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   const [retry,setRetry] = useState('');
   const pending=useResource<{id:string|null}>(api,'library-jobs'+scope);
   useEffect(()=>{
-    if (pending.value?.id) setTask(active=>active || pending.value!.id!);
+    const id = pending.value?.id;
+    if (id) setTask(active=>active || id);
   },[pending.value]);
   const [failure,setFailure] = useState('');
   const job = useResource<{status:string;progress:string;attempts:number;error?:string}>(api,task?'jobs/'+task:'');
