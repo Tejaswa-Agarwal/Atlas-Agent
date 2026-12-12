@@ -418,6 +418,29 @@ def exercise(browser, url, token, width):
     actions.get_by_role("button",name="Revise in chat").click()
     expect(page.locator(".attachment-name")).to_contain_text("summary.pdf")
     page.get_by_role("button",name="Remove attachment").click()
+    page.get_by_role("button",name="Attachments",exact=True).click()
+    payload = b"atlas data\n"*60000
+    page.get_by_label("Attach file",exact=True).set_input_files({
+        "name":"transfer.txt","mimeType":"text/plain","buffer":payload})
+    network = page.context.new_cdp_session(page)
+    network.send("Network.enable")
+    network.send("Network.emulateNetworkConditions",{"offline":False,"latency":0,
+        "downloadThroughput":-1,"uploadThroughput":65536})
+    page.get_by_role("button",name="Save to chat").click()
+    expect(page.get_by_text(re.compile(r"Uploading attachment · [1-9][0-9]?%"))).to_be_visible()
+    page.get_by_role("button",name="Cancel upload").click()
+    expect(page.get_by_text("Upload cancelled.",exact=True)).to_be_visible()
+    network.send("Network.disable")
+    network.detach()
+    page.get_by_role("button",name="Save to chat").click()
+    expect(page.get_by_text("transfer.txt saved to this conversation.")).to_be_visible(timeout=15000)
+    page.get_by_role("button",name="Attachments",exact=True).click()
+    uploaded = page.get_by_role("link",name="transfer.txt",exact=True)
+    expect(uploaded).to_have_count(1)
+    with page.expect_download() as transfer:
+        uploaded.click()
+    assert transfer.value.path().read_bytes()==payload
+    page.get_by_role("dialog",name="Conversation attachments").get_by_role("button",name="Close").click()
     library = browser.new_page(storage_state=page.context.storage_state())
     try:
         library.on("pageerror", lambda error: errors.append(str(error)))

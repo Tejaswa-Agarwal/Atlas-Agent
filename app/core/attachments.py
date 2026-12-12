@@ -5,6 +5,7 @@ import re
 from tempfile import TemporaryFile
 
 from fastapi import HTTPException
+from starlette.requests import ClientDisconnect
 from starlette.concurrency import run_in_threadpool
 
 from app.core.team import row
@@ -45,7 +46,10 @@ async def check_storage(db, settings, size):
 
 
 async def stage(request, file, mime, *, document=None, maximum=MAX_UPLOAD):
-    return await stage_blocks(request.stream(),file,mime,document=document,maximum=maximum)
+    try:
+        return await stage_blocks(request.stream(),file,mime,document=document,maximum=maximum)
+    except ClientDisconnect:
+        raise HTTPException(499,"Upload interrupted before completion") from None
 
 
 async def stage_blocks(blocks, file, mime, *, document, maximum):
