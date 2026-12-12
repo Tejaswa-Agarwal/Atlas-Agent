@@ -139,6 +139,35 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   </Screen>;
 }
 
+type SavedFile = {id:string;name:string;size:number;created_at:number};
+function SavedFiles({api,scope,filter,writable}:{api:Api;scope:string;filter:string;writable:boolean}) {
+  const files = useResource<SavedFile[]>(api,'library'+scope);
+  const [removing,setRemoving] = useState<SavedFile>();
+  const [sort,setSort] = useState('recent');
+  const visible = files.value?.filter(file=>file.name.toLowerCase().includes(filter.toLowerCase())) ?? [];
+  if (sort==='name') visible.sort((a,b)=>a.name.localeCompare(b.name));
+  if (sort==='size') visible.sort((a,b)=>b.size-a.size);
+  return <>
+    <ResourceStatus resource={files}/>
+    {!!files.value?.length && <>
+      <Field name="Saved from chat"><select value={sort} onChange={event=>setSort(event.target.value)}>
+        <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
+      </select></Field>
+      {visible.map(file=><div className="command-row" key={file.id}>
+        <a className="break-all" href={'/v1/library/'+file.id} aria-label={'Download '+file.name}>{file.name}
+          <small className="block muted">{file.size.toLocaleString()} bytes · {new Date(file.created_at*1000).toLocaleString()}</small></a>
+        {writable && <Button aria-label={'Delete '+file.name} onClick={()=>setRemoving(file)}>Delete</Button>}
+      </div>)}
+      {!visible.length && <p>No matching saved files.</p>}
+    </>}
+    {removing && <Modal title="Delete saved file" close={()=>setRemoving(undefined)}>
+      <ActionForm action="Delete permanently" onSubmit={async()=>{
+        await api('library/'+removing.id,'DELETE',{confirm:true});setRemoving(undefined);files.reload();
+      }}><p>Delete the saved copy of {removing.name}?</p></ActionForm>
+    </Modal>}
+  </>;
+}
+
 type WorkspaceFile = {name: string; content: string};
 export function Files({api,user}: Props) {
   const projects = useResource<Project[]>(api,'projects');
@@ -156,10 +185,11 @@ export function Files({api,user}: Props) {
       <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>
         <ResourceStatus resource={projects}/></section>
       <section className="data-panel"><label className="search-field"><Search size={15}/><input placeholder="Filter files…" aria-label="Filter files" value={filter} onChange={event => setFilter(event.target.value)}/></label>
+        <SavedFiles api={api} key={scope} scope={scope} filter={filter} writable={writable}/>
         <ResourceStatus resource={files}/>
         {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
           <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}
-        {files.value?.length === 0 && <p className="resource-empty">No files in this scope.</p>}</section>
+        {files.value?.length === 0 && <p className="resource-empty">No editable text files in this scope.</p>}</section>
       <section className="detail-panel"><h2>{selected || 'File preview'}</h2>
         {selected && <ResourceStatus resource={file}/>}
         {file.value ? <><div className="command-row">

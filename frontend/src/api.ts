@@ -2,7 +2,7 @@ export type User = {id: string; role: 'owner' | 'admin' | 'member' | 'viewer'};
 export type Session = {setup: boolean; registration?: boolean; user: User | null; csrf?: string; version?: string};
 export type Thread = {id: string; name: string};
 export type Project = Thread;
-export type Turn = {id: number; author: string; prompt: string; reply: string; run_id?: string; file_id?: string; artifacts?: {id: string; name: string; size: number}[]};
+export type Turn = {id: number; author: string; prompt: string; reply: string; run_id?: string; file_id?: string; artifacts?: {id: string; name: string; size: number; version:number; parent_id:string|null}[]};
 export type Run = {id: string; status: string; prompt?: string; error?: string; background?: boolean; warning?: boolean};
 export type RunEvent = {id: number; kind: string; value: string};
 

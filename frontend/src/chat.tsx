@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ellipsis, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -409,7 +409,15 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
                 </div></div>,
                 <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
                   {turn.run_id && turn.artifacts?.map(item =>
-                    <Artifact key={item.id} run={turn.run_id!} item={item}/>)}
+                    <Artifact key={item.id} run={turn.run_id!} item={item} api={api} project={Boolean(project)}
+                      writable={writable} revise={thread && !routeBusy && !stored && !file && source===undefined &&
+                        (!detail?.agent || detail.agent.capabilities.includes('tools')) ? attachment=>{
+                          setFiles(previous=>[...previous.filter(value=>value.id!==attachment.id),attachment]);
+                          setStored(attachment.id);
+                          setTools(true);
+                          setDraft(previous=>previous || 'Revise the attached file and return a new version. Changes: ');
+                          input.current?.focus();
+                        } : undefined}/>)}
                   {run && run.id === turn.run_id && !active && <><InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>
                     {(run.warning || task?.progress === 'Completed with warnings') && <p role="status">Completed with warnings. See execution details.</p>}</>}
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
@@ -633,7 +641,23 @@ function JobActivity({api}: {api: Api}) {
   </details>;
 }
 
-function Artifact({run,item}:{run:string;item:NonNullable<Turn['artifacts']>[number]}) {
+function Artifact({run,item,api,writable,project,revise}:{
+  run:string;item:NonNullable<Turn['artifacts']>[number];api:Api;writable:boolean;project:boolean;
+  revise?: (attachment:Attachment)=>void;
+}) {
+  const [actions,setActions] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [saved,setSaved] = useState(false);
+  const [failure,setFailure] = useState('');
+  async function copy(action:'save'|'revise') {
+    setBusy(true);setFailure('');
+    try {
+      const result=await api<Attachment>('runs/'+run+'/artifacts/'+item.id+'/'+action,'POST',{confirm:true});
+      if (action==='save') setSaved(true);
+      else {setActions(false);revise?.(result);}
+    } catch (reason) {setFailure(errorText(reason));}
+    finally {setBusy(false);}
+  }
   const href = '/v1/runs/'+run+'/artifacts/'+item.id;
   const format = item.name.split('.').pop()?.toUpperCase() ?? 'FILE';
   const [open,setOpen] = useState(false);
@@ -655,7 +679,17 @@ function Artifact({run,item}:{run:string;item:NonNullable<Turn['artifacts']>[num
   },[open,readable,href,item.size]);
   return <div className="chat-artifact">
     <FileText size={22} aria-hidden="true"/>
-    <span>{item.name}<small>{format} · {item.size.toLocaleString()} bytes</small></span>
+    <span>{item.name}<small>{format} · {item.size.toLocaleString()} bytes{item.version>1 && ' · v'+item.version}</small></span>
+    {writable && <IconButton label={'File actions for '+item.name} onClick={()=>setActions(true)}><Ellipsis size={18}/></IconButton>}
+    {actions && <Modal title={item.name} close={()=>setActions(false)}>
+      <ErrorNotice message={failure}/>
+      <p>{project?'Project members can access this copy.':'Only you can access this copy.'} Saved copies survive chat deletion.</p>
+      <div className="command-row">
+        <Button disabled={busy} onClick={()=>void copy('save')}>{project?'Save to project files':'Save to personal files'}</Button>
+        {revise && <Button disabled={busy} onClick={()=>void copy('revise')}>Revise in chat</Button>}
+      </div>
+      {saved && <p role="status">Saved to Files</p>}
+    </Modal>}
     {readable && <Button onClick={()=>setOpen(true)}>Preview</Button>}
     <a href={href} aria-label={'Download '+item.name} title="Download"><Download size={19}/></a>
     {open && <Modal title={item.name} close={()=>setOpen(false)}>
