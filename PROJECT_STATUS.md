@@ -4,7 +4,11 @@
 
 Atlas v0.9.3 uses SQLite schema 55. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
-## Current development priority
+## Account lifecycle verification
+
+The account milestone passed its disposable-installation gate. The full suite passed 274 checks with ten opt-in live tests skipped (nine inference and one frozen cognition check). SQLite 3.37.2 passed 32 focused checks. Chromium passed the account lifecycle including ownership transfer at 390px and 1280px, plus the dashboard sweep at seven widths from 360px to 1920px and initial owner setup. The production frontend built with the existing chunk-size warning. Local implicit TLS and STARTTLS SMTP passed. External email delivery and a production rollout remain unverified.
+
+Schema 55 adds session-bound ownership offers with both parties' credentials, role-based owner checks and permanent bootstrap token retirement. The recipient must clear active work and review disabled schedules. The first regression run exposed three outdated migration fixtures. Rebuilding an actual schema 12 database and comparing legacy user columns in schemas 8 and 11 resolved them.
 
 Schemas 53 and 54 add normalized profile pictures, scoped private ZIP exports, and password-confirmed deletion with TOTP when enabled. Deletion immediately revokes access and strips private records, retaining a minimal tombstone for shared authorship and audit continuity. The background file cleanup retries on restart. The owner remains protected. The focused privacy and migration suite passed 13 checks, including an interrupted file cleanup and a shared-project preservation test.
 
@@ -18,7 +22,7 @@ Schema 49 adds Team search and status filtering, account suspension and reactiva
 
 Schema 48 adds personal profile editing, password rotation, remembered sign-in and individual or all-device browser session revocation. Existing sessions and passwords migrate. A username change requires the current password. Nineteen focused tests, eleven SQLite 3.37.2 tests and Chromium at 390px and 1280px passed. The production frontend built. The browser found a consumed invitation remained in the UI after sign-out. A successful sign-in now clears it.
 
-Account management, identity and administration are the active release gate. Document processing is paused. The [account audit](ACCOUNT_SECURITY_AUDIT.md) records the existing controls and implementation gaps.
+The [account audit](ACCOUNT_SECURITY_AUDIT.md) records the starting gaps and verification. Advanced document work has yet to begin in this sequence.
 
 The comparative audit, four implementation checkpoints and final verification are complete for the scoped pass. The full offline suite passed 244 tests with ten live opt-in skips. SQLite 3.37.2 passed 18 focused checks. Chromium passed the seven-width dashboard sweep and owner setup, plus the separate chat and focused workspace workflows at 390px and 1280px. The expected Vite chunk-size warning remains. Production provider and VPS qualification remain pending.
 

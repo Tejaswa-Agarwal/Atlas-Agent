@@ -1,6 +1,6 @@
 # Account lifecycle audit
 
-Baseline is Atlas v0.9.3 at `a033b5a`, SQLite schema 47. Existing password verifiers use salted scrypt with a two-operation concurrency limit. Owner setup requires a private claim file, invitations are expiring and transactional, browser sessions use hashed opaque tokens and same-origin CSRF checks, and API clients use independent hashed bearer credentials. Keep these contracts and all existing account data.
+The following table describes the pre-milestone baseline of Atlas v0.9.3 at `a033b5a`, SQLite schema 47. Existing password verifiers use salted scrypt with a two-operation concurrency limit. Owner setup requires a private claim file, invitations are expiring and transactional, browser sessions use hashed opaque tokens and same-origin CSRF checks, and API clients use independent hashed bearer credentials. Keep these contracts and all existing account data.
 
 | Surface | Current implementation and gap |
 | --- | --- |
@@ -22,3 +22,10 @@ Useful reference implementations include [Django's password-change session rotat
 4. Implement data export, resumable deletion, shared-data preservation and ownership transfer. Qualify upgrades and complete desktop and mobile verification.
 
 Document processing stays paused until the account lifecycle gate is complete. Autonomous-agent development remains frozen.
+
+
+## Schema 55 verification
+
+The account lifecycle now spans app/api/account.py, browser.py, account_admin.py, privacy.py, registration.py and mail.py. The owner is identified by the current database role across API, browser, projects, private agent discovery and existing notification routing. The initial ID remains stable for historical references. Transfer requires both parties and revokes the original deployment credential permanently.
+
+Regression coverage includes legacy database upgrades, current-session checks, cross-account denials, MFA replay and recovery, deleted-account cleanup after restart, and a pending job blocking promotion. The account browser fixture uses a synthetic mailbox. A separate disposable loopback relay accepted a test message through Python smtplib using a temporary trusted certificate on both implicit TLS and STARTTLS. External relay delivery requires a configured deployment.
