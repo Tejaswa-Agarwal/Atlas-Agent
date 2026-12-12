@@ -53,7 +53,7 @@ Keep HANDOFF.md concise and current. Include the project version and milestone, 
 
 ### Validate, commit, push, and verify
 
-Before lengthy testing, inspect the diff and check for secrets, then commit and push a clearly labeled incremental WIP checkpoint. Verify its remote SHA. Record validation results and any fixes in follow-up commits. Keep substantial changes recoverable on GitHub.
+Before lengthy testing on every milestone, inspect the diff and check for secrets, then commit and push a clearly labeled incremental WIP checkpoint. Verify its remote SHA. Record validation results and any fixes in follow-up commits. Keep substantial changes recoverable on GitHub.
 
 1. Inspect Git status and diffs. Run the relevant tests, linting, and validation, then fix regressions where practical.
 2. Update the affected documentation and context files. Review the intended changes for credentials, private data, and unintended files.

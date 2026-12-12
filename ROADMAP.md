@@ -2,6 +2,10 @@
 
 Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI assistant. Keep one controller process, SQLite WAL, static web assets and an approximately 1 GB RAM deployment target. Run expensive optional workloads on isolated workers as needed. Develop one usable slice at a time, starting with long-running execution. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current baseline and verification.
 
+## Milestone 4 in progress
+
+The [document audit](DOCUMENT_AUDIT.md) defines seven release gates. Keep memory expansion and autonomous work paused.
+
 ## Account lifecycle and security
 
 Schemas 48–55 cover profile and device management, invitations, optional verified registration, SMTP, recovery, TOTP, administration, private export, resumable deletion and ownership transfer. Chromium exercised account workflows at 390px and 1280px and owner setup in a disposable installation. Local TLS and STARTTLS mail delivery passed. Hosted Gmail and Zoho delivery, production upgrades and VPS load checks belong to release qualification. See the [account audit](ACCOUNT_SECURITY_AUDIT.md).
