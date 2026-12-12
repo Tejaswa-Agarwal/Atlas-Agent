@@ -39,7 +39,7 @@ def worker(token, *, memory=128):
             raise HTTPException(401,"Invalid remote sandbox credential.")
         buffer = bytearray()
         async for part in request.stream():
-            if len(buffer)+len(part)>48 * 1024:
+            if len(buffer)+len(part)>4*((MAX_INPUT+2)//3)+32*1024:
                 raise HTTPException(413,"Sandbox input is too large.")
             buffer.extend(part)
         try:

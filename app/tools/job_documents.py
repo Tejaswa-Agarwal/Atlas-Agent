@@ -64,20 +64,23 @@ def tools(state, job, actor, permit, *, long_only=False):
         return "Marked the saved sections for export when the task completes. Reply briefly when finished"
 
     async def create(draft):
-        if isinstance(draft.content,str) and INVALID.search(draft.content):
+        drafts = draft if isinstance(draft,list) else [draft]
+        if any(isinstance(item.content,str) and INVALID.search(item.content) for item in drafts):
             raise ToolFailure("Use text without control characters")
         async with state.team.change(actor, "save_task_artifact_source", jid, ("owner", "admin", "member")) as db:
             await validate(db)
-            previous = await row(db, "SELECT content FROM job_artifact_sources WHERE job_id=? AND name=?", (jid,draft.name))
-            if previous:
-                if previous[0] != draft.content:
-                    raise ToolFailure("That filename already contains different content")
-                return f"The source of {draft.name} was already saved"
-            count, = await row(db,"SELECT count(*) FROM job_artifact_sources WHERE job_id=?", (jid,))
-            if count >= 4:
-                raise ToolFailure("Atlas can save up to four generated files per reply")
-            await db.execute("INSERT INTO job_artifact_sources VALUES(?,?,?)", (jid,draft.name,draft.content))
-        return f"Saved the source of {draft.name}. Atlas will generate the download when this task completes"
+            for item in drafts:
+                previous = await row(db, "SELECT content FROM job_artifact_sources WHERE job_id=? AND name=?", (jid,item.name))
+                if previous:
+                    if previous[0] != item.content:
+                        raise ToolFailure("That filename already contains different content")
+                    continue
+                count, = await row(db,"SELECT count(*) FROM job_artifact_sources WHERE job_id=?", (jid,))
+                if count >= 4:
+                    raise ToolFailure("Atlas can save up to four generated files per reply")
+                await db.execute("INSERT INTO job_artifact_sources VALUES(?,?,?)", (jid,item.name,item.content))
+        names = ", ".join(item.name for item in drafts)
+        return f"Saved the source of {names}. Atlas will generate the download when this task completes"
 
     definitions = [
         Tool("save_document_section", "Save one original section of a long document, ordered from number 1. "

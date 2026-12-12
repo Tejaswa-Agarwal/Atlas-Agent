@@ -1,5 +1,7 @@
 """Run a fixed deployment-approved Python program with bounded JSON input and output."""
 import asyncio
+import base64
+from typing import Annotated
 from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
@@ -30,7 +32,7 @@ PYTHON = Path("/usr/bin/python3")
 SHELL = Path("/usr/bin/dash")
 MAX_PROGRAM = 64 * 1024
 MAX_OUTPUT = 16 * 1024
-MAX_INPUT = 16 * 1024
+MAX_INPUT = 256 * 1024
 
 
 PYTHON_PROFILE = "python-sandbox"
@@ -80,6 +82,8 @@ class OptionalAttachment(NoArguments):
 
 
 class SourceWithOutput(ReviewedSource,OptionalAttachment):
+    input_ids: list[Annotated[str,Field(min_length=1,max_length=64)]] = Field(default_factory=list,max_length=4)
+    output_names: list[Annotated[str,Field(pattern=OUTPUT_NAME)]] = Field(default_factory=list,max_length=4)
     output_name: str | None = Field(None,pattern=OUTPUT_NAME)
 
     @model_serializer(mode="wrap")
@@ -87,6 +91,9 @@ class SourceWithOutput(ReviewedSource,OptionalAttachment):
         result = handler(self)
         if not self.use_attachment:
             result.pop("use_attachment",None)
+        for field in ("input_ids","output_names"):
+            if not result[field]:
+                result.pop(field)
         if self.output_name is None:
             result.pop("output_name",None)
         return result
@@ -286,17 +293,20 @@ async def bind(state, actor, pid, prompt, *, agent_id=None, protected=False, cap
                 managed_epoch = await agent_capabilities.epoch(state.db,"executable",agent_id,name,version) if agent_id else None
                 if not agent_id or managed_epoch:
                     matches.append((score,selected,epoch,managed_epoch,scripts))
-    attachment = None
-    if file_id and conversation and protected and not pid:
-        attachment = await one(state.db,"""SELECT f.name,f.size AS stored_size,coalesce(f.size,length(f.content)) AS size
+    inputs = {}
+    if conversation and protected and not pid and matches and "files.read" in await current_grants(state,actor,pid):
+        async with state.db.execute("""SELECT f.id,f.name,f.size,coalesce(f.size,length(f.content))
             FROM chat_files f JOIN conversations c ON c.id=f.conversation_id
-            WHERE f.id=? AND c.id=? AND c.project_id IS NULL AND c.creator=?""",(file_id,conversation,actor.id))
-        if attachment and not 0 < attachment["size"] <= MAX_INPUT:
-            attachment = None
+            WHERE c.id=? AND c.project_id IS NULL AND c.creator=? AND c.agent_id IS ? LIMIT 16""",
+            (conversation,actor.id,agent_id)) as cursor:
+            async for fid,name,stored,size in cursor:
+                if 0 < size <= MAX_INPUT:
+                    inputs[fid] = (fid,conversation,{"name":name,"stored_size":stored,"size":size})
+    attachment = inputs.get(file_id)
     tools = {}
     for _, selected, epoch, managed_epoch, scripts in sorted(matches,key=lambda item:(-item[0],item[1].name))[:2]:
         tool = extension(state,actor,pid,scope,selected,epoch,agent_id=agent_id,managed_epoch=managed_epoch,capture=capture,package=package if scripts else None,scripts=scripts,
-                         attachment=(file_id,conversation,attachment) if attachment else None)
+                         attachment=attachment,inputs=inputs)
         tools[tool.name] = tool
     return tools
 
@@ -329,8 +339,18 @@ async def approval_active(db,state,actor,name,skill_id,*,agent_id=None):
 
 
 
-def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch=None,capture=None,package=None,scripts=None,attachment=None):
+def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch=None,capture=None,package=None,scripts=None,attachment=None,inputs=None):
     key = alias(selected,epoch,managed_epoch,package)
+
+    def selected_inputs(args):
+        ids = getattr(args,"input_ids",[])
+        if getattr(args,"use_attachment",False):
+            if ids or not attachment:
+                raise ToolFailure("Choose the current attachment or specific file IDs.")
+            return [attachment]
+        if len(set(ids)) != len(ids) or any(fid not in (inputs or {}) for fid in ids):
+            raise ToolFailure("Select distinct, readable files from this conversation.")
+        return [inputs[fid] for fid in ids]
 
     async def authorize(args, db=None):
         permissions = await current_grants(state,actor,pid,db=db)
@@ -346,15 +366,17 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
         grant = await one(db,SELECTION+" AND profile=?",(*scope,selected.name))
         if not grant or (grant["version"],grant["epoch"]) != (selected.version,epoch):
             raise ToolFailure("Executable access changed.")
-        if getattr(args,"use_attachment",False):
-            if not attachment or "files.read" not in permissions:
-                raise ToolFailure("The current message needs a readable attachment up to 16 KiB.")
-            fid,cid,item = attachment
-            live = await one(db,"""SELECT f.name FROM chat_files f JOIN conversations c ON c.id=f.conversation_id
-                               WHERE f.id=? AND c.id=? AND c.project_id IS NULL AND c.creator=?""",(fid,cid,actor.id))
-            if not live or live["name"] != item["name"]:
+        for fid,cid,item in selected_inputs(args):
+            if "files.read" not in permissions:
+                raise ToolFailure("Sandbox input permission changed.")
+            live = await one(db,"""SELECT f.name,coalesce(f.size,length(f.content)) AS size
+                FROM chat_files f JOIN conversations c ON c.id=f.conversation_id
+                WHERE f.id=? AND c.id=? AND c.project_id IS NULL AND c.creator=? AND c.agent_id IS ?""",
+                (fid,cid,actor.id,agent_id))
+            if not live or live["name"] != item["name"] or live["size"] != item["size"]:
                 raise ToolFailure("The approved attachment is no longer available.")
-        if getattr(args,"output_name",None) and (not capture or "files.propose" not in permissions):
+        if (getattr(args,"output_name",None) or getattr(args,"output_names",None)) and (
+                not capture or "files.propose" not in permissions):
             raise ToolFailure("Sandbox download permission changed.")
         if package:
             latest = await selected_package(state,actor,package["id"],db=db,agent_id=agent_id)
@@ -392,14 +414,24 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
             async with state.executable_slot:
                 await authorize(args)
                 payload = b""
-                if getattr(args,"use_attachment",False):
-                    fid,_,item = attachment
+                records = []
+                for fid,_,item in selected_inputs(args):
                     payload = await read_bytes(state.db,fid,item["stored_size"] is None,0,item["size"])
                     if len(payload) != item["size"]:
                         raise ToolFailure("The approved attachment could not be read completely.")
-                    await authorize(args)
+                    if getattr(args,"input_ids",None):
+                        records.append({"name":item["name"],"base64":base64.b64encode(payload).decode()})
+                if records:
+                    payload = json.dumps(records).encode()
+                    if len(payload)>MAX_INPUT:
+                        raise ToolFailure("Combined encoded datasets exceed the sandbox input limit.")
+                await authorize(args)
                 output = await run_reviewed(state.settings,source(args).encode("utf-8"),selected.name,payload)
             filename = getattr(args,"output_name",None)
+            names = getattr(args,"output_names",[])
+            if names:
+                await authorize(args)
+                return await capture(await output_drafts(names,output))
             if filename and filename.endswith(".png"):
                 try:
                     image = await run_in_threadpool(artifacts.sandbox_image,output)
@@ -422,12 +454,17 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
         def review(args):
             filename = getattr(args,"output_name",None)
             download = f"\nAttach bounded stdout as {filename}" if filename else ""
-            if getattr(args,"use_attachment",False):
-                if not attachment:
-                    raise ToolFailure("Choose an attachment up to 16 KiB on the current message.")
-                download += f"\nRead {attachment[2]['name']} ({attachment[2]['size']} bytes) on standard input."
-                if state.settings.remote_sandbox_url:
-                    download += "\nThis sends the selected file to the approved sandbox worker."
+            names = getattr(args,"output_names",[])
+            if names:
+                if filename or len(set(name.casefold() for name in names)) != len(names):
+                    raise ToolFailure("Choose distinct output names and omit output_name.")
+                download += "\nAttach these files: "+", ".join(names)
+            for fid,_,item in selected_inputs(args):
+                download += f"\nRead {item['name']} ({item['size']} bytes) on standard input."
+                if getattr(args,"input_ids",[]):
+                    download += " File ID "+fid
+            if selected_inputs(args) and state.settings.remote_sandbox_url:
+                download += "\nThis sends the selected files to the approved sandbox worker."
             origin = f" from skill {package['id']} ({args.script})" if package else ""
             return f"Run this {language} program{origin} in a network-free sandbox{download}\n\n{source(args)}"
 
@@ -435,10 +472,14 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
             schema = ScriptWithOutput if capture or attachment else ScriptCall
             description = "Run one version-pinned script from the selected skill: " + ", ".join(scripts)
         else:
-            schema = SourceWithOutput if capture or attachment else ReviewedSource
+            schema = SourceWithOutput if capture or attachment or inputs else ReviewedSource
             description = selected.description
         if capture:
             description += " Set output_name to attach stdout as TXT, Markdown, CSV, JSON or a small raw PNG."
+        if not package and capture:
+            description += " Or set output_names (up to four) and print one JSON array of strings in order, base64 for PNG."
+        if not package and inputs:
+            description += " Set input_ids from list_chat_attachments for up to four private files as a stdin JSON array of {name,base64}."
         if attachment:
             description += " Set use_attachment to true to read the attached file from stdin."
         return Tool(key,description,schema,PERMISSION,run_source,timeout=10,review=review,
@@ -446,3 +487,21 @@ def extension(state,actor,pid,scope,selected,epoch,*,agent_id=None,managed_epoch
 
     return Tool(key,selected.description,Input,PERMISSION,invoke,timeout=10,
                 authorize=authorize,authorize_commit=authorize)
+
+
+async def output_drafts(names, output):
+    try:
+        values = json.loads(output)
+        if not isinstance(values,list) or len(values)!=len(names) or not all(isinstance(v,str) for v in values):
+            raise ValueError
+        drafts = []
+        for name,value in zip(names,values):
+            if name.endswith(".png"):
+                image = await run_in_threadpool(artifacts.sandbox_image,base64.b64decode(value,validate=True))
+                drafts.append(SandboxImage(name=name,content=image))
+            else:
+                value.encode("utf-8")
+                drafts.append(artifacts.Draft(name=name,content=value))
+        return drafts
+    except (ImportError,ValueError,RecursionError):
+        raise ToolFailure("Print a JSON string array matching approved files. PNGs need base64 and Pillow.") from None
