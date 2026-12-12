@@ -284,6 +284,7 @@ def serve(fd):
     with tempfile.TemporaryDirectory() as directory:
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
                             (ProviderConfig("openrouter","https://openrouter.ai/api/v1","openrouter/free",SecretStr("fixture")),),
+                            office_root=os.getenv("ATLAS_TEST_OFFICE_ROOT",""),
                             search_url="https://searxng.fixture.invalid/search",
                             web_fetch_hosts=fixture_fetch_hosts,
                             search_fallback_url="https://searxng-backup.fixture.invalid/search" if search_failover else None,
@@ -464,7 +465,16 @@ def exercise(browser, url, token, width):
         projection = library.get_by_role("dialog",name="Edited.xlsx")
         expect(projection).to_contain_text("A1: After")
         projection.get_by_role("button",name="Close").click()
-        for filename in ("Edited.xlsx","book.xlsx"):
+        cleanup = ["Edited.xlsx","book.xlsx"]
+        if os.getenv("ATLAS_TEST_OFFICE_ROOT"):
+            library.get_by_label("Select Edited.xlsx",exact=True).check()
+            library.get_by_role("button",name="Convert to PDF").click()
+            library.get_by_role("dialog",name="Selected files").get_by_role("button",name="Convert to PDF").click()
+            with library.expect_download() as converted:
+                library.get_by_role("link",name="Download Converted.pdf").click()
+            assert converted.value.path().read_bytes().startswith(b"%PDF-")
+            cleanup.append("Converted.pdf")
+        for filename in cleanup:
             library.get_by_role("button",name="Delete "+filename).click()
             library.get_by_role("button",name="Delete permanently").click()
             expect(library.get_by_role("link",name="Download "+filename)).to_have_count(0)

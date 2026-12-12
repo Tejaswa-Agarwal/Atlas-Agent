@@ -284,3 +284,20 @@ def test_optional_render_worker(team):
             png = image.open(raw)
             assert png.format=="PNG" and max(png.size)==1400
             png.verify()
+
+
+def test_recheck_quota_after_staging(team,monkeypatch):
+    from dataclasses import replace
+    client,path = team
+    state = client.app.state
+    state.settings = replace(state.settings,attachment_storage_bytes=200)
+    staged,release = pause_after_staging(monkeypatch)
+    jid = submit(client)
+    assert staged.wait(5)
+    client.post("/v1/library?name=concurrent.txt",content=b"x"*180).raise_for_status()
+    release.set()
+    job = wait(client,jid)
+    assert job["status"]=="failed" and "quota" in job["error"]
+    with sqlite3.connect(path) as db:
+        assert not db.execute("SELECT * FROM library_operations").fetchall()
+        assert db.execute("SELECT sum(size) FROM library_files").fetchone()==(185,)
