@@ -45,11 +45,15 @@ async def check_storage(db, settings, size):
 
 
 async def stage(request, file, mime, *, document=None, maximum=MAX_UPLOAD):
+    return await stage_blocks(request.stream(),file,mime,document=document,maximum=maximum)
+
+
+async def stage_blocks(blocks, file, mime, *, document, maximum):
     decoder = None if mime or document else codecs.getincrementaldecoder("utf-8")()
     size = 0
     header = b""
     try:
-        async for chunk in request.stream():
+        async for chunk in blocks:
             size += len(chunk)
             if size > maximum:
                 raise HTTPException(413, f"Attachment exceeds the configured limit of {maximum:,} bytes")

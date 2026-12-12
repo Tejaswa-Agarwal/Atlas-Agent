@@ -59,3 +59,37 @@ def test_project_revocation_and_mixed_selection(team):
     client.put(access,json={**confirmed,"enabled":False}).raise_for_status()
     assert client.post("/v1/library-batch",params=scope,json=data,headers=auth).status_code==404
     assert client.get("/v1/library-folders",params=scope,headers=auth).status_code==404
+
+
+def test_zip_roundtrip_and_rejection(team):
+    from io import BytesIO
+    from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+    import stat
+
+    client, _ = team
+    def upload(name,content):
+        return client.post("/v1/library",params={"name":name},content=content).raise_for_status().json()["id"]
+
+    def action(kind, files, name=None):
+        return client.post("/v1/library-batch",json={"confirm":True,"action":kind,"files":files,
+                                                    "name":name,"request_id":uuid4().hex})
+
+    files = {"data.tsv":b"one\ttwo","story.md":b"x"*300000}
+    ids = [upload(name,body) for name,body in files.items()]
+    action("zip",ids,"saved.zip").raise_for_status()
+    archive = client.get("/v1/library?q=saved.zip").json()[0]
+    with ZipFile(BytesIO(client.get("/v1/library/"+archive["id"]).content)) as saved:
+        assert {name:saved.read(name) for name in saved.namelist()}==files
+    action("extract",[archive["id"]]).raise_for_status()
+    assert len(client.get("/v1/library").json())==5
+    link = ZipInfo("link.txt")
+    link.external_attr=(stat.S_IFLNK|0o777)<<16
+    for unsafe,content in [("../bad.txt",b"x"),(link,b"/etc"),("large.txt",b"x"*500000),
+                           ("broken.pdf",b"not a PDF"),("nested.zip",b"PK")]:
+        output=BytesIO()
+        with ZipFile(output,"w",compression=ZIP_DEFLATED) as z:
+            z.writestr("initial.txt",b"valid")
+            z.writestr(unsafe,content)
+        bad=upload("invalid.zip",output.getvalue())
+        assert action("extract",[bad]).status_code==422
+        assert client.get("/v1/library?q=initial.txt").json()==[]

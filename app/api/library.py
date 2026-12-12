@@ -10,6 +10,7 @@ from pydantic import Field
 from app.api.team import Actor, Approval
 from app.core import agents, attachments
 from app.core.team import digest, row
+from app.tools import library_zip
 
 routes = APIRouter(prefix="/v1", tags=["Saved files"])
 WRITERS = ("owner", "admin", "member")
@@ -205,7 +206,8 @@ async def delete_folder(folder: str, data: Approval, request: Request, actor: Ac
 
 class Batch(Approval):
     request_id: str = Field(pattern=r"^[0-9a-f-]{32,36}$")
-    action: Literal["move","copy","delete"]
+    action: Literal["move","copy","delete","zip","extract"]
+    name: str | None = Field(default=None,max_length=100)
     files: list[str] = Field(min_length=1,max_length=50)
     destination: str | None = Field(default=None,max_length=32)
 
@@ -215,7 +217,7 @@ async def batch(data: Batch, request: Request, actor: Actor, project_id: str | N
     state = request.app.state
     if len(set(data.files))!=len(data.files) or any(len(fid)>64 for fid in data.files):
         raise HTTPException(422,"Select distinct files")
-    fingerprint = digest(repr((project_id,data.action,data.files,data.destination)))
+    fingerprint = digest(repr((project_id,data.action,data.files,data.destination,data.name)))
     async with state.team.change(actor,"library_"+data.action,data.request_id,WRITERS) as db:
         await state.team.access(actor.id,project_id,db=db)
         previous = await row(db,"SELECT fingerprint FROM library_operations WHERE actor=? AND request_id=?",
@@ -236,20 +238,29 @@ async def batch(data: Batch, request: Request, actor: Actor, project_id: str | N
             if total>state.settings.attachment_limit_bytes:
                 raise HTTPException(413,"Copy fewer files in one request")
             await attachments.check_storage(db,state.settings,total)
-        for fid,name,size in sources:
-            if data.action=="move":
-                await db.execute("""UPDATE library_files SET folder_id=?,modified_at=CAST(strftime('%s','now') AS INTEGER)
-                    WHERE id=?""",(data.destination,fid))
-            elif data.action=="delete":
-                await db.execute("DELETE FROM library_files WHERE id=?",(fid,))
-            else:
-                target = uuid4().hex
-                await db.execute("""INSERT INTO library_files(id,author,project_id,name,size,folder_id)
-                    VALUES(?,?,?,?,?,?)""",(target,actor.id,project_id,name,size,data.destination))
-                await db.execute("INSERT INTO library_parts SELECT ?,part,content FROM library_parts WHERE file_id=?",
-                                 (target,fid))
-                copied, = await row(db,"SELECT coalesce(sum(length(content)),0) FROM library_parts WHERE file_id=?",(target,))
-                if copied!=size:
-                    raise HTTPException(409,"Incomplete source file")
+        if data.action=="zip":
+            await library_zip.pack(db,state,actor,project_id,data.destination,sources,data.name)
+        elif data.action=="extract":
+            await library_zip.unpack(db,state,actor,project_id,data.destination,sources)
+        else:
+            await apply_files(db,actor,project_id,data,sources)
         await db.execute("INSERT INTO library_operations VALUES(?,?,?)",(actor.id,data.request_id,fingerprint))
     return {"processed":len(sources)}
+
+
+async def apply_files(db,actor,project_id,data,sources):
+    for fid,name,size in sources:
+        if data.action=="move":
+            await db.execute("""UPDATE library_files SET folder_id=?,modified_at=CAST(strftime('%s','now') AS INTEGER)
+                WHERE id=?""",(data.destination,fid))
+        elif data.action=="delete":
+            await db.execute("DELETE FROM library_files WHERE id=?",(fid,))
+        else:
+            target = uuid4().hex
+            await db.execute("""INSERT INTO library_files(id,author,project_id,name,size,folder_id)
+                VALUES(?,?,?,?,?,?)""",(target,actor.id,project_id,name,size,data.destination))
+            await db.execute("INSERT INTO library_parts SELECT ?,part,content FROM library_parts WHERE file_id=?",
+                             (target,fid))
+            copied, = await row(db,"SELECT coalesce(sum(length(content)),0) FROM library_parts WHERE file_id=?",(target,))
+            if copied!=size:
+                raise HTTPException(409,"Incomplete source file")

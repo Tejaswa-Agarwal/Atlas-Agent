@@ -443,7 +443,7 @@ def exercise(browser, url, token, width):
         folder_name=f"Reports {width}"
         library.get_by_label("Folder name").fill(folder_name)
         library.get_by_role("button",name="Create folder").click()
-        picker=library.get_by_label("Folder",exact=True)
+        picker=library.get_by_role("combobox",name="Folder",exact=True)
         expect(picker.locator("option:checked")).to_have_text(folder_name)
         picker.select_option("all")
         for filename in (names[0], f"changed-{width}.tsv"):

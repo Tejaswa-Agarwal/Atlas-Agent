@@ -139,13 +139,14 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   </Screen>;
 }
 
+const batchLabels = {move:'Move files',copy:'Copy files',delete:'Delete permanently',zip:'Create ZIP',extract:'Extract ZIP'};
 type SavedFile = {id:string;name:string;size:number;created_at:number;modified_at:number;folder_id:string|null};
 function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
   const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
   const [folder,setFolder] = useState('all');
   const [selected,setSelected] = useState<string[]>([]);
   const [folderDialog,setFolderDialog] = useState<'create'|'delete'>();
-  const [batch,setBatch] = useState<{action:'move'|'copy'|'delete';id:string}>();
+  const [batch,setBatch] = useState<{action:keyof typeof batchLabels;id:string}>();
   const [renaming,setRenaming] = useState<SavedFile>();
   const [offset,setOffset] = useState(0);
   const [removing,setRemoving] = useState<SavedFile>();
@@ -194,16 +195,21 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
       <span>{selected.length} selected</span>
       {(['move','copy','delete'] as const).map(action=><Button key={action} onClick={()=>setBatch({action,id:crypto.randomUUID()})}>
         {action==='move'?'Move':action==='copy'?'Copy':'Delete selected'}</Button>)}
+      {selected.length===1 && visible.some(file=>selected.includes(file.id) && /[.]zip$/i.test(file.name)) ?
+        <Button onClick={()=>setBatch({action:'extract',id:crypto.randomUUID()})}>Extract ZIP</Button> :
+        <Button onClick={()=>setBatch({action:'zip',id:crypto.randomUUID()})}>Create ZIP</Button>}
       <Button onClick={()=>setSelected([])}>Clear selection</Button>
     </div>}
     {batch && <Modal title="Selected files" close={()=>setBatch(undefined)}>
-      <ActionForm action={batch.action==='move'?'Move files':batch.action==='copy'?'Copy files':'Delete permanently'} onSubmit={async form=>{
+      <ActionForm action={batchLabels[batch.action]} onSubmit={async form=>{
         const destination=String(form.get('destination') ?? '');
-        await api('library-batch'+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,destination:destination || null,confirm:true});
+        await api('library-batch'+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,name:form.get('archive'),destination:destination || null,confirm:true});
         if (batch.action!=='delete') setFolder(destination);
         clearFilter();setOffset(0);files.reload();setSelected([]);setBatch(undefined);
       }}>
         <ul>{visible.filter(item=>selected.includes(item.id)).map(item=><li key={item.id}>{item.name}</li>)}</ul>
+        {batch.action==='zip' && <Field name="Archive name"><input name="archive" required maxLength={100} defaultValue="Documents.zip"/></Field>}
+        {(batch.action==='zip'||batch.action==='extract') && <p>Up to 50 files in a flat ZIP, 4 MiB per file and 24 MiB total.</p>}
         {batch.action==='delete'?<p>These saved copies will be permanently deleted.</p>:
           <Field name="Destination"><select name="destination">
             <option value="">Unfiled</option>
