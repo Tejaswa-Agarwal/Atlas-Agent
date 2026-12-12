@@ -9,8 +9,10 @@ import os
 from dotenv import dotenv_values
 from pydantic import SecretStr
 
-TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.create", "files.propose", "mcp.read", "skills.read", "custom_http.call",
-                         "github.read", "web.search", "system.read", "terminal.diagnostic"})
+HTTP_TOOL_METHODS = frozenset({"GET","POST","PUT","PATCH","DELETE"})
+
+TOOL_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "files.create", "files.propose", "mcp.read", "mcp.call", "skills.read", "custom_http.call", "sandbox.run",
+                         "github.read", "web.search", "web.fetch", "system.read", "terminal.diagnostic"})
 
 DEFAULTS = {
     "nvidia": ("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b"),
@@ -101,6 +103,25 @@ class ProviderConfig:
     decision_json_object: bool = False
 
 
+def configured_search_url(env, key):
+    endpoint = (env.get(key) or "").strip()
+    if not endpoint:
+        return None
+    try:
+        url = urlsplit(endpoint)
+        if (not url.hostname or url.username is not None or url.password is not None or url.query or url.fragment
+                or url.port == 0
+                or (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost","127.0.0.1","::1"}))):
+            raise ValueError()
+    except ValueError:
+        raise ValueError(f"{key} requires an HTTPS or loopback HTTP search URL without credentials or query parameters") from None
+    if not url.path.strip("/"):
+        return url._replace(path="/search").geturl()
+    if url.path.endswith("/search/"):
+        return url._replace(path=url.path.rstrip("/")).geturl()
+    return endpoint
+
+
 @dataclass(frozen=True)
 class Settings:
     token: SecretStr
@@ -131,6 +152,20 @@ class Settings:
     mcp_http_endpoints: tuple[str, ...] = ()
     mcp_local_profiles: dict = field(default_factory=dict)
     custom_http_endpoints: tuple[str, ...] = ()
+    executable_profiles: dict = field(default_factory=dict)
+    git_skill_sources: dict = field(default_factory=dict)
+    custom_http_methods: dict[str, list[str]] = field(default_factory=dict)
+    python_sandbox: bool = False
+    shell_sandbox: bool = False
+    mcp_oauth_endpoints: dict[str,str] = field(default_factory=dict)
+    mcp_sse_endpoints: dict[str,str] = field(default_factory=dict)
+    remote_sandbox_url: str | None = None
+    remote_sandbox_token: SecretStr | None = None
+    search_fallback_url: str | None = None
+    web_fetch_hosts: tuple[str, ...] = ()
+    session_hours: int = 12
+    remember_days: int = 30
+    smtp_hosts: tuple[str, ...] = ("smtp.gmail.com","smtp.zoho.com","smtp.zoho.eu","smtp.zoho.in","smtp.zoho.com.au")
 
     @property
     def credential_routes(self) -> dict[str, tuple[str, str]]:
@@ -177,16 +212,23 @@ class Settings:
         ).split(",") if s.strip())
         if grants - TOOL_GRANTS:
             raise ValueError("Unknown ATLAS_TOOL_PERMISSIONS entry")
-        search_url = (env.get("ATLAS_SEARCH_URL") or "").strip() or None
-        if search_url:
-            url = urlsplit(search_url)
-            if (not url.hostname or url.username is not None or url.password is not None or url.query or url.fragment or
-                    (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost","127.0.0.1","::1"}))):
-                raise ValueError("ATLAS_SEARCH_URL requires HTTPS or loopback HTTP")
-            if not url.path.strip("/"):
-                search_url = url._replace(path="/search").geturl()
-            elif url.path.endswith("/search/"):
-                search_url = url._replace(path=url.path.rstrip("/")).geturl()
+        search_url = configured_search_url(env, "ATLAS_SEARCH_URL")
+        search_fallback_url = configured_search_url(env, "ATLAS_SEARCH_FALLBACK_URL")
+        if search_fallback_url and (not search_url or urlsplit(search_fallback_url)==urlsplit(search_url)):
+            raise ValueError("ATLAS_SEARCH_FALLBACK_URL requires a distinct primary search endpoint")
+        web_fetch_hosts = tuple(dict.fromkeys(name.strip().lower()
+            for name in env.get("ATLAS_WEB_FETCH_HOSTS", "").split(",") if name.strip()))
+        if len(web_fetch_hosts) > 32 or any(not re.fullmatch(
+            r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?",
+            name,
+        ) for name in web_fetch_hosts):
+            raise ValueError("ATLAS_WEB_FETCH_HOSTS accepts up to 32 exact HTTPS hostnames")
+        smtp_hosts = tuple(dict.fromkeys(host.strip().lower()
+            for host in env.get("ATLAS_SMTP_HOSTS",",".join(cls.smtp_hosts)).split(",") if host.strip()))
+        if len(smtp_hosts)>16 or any(not re.fullmatch(
+            r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?",host
+        ) for host in smtp_hosts):
+            raise ValueError("ATLAS_SMTP_HOSTS requires exact relay hostnames")
         worker = env.get("ATLAS_WORKER_TOKEN") or None
         if worker and (worker == token or len(worker) < 32 or not all(33 <= ord(c) <= 126 for c in worker)):
             raise ValueError("Use a distinct ATLAS_WORKER_TOKEN of at least 32 printable ASCII characters")
@@ -215,6 +257,37 @@ class Settings:
         if (not isinstance(custom_endpoints, list) or len(custom_endpoints) > 20
                 or any(not isinstance(item, str) or len(item) > 480 for item in custom_endpoints)):
             raise ValueError("Invalid ATLAS_CUSTOM_HTTP_ENDPOINTS")
+        executable_profiles = json.loads(env.get("ATLAS_EXECUTABLE_PROFILES") or "{}")
+        if not isinstance(executable_profiles,dict) or len(executable_profiles)>12:
+            raise ValueError("Invalid ATLAS_EXECUTABLE_PROFILES")
+        git_skill_sources = json.loads(env.get("ATLAS_GIT_SKILL_SOURCES") or "{}")
+        if not isinstance(git_skill_sources,dict) or len(git_skill_sources)>24:
+            raise ValueError("Invalid ATLAS_GIT_SKILL_SOURCES")
+        custom_http_methods = json.loads(env.get("ATLAS_CUSTOM_HTTP_METHODS") or "{}")
+        if not isinstance(custom_http_methods,dict) or len(custom_http_methods)>20 or any(
+            len(target)>480 or not isinstance(methods,list) or not 1<=len(methods)<=5
+            or any(not isinstance(method,str) or method not in HTTP_TOOL_METHODS for method in methods)
+            for target,methods in custom_http_methods.items()
+        ):
+            raise ValueError("Invalid ATLAS_CUSTOM_HTTP_METHODS")
+        oauth_endpoints = json.loads(env.get("ATLAS_MCP_OAUTH_ENDPOINTS") or "{}")
+        if (not isinstance(oauth_endpoints,dict) or len(oauth_endpoints)>12
+                or any(target not in mcp_endpoints or not isinstance(endpoint,str) or len(endpoint)>480
+                       for target,endpoint in oauth_endpoints.items())):
+            raise ValueError("Invalid ATLAS_MCP_OAUTH_ENDPOINTS")
+        sse_endpoints = json.loads(env.get("ATLAS_MCP_SSE_ENDPOINTS") or "{}")
+        if (not isinstance(sse_endpoints,dict) or len(sse_endpoints)>12
+                or any(target not in mcp_endpoints or not isinstance(endpoint,str) or len(endpoint)>480
+                       for target,endpoint in sse_endpoints.items())):
+            raise ValueError("Invalid ATLAS_MCP_SSE_ENDPOINTS")
+        sandbox_url = (env.get("ATLAS_REMOTE_SANDBOX_URL") or "").strip()
+        sandbox_token = env.get("ATLAS_REMOTE_SANDBOX_TOKEN") or ""
+        if (bool(sandbox_url)!=bool(sandbox_token) or sandbox_token and (
+            not 32<=len(sandbox_token)<=256 or not sandbox_token.isascii() or not sandbox_token.isprintable()
+            or " " in sandbox_token or sandbox_token in {token,worker,env.get("DISCORD_BOT_TOKEN")}
+            or any(sandbox_token==provider.key.get_secret_value() for provider in providers)
+        )):
+            raise ValueError("Configure a pinned remote sandbox URL with a separate 32 to 256 character token.")
         return cls(SecretStr(token), Path(env.get("ATLAS_DB_PATH", "data/atlas.sqlite3")), tuple(providers), grants,
                    SecretStr(env["DISCORD_BOT_TOKEN"]) if env.get("DISCORD_BOT_TOKEN") else None, search_url,
                    SecretStr(worker) if worker else None, bound("ATLAS_JOB_TIMEOUT_SECONDS", 300, 3600),
@@ -225,4 +298,7 @@ class Settings:
                    bound("ATLAS_ATTACHMENT_LIMIT_BYTES", 50_000_000, 50_000_000),
                    bound("ATLAS_ATTACHMENT_STORAGE_BYTES", 1_000_000_000, 10_000_000_000),
                    bound("ATLAS_DOCUMENT_TEXT_LIMIT", 1_000_000, 1_000_000), horde_model or None,
-                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints))
+                   bound("ATLAS_AI_HORDE_TIMEOUT_SECONDS", 90, 120), tuple(mcp_endpoints), mcp_profiles, tuple(custom_endpoints), executable_profiles, git_skill_sources, custom_http_methods, env.get("ATLAS_PYTHON_SANDBOX") == "1",
+                   env.get("ATLAS_SHELL_SANDBOX") == "1", oauth_endpoints, sse_endpoints, sandbox_url or None,
+                   SecretStr(sandbox_token) if sandbox_token else None, search_fallback_url, web_fetch_hosts,
+                   bound("ATLAS_SESSION_HOURS", 12, 168), bound("ATLAS_REMEMBER_DAYS", 30, 90), smtp_hosts)

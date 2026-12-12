@@ -1,5 +1,6 @@
 """Desktop/mobile smoke check. Invoke with a Python that has Playwright and a system Chromium."""
 import argparse
+import re
 import asyncio
 import json
 import os
@@ -8,6 +9,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.request import urlopen
@@ -21,6 +23,8 @@ def serve(fd):
     from pydantic import SecretStr
     from app.config import ProviderConfig, Settings
     from app.main import create_app
+    from app.tools import web_fetch
+    from app.core import account_mail
 
     class Tokens(httpx.AsyncByteStream):
         def __init__(self, prompt, delay=None):
@@ -28,20 +32,44 @@ def serve(fd):
             self.delay = delay
 
         async def __aiter__(self):
-            for text, finish in [("**Received** ", None), (self.prompt, "stop")]:
+            frames = [("**Received** ", None), (self.prompt, "stop")]
+            if self.prompt == "Follow the live transcript":
+                frames = [("First live paragraph.",None),("\n\nNew streaming paragraph.",None),("\n\nFinal live paragraph.","stop")]
+            for text, finish in frames:
                 frame = {"choices":[{"delta":{"content":text},"finish_reason":finish}]}
                 yield ("data: "+json.dumps(frame)+"\n\n").encode()
                 if finish is None:
                     await asyncio.sleep(self.delay if self.delay is not None else 25 if self.prompt=="Stop this run" else .25)
             yield b"data: [DONE]\n\n"
 
+    if mail_fixture := os.environ.get("ATLAS_BROWSER_MAIL_FIXTURE"):
+        def capture_mail(relay,password,recipient,title,content):
+            assert relay[0]=="smtp.gmail.com" and password=="disposable email relay password"
+            with Path(mail_fixture).open("a") as log:
+                log.write(json.dumps([recipient,title,content])+"\n")
+        account_mail.send = capture_mail
+
     horde_model = "koboldcpp/Fixture-Chat"
     horde_job = "00000000-0000-4000-8000-000000000001"
     background_attempts = set()
+    search_failover = os.environ.get("ATLAS_BROWSER_SEARCH_FALLBACK") == "1"
+    fixture_fetch_hosts = ("guide.example",) if os.environ.get("ATLAS_BROWSER_WEB_FETCH") == "1" else ()
+
+    async def fixture_page(hosts, url, authorize):
+        assert hosts == fixture_fetch_hosts and url == "https://guide.example/atlas"
+        await authorize()
+        await asyncio.sleep(.35)
+        await authorize()
+        return 'Untrusted webpage content. The fixture guide covers Atlas.'
+
+    if fixture_fetch_hosts:
+        web_fetch.fetch = fixture_page
 
     def transport(request):
-        if request.url.host == "searxng.fixture.invalid":
+        if request.url.host in {"searxng.fixture.invalid","searxng-backup.fixture.invalid"}:
             assert request.url.path == "/search"
+            if search_failover and request.url.host == "searxng.fixture.invalid":
+                return httpx.Response(429)
             if request.url.params["q"] in {"History of sundials", "sundial exhibit"}:
                 return httpx.Response(200, json={"results": [{"title": "Museum sundial exhibit",
                     "url": "https://museum.example/sundials", "content": "Exhibit catalog."}]})
@@ -202,16 +230,29 @@ def serve(fd):
                 "content": "Approved workflow content.",
                 **({"replace_existing": True} if not pdf else {}),
             })}}
-            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            calls = [call]
+            if pdf:
+                calls.append({"index":1,"id":"source","function":{"name":"create_chat_file",
+                    "arguments":json.dumps({"name":"summary.txt","content":"<b>Untrusted preview</b>"})}})
+            frame = {"choices": [{"delta": {"tool_calls": calls}, "finish_reason": "tool_calls"}]}
             return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
         if body["messages"][-1]["role"] == "tool" and "The user approved the change" in content:
             return httpx.Response(200, stream=Tokens("Continued after approval."))
-        if body["messages"][-1]["role"] == "tool" and "Staged summary.pdf" in content:
+        if body["messages"][-1]["role"] == "tool" and "Staged summary.txt" in content:
             return httpx.Response(200, stream=Tokens("Your PDF is ready."))
+        if content == "Read the browser fixture page":
+            if not any(item["function"]["name"]=="web_fetch" for item in body.get("tools",[])):
+                return httpx.Response(200, stream=Tokens("Webpage access is disabled."))
+            call = {"index":0,"id":"fixture-webpage","function":{"name":"web_fetch",
+                    "arguments":json.dumps({"url":"https://guide.example/atlas"})}}
+            frame = {"choices":[{"delta":{"tool_calls":[call]},"finish_reason":"tool_calls"}]}
+            return httpx.Response(200,content=f"data: {json.dumps(frame)}\n\n")
+        if body["messages"][-1]["role"] == "tool" and "fixture guide covers Atlas" in content:
+            return httpx.Response(200, stream=Tokens("The public guide was read."))
         if isinstance(content, list):
             assert content[1]["image_url"]["url"].startswith("data:image/png;base64,")
             content = "Image route verified"
-        return httpx.Response(200, stream=Tokens(content))
+        return httpx.Response(200, stream=Tokens(content,delay=1.8 if content=="Follow the live transcript" else None))
 
     from contextlib import asynccontextmanager
     from app.core import discord_connection
@@ -244,6 +285,8 @@ def serve(fd):
         settings = Settings(SecretStr(os.environ["ATLAS_BROWSER_TEST_TOKEN"]), Path(directory)/"atlas.sqlite3",
                             (ProviderConfig("openrouter","https://openrouter.ai/api/v1","openrouter/free",SecretStr("fixture")),),
                             search_url="https://searxng.fixture.invalid/search",
+                            web_fetch_hosts=fixture_fetch_hosts,
+                            search_fallback_url="https://searxng-backup.fixture.invalid/search" if search_failover else None,
                             custom_free_routes={"custom-lab": ("https://custom.fixture.invalid/v1", "sandbox")},
                             ollama_route=("http://127.0.0.1:11434", "local-fixture:latest"),
                             gemini_free_tier=True, groq_free_plan=True)
@@ -308,10 +351,10 @@ def exercise(browser, url, token, width):
     page.keyboard.press("Control+k")
     search = page.get_by_label("Find a page")
     search.fill("Account")
-    expect(page.get_by_text("No matching pages.")).to_be_visible()
-    search.fill("Settings")
+    expect(page.get_by_role("option", name="Settings", exact=False)).to_be_visible()
     search.press("Enter")
     expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
+    page.get_by_role("link", name="Preferences", exact=True).click()
     page.get_by_label("Palette", exact=True).select_option("slate")
     page.get_by_role("button", name="light", exact=True).click()
     expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
@@ -353,16 +396,106 @@ def exercise(browser, url, token, width):
     expect(tools).to_have_attribute("aria-pressed", "true")
     message.press("Enter")
     pdf = page.get_by_role("link", name="Download summary.pdf")
+    card = page.locator(".chat-artifact").filter(has=pdf)
+    expect(card).to_contain_text("PDF · ")
     with page.expect_download() as saved:
         pdf.click()
     assert saved.value.path().read_bytes().startswith(b"%PDF")
-    expect(page.get_by_role("region", name="Workspace approval")).to_have_count(0)
+    page.get_by_role("button",name="Preview",exact=True).click()
+    preview = page.get_by_role("dialog",name="summary.txt")
+    expect(preview).to_contain_text("<b>Untrusted preview</b>")
+    expect(preview.locator("b")).to_have_count(0)
+    preview.get_by_role("button",name="Close").click()
+    card.get_by_role("button",name="File actions for summary.pdf").click()
+    actions = page.get_by_role("dialog",name="summary.pdf")
+    actions.get_by_role("button",name="Save to personal files").click()
+    expect(actions.get_by_text("Saved to Files")).to_be_visible()
+    actions.get_by_role("button",name="Revise in chat").click()
+    expect(page.locator(".attachment-name")).to_contain_text("summary.pdf")
+    page.get_by_role("button",name="Remove attachment").click()
+    library = browser.new_page(storage_state=page.context.storage_state())
+    try:
+        library.set_viewport_size({"width":width,"height":850})
+        library.goto(url+"/dashboard/#files")
+        with library.expect_download() as copy:
+            library.get_by_role("link",name="Download summary.pdf").click()
+        assert copy.value.path().read_bytes()==saved.value.path().read_bytes()
+        library.get_by_label("Select summary.pdf",exact=True).check()
+        library.get_by_role("button",name="Assemble PDF").click()
+        assembly = library.get_by_role("dialog",name="Selected files")
+        assembly.get_by_label("Pages from summary.pdf").fill("1")
+        assembly.get_by_role("button",name="Assemble PDF").click()
+        with library.expect_download() as assembled:
+            library.get_by_role("link",name="Download Selected.pdf").click()
+        assert assembled.value.path().read_bytes().startswith(b"%PDF-")
+        library.get_by_role("button",name="Delete Selected.pdf").click()
+        library.get_by_role("button",name="Delete permanently").click()
+        expect(library.get_by_role("link",name="Download Selected.pdf")).to_have_count(0)
+        library.get_by_role("button",name="Delete summary.pdf").click()
+        library.get_by_role("button",name="Delete permanently").click()
+        expect(library.get_by_role("link",name="Download summary.pdf")).to_have_count(0)
+        library.get_by_role("button",name="Upload to library").click()
+        dialog=library.get_by_role("dialog",name="Upload to library")
+        names=[f"notes-{width}.md",f"data-{width}.tsv"]
+        dialog.get_by_label("Choose files").set_input_files([
+            {"name":name,"mimeType":"text/plain","buffer":b"sample"} for name in names])
+        dialog.get_by_role("button",name="Upload",exact=True).click()
+        for filename in names:
+            expect(library.get_by_role("link",name="Download "+filename)).to_be_visible()
+        library.get_by_label("Filter files").fill(names[1])
+        expect(library.get_by_role("link",name="Download "+names[0])).to_have_count(0)
+        library.get_by_label("File library").select_option("size")
+        library.get_by_role("button",name="Rename "+names[1]).click()
+        library.get_by_label("New filename").fill(f"changed-{width}.tsv")
+        library.get_by_role("button",name="Rename file",exact=True).click()
+        expect(library.get_by_role("dialog",name="Rename saved file")).to_have_count(0)
+        expect(library.get_by_label("Filter files")).to_have_value("")
+        expect(library.get_by_role("link",name=f"Download changed-{width}.tsv")).to_be_visible()
+        library.get_by_role("button",name="New folder").click()
+        folder_name=f"Reports {width}"
+        library.get_by_label("Folder name").fill(folder_name)
+        library.get_by_role("button",name="Create folder").click()
+        picker=library.get_by_role("combobox",name="Folder",exact=True)
+        expect(picker).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
+        picker.select_option("all")
+        for filename in (names[0], f"changed-{width}.tsv"):
+            library.get_by_label("Select "+filename,exact=True).check()
+        library.get_by_role("button",name="Copy",exact=True).click()
+        library.get_by_label("Destination").select_option(label=folder_name)
+        library.get_by_role("button",name="Copy files").click()
+        expect(picker).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
+        expect(library.get_by_role("checkbox",name="Select ",exact=False)).to_have_count(2)
+        library.get_by_label("Select "+names[0],exact=True).check()
+        library.get_by_role("button",name="Delete selected").click()
+        library.get_by_role("button",name="Delete permanently").click()
+        expect(library.get_by_role("checkbox",name="Select ",exact=False)).to_have_count(1)
+        library.get_by_label(f"Select changed-{width}.tsv").check()
+        library.get_by_role("button",name="Move",exact=True).click()
+        library.get_by_role("button",name="Move files").click()
+        expect(picker).to_have_value("")
+        picker.select_option(label=folder_name)
+        library.get_by_role("button",name="Delete folder").click()
+        library.get_by_role("button",name="Confirm deletion").click()
+        expect(picker).to_have_value("all")
+        library.get_by_label("Select "+names[0],exact=True).check()
+        library.get_by_role("button",name="Create ZIP").click()
+        dialog=library.get_by_role("dialog",name="Selected files")
+        dialog.get_by_label("Archive name").fill(f"sample-{width}.zip")
+        dialog.get_by_role("button",name="Create ZIP").click()
+        library.get_by_label(f"Select sample-{width}.zip").check()
+        library.get_by_role("button",name="Extract ZIP").click()
+        dialog.get_by_role("button",name="Extract ZIP").click()
+        expect(library.get_by_label("Select "+names[0],exact=True)).to_have_count(2)
+        assert library.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        library.close()
+    expect(page.get_by_role("region", name="Task approval")).to_have_count(0)
     headers = {"Authorization": "Bearer " + token}
     assert page.request.put(url + f"/v1/workspace/protected-{width}.md", headers=headers,
                             data={"content": "Workspace original.", "confirm": True}).ok
     message.fill(f"Save a protected file for {width}")
     message.press("Enter")
-    request = page.get_by_role("region", name="Workspace approval")
+    request = page.get_by_role("region", name="Task approval")
     expect(request).to_be_visible()
     page.reload()
     request.get_by_role("button", name="Review change").click()
@@ -452,7 +585,7 @@ def exercise(browser, url, token, width):
     print(f"{width}px · chat, PDF, inline approval, task pause/resume, SSE reconnect and history controls")
 
 
-def browser_check():
+def browser_check(widths=(1280,390)):
     from playwright.sync_api import sync_playwright
     token = secrets.token_urlsafe(32)
     with socket.socket() as listener:
@@ -460,7 +593,7 @@ def browser_check():
         listener.listen()
         url = f"http://127.0.0.1:{listener.getsockname()[1]}"
         python_path = os.pathsep.join(filter(None, [str(ROOT), os.environ.get("PYTHONPATH")]))
-        process = subprocess.Popen([ROOT/".venv/bin/python",__file__,"--serve",str(listener.fileno())],
+        process = subprocess.Popen([sys.executable,__file__,"--serve",str(listener.fileno())],
             pass_fds=(listener.fileno(),), cwd=ROOT, env={**os.environ,"PYTHONPATH":python_path,"ATLAS_BROWSER_TEST_TOKEN":token})
         try:
             for _ in range(50):
@@ -476,7 +609,7 @@ def browser_check():
                 raise RuntimeError("Controller did not become healthy")
             with sync_playwright() as p:
                 browser=p.chromium.launch(executable_path=shutil.which("chromium"))
-                for width in (1280,390):
+                for width in widths:
                     exercise(browser,url,token,width)
                 browser.close()
         finally:

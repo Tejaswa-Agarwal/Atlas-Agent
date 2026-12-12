@@ -5,7 +5,7 @@ import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { hordeAvailability, type ModelAvailability } from './model-availability';
 
 type Props = {api: Api; user: User};
-type Resource<T> = {value?: T; error: string; reload: () => void};
+export type Resource<T> = {value?: T; error: string; reload: () => void};
 export function useResource<T>(api: Api, path: string, refresh = 0): Resource<T> {
   const [result, setResult] = useState<{path: string; value?: T; error: string}>();
   const [revision, setRevision] = useState(0);
@@ -139,6 +139,188 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   </Screen>;
 }
 
+const batchLabels = {move:'Move files',copy:'Copy files',delete:'Delete permanently',zip:'Create ZIP',extract:'Extract ZIP',pdf:'Assemble PDF',edit:'Save edited copy'};
+type SavedFile = {id:string;name:string;size:number;created_at:number;modified_at:number;folder_id:string|null};
+function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
+  const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
+  const [folder,setFolder] = useState('all');
+  const [checkedIds,setSelected] = useState<string[]>([]);
+  const [folderDialog,setFolderDialog] = useState<'create'|'delete'>();
+  const [batch,setBatch] = useState<{action:keyof typeof batchLabels;id:string}>();
+  const [renaming,setRenaming] = useState<SavedFile>();
+  const [offset,setOffset] = useState(0);
+  const [removing,setRemoving] = useState<SavedFile>();
+  const [sort,setSort] = useState('recent');
+  const [upload,setUpload] = useState(false);
+  const [progress,setProgress] = useState('');
+  const [selection,setSelection] = useState(0);
+  const uploading = useRef<AbortController|null>(null);
+  useEffect(()=>()=>uploading.current?.abort(),[]);
+  useEffect(()=>setOffset(0),[filter,sort,folder]);
+  useEffect(()=>setSelected([]),[filter,sort,folder,offset]);
+  const options = new URLSearchParams(scope);
+  if (folder!=='all') options.set('folder_id',folder);
+  options.set('sort',sort);
+  options.set('q',filter);
+  options.set('offset',String(offset));
+  const files = useResource<SavedFile[]>(api,'library?'+options);
+  const visible = files.value?.slice(0,50) ?? [];
+  const [task,setTask] = useState('');
+  const [failure,setFailure] = useState('');
+  const job = useResource<{status:string;progress:string;error?:string}>(api,task?'jobs/'+task:'');
+  useEffect(()=>{
+    if (!task || !job.value) return;
+    if (['running','queued'].includes(job.value.status)) {
+      const timer = window.setTimeout(job.reload,750);
+      return ()=>window.clearTimeout(timer);
+    }
+    setFailure(job.value.error ?? '');
+    setTask('');
+    files.reload();
+  },[task,job.value]);
+  const selected = checkedIds.filter(id=>visible.some(file=>file.id===id));
+  return <>
+    {task && <div className="command-row">
+      <span role="status">{job.error || job.value?.progress || 'Queuing files…'}</span>
+      {job.error ? <Button onClick={job.reload}>Check again</Button> :
+        <Button onClick={async ()=>{
+          try { await api('jobs/'+task+'/cancel','POST',{}); }
+          catch (error) { setFailure(errorText(error)); }
+          job.reload();
+        }}>Cancel file task</Button>}
+    </div>}
+    {failure && <p role="alert">{failure}</p>}
+    <Field name="Folder"><select value={folder} onChange={event=>setFolder(event.target.value)}>
+      <option value="all">All files</option><option value="">Unfiled</option>
+      {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+    </select></Field>
+    <ResourceStatus resource={folders}/>
+    {writable && <div className="command-row">
+      <Button onClick={()=>setUpload(true)}>Upload to library</Button>
+      <Button onClick={()=>setFolderDialog('create')}>New folder</Button>
+      {folder && folder!=='all' && <Button onClick={()=>setFolderDialog('delete')}>Delete folder</Button>}
+    </div>}
+    {folderDialog && <Modal title={folderDialog==='create'?'New folder':'Delete empty folder'} close={()=>setFolderDialog(undefined)}>
+      <ActionForm action={folderDialog==='create'?'Create folder':'Confirm deletion'} onSubmit={async form=>{
+        if (folderDialog==='create') {
+          const created=await api<{id:string}>('library-folders'+scope,'POST',{name:form.get('name'),confirm:true});
+          setFolder(created.id);
+        } else {
+          await api('library-folders/'+folder+scope,'DELETE',{confirm:true});
+          setFolder('all');
+        }
+        clearFilter();folders.reload();setFolderDialog(undefined);
+      }}>
+        {folderDialog==='create'?<Field name="Folder name"><input name="name" required maxLength={80}/></Field>:
+          <p>Delete {folders.value?.find(item=>item.id===folder)?.name}? Only empty folders can be removed.</p>}
+      </ActionForm>
+    </Modal>}
+    {!task && selected.length>0 && <div className="command-row">
+      <span>{selected.length} selected</span>
+      {(['move','copy','delete'] as const).map(action=><Button key={action} onClick={()=>setBatch({action,id:crypto.randomUUID()})}>
+        {action==='move'?'Move':action==='copy'?'Copy':'Delete selected'}</Button>)}
+      {selected.length===1 && visible.some(file=>selected.includes(file.id) && /[.]zip$/i.test(file.name)) ?
+        <Button onClick={()=>setBatch({action:'extract',id:crypto.randomUUID()})}>Extract ZIP</Button> :
+        <Button onClick={()=>setBatch({action:'zip',id:crypto.randomUUID()})}>Create ZIP</Button>}
+      {selected.length===1 && visible.some(file=>selected.includes(file.id) && /[.](docx|xlsx|pptx)$/i.test(file.name)) &&
+        <Button onClick={()=>setBatch({action:'edit',id:crypto.randomUUID()})}>Edit a copy</Button>}
+      {selected.length<=10 && selected.every(id=>visible.some(file=>file.id===id && /[.]pdf$/i.test(file.name))) &&
+        <Button onClick={()=>setBatch({action:'pdf',id:crypto.randomUUID()})}>Assemble PDF</Button>}
+      <Button onClick={()=>setSelected([])}>Clear selection</Button>
+    </div>}
+    {batch && <Modal title="Selected files" close={()=>setBatch(undefined)}>
+      <ActionForm action={batchLabels[batch.action]} onSubmit={async form=>{
+        const destination=String(form.get('destination') ?? '');
+        const queued=['copy','zip','extract','pdf','edit'].includes(batch.action);
+        const result=await api<{id?:string}>((queued?'library-jobs':'library-batch')+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,...(batch.action==='edit'?{target:form.get('target'),value:form.get('value'),sheet:form.get('sheet')??''}:{}),pages:batch.action==='pdf'?form.getAll('pages'):undefined,name:form.get('archive'),destination:destination || null,confirm:true});
+        setFailure('');
+        if (result.id) setTask(result.id);
+        if (batch.action!=='delete') setFolder(destination);
+        clearFilter();setOffset(0);files.reload();setSelected([]);setBatch(undefined);
+      }}>
+        {batch.action==='edit' && <>
+          <Field name="Output filename"><input name="archive" required maxLength={100} defaultValue={'Edited.'+visible.find(file=>file.id===selected[0])?.name.split('.').pop()}/></Field>
+          {visible.some(file=>file.id===selected[0] && /[.]xlsx$/i.test(file.name)) ? <>
+            <Field name="Worksheet"><input name="sheet" required maxLength={64}/></Field>
+            <Field name="Existing cell"><input name="target" required placeholder="B2" maxLength={12}/></Field>
+            <p>Writes plain text. Formula cells are protected. Recalculate dependent formulas in your spreadsheet app.</p>
+          </>:<>
+            <Field name="Find text"><input name="target" required maxLength={256}/></Field>
+            <p>Replaces all exact matches within individual text runs, including headers, footers or slide notes.</p>
+          </>}
+          <Field name="Replacement text"><input name="value" maxLength={2000}/></Field>
+        </>}
+        {batch.action==='pdf'?<>
+          <Field name="Output filename"><input name="archive" required maxLength={100} defaultValue="Selected.pdf"/></Field>
+          <p>Files follow selection order. Leave blank for all pages or enter a sequence such as 3,1-2. Up to 100 output pages and 24 MiB. Annotations and form fields are omitted.</p>
+          {selected.map(id=><Field key={id} name={'Pages from '+visible.find(item=>item.id===id)?.name}>
+            <input name="pages" maxLength={400} placeholder="All pages"/></Field>)}
+        </>:<ul>{visible.filter(item=>selected.includes(item.id)).map(item=><li key={item.id}>{item.name}</li>)}</ul>}
+        {batch.action==='zip' && <Field name="Archive name"><input name="archive" required maxLength={100} defaultValue="Documents.zip"/></Field>}
+        {(batch.action==='zip'||batch.action==='extract') && <p>Up to 50 files in a flat ZIP, 4 MiB per file and 24 MiB total.</p>}
+        {batch.action==='delete'?<p>These saved copies will be permanently deleted.</p>:
+          <Field name="Destination"><select name="destination">
+            <option value="">Unfiled</option>
+            {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></Field>}
+      </ActionForm>
+    </Modal>}
+    {upload && <Modal title="Upload to library" close={()=>{uploading.current?.abort();setUpload(false);setProgress('');files.reload();}}>
+      <ActionForm action="Upload" onSubmit={async form=>{
+        const controller = new AbortController();
+        uploading.current = controller;
+        const selected = form.getAll('files').filter((value):value is File=>value instanceof File);
+        for (const [index,file] of selected.entries()) {
+          setProgress('Uploading '+(index+1)+' of '+selected.length+' · '+file.name);
+          try {
+            await api('library'+scope+(scope?'&':'?')+(folder && folder!=='all'?'folder_id='+folder+'&':'')+'name='+encodeURIComponent(file.name),'POST',file,controller.signal);
+          } catch (error) {
+            if (controller.signal.aborted) return;
+            setSelection(value=>value+1);
+            setProgress(index+' saved. Select the remaining files to retry.');
+            files.reload();
+            throw error;
+          }
+        }
+        files.reload();setUpload(false);setProgress('');
+      }}>
+        <Field name="Choose files"><input key={selection} type="file" name="files" multiple required/></Field>
+        {progress && <p role="status">{progress}</p>}
+      </ActionForm>
+    </Modal>}
+    <ResourceStatus resource={files}/>
+    {(!!files.value?.length || offset>0 || filter) && <>
+      <Field name="File library"><select value={sort} onChange={event=>setSort(event.target.value)}>
+        <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
+      </select></Field>
+      {visible.map(file=><div className="command-row" key={file.id}>
+        {writable && <input type="checkbox" aria-label={'Select '+file.name} checked={selected.includes(file.id)}
+          onChange={event=>setSelected(event.target.checked?[...selected,file.id]:selected.filter(id=>id!==file.id))}/>}
+        <a className="break-all" href={'/v1/library/'+file.id} aria-label={'Download '+file.name}>{file.name}
+          <small className="block muted">{file.size.toLocaleString()} bytes · Created {new Date(file.created_at*1000).toLocaleString()}
+          {file.modified_at!==file.created_at && ' · Modified '+new Date(file.modified_at*1000).toLocaleString()}
+          {folder==='all' && file.folder_id && ' · '+(folders.value?.find(item=>item.id===file.folder_id)?.name ?? '')}</small></a>
+        {writable && <Button aria-label={'Rename '+file.name} onClick={()=>setRenaming(file)}>Rename</Button>}
+        {writable && <Button aria-label={'Delete '+file.name} onClick={()=>setRemoving(file)}>Delete</Button>}
+      </div>)}
+      {files.value && !visible.length && <p>No matching saved files.</p>}
+      {offset>0 && <Button onClick={()=>setOffset(offset-50)}>Previous files</Button>}
+      {files.value?.length===51 && <Button onClick={()=>setOffset(offset+50)}>Next files</Button>}
+    </>}
+    {renaming && <Modal title="Rename saved file" close={()=>setRenaming(undefined)}>
+      <ActionForm action="Rename file" onSubmit={async form=>{
+        await api('library/'+renaming.id,'PUT',{confirm:true,original:renaming.name,name:form.get('name')});
+        setRenaming(undefined);clearFilter();setOffset(0);files.reload();
+      }}><Field name="New filename"><input name="name" required maxLength={100} defaultValue={renaming.name}/></Field></ActionForm>
+    </Modal>}
+    {removing && <Modal title="Delete saved file" close={()=>setRemoving(undefined)}>
+      <ActionForm action="Delete permanently" onSubmit={async()=>{
+        await api('library/'+removing.id,'DELETE',{confirm:true});setRemoving(undefined);setSelected([]);files.reload();
+      }}><p>Delete the saved copy of {removing.name}?</p></ActionForm>
+    </Modal>}
+  </>;
+}
+
 type WorkspaceFile = {name: string; content: string};
 export function Files({api,user}: Props) {
   const projects = useResource<Project[]>(api,'projects');
@@ -150,16 +332,17 @@ export function Files({api,user}: Props) {
   const files = useResource<string[]>(api,'workspace'+scope);
   const file = useResource<WorkspaceFile>(api,selected ? 'workspace/'+encodeURIComponent(selected)+scope : '');
   const writable = user.role !== 'viewer';
-  return <Screen title="Workspace Files & Artifacts" description="Browse and edit scoped workspace text files."
+  return <Screen title="Workspace Files & Artifacts" description="Manage saved files and editable workspace notes."
     action={writable && <div className="command-row"><Button onClick={() => setMode('create')}>New file</Button><Button className="primary" onClick={() => setMode('upload')}>Upload file</Button></div>}>
     <div className="file-workbench">
       <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>
         <ResourceStatus resource={projects}/></section>
       <section className="data-panel"><label className="search-field"><Search size={15}/><input placeholder="Filter files…" aria-label="Filter files" value={filter} onChange={event => setFilter(event.target.value)}/></label>
+        <SavedFiles api={api} key={scope} scope={scope} filter={filter} writable={writable} clearFilter={()=>setFilter('')}/>
         <ResourceStatus resource={files}/>
         {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
           <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}
-        {files.value?.length === 0 && <p className="resource-empty">No files in this scope.</p>}</section>
+        {files.value?.length === 0 && <p className="resource-empty">No editable text files in this scope.</p>}</section>
       <section className="detail-panel"><h2>{selected || 'File preview'}</h2>
         {selected && <ResourceStatus resource={file}/>}
         {file.value ? <><div className="command-row">

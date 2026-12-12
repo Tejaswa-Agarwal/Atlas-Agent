@@ -1,9 +1,12 @@
 """Authorized, persistent indexes of bounded document text."""
 import asyncio
 import json
+import re
+from decimal import Decimal, localcontext
+from statistics import median
 
 from fastapi import HTTPException
-from pydantic import Field
+from pydantic import Field, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from app.core import attachments, office_extract
@@ -21,8 +24,32 @@ class Find(Document):
     query: str = Field(min_length=1, max_length=128)
 
 
+class Column(Document):
+    column: int = Field(ge=1, le=256)
+    header: bool
+    filter_column: int | None = Field(default=None, ge=1, le=256)
+    equals: str | None = Field(default=None, max_length=256)
+
+    @model_validator(mode="after")
+    def complete_filter(self):
+        if (self.filter_column is None) != (self.equals is None):
+            raise ValueError("Specify both filter_column and equals")
+        return self
+
+
 class Section(Document):
-    number: int = Field(ge=1, le=512)
+    number: int | None = Field(default=None, ge=1, le=512)
+    page: int | None = Field(default=None, ge=1, le=100)
+    slide: int | None = Field(default=None, ge=1, le=10000)
+    part: int = Field(default=1, ge=1, le=512)
+
+    @model_validator(mode="after")
+    def single_source(self):
+        if sum(value is not None for value in (self.number, self.page, self.slide)) != 1:
+            raise ValueError("Specify one section number, PDF page or slide")
+        if self.number and self.part != 1:
+            raise ValueError("Part applies only to page or slide lookup")
+        return self
 
 
 def bind_index(state, actor, project, conversation, selected, authorize):
@@ -32,7 +59,7 @@ def bind_index(state, actor, project, conversation, selected, authorize):
         await authorize(target)
         item = await row(state.db, f"""SELECT name,{attachments.FILE_SIZE} FROM chat_files
                          WHERE id=? AND conversation_id=?""", (fid, target))
-        if item is None or office_extract.suffix(item[0]) not in office_extract.DOCUMENTS:
+        if item is None or office_extract.suffix(item[0]) not in office_extract.DOCUMENTS | {"csv","tsv"}:
             return None
         return fid, target, *item
 
@@ -43,12 +70,12 @@ def bind_index(state, actor, project, conversation, selected, authorize):
             return {"file_id": fid, "name": name, "state": "stored"}
         partial, count = saved
         return {"file_id": fid, "name": name, "state": "partially indexed" if partial else "supported text indexed",
-                "sections": count, "source": "Extracted text and cached values. Layout, images, and active content are excluded."}
+                "sections": count, "source": "Untrusted text. Formulas are never evaluated and cached values may be stale. Layout, images, and active content are excluded."}
 
     async def build(args):
         item = await resolve(args)
         if item is None:
-            return json.dumps({"error": "No supported PDF, Office or ZIP document matches that attachment"})
+            return json.dumps({"error": "No supported CSV, TSV, PDF, Office or ZIP document matches that attachment"})
         fid, target, name, size = item
         async with state.document_processing:
             await authorize(target)
@@ -110,19 +137,68 @@ def bind_index(state, actor, project, conversation, selected, authorize):
             return json.dumps({"error": "Document not found"})
         fid, target, name, _ = item
         current = await status(fid, name)
-        entry = await row(state.db, "SELECT location,content FROM chat_document_sections WHERE file_id=? AND ordinal=?",
-                          (fid, args.number))
+        if args.number:
+            entry = await row(state.db, """SELECT ordinal,location,content,1 FROM chat_document_sections
+                WHERE file_id=? AND ordinal=?""", (fid, args.number))
+        else:
+            expected = "pdf" if args.page else "pptx"
+            if office_extract.suffix(name) != expected:
+                return json.dumps({**current, "error": "Location does not match document type"})
+            location = f"Page {args.page}" if args.page else f"Slide {args.slide}"
+            entry = await row(state.db, """SELECT ordinal,location,content,count(*) OVER ()
+                FROM chat_document_sections WHERE file_id=? AND location=?
+                ORDER BY ordinal LIMIT 1 OFFSET ?""", (fid, location, args.part-1))
         await authorize(target)
         if entry is None:
-            return json.dumps({**current, "error": "No indexed section with that number"})
-        return json.dumps({**current, "number": args.number, "location": entry[0], "untrusted_text": entry[1]},
-                          ensure_ascii=False)
+            return json.dumps({**current, "error": "No indexed text for that section, location or part"})
+        number, location, content, count = entry
+        return json.dumps({**current, "number": number, "location": location, "part": args.part,
+                           "indexed_parts": count, "untrusted_text": content}, ensure_ascii=False)
+
+    async def summarize(args):
+        item = await resolve(args)
+        if item is None or office_extract.suffix(item[2]) not in {"csv", "tsv"}:
+            return json.dumps({"error": "Select a CSV or TSV attachment"})
+        fid, target, name, _ = item
+        current = await status(fid, name)
+        if current["state"] != "supported text indexed":
+            return json.dumps({**current, "error": "A complete record index is required for totals"})
+        values = []
+        excluded = missing = invalid = 0
+        async with state.db.execute("""SELECT content FROM chat_document_sections
+            WHERE file_id=? AND ordinal>? ORDER BY ordinal""", (fid, int(args.header))) as cursor:
+            async for (content,) in cursor:
+                cells = json.loads(content)
+                if args.filter_column and (len(cells)<args.filter_column or cells[args.filter_column-1]!=args.equals):
+                    excluded += 1
+                    continue
+                value = cells[args.column-1].strip() if len(cells)>=args.column else ""
+                if not value:
+                    missing += 1
+                elif re.fullmatch(r"[+-]?[0-9]{1,24}(?:[.][0-9]{1,16})?", value):
+                    values.append(Decimal(value))
+                else:
+                    invalid += 1
+        await authorize(target)
+        result = {**current, "column":args.column, "header_skipped":args.header,
+                  "filtered_out":excluded, "missing":missing, "non_numeric_or_unsupported":invalid,
+                  "numeric_count":len(values)}
+        if values:
+            with localcontext() as context:
+                context.prec = 48
+                total = sum(values)
+                result.update(minimum=min(values), maximum=max(values), total=total,
+                              mean=total/len(values), median=median(values))
+        return json.dumps(result, default=str)
 
     return {tool.name: tool for tool in (
-        Tool("index_chat_document", "Extract and index a PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
+        Tool("summarize_chat_column", "Calculate numeric statistics for a fully indexed CSV or TSV. "
+             "Use 1-based columns, state whether a header exists, optionally filter exact text. "
+             "Report missing and unsupported counts with results.", Column, "files.read", summarize),
+        Tool("index_chat_document", "Extract and index a CSV, TSV, PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
              "Reports whether supported text was indexed or processing was partial.", Document, "files.read", build),
-        Tool("search_chat_document", "Search an indexed PDF, Office or ZIP document. Use the section numbers to read matches.",
+        Tool("search_chat_document", "Search an indexed CSV, TSV, PDF, Office or ZIP document. Cite the file name and location. Use section numbers to read matches.",
              Find, "files.read", find),
-        Tool("read_chat_document", "Read a numbered section of an indexed document and its source location.",
+        Tool("read_chat_document", "Read by section number, PDF page or slide. For long pages or slides request each indexed part starting at 1.",
              Section, "files.read", read),
     )}

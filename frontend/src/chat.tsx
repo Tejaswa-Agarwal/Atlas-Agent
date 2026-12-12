@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ellipsis, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -11,6 +11,7 @@ type RouteOptions = {managed?: boolean; preferred: [string | null, string | null
 type Attachment = {id: string; name: string; size: number; processing_state?: string};
 const MAX_ATTACHMENT_BYTES = 50_000_000;
 const MODEL_IMAGE_BYTES = 1024 * 1024;
+const FOLLOW_DISTANCE = 100;
 const isImage = (name: string) => /\.(png|jpe?g)$/i.test(name);
 const fileActivity: Record<string, string> = {
   index_chat_document: 'Indexing document…',
@@ -23,6 +24,7 @@ const fileActivity: Record<string, string> = {
   copy_chat_text: 'Copying authorized text…',
   zip_chat_files: 'Packaging files…',
   web_search: 'Searching the web…',
+  web_fetch: 'Reading a public webpage…',
   file_read: 'Reading a workspace file…',
   file_create: 'Saving a personal file…',
   file_write: 'Preparing a change for review…',
@@ -74,6 +76,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const [dialog, setDialog] = useState<'settings' | 'clear' | 'delete' | 'attachments' | 'model' | 'catalog'>();
   const [inspector, setInspector] = useState(false);
   const [older, setOlder] = useState(true);
+  const [showLatest, setShowLatest] = useState(false);
   const [fetchingHistory, setFetchingHistory] = useState(false);
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -89,9 +92,10 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const platformAgent = directory.value?.default ?? 'atlas';
   const landingAgent = !project && !savedChat && !turns.length
     ? directory.value?.agents.find(agent => agent.id === platformAgent && agent.id !== 'atlas') : undefined;
-  const canChooseSkill = tools && !(detail?.agent || landingAgent) && !(thread && !detail);
+  const skillAgent = detail?.agent ?? landingAgent;
+  const canChooseSkill = tools && !(thread && !detail);
   const skills = useResource<{id: string; description: string}[]>(api,
-    canChooseSkill ? 'skills' + managementQuery : '');
+    canChooseSkill ? 'skills' + query({project_id: project, agent_id: skillAgent?.id ?? ''}) : '');
   const effectiveSkill = canChooseSkill && skills.value?.some(item => item.id === skill) ? skill : '';
   const assistantName = detail?.agent?.name ?? landingAgent?.name ?? identity.value?.name ?? 'Atlas';
   const capabilities = useResource<{image_resize: boolean; upload_limit_bytes: number}>(api, 'conversations/attachment-capabilities');
@@ -128,7 +132,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     if (scopeChanged) {
       setLoading(true); setOlder(true); setOutput(''); setEvents([]); setCanStop(false); setRun(undefined);
       setTurns([]); setDetail(undefined); setRoutes(undefined);setFiles([]);setStored('');
-      follow.current = true;
+      follow.current = true;setShowLatest(false);
     }
     const signal = controller.signal;
     Promise.all([
@@ -189,8 +193,25 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     return () => {controller.abort(); clearTimeout(timer);};
   }, [active, api, durableRun, run?.id]);
   useEffect(() => {
-    if (feed.current && follow.current) feed.current.scrollTop = feed.current.scrollHeight;
+    const viewport = feed.current;
+    if (!viewport) return;
+    if (follow.current) viewport.scrollTop = viewport.scrollHeight;
+    else setShowLatest(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop >= FOLLOW_DISTANCE);
   }, [turns, output, run]);
+
+  function followTranscript(viewport: HTMLDivElement) {
+    follow.current = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < FOLLOW_DISTANCE;
+    setShowLatest(!follow.current);
+  }
+
+  function jumpToLatest() {
+    const viewport = feed.current;
+    if (!viewport) return;
+    follow.current = true;
+    viewport.scrollTop = viewport.scrollHeight;
+    viewport.focus({preventScroll:true});
+    setShowLatest(false);
+  }
   function select(id: string, pid = project) {
     location.hash = 'chat' + query({project: pid, thread: id});
   }
@@ -377,7 +398,8 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
         <ErrorNotice message={error}/>
         {loading ? <div className="loading-feed" role="status">Loading conversation…</div> :
           turns.length || active ? <>
-            <div className="feed chat-thread" ref={feed} onScroll={event => {const element=event.currentTarget;follow.current=element.scrollHeight-element.clientHeight-element.scrollTop<100;}}>
+            <div className="feed chat-thread" ref={feed} role="region" aria-label="Conversation transcript" tabIndex={-1}
+              onScroll={event => followTranscript(event.currentTarget)}>
               {older && turns.length>=15 && <Button onClick={() => void earlier()} disabled={fetchingHistory}>Load earlier messages</Button>}
               {turns.flatMap(turn => [
                 <div className="chat-group user" key={turn.id + 'user'}><div className="chat-group-messages"><div className="chat-bubble user-message">{turn.prompt}
@@ -387,8 +409,15 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
                 </div></div>,
                 <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
                   {turn.run_id && turn.artifacts?.map(item =>
-                    <a className="chat-artifact" key={item.id}
-                      href={'/v1/runs/' + turn.run_id + '/artifacts/' + item.id}>Download {item.name}</a>)}
+                    <Artifact key={item.id} run={turn.run_id!} item={item} api={api} project={Boolean(project)}
+                      writable={writable} revise={thread && !routeBusy && !stored && !file && source===undefined &&
+                        (!detail?.agent || detail.agent.capabilities.includes('tools')) ? attachment=>{
+                          setFiles(previous=>[...previous.filter(value=>value.id!==attachment.id),attachment]);
+                          setStored(attachment.id);
+                          setTools(true);
+                          setDraft(previous=>previous || 'Revise the attached file and return a new version. Changes: ');
+                          input.current?.focus();
+                        } : undefined}/>)}
                   {run && run.id === turn.run_id && !active && <><InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>
                     {(run.warning || task?.progress === 'Completed with warnings') && <p role="status">Completed with warnings. See execution details.</p>}</>}
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
@@ -403,6 +432,9 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
                     {events.some(event => event.kind === 'approval') && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
                 </div></>}
             </div>
+            {showLatest && <div className="chat-latest-control"><Button onClick={jumpToLatest}>
+              <ArrowDown size={15} aria-hidden="true"/>Jump to latest
+            </Button></div>}
             <div className="pinned-composer">{composer}</div>
           </> : <div className="empty-chat"><h1>{writable ? 'Start a conversation' : 'No messages yet'}</h1>
             {composer}
@@ -421,7 +453,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
         <p className="muted">Upload a document, ZIP archive, PNG or JPEG up to {displayLimit}. Use Save to chat to store the original.</p>
-        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.docx,.xlsx,.pptx,.zip,.pdf,.png,.jpeg,.jpg" onChange={event=>{
+        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.tsv,.xml,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.docx,.xlsx,.pptx,.zip,.pdf,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
           if (!upload) return;
           if (upload.size > uploadLimit) {
@@ -501,7 +533,7 @@ function TaskProgress({task, runId, control, active}: {task: Task; runId: string
   </section>;
 }
 
-type Review = {id: string; name: string; content: string; original_content: string | null; status: string; kind?: 'file' | 'tool'};
+type Review = {id: string; name: string; content: string; original_content: string | null; status: string; kind?: 'file' | 'tool'; reusable?: boolean};
 
 function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: string; revision: number; writable: boolean}) {
   const pending = useResource<Pick<Review, 'id' | 'name' | 'kind'>[]>(api, 'write-proposals' + query({request_id: runId}), revision);
@@ -510,12 +542,12 @@ function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: str
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const review = useResource<Review>(api, selected ? 'write-proposals/' + selected : '');
-  async function decide(approve: boolean) {
+  async function decide(approve: boolean, remember = false) {
     setBusy(true); setError('');
     try {
-      await api('write-proposals/' + selected + '/decision', 'POST', {approve, confirm: true});
+      await api('write-proposals/' + selected + '/decision', 'POST', {approve, remember, confirm: true});
       const subject = review.value?.kind === 'tool' ? 'Operation' : 'Change';
-      setNotice(subject + (approve ? ' approved.' : ' denied.'));
+      setNotice(remember ? 'Exact operation approved for 24 hours.' : subject + (approve ? ' approved.' : ' denied.'));
       setSelected(''); pending.reload();
     } catch (failure) {setError(errorText(failure));}
     finally {setBusy(false);}
@@ -534,6 +566,7 @@ function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: str
           <h3>{review.value.kind === 'tool' ? 'Requested operation' : review.value.original_content === null ? 'New file' : 'Proposed change'}</h3><pre>{review.value.content}</pre>
           {writable && review.value.status === 'pending' && <div className="command-row">
             <Button disabled={busy} onClick={() => void decide(false)}>Deny</Button>
+            {review.value.reusable && <Button disabled={busy} onClick={() => void decide(true,true)}>Approve exact call for 24 hours</Button>}
             <Button className="primary" disabled={busy} onClick={() => void decide(true)}>Approve once</Button>
           </div>}
         </>}
@@ -606,4 +639,61 @@ function JobActivity({api}: {api: Api}) {
     {!items.length&&!error&&<p className="muted">No job activity yet.</p>}
     {items.map(item=><p className="mono" key={item.id}>{item.job.slice(0,8)} · {item.description}</p>)}
   </details>;
+}
+
+function Artifact({run,item,api,writable,project,revise}:{
+  run:string;item:NonNullable<Turn['artifacts']>[number];api:Api;writable:boolean;project:boolean;
+  revise?: (attachment:Attachment)=>void;
+}) {
+  const [actions,setActions] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [saved,setSaved] = useState(false);
+  const [failure,setFailure] = useState('');
+  async function copy(action:'save'|'revise') {
+    setBusy(true);setFailure('');
+    try {
+      const result=await api<Attachment>('runs/'+run+'/artifacts/'+item.id+'/'+action,'POST',{confirm:true});
+      if (action==='save') setSaved(true);
+      else {setActions(false);revise?.(result);}
+    } catch (reason) {setFailure(errorText(reason));}
+    finally {setBusy(false);}
+  }
+  const href = '/v1/runs/'+run+'/artifacts/'+item.id;
+  const format = item.name.split('.').pop()?.toUpperCase() ?? 'FILE';
+  const [open,setOpen] = useState(false);
+  const [preview,setPreview] = useState('');
+  const [error,setError] = useState('');
+  const readable = item.size<=262144 && ['TXT','MD','CSV','TSV','JSON','YAML','YML','XML','HTML'].includes(format);
+  useEffect(()=>{
+    if (!open || !readable) return;
+    const controller = new AbortController();
+    setError('');
+    setPreview('');
+    fetch(href,{signal:controller.signal,cache:'no-store'}).then(async response=>{
+      if (!response.ok || Number(response.headers.get('Content-Length'))!==item.size)
+        throw new Error('Preview unavailable. Reopen the conversation and try again.');
+      const value = await response.text();
+      if (!controller.signal.aborted) setPreview(value || 'Empty file');
+    }).catch(reason=>{if (!controller.signal.aborted) setError(errorText(reason));});
+    return ()=>controller.abort();
+  },[open,readable,href,item.size]);
+  return <div className="chat-artifact">
+    <FileText size={22} aria-hidden="true"/>
+    <span>{item.name}<small>{format} · {item.size.toLocaleString()} bytes{item.version>1 && ' · v'+item.version}</small></span>
+    {writable && <IconButton label={'File actions for '+item.name} onClick={()=>setActions(true)}><Ellipsis size={18}/></IconButton>}
+    {actions && <Modal title={item.name} close={()=>setActions(false)}>
+      <ErrorNotice message={failure}/>
+      <p>{project?'Project members can access this copy.':'Only you can access this copy.'} Saved copies survive chat deletion.</p>
+      <div className="command-row">
+        <Button disabled={busy} onClick={()=>void copy('save')}>{project?'Save to project files':'Save to personal files'}</Button>
+        {revise && <Button disabled={busy} onClick={()=>void copy('revise')}>Revise in chat</Button>}
+      </div>
+      {saved && <p role="status">Saved to Files</p>}
+    </Modal>}
+    {readable && <Button onClick={()=>setOpen(true)}>Preview</Button>}
+    <a href={href} aria-label={'Download '+item.name} title="Download"><Download size={19}/></a>
+    {open && <Modal title={item.name} close={()=>setOpen(false)}>
+      {error ? <ErrorNotice message={error}/> : preview ? <pre className="artifact-preview">{preview}</pre> : <p role="status">Loading…</p>}
+    </Modal>}
+  </div>;
 }

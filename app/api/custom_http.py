@@ -16,6 +16,7 @@ routes = APIRouter(prefix="/v1/integrations/http-tools", tags=["Custom HTTP tool
 
 
 class Definition(Approval):
+    method: Literal["GET","POST","PUT","PATCH","DELETE"] = "POST"
     target: str = Field(min_length=1, max_length=480)
     description: str = Field(min_length=1, max_length=240)
     timeout_seconds: int = Field(10, ge=1, le=30)
@@ -39,7 +40,7 @@ async def records(db, sql, params=()):
 
 def public(row):
     return {key: row[key] for key in ("id","target","description","enabled","timeout_seconds")} | {
-        "has_authorization": bool(row["credential"]), "method": "POST", "approval": "always",
+        "has_authorization": bool(row["credential"]), "method": row["method"], "approval": "automatic" if row["method"] == "GET" else "always",
         "input_schema": json.loads(row["input_schema"]), "output_schema": json.loads(row["output_schema"]),
     }
 
@@ -48,7 +49,7 @@ def public(row):
 async def status(request: Request, actor: Actor):
     actor.require("owner")
     state = request.app.state
-    return {"targets": state.settings.custom_http_endpoints,
+    return {"targets": state.settings.custom_http_endpoints, "methods":tools.approved_methods(state.settings),
             "tools": [public(row) for row in await records(state.db,"SELECT * FROM custom_http_tools ORDER BY id")]}
 
 
@@ -59,9 +60,11 @@ async def save(sid: str, data: Definition, request: Request, actor: Actor):
     if not tools.IDENTIFIER.fullmatch(sid) or not data.description.strip():
         raise HTTPException(422,"Enter an identifier and a description for the HTTP tool.")
     try:
-        tools.endpoint(state.settings,data.target)
+        tools.endpoint(state.settings,data.target,data.method)
         input_schema = tools.normalize_schema(data.input_schema)
         output_schema = tools.normalize_schema(data.output_schema)
+        if data.method == "GET" and input_schema["properties"]:
+            raise ValueError("Read-only GET tools use an empty input schema and a fixed URL.")
     except (ConnectionError, ValueError) as exc:
         raise HTTPException(422,str(exc)) from None
     credentials = data.authorization.get_secret_value() if data.authorization is not None else None
@@ -74,22 +77,22 @@ async def save(sid: str, data: Definition, request: Request, actor: Actor):
         if any(tools.contains_secret(credentials, secret) for secret in prior_secrets):
             raise HTTPException(422,"Supply credentials dedicated to this HTTP tool.")
     async with state.team.change(actor,"configure_http_tool",sid,("owner",)) as db:
-        prior = await one(db,"SELECT target,credential FROM custom_http_tools WHERE id=?",(sid,))
+        prior = await one(db,"SELECT target,method,credential FROM custom_http_tools WHERE id=?",(sid,))
         if not prior and (await one(db,"SELECT count(*) AS n FROM custom_http_tools"))["n"] >= 12:
             raise HTTPException(409,"The installation HTTP tool limit has been reached.")
         if credentials is None:
-            encrypted = prior["credential"] if prior and prior["target"] == data.target else None
+            encrypted = prior["credential"] if prior and (prior["target"],prior["method"]) == (data.target,data.method) else None
         else:
-            encrypted = state.vault.encrypt(tools.encode([[sid,"POST",data.target],credentials]).encode()) if credentials else None
+            encrypted = state.vault.encrypt(tools.encode([[sid,data.method,data.target],credentials]).encode()) if credentials else None
         if prior:
             await db.execute("DELETE FROM custom_http_grants WHERE tool_id=?",(sid,))
         await db.execute("""INSERT INTO custom_http_tools
-            (id,revision,target,description,enabled,timeout_seconds,input_schema,output_schema,credential)
-            VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,target=excluded.target,
+            (id,revision,target,description,enabled,timeout_seconds,input_schema,output_schema,credential,method)
+            VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,target=excluded.target,
             description=excluded.description,enabled=excluded.enabled,timeout_seconds=excluded.timeout_seconds,
-            input_schema=excluded.input_schema,output_schema=excluded.output_schema,credential=excluded.credential""",
+            input_schema=excluded.input_schema,output_schema=excluded.output_schema,credential=excluded.credential,method=excluded.method""",
             (sid,uuid4().hex,data.target,data.description.strip(),data.enabled,data.timeout_seconds,
-             tools.encode(input_schema),tools.encode(output_schema),encrypted))
+             tools.encode(input_schema),tools.encode(output_schema),encrypted,data.method))
     return {"saved":True}
 
 
@@ -111,12 +114,12 @@ async def details(sid: str, request: Request, actor: Actor):
 async def grant(sid: str, data: Grant, request: Request, actor: Actor):
     actor.require("owner")
     async with request.app.state.team.change(actor,"grant_http_tool",sid,("owner",)) as db:
-        tool = await one(db,"SELECT enabled,target FROM custom_http_tools WHERE id=?",(sid,))
+        tool = await one(db,"SELECT enabled,target,method FROM custom_http_tools WHERE id=?",(sid,))
         if not tool:
             raise HTTPException(404,"HTTP tool not found.")
         if data.enabled:
             table = "users" if data.scope == "personal" else "projects"
-            if (not tool["enabled"] or tool["target"] not in request.app.state.settings.custom_http_endpoints
+            if (not tool["enabled"] or not tools.permitted(request.app.state.settings,tool)
                     or not await one(db,f"SELECT id FROM {table} WHERE id=?",(data.subject,))):
                 raise HTTPException(409,"Enable the HTTP tool and select an existing recipient.")
             if (await one(db,"SELECT count(*) AS n FROM custom_http_grants WHERE tool_id=?",(sid,)))["n"] >= 100:

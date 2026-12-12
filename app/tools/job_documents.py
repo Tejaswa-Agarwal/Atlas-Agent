@@ -64,14 +64,14 @@ def tools(state, job, actor, permit, *, long_only=False):
         return "Marked the saved sections for export when the task completes. Reply briefly when finished"
 
     async def create(draft):
-        if INVALID.search(draft.content):
+        if isinstance(draft.content,str) and INVALID.search(draft.content):
             raise ToolFailure("Use text without control characters")
         async with state.team.change(actor, "save_task_artifact_source", jid, ("owner", "admin", "member")) as db:
             await validate(db)
             previous = await row(db, "SELECT content FROM job_artifact_sources WHERE job_id=? AND name=?", (jid,draft.name))
             if previous:
                 if previous[0] != draft.content:
-                    raise ToolFailure("That filename already contains different text")
+                    raise ToolFailure("That filename already contains different content")
                 return f"The source of {draft.name} was already saved"
             count, = await row(db,"SELECT count(*) FROM job_artifact_sources WHERE job_id=?", (jid,))
             if count >= 4:
@@ -87,7 +87,7 @@ def tools(state, job, actor, permit, *, long_only=False):
              "Use only after all requested pages have been saved.", Export, "files.propose", export),
     ]
     if not long_only:
-        definitions.append(Tool("create_chat_file", "Save a short TXT, Markdown, CSV, JSON, Word, PDF, XLSX or PPTX download. "
+        definitions.append(Tool("create_chat_file", "Save a short TXT, Markdown, CSV, TSV, JSON, Word, PDF, XLSX or PPTX download. "
                                 "Use plain text for Word/PDF, CSV rows for XLSX, or separated slide sections for PPTX.",
                                 artifacts.Draft, "files.propose", create))
     return {tool.name:tool for tool in definitions}
@@ -125,5 +125,8 @@ async def stage(db, job_id, batch):
     async with db.execute("SELECT name,content FROM job_artifact_sources WHERE job_id=? ORDER BY name", (job_id,)) as cursor:
         sources = await cursor.fetchall()
     for name, content in sources:
-        await save(name, artifacts.render, artifacts.Draft(name=name,content=content))
+        if isinstance(content,bytes) and name.endswith(".png"):
+            await save(name, bytes, content)
+        else:
+            await save(name, artifacts.render, artifacts.Draft(name=name,content=content))
     return failures

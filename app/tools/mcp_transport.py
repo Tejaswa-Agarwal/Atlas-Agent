@@ -22,6 +22,14 @@ SDK_LOG.addHandler(logging.NullHandler())
 SDK_LOG.propagate = False
 
 
+def omit_session_urls(record):
+    # HTTPX otherwise logs the bearer-like legacy session capability in a query string.
+    return not re.search(r"[?&](?:session_id|sessionId)=",record.getMessage())
+
+
+logging.getLogger("httpx").addFilter(omit_session_urls)
+
+
 class ConnectionError(Exception):
     """Sanitized MCP transport failure."""
 
@@ -44,6 +52,55 @@ def approved_endpoint(target, approved):
             or (url.scheme != "https" and (url.scheme != "http" or url.host not in LOOPBACK))):
         raise ConnectionError("Use an exact HTTPS endpoint or a literal loopback endpoint approved by deployment.")
     return url
+
+
+def sse_endpoint(settings, target):
+    stream = endpoint(settings,target)
+    post_url = settings.mcp_sse_endpoints.get(target)
+    if not post_url:
+        raise ConnectionError("Approve an exact legacy SSE message endpoint in deployment.")
+    messages = approved_endpoint(post_url,(post_url,))
+    if ((stream.scheme,stream.host,stream.port) != (messages.scheme,messages.host,messages.port)
+            or stream.path == messages.path):
+        raise ConnectionError("The SSE message URL must use the stream's exact origin and a separate path.")
+    return messages
+
+
+def oauth_endpoint(settings, target):
+    token_url = settings.mcp_oauth_endpoints.get(target)
+    if not token_url:
+        raise ConnectionError("Approve an exact OAuth token endpoint for this MCP server in deployment.")
+    return approved_endpoint(token_url,(token_url,))
+
+
+async def oauth_token(settings, server, credentials):
+    url = oauth_endpoint(settings,server["target"])
+    if credentials.get("token_endpoint") != str(url):
+        raise ConnectionError("The saved OAuth credentials are bound to a different token endpoint.")
+    data = {"grant_type":"client_credentials"}
+    if credentials.get("scope"):
+        data["scope"] = credentials["scope"]
+    try:
+        async with asyncio.timeout(server["connect_seconds"]):
+            address = await pin_address(url)
+            async with httpx.AsyncClient(transport=EndpointTransport(url,address,max_wire=16384),
+                                         trust_env=False,follow_redirects=False) as client:
+                response = await client.post(url,data=data,auth=(credentials["client_id"],credentials["client_secret"]))
+    except (TimeoutError,httpx.TimeoutException):
+        raise ConnectionError("The MCP OAuth token endpoint timed out.") from None
+    except (httpx.HTTPError,KeyError):
+        raise ConnectionError("Could not reach the approved MCP OAuth token endpoint.") from None
+    if not 200 <= response.status_code < 300:
+        raise ConnectionError(f"The MCP OAuth token endpoint rejected the request (HTTP {response.status_code}).")
+    try:
+        data = response.json()
+        token = data["access_token"]
+        if (data["token_type"].lower()!="bearer" or not isinstance(token,str)
+                or not re.fullmatch(r"[A-Za-z0-9._~+/=-]{8,4096}",token)):
+            raise ValueError()
+    except (ValueError,KeyError,TypeError,AttributeError,RecursionError):
+        raise ConnectionError("The MCP OAuth endpoint did not return a valid Bearer token.") from None
+    return "Bearer " + token
 
 
 def profile(settings, target):
@@ -70,8 +127,13 @@ def profile(settings, target):
     return root, command, args, keys
 
 
-async def pin_address(url):
+PUBLIC_FETCH_EXCLUDED = tuple(ipaddress.ip_network(value) for value in ("64:ff9b::/96", "64:ff9b:1::/48", "2002::/16", "2001::/32"))
+
+
+async def pin_address(url, *, allow_loopback=True):
     if url.host in LOOPBACK:
+        if not allow_loopback:
+            raise ConnectionError("The endpoint is outside the public network policy.")
         return url.host
     try:
         records = await asyncio.get_running_loop().getaddrinfo(url.host, url.port or 443, type=socket.SOCK_STREAM)
@@ -79,7 +141,9 @@ async def pin_address(url):
     except (OSError, ValueError):
         raise ConnectionError("Endpoint DNS lookup failed.") from None
     if not addresses or any(not item.is_global or item.is_multicast or item.is_reserved
-                            or (item.version == 6 and item.ipv4_mapped) for item in addresses):
+                            or (item.version == 6 and item.ipv4_mapped)
+                            or (not allow_loopback and item.version == 6 and
+                                any(item in network for network in PUBLIC_FETCH_EXCLUDED)) for item in addresses):
         raise ConnectionError("The endpoint resolves to an address outside the public network policy.")
     return str(addresses[0])
 
@@ -101,15 +165,19 @@ class LimitedStream(httpx.AsyncByteStream):
 
 
 class EndpointTransport(httpx.AsyncBaseTransport):
-    def __init__(self, url, address, *, max_wire=MAX_WIRE):
+    def __init__(self, url, address, *, max_wire=MAX_WIRE, allow_redirect_responses=False):
         self.url = url
         self.address = address
         self.received = 0
         self.max_wire = max_wire
+        self.allow_redirect_responses = allow_redirect_responses
         self.transport = httpx.AsyncHTTPTransport(trust_env=False, retries=0, limits=httpx.Limits(max_connections=2))
 
+    def allowed(self, request):
+        return request.url == self.url
+
     async def handle_async_request(self, request):
-        if request.url != self.url:
+        if not self.allowed(request):
             raise ConnectionError("The request attempted to change the approved endpoint.")
         headers = request.headers.copy()
         headers["Accept-Encoding"] = "identity"
@@ -118,7 +186,8 @@ class EndpointTransport(httpx.AsyncBaseTransport):
             request.method, target, stream=request.stream, headers=headers,
             extensions={**request.extensions, "sni_hostname": self.url.host},
         ))
-        if 300 <= reply.status_code < 400 or reply.headers.get("content-encoding", "identity") != "identity":
+        if ((300 <= reply.status_code < 400 and not self.allow_redirect_responses)
+                or reply.headers.get("content-encoding", "identity") != "identity"):
             await reply.aclose()
             raise ConnectionError("HTTP redirects and compressed responses are disabled.")
         reply.stream = LimitedStream(reply.stream, self)
@@ -128,7 +197,25 @@ class EndpointTransport(httpx.AsyncBaseTransport):
         await self.transport.aclose()
 
 
-def network_filter():
+class LegacyEndpointTransport(EndpointTransport):
+    def __init__(self, url, messages, address):
+        super().__init__(url,address)
+        self.messages = messages
+        self.session_query = None
+        self.blocked = False
+
+    def allowed(self, request):
+        authorized = request.method == "GET" and request.url == self.url
+        if (request.method == "POST" and request.url.copy_with(query=None)==self.messages
+                and re.fullmatch(rb"(?:session_id|sessionId)=[A-Za-z0-9_-]{1,128}",request.url.query)):
+            if self.session_query is None:
+                self.session_query = request.url.query
+            authorized = request.url.query == self.session_query
+        self.blocked |= not authorized
+        return authorized
+
+
+def network_filter(*, allow=None):
     """Export a seccomp filter for the isolated single-process server."""
     handle = os.memfd_create("atlas-mcp-filter")
     try:
@@ -139,15 +226,20 @@ def network_filter():
         lib.seccomp_rule_add.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint]
         lib.seccomp_export_bpf.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.seccomp_release.argtypes = [ctypes.c_void_p]
-        context = lib.seccomp_init(0x7fff0000)
+        permit = 0x7fff0000
+        reject = 0x00050000 | errno.EPERM
+        context = lib.seccomp_init(permit if allow is None else reject)
         if not context:
             raise OSError()
         try:
-            reject = 0x00050000 | errno.EPERM
-            for syscall in (b"clone", b"clone3", b"fork", b"vfork", b"socket", b"socketpair",
-                            b"unshare", b"setns", b"mount", b"ptrace", b"io_uring_setup"):
+            rules = allow if allow is not None else (
+                b"clone",b"clone3",b"fork",b"vfork",b"socket",b"socketpair",
+                b"unshare",b"setns",b"mount",b"ptrace",b"io_uring_setup",
+            )
+            rule_action = permit if allow is not None else reject
+            for syscall in rules:
                 number = lib.seccomp_syscall_resolve_name(syscall)
-                if number >= 0 and lib.seccomp_rule_add(context, reject, number, 0):
+                if number >= 0 and lib.seccomp_rule_add(context, rule_action, number, 0):
                     raise OSError()
             if lib.seccomp_export_bpf(context, handle):
                 raise OSError()
@@ -250,6 +342,31 @@ async def session(settings, server, credentials):
     url = endpoint(settings, server["target"])
     async with asyncio.timeout(server["connect_seconds"]):
         address = await pin_address(url)
+    if server["sse_post"]:
+        from mcp.client.sse import sse_client
+
+        messages = sse_endpoint(settings,server["target"])
+        if str(messages) != server["sse_post"]:
+            raise ConnectionError("The approved SSE message URL changed. Update and review the server configuration.")
+
+        pinned = LegacyEndpointTransport(url,messages,address)
+
+        def client_factory(**kwargs):
+            return httpx.AsyncClient(transport=pinned,trust_env=False,follow_redirects=False,**kwargs)
+
+        try:
+            async with sse_client(str(url),headers=credentials,timeout=server["connect_seconds"],
+                                  sse_read_timeout=server["connect_seconds"]+server["execution_seconds"],
+                                  httpx_client_factory=client_factory) as streams:
+                async with ClientSession(*streams,read_timeout_seconds=timedelta(seconds=server["execution_seconds"])) as client:
+                    async with asyncio.timeout(server["connect_seconds"]):
+                        capabilities = await client.initialize()
+                    yield client,capabilities
+        except Exception:
+            if pinned.blocked:
+                raise ConnectionError("The legacy SSE server advertised an unapproved message URL.") from None
+            raise
+        return
     httpx_transport = EndpointTransport(url, address)
     async with httpx.AsyncClient(transport=httpx_transport, trust_env=False, follow_redirects=False,
                                  headers=credentials, timeout=server["connect_seconds"]) as http:

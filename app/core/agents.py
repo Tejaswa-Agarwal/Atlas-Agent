@@ -9,9 +9,14 @@ from fastapi import HTTPException
 
 from app.memory import automatic, store
 
+async def owner_id(db):
+    async with db.execute("SELECT id FROM users WHERE role='owner'") as cursor:
+        return (await cursor.fetchone())[0]
+
+
 LEGACY = "atlas"
-SAFE_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "web.search"})
-VISIBLE = """(a.deleted=0 AND (:actor='owner' OR (a.archived=0 AND a.published=1 AND a.experimental=0 AND
+SAFE_GRANTS = frozenset({"clock.read", "calendar.calculate", "files.read", "web.search", "web.fetch", "mcp.read", "mcp.call", "skills.read", "custom_http.call", "sandbox.run"})
+VISIBLE = """(a.deleted=0 AND (:actor=(SELECT id FROM users WHERE role='owner') OR (a.archived=0 AND a.published=1 AND a.experimental=0 AND
     (a.visibility='public' OR (a.visibility='restricted' AND EXISTS (
         SELECT 1 FROM agent_access g WHERE g.agent_id=a.id AND g.user_id=:actor))))))"""
 

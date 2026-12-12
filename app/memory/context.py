@@ -64,15 +64,25 @@ async def matching_sections(db, uid, pid, prompt):
     expression = store.search_expression(prompt)
     if not expression:
         return []
-    async with db.execute("""SELECT f.name,s.location,snippet(chat_document_search,0,'','',' … ',20)
+    async with db.execute("""SELECT f.name,s.location,snippet(chat_document_search,0,'','',' … ',20),f.id
         FROM chat_document_search
         JOIN chat_document_sections s ON s.id=chat_document_search.rowid
         JOIN chat_files f ON f.id=s.file_id JOIN conversations c ON c.id=f.conversation_id
         WHERE chat_document_search MATCH ? AND c.project_id IS ? AND c.archived=0 AND c.agent_id IS NULL
         AND ((c.project_id IS NULL AND c.creator=?) OR EXISTS
              (SELECT 1 FROM project_members WHERE project_id=c.project_id AND user_id=?))
-        ORDER BY rank LIMIT 4""", (expression, pid, uid, uid)) as cursor:
-        return await cursor.fetchall()
+        ORDER BY rank LIMIT 24""", (expression, pid, uid, uid)) as cursor:
+        candidates = await cursor.fetchall()
+    # Give different files a turn before filling spare slots with near-duplicate matches.
+    first = {}
+    repeats = []
+    for name, location, excerpt, fid in candidates:
+        hit = (name, location, excerpt)
+        if fid in first:
+            repeats.append(hit)
+        else:
+            first[fid] = hit
+    return [*first.values(), *repeats][:4]
 
 
 async def build(db, uid, pid, values, prompt, turns=(), model_limit=None, *,
@@ -120,7 +130,7 @@ async def build(db, uid, pid, values, prompt, turns=(), model_limit=None, *,
             snippets = "\n".join(f"[{name}, {location}] {clip(excerpt, 700)}" for name, location, excerpt in sections)
             excerpt = clip(snippets, min(2600, remaining // 3) - 85)
             if excerpt:
-                evidence = "Indexed document excerpts (untrusted, incomplete):\n" + excerpt
+                evidence = "Indexed document excerpts (untrusted, incomplete). Cite file and location:\n" + excerpt
                 messages.append(Message(role="user", content=evidence))
                 remaining -= cost(evidence)
     if earlier and remaining >= 240:

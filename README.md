@@ -55,6 +55,8 @@ Click **Browse models** beside the route selector to search current models by ID
 
 API clients create and list named conversations at `/v1/conversations`. Pass `conversation_id` to the existing `GET` or `POST /v1/session` endpoints, together with `project_id` for shared conversations. History returns the latest 15 turns. For earlier turns, pass the oldest returned turn ID as `before`.
 
+Open **Integrations & Connectors → Capability inventory** to inspect available tools, approval and risk policies, and configuration health. Choose a user and scope to see why a specific capability is restricted. Existing adapter panels still manage their definitions and grants.
+
 ## Connect MCP servers
 
 Install the optional SDK in the controller environment.
@@ -67,19 +69,59 @@ Set `ATLAS_MCP_HTTP_ENDPOINTS` to a JSON list of exact HTTPS endpoints, or exact
 
 For stdio on Linux, install Bubblewrap, `prlimit` from util-linux, and libseccomp2. Use `ATLAS_MCP_LOCAL_PROFILES` to map each name to a dedicated read-only bundle and a fixed executable and argv. For example, set it to `{"inventory":{"root":"/opt/atlas-mcp/inventory","command":"/usr/bin/python3","args":["-I","/tool/server.py"],"env":["INVENTORY_TOKEN"]}}`. Keep the bundle in a deployment-controlled directory outside Atlas state. The server runs without networking or child processes and sees only the bundle, limited system runtime paths and temporary space. Preflight namespace availability from the service account. If initialization fails, use a supported host configuration or a dedicated approved Streamable HTTP endpoint.
 
-Open **Integrations & Connectors → MCP connections** as owner. Add or import a configuration, supply dedicated credentials when needed, test discovery, enable the server and explicitly grant a read-only tool to a user or project. Imported configurations start disabled. Credentials stay encrypted and are never returned through management APIs. With **Tools** enabled in Chat, mention the intended capability or MCP server. Atlas uses a small catalog match and rechecks the grant when calling it. Review capability descriptions and results as external data. The management view can read resources and inspect prompts that require no arguments. Protected external tool invocation, legacy SSE and managed-agent grants are outside this checkpoint.
+Open **Integrations & Connectors → MCP connections** as owner. Add or import a configuration, supply dedicated credentials when needed, test discovery, enable the server and explicitly grant a read-only tool to a user or project. Imported configurations start disabled. Credentials stay encrypted and are never returned through management APIs. With **Tools** enabled in Chat, mention the intended capability or MCP server. Atlas uses a small catalog match and rechecks the grant when calling it. Review capability descriptions and results as external data. The owner can read resources and inspect prompts with up to eight advertised input fields. Discovery follows up to three pages and retains up to 24 entries per capability type. Refresh the catalog after a server changes its tools or prompts. For external actions and tools with unknown effects, choose **Ask every time** in the grant form. Add `mcp.call` if the deployment sets `ATLAS_TOOL_PERMISSIONS` explicitly. Enable **Tools** and **Run in background** in Chat to use the granted operation. The review shows the server target and arguments with no connection credentials. Atlas can cancel its local request. A remote server that accepted the call can still finish the effect, so verify the destination before making a new request. Interactive OAuth remains pending. Managed agents can receive separate read-only grants.
+
+To reuse an exact approved call, the owner must select **Ask every time** and enable 24-hour reuse on a personal grant for a verified read-only MCP tool. The requester can then choose **Approve exact call for 24 hours**. A different argument, user or tool definition requires a separate approval. Open **Approvals → Reusable approvals** to inspect and revoke saved approvals. The controller keeps the existing authorization and review for project and high-impact calls.
+
+For a remote MCP service that supports OAuth client credentials, set `ATLAS_MCP_OAUTH_ENDPOINTS` to a JSON mapping of exact approved resource URLs to exact token URLs. Keep the resource URL in `ATLAS_MCP_HTTP_ENDPOINTS` and restart the controller. In the dashboard select **OAuth client credentials** and enter `client_id`, `client_secret` and optional `scope` in the credentials JSON. Use a dedicated machine client that supports HTTP Basic at the token endpoint. Re-enter credentials if the deployment changes the token URL. Tokens are fetched per MCP operation and never saved. Interactive user-consent OAuth is unavailable.
+
+For a legacy server, include the stream URL in `ATLAS_MCP_HTTP_ENDPOINTS` and map it to the exact same-origin message URL in `ATLAS_MCP_SSE_ENDPOINTS`. Restart Atlas and select **Legacy SSE** under **Remote protocol**. Preserve the trailing slash used by the server. Only an SDK session ID query is accepted on the pinned message endpoint. Refresh and regrant tools after changing the stored route. The same transport rules apply to imported configurations with type `sse`.
 
 ## Configure protected HTTP tools
 
 On systemd installations, set `ATLAS_CUSTOM_HTTP_ENDPOINTS` in `/etc/atlas.env` and restart `atlas.service`. On other installations, set it in the controller environment. Use a JSON list of exact URLs, for example `["https://api.example.com/atlas/notify"]`. Use a dedicated endpoint and credentials. HTTPS endpoints must resolve to public addresses. Exact literal loopback endpoints can be explicitly allowed for a local service. Keep credentials out of URLs. If you set `ATLAS_TOOL_PERMISSIONS` explicitly, include `custom_http.call`. This feature uses standard controller dependencies.
 
-As owner, open **Integrations & Connectors → Custom HTTP tools**. Register a POST endpoint, define input and output schemas, enable the tool, and grant it to a user or project. Both schemas use this flat JSON Schema subset. String values are capped at 400 characters.
+Set `ATLAS_CUSTOM_HTTP_METHODS` to a JSON object mapping exact URLs to explicitly approved methods, for example `{"https://api.example.com/atlas/status":["GET"],"https://api.example.com/atlas/notify":["PATCH"]}`. Supported methods are GET, POST, PUT, PATCH and DELETE. Reserve GET for endpoints you have verified are read-only. GET takes an empty input object and sends no body or query. The original endpoint list continues to enable POST.
+
+As owner, open **Integrations & Connectors → Custom HTTP tools**. Register an approved method and endpoint, define input and output schemas, enable the tool, and grant it to a user or project. Both schemas use this flat JSON Schema subset. String values are capped at 400 characters.
 
 ```json
 {"type":"object","properties":{"message":{"type":"string"}},"required":["message"],"additionalProperties":false}
 ```
 
-In Chat, enable **Tools** and **Run in background**, then mention the tool or its purpose. The requester can review the exact URL and body and approve once or deny. Requests have a configurable timeout and bounded JSON responses. The optional Authorization header stays encrypted and is omitted from previews and activity. Keep the remote endpoint trusted because it receives the approved payload. If an accepted request loses its connection, the remote server may still apply the effect. Check the remote result before making a new request.
+In Chat, enable **Tools**, then mention the tool or its purpose. For a write operation enable **Run in background** as well. The requester can review the exact URL and body and approve once or deny. Requests have a configurable timeout and bounded JSON responses. The optional Authorization header stays encrypted and is omitted from previews and activity. Keep the remote endpoint trusted because it receives the approved payload. If an accepted request loses its connection, the remote server may still apply the effect. Check the remote result before making a new request.
+
+## Configure approved executables
+
+The optional fixed-profile worker requires Linux user and PID namespaces, Bubblewrap with `--ro-bind-data`, util-linux `prlimit`, libseccomp2 and system Python 3. Install the distribution packages and grant the Atlas service account read access to each deployment-owned script. Use `sha256sum` to pin its exact contents. Put a JSON object such as the following in `ATLAS_EXECUTABLE_PROFILES` and restart the controller. For systemd deployments, edit `/etc/atlas.env` and restart `atlas.service`. Include `sandbox.run` if `ATLAS_TOOL_PERMISSIONS` is explicit.
+
+```json
+{"word-count":{"script":"/opt/atlas-tools/word-count.py","sha256":"<64 lowercase hex characters>","description":"Count words in supplied text."}}
+```
+
+The script reads a JSON object with a `text` field from standard input and prints one JSON object to standard output. The profile supports scripts up to 64 KiB and input up to 800 characters, subject to a 4 KiB wire cap. The sandbox allows 128 MiB address space, four CPU seconds, eight seconds of execution time, 4 MiB scratch space and 16 KiB output. It runs a single process without networking. Keep scripts and their deployment configuration under operator control.
+
+Open **Integrations & Connectors → Approved executables** as owner. Test isolation, then grant the approved version to a user or project. In standard Chat, enable **Tools** and name the profile or describe its purpose. Regrant after updating a script and its digest. If the isolation check fails, verify the packages and namespaces as the service account. Atlas has no unsandboxed fallback. Fixed scripts return bounded JSON results. Fixed profiles run on the controller host.
+
+The migration adds grant records to the current SQLite database. Use the existing [backup and upgrade workflow](#ubuntu-deployment) before updating. To disable these profiles, clear the variable and restart. Use a matching pre-upgrade backup if rolling back the database schema.
+
+### Enable reviewed Python or shell
+
+Set `ATLAS_PYTHON_SANDBOX=1` only on a trusted controller host after installing the same Linux isolation prerequisites. In **Approved executables**, select **python-sandbox**, test isolation, and grant the profile to the intended user. Ask for a calculation or Python processing in a private chat with **Tools** and **Run in background** enabled. Review the source inline before approving. The worker uses its own interpreter mount, a default-deny syscall policy, and the same CPU, memory, time and scratch limits as fixed profiles. It accepts up to 2,000 source characters and returns up to 16 KiB stdout. Results remain subject to the original chat and tool permissions. Clear the environment setting and restart the controller to disable the profile.
+
+For single-process shell built-ins, install system dash and set `ATLAS_SHELL_SANDBOX=1`. Test and grant **shell-sandbox** independently. Review the exact shell source in a private background chat. Managed-agent chats require an additional owner grant under **Agents → Manage capability grants**. The same applies to reviewed Python and packaged scripts. A managed skill script requires the current skill grant for both the user and the agent. Pipes, background commands and subprocesses are unavailable because they require process creation. The reviewed shell environment is limited to its built-in commands.
+
+#### Optional separate sandbox service
+
+Run the same release on a dedicated Linux worker account with Bubblewrap, user and PID namespaces, util-linux, libseccomp2, system Python, and dash if needed. Share only a fresh dedicated `ATLAS_REMOTE_SANDBOX_TOKEN` between the two services. Start the worker with a dedicated environment and no controller database, provider keys or controller credentials.
+
+```sh
+uvicorn app.workers.sandbox_api:create --factory --host 127.0.0.1 --port 8910 --workers 1 --limit-concurrency 8 --no-access-log
+```
+
+For a separate host, publish only `/execute` through a TLS reverse proxy restricted to the controller. The worker accepts one task at a time. Configure the proxy to close its upstream connection when the controller disconnects. The hard worker deadline applies independently. Set `ATLAS_REMOTE_SANDBOX_MEMORY_MIB` on the worker to 128–512 MiB as needed. On the controller, set `ATLAS_REMOTE_SANDBOX_URL` to the exact HTTPS URL and configure the same dedicated credential. Literal loopback HTTP is supported for local qualification. Enable the Python or shell profile, test it, then grant the new profile revision. The controller enforces the normal approval, timeout and artifact limits. Closing a controller request cancels worker execution. To roll back, unset the remote URL and token, restart the controller, and test and regrant any local profiles you want to use.
+
+To return a file directly in chat, ask the sandbox to print the result and save its stdout as a TXT, Markdown, CSV or JSON download. The review shows the exact filename. Atlas requires the existing file creation permission and applies the same text and chat storage limits as other generated files. For transformations, attach a file up to 16 KiB to the current private chat message and ask the sandbox to read it. The inline approval names the file and discloses when the separate worker receives it. The reviewed program reads the original bytes from standard input. Each source remains recoverable with the task until publication. For a small visualization, have the sandbox write raw PNG bytes to stdout and choose a .png filename. With the optional Pillow dependency, Atlas validates and re-encodes static PNGs up to 1024 pixels per side and 16 KiB. PNGs are served as authenticated downloads.
 
 ## Install assistant skills
 
@@ -95,7 +137,25 @@ description: Prepare a quarterly review from project notes.
 Summarize decisions and link to the source notes.
 ```
 
-An optional `required-permissions` field takes a comma-separated list of existing Atlas tool permissions. Those permissions must already be granted to the caller. Skill content is treated as untrusted. Git imports and execution of packaged scripts are pending.
+The owner review also shows standard YAML metadata such as `license`, `compatibility`, `metadata.version` and `allowed-tools`. Tool and dependency declarations are informational. An optional assets directory can contain small static PNGs. Atlas normalizes them with Pillow within the existing archive limits. Owners can download them for review before enabling the skill. Chat uses authenticated download links tied to the current skill and scope. The controller uses PyYAML, installed with the existing requirements. An optional `required-permissions` field takes a comma-separated list of existing Atlas tool permissions. Those permissions must already be granted to the caller. Skill content is treated as untrusted. A package may also include short UTF-8 `.py` or `.sh` files directly under `scripts/`. They appear in the owner review and are never executed during import or enablement. In personal chat, explicitly select the enabled skill, turn on **Tools** and **Run in background**, and ask to run the script. The requester needs both the skill grant and the corresponding sandbox grant. Review the exact source to allow a call.
+
+### Import a pinned Git skill
+
+Maintain a bare Git mirror outside the controller's data directory. Fetch updates as the deployment operator, keep the mirror read-only to the controller service account, and choose a full commit ID. Install system Git and set `ATLAS_GIT_SKILL_SOURCES` in the controller's environment. For systemd, update `/etc/atlas.env` and restart `atlas.service`.
+
+```json
+{"quarterly":{"mirror":"/opt/atlas/skills.git","commit":"<full lowercase commit ID>","path":"skills/quarterly-review"}}
+```
+
+Omit `path` for a package at the repository root. Each selected directory must contain `SKILL.md` and can include bounded text references. The controller reads local Git objects, avoiding repository checkouts, network fetches and hooks. Symbolic links, submodules and unsupported file types are rejected. Supported skill scripts are stored as inert text.
+
+In **Integrations & Connectors → Assistant skills**, choose **Import pinned Git skill**, select the approved source, and check the displayed commit. Open the imported skill to review its instructions and references before enabling it and granting access. An explicit replacement disables the new version and revokes the old grants. The current commit is recorded in the skill's owner view. The **Version history** panel keeps four previous packages and lets the owner restore one as a new disabled version. Review and regrant access after restoring. Git import uses the existing schema, and previously imported packages remain stored independently of the mirror. To disable new Git imports, remove the sources from the deployment configuration.
+
+## Grant MCP tools and skills to managed agents
+
+In **Manage Agents**, select the agent and open **Edit agent → Tools and limits**. Enable read-only MCP access or skill access, then save. Open **Granted tools and skills → Manage capability grants** and grant each approved tool or skill separately. For imported skills and MCP tools, each chat user also needs a personal grant in **Integrations & Connectors**. The user's installation restrictions and the agent's enabled permissions both apply. Built-in skills require the agent grant and the user's normal skill permission. Turn on **Tools** in a private managed chat. Users can select a granted skill in the composer or let Atlas match it to the request.
+
+Changing a server definition or replacing or toggling a skill can mark the saved agent grant **Needs review**. Review the new definition and grant it again. Scheduled and autonomous execution keep their existing capability limits. For a protected MCP action, also enable **Allow MCP actions with approval** and choose the **Ask every time** grant on the agent and user. Use a background chat run and approve the exact request inline. For an HTTP tool or fixed executable, enable its corresponding agent permission, then grant the exact tool or profile under **Manage capability grants**. Each user still needs their personal tool or executable grant. HTTP writes require background chat approval. Managed chats remain private. Schemas 40 through 43 add grant records and modes during the normal upgrade and preserves existing accounts, conversations and grants.
 
 ## Manage Atlas agents
 
@@ -178,7 +238,9 @@ Private chats have a per-user workspace. Project members share that project's wo
 
 **Manage GitHub metadata.** In **Integrations → GitHub**, the installation owner can disable or restore the public repository lookup tool. Owners and administrators can test the configured connection with a lookup of the public `github/docs` repository. Atlas uses the anonymous GitHub API and reports rate limits. Restoration removes the installation restriction and still requires the server’s `github.read` grant. Personal and project tool restrictions also apply to agent calls.
 
-**Manage web search.** Set `ATLAS_SEARCH_URL` to a trusted SearXNG base URL or its exact search endpoint and restart Atlas. Use HTTPS or loopback HTTP. Add `json` under `search.formats` in SearXNG’s `settings.yml`. In **Integrations → SearXNG**, owners and administrators can test the connector with a fixed public query. The dashboard reports access, JSON, rate limit, connection and engine failures. The installation owner can disable or restore web search.
+**Read public webpages.** Set `ATLAS_WEB_FETCH_HOSTS` to comma-separated exact HTTPS hostnames and restart Atlas. In **Assistant Settings → Tools & limits**, use **Read approved public webpages** to restrict the tool for an installation, user or project. Managed assistants also need that grant in **Manage Agents**. In Chat, turn on **Tools** and ask to read an approved page URL. Fetch supports standard HTTPS URLs without query strings, credentials or fragments. It reads public HTML and plain text without signing in or executing scripts. Pages may redirect twice within the same host. Removing the host list and restarting disables the tool.
+
+**Manage web search.** Set `ATLAS_SEARCH_URL` to a trusted SearXNG base URL or its exact search endpoint and restart Atlas. Use HTTPS or loopback HTTP. Add `json` under `search.formats` in SearXNG’s `settings.yml`. To allow ordinary and managed chat search to fall back after a rate limit, network failure, transient server error or timeout, set `ATLAS_SEARCH_FALLBACK_URL` to a separate trusted SearXNG endpoint. Both endpoints may receive the approved search query. Atlas uses at most one request per endpoint within a combined ten-second deadline. In **Integrations → Connections → SearXNG**, owners and administrators can test the connector with a fixed public query. The dashboard reports access, JSON, rate limit, connection and engine failures. The installation owner can disable or restore web search.
 
 For managed chats such as Blaze, the owner enables **Manage Agents → Tools and limits → Search the web through SearXNG**. Then turn on **Tools** in Chat and ask for a search. Atlas applies the installation and scoped tool restrictions and sends the selected query to the configured endpoint. Cognitive research continues to use its separate owner opt-in and approved topics.
 
@@ -186,7 +248,7 @@ For managed chats such as Blaze, the owner enables **Manage Agents → Tools and
 
 ## Team and project sessions
 
-The controller token authenticates the owner. Keep it with the operator. Use the authenticated local `/docs` explorer to provision the team. Management requests require `"confirm": true`. Atlas logs the actor, action, subject and time in the same transaction as the change.
+The controller token authenticates the initial owner until ownership transfers. Keep it with the operator. Use the authenticated local `/docs` explorer to provision the team. Management requests require `"confirm": true`. Atlas logs the actor, action, subject and time in the same transaction as the change.
 
 1. Call `POST /v1/users` with `{"name":"Alice","role":"member","discord_id":"123456789012345678","confirm":true}`. Substitute the actual Discord user ID or omit the field for API-only users. Give the returned bearer token privately to that user. Atlas stores only its SHA-256 digest.
 2. Call `POST /v1/projects` with `{"name":"Engineering","confirm":true}`. Include the optional string `discord_channel` to bind one Discord channel to this project. The creator becomes its first member.
@@ -312,6 +374,8 @@ Environment variables override the repository-root `.env` file when started ther
 | NVIDIA_MAX_TOKENS, OPENROUTER_MAX_TOKENS | Positive integer output limit per request, default 1024 each. Set this to bound response length |
 | ATLAS_TOOL_PERMISSIONS | Comma-separated grants from the tool access table. The default enables all listed grants, subject to role and integration configuration. An empty value disables tools |
 | ATLAS_SEARCH_URL | Optional operator-managed SearXNG search URL. Empty disables web search |
+| ATLAS_SEARCH_FALLBACK_URL | Optional distinct SearXNG fallback. Requires a primary URL |
+| ATLAS_WEB_FETCH_HOSTS | Optional comma-separated exact public HTTPS hostnames for chat webpage retrieval |
 | ATLAS_WORKER_TOKEN | Optional shared internal worker credential, distinct from the owner token, minimum 32 printable non-space ASCII characters |
 | ATLAS_CONTROLLER_URL | Worker-side private HTTPS base URL or loopback HTTP tunnel |
 | ATLAS_JOB_TIMEOUT_SECONDS | Background wall-clock budget starting at first claim, default 300, range 1–3600 seconds |
@@ -331,6 +395,42 @@ The router consumes a small provider protocol. NVIDIA and OpenRouter have indepe
 Cooldowns last at least 30 seconds, or five minutes for credential and billing failures. A longer Retry-After extends the cooldown. A new request can probe the preferred provider after expiry. Health state is process-local. The health endpoint checks database access without using inference quota. Warning logs include request ID, provider, attempt and failure category.
 
 SQLite starts in WAL mode and applies the versioned migration transactionally under a write lock. Request rows contain timestamps, IDs, outcomes, selected provider/model on success, and duration. The request ledger excludes message bodies, replies and keys. The separate session table stores explicitly scoped conversations. Rows accumulate until an operator archives or removes them. Use SQLite's backup API or CLI backup command for a consistent online backup.
+
+## Revisions and saved files
+
+In **Files**, choose a personal or project library and create a folder or select **Unfiled**. Upload into the selected folder or choose up to 50 items on the current page to move, copy, delete or package. Only empty folders can be deleted. Folders are one level deep. Operations stay within the selected library.
+
+For ZIP interchange use distinct supported filenames, up to 4 MiB each and 24 MiB total. Select a single ZIP to extract stored or deflated files. Nested paths, nested archives, links, encrypted entries and excessive expansion are rejected. Upload and storage limits still apply. Batches finish together or roll back together. Check the destination after a lost response before starting a fresh batch.
+
+On a generated file, open **File actions → Revise in chat**. Atlas attaches a copy to the composer and enables Tools. Add your instructions and send. Outputs retain their parent ID and show the next version number. Each distinct revision source uses a slot in the chat’s 16-attachment limit. Rich documents may need indexing and a compatible model. Check the new download before relying on its formatting.
+
+**Save to personal files** and **Save to project files** make independent copies in the chat's scope. Project members can access shared copies. Deleting a chat keeps saved copies. In **Files**, choose the scope, upload one or more files, search, sort, rename, download or delete. Each upload commits separately. Cancelling leaves earlier completed uploads available. The small editable workspace remains separate.
+
+Back up the SQLite database, key and workspace together. Build with `npm run build --prefix frontend` and restart the matching controller to apply schema 57. No additional services or variables are required. Roll back using the matching pre-upgrade backup and prior release. Preserve later uploads separately before restoring.
+
+## Document retrieval and chat files
+
+With Tools enabled and file access granted, ask Atlas to index an uploaded CSV, TSV, PDF, Office file or safe ZIP. Ask for a PDF page, slide, worksheet row or a numeric summary by column. For delimited numbers specify the header and any exact text filter. Summaries require a complete index and accept plain decimal notation. Check missing and unsupported counts before using results. Formula caches can be stale. Atlas does not recalculate workbooks.
+
+Generated file cards show the byte size and download link. Text previews are limited to 256 KiB. Install the optional libraries with `python -m pip install -r requirements-documents.txt`, build with `npm run build --prefix frontend`, and restart the controller. Older indexes keep their original locations. Upload a new copy to index with the new reader.
+
+## Accounts and ownership
+
+Invite members from Team & Access Control. Public registration is off by default. To enable it, configure account email, then open Registration policy and set the signup limit. Deleted accounts free capacity. In Account Settings → Security, enroll an authenticator and store the eight one-use recovery codes privately. Resetting a password keeps the second factor in force.
+
+To transfer ownership, verify the recipient’s Atlas username with them. They need an active password account. A token-only owner should export private data first because the deployment credential will be permanently retired and that account will lose access.
+
+1. Open **Account Settings → Security**. Enter the username and confirm with your current password or legacy deployment token, plus your second factor if enabled. Choose **Offer ownership** and stay signed in.
+2. Ask the recipient to finish or cancel active chats and jobs, open **Account Settings → Security**, and accept with their own password and any enabled second factor. The offer expires within 15 minutes. Either side can cancel before acceptance.
+3. Both users must sign in again. The previous owner becomes a member. Both lose old API tokens, Discord links, pending account links and reusable approvals. The new owner must review disabled schedules before re-enabling them. Remove the retired ATLAS_API_TOKEN from deployment settings and update clients that used it.
+
+Account Settings → Privacy and data prepares a private archive up to 128 MiB. Account deletion requires the account password and any enabled second factor, and immediately disables access. Shared project data retains an anonymized author reference. File removal may resume after restart. Retained backups remain subject to the operator’s retention policy.
+
+In Team & Access Control, the owner can configure Account email and send a test message. Gmail and Zoho relays are allowed by default. Use TLS on 465 or STARTTLS on 587, an app password, and your exact trusted Atlas public origin for email links. To use another relay, set `ATLAS_SMTP_HOSTS` to exact hostnames and restart. Members can verify email in Account Settings and request password recovery from the login screen.
+
+For installations without SMTP, the owner can create a 15-minute recovery link for an active password account in Team & Access Control. Share it privately. Using a link rotates the account password and ends browser sessions. The installation owner is protected from Team suspension and recovery actions.
+
+Configure browser expiry with `ATLAS_SESSION_HOURS` and `ATLAS_REMEMBER_DAYS`. The defaults are 12 hours and 30 days. Remember Me opts into the longer lifetime. Personal Account Settings can update profile details, change the password and revoke browser sessions.
 
 ## Verification
 
@@ -389,6 +489,13 @@ systemctl daemon-reload
 systemctl start atlas
 curl -fsS http://127.0.0.1:8000/health
 ```
+
+### Upgrade to the extensible tools release
+
+1. Build the frontend from the same release as the Python app. Install `requirements.txt` in the controller venv. If enabling MCP, install `requirements-mcp.txt` or pass `--mcp` to the managed installer. If enabling PNG visualization or skill assets, install `requirements-documents.txt`.
+2. Use the existing service identity and data paths. Stop Atlas before taking a consistent backup of the state directory and the active release and service configuration. Include SQLite sidecars, the encryption-key companion file, and filesystem-backed attachments. Keep environment and backups private.
+3. Deploy the matching `app/`, compiled dashboard and complete `migrations/` directory. Start Atlas and check `/health`. Atlas migrates existing state to schema 57. Check a prior conversation and pending job, and test only the optional integrations you have enabled. Imported capabilities require owner review and scope grants.
+4. To roll back, stop the services, preserve the current state separately, then restore the previous release, configuration and its matching pre-upgrade state backup together. A backup restore excludes activity created after the backup. Test rollback on a disposable copy before relying on it in production.
 
 ### Upgrade an existing VPS with the SQLite launcher workaround
 

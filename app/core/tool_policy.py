@@ -16,10 +16,14 @@ async def tool_policy(db, config, role, uid=None, pid=None):
             sources.append("role")
         if grant == "web.search" and not config.search_url:
             sources.append("search configuration")
-        if grant == "mcp.read" and not (config.mcp_http_endpoints or config.mcp_local_profiles):
+        if grant == "web.fetch" and not config.web_fetch_hosts:
+            sources.append("webpage deployment configuration")
+        if grant in {"mcp.read", "mcp.call"} and not (config.mcp_http_endpoints or config.mcp_local_profiles):
             sources.append("MCP deployment configuration")
-        if grant == "custom_http.call" and not config.custom_http_endpoints:
+        if grant == "custom_http.call" and not (config.custom_http_endpoints or config.custom_http_methods):
             sources.append("custom HTTP deployment configuration")
+        if grant == "sandbox.run" and not (config.executable_profiles or config.python_sandbox or config.shell_sandbox):
+            sources.append("executable deployment configuration")
     for grant, user, project in restrictions:
         reasons[grant].append("project" if project else "personal" if user else "installation")
     return reasons

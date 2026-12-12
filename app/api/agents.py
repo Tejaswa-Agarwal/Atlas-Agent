@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field
 
 from app.api.team import Actor, Approval, Name
-from app.core import agents, cognitive_workspace
+from app.core import agent_capabilities, agents, cognitive_workspace
 from app.core.team import row
 
 routes = APIRouter(prefix="/v1/agents", tags=["Agents"])
@@ -331,3 +331,118 @@ async def forget(aid: str, mid: int, data: Approval, request: Request, actor: Ac
         if not cursor.rowcount:
             raise HTTPException(404, "Private memory not found")
     return {"deleted": True}
+
+
+class CapabilityGrant(Approval):
+    kind: Literal["mcp","skill","http","executable"]
+    name: str = Field(min_length=1,max_length=64)
+    server: str = Field(default="",max_length=32)
+    mode: Literal["read","review"] = "read"
+    enabled: bool
+
+
+@routes.get("/manage/{agent_id}/capabilities")
+async def capability_catalog(agent_id: str, request: Request, actor: Actor):
+    from app.tools import custom_http, local_execution, mcp, skills
+    from app.tools.registry import ToolFailure
+
+    actor.require("owner")
+    state = request.app.state
+    agent = await agents.lookup(state.db,agent_id,actor.id,management=True)
+    available = {}
+    if set(mcp.GRANTS.values()).intersection(agent["grants"]):
+        async with state.db.execute("SELECT * FROM mcp_servers WHERE enabled=1 ORDER BY id") as cursor:
+            columns = [column[0] for column in cursor.description]
+            async for values in cursor:
+                server = dict(zip(columns,values))
+                for item in mcp.catalog(server)["tools"]:
+                    for mode,permission in mcp.GRANTS.items():
+                        if permission in agent["grants"] and mcp.grantable(item,mode):
+                            available["mcp",server["id"],item["name"],mode] = mcp.definition_identity(server,item)
+    if "skills.read" in agent["grants"]:
+        for item in await skills.list_all(state.db):
+            if item["enabled"] and set(item["permissions"]) <= set(agent["grants"]):
+                available["skill","",item["id"],"read"] = skills.alias(item)
+    if custom_http.PERMISSION in agent["grants"]:
+        async with state.db.execute("SELECT id,revision,target,method FROM custom_http_tools WHERE enabled=1") as cursor:
+            async for sid,revision,target,method in cursor:
+                if custom_http.permitted(state.settings,{"target":target,"method":method}):
+                    available["http","",sid,"read"] = revision
+    if local_execution.PERMISSION in agent["grants"]:
+        for name in local_execution.profile_names(state.settings):
+            try:
+                profile = local_execution.profile(state.settings,name)
+            except ToolFailure:
+                continue
+            available["executable","",name,"read"] = profile.version
+    async with state.db.execute("""SELECT 'mcp',server_id,tool_name,mode,definition FROM agent_mcp_grants WHERE agent_id=?
+        UNION ALL SELECT 'skill','',skill_id,'read',definition FROM agent_skill_grants WHERE agent_id=?
+        UNION ALL SELECT 'http','',name,'read',definition FROM agent_http_grants WHERE agent_id=?
+        UNION ALL SELECT 'executable','',name,'read',definition FROM agent_executable_grants WHERE agent_id=?""",(agent_id,agent_id,agent_id,agent_id)) as cursor:
+        saved = {(kind,server,name,mode):definition for kind,server,name,mode,definition in await cursor.fetchall()}
+    return [{"kind":kind,"server":server,"name":name,"mode":mode,"grant":key in saved,
+             "eligible":key in available,"current":key in available and saved.get(key)==available[key]}
+            for key in sorted(available.keys() | saved.keys()) for kind,server,name,mode in (key,)]
+
+
+@routes.put("/manage/{agent_id}/capabilities")
+async def capability_grant(agent_id: str, data: CapabilityGrant, request: Request, actor: Actor):
+    from app.tools import custom_http, local_execution, mcp, skills
+    from app.tools.registry import ToolFailure
+    from app.workers.queue import one
+
+    actor.require("owner")
+    state = request.app.state
+    if bool(data.server) != (data.kind == "mcp") or (data.kind != "mcp" and data.mode != "read"):
+        raise HTTPException(422,"Supply a server only for an MCP grant.")
+    async with state.team.change(actor,"agent_capability",agent_id,("owner",)) as db:
+        agent = await agents.lookup(db,agent_id,actor.id,management=True)
+        if data.kind == "mcp":
+            table,columns,keys = "agent_mcp_grants","agent_id,server_id,tool_name",(agent_id,data.server,data.name)
+            if data.enabled:
+                server = await one(db,"SELECT * FROM mcp_servers WHERE id=? AND enabled=1",(data.server,))
+                item = next((item for item in mcp.catalog(server)["tools"] if item["name"]==data.name
+                             and mcp.grantable(item,data.mode)),None) if server else None
+                if not item or mcp.GRANTS[data.mode] not in agent["grants"]:
+                    raise HTTPException(409,"Enable the matching MCP permission and select a supported tool.")
+                definition = mcp.definition_identity(server,item)
+        elif data.kind == "skill":
+            table,columns,keys = "agent_skill_grants","agent_id,skill_id",(agent_id,data.name)
+            if data.enabled:
+                item = await skills.read(db,data.name)
+                required = {"skills.read",*(item["permissions"] if item else [])}
+                if not item or not item["enabled"] or not required <= set(agent["grants"]):
+                    raise HTTPException(409,"Enable the skill and its required permissions on this agent.")
+                definition = skills.alias(item)
+        else:
+            table,columns,keys = agent_capabilities.TABLES[data.kind],"agent_id,name",(agent_id,data.name)
+            if data.enabled and data.kind == "http":
+                tool = await one(db,"SELECT revision,target,method FROM custom_http_tools WHERE id=? AND enabled=1",(data.name,))
+                if custom_http.PERMISSION not in agent["grants"] or not tool or not custom_http.permitted(state.settings,tool):
+                    raise HTTPException(409,"Enable custom HTTP on the agent and select an approved tool.")
+                definition = tool["revision"]
+            if data.enabled and data.kind == "executable":
+                if local_execution.PERMISSION not in agent["grants"]:
+                    raise HTTPException(409,"Enable approved executables on the agent first.")
+                try:
+                    definition = local_execution.profile(state.settings,data.name).version
+                except ToolFailure as exc:
+                    raise HTTPException(409,str(exc)) from None
+        if not data.enabled:
+            where = " AND ".join(column+"=?" for column in columns.split(","))
+            if data.kind == "mcp":
+                where += " AND mode=?"
+                keys = (*keys,data.mode)
+            await db.execute(f"DELETE FROM {table} WHERE {where}",keys)
+        else:
+            placeholders = ",".join("?" for _ in keys)
+            if data.kind == "mcp":
+                await db.execute("""INSERT INTO agent_mcp_grants(agent_id,server_id,tool_name,definition,epoch,mode)
+                    VALUES(?,?,?,?,?,?) ON CONFLICT(agent_id,server_id,tool_name) DO UPDATE SET
+                    definition=excluded.definition,epoch=excluded.epoch,mode=excluded.mode
+                    WHERE definition!=excluded.definition OR mode!=excluded.mode""",(*keys,definition,uuid4().hex,data.mode))
+            else:
+                await db.execute(f"""INSERT INTO {table}({columns},definition,epoch) VALUES({placeholders},?,?)
+                    ON CONFLICT({columns}) DO UPDATE SET definition=excluded.definition,epoch=excluded.epoch
+                    WHERE definition!=excluded.definition""",(*keys,definition,uuid4().hex))
+    return {"saved":True}

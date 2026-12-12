@@ -2,9 +2,53 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 37. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 57. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
-## Current development priority
+## Milestone 4 in progress
+
+Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation.
+
+The full suite with ZIP operations passed 285 tests with 10 opt-in live skips and two warnings. The populated schema 56 regression ran separately on SQLite 3.37.2.
+
+Chromium at 390px and 1280px passed folder and archive workflows after the selection fix. Vite built with the existing large chunk warning. 37 distinct focused checks passed on SQLite 3.37.2, including preservation of multi-part schema 56 saves and timestamps, forced rollback, replay, malformed archives and revoked access. A disposable FastAPI TestClient run on six 4 MiB text files took 0.31 s to package and 0.37 s to extract, with 103,508 KiB combined peak RSS including the test client. No separate worker participated. VPS concurrency and large jobs remain unqualified.
+
+Schema 56 adds revision attachments and version lineage, independent personal and project saves, sequential uploads, paged search, sorting, rename and deletion. The first revision checkpoint passed 280 tests with ten live opt-in skips. After upload and library changes, 31 focused and 32 SQLite 3.37.2 checks passed. Five privacy checks passed after adding pagination and stale rename coverage. Vite built with the existing chunk warning. Chromium at 390px and 1280px verified attaching for revision, saving and downloading identical bytes, deleting, uploading multiple files, filtering, sorting and renaming. The API fixture generated a second version and verified project revocation and source chat deletion. Live provider editing fidelity remains unqualified.
+
+See the [audit and release criteria](DOCUMENT_AUDIT.md). Chat now shows generated file sizes and formats and previews small text outputs. CSV and TSV indexing preserves quoted records, bounded numeric summaries refuse partial indexes, and TSV downloads protect formula-like cells. XLSX cells retain worksheet names and distinguish formula caches. Indexed PDF pages and presentation slides support numbered parts. Scoped retrieval favors distinct files within its top 24 hits and requests location citations. Provider citation accuracy is unqualified.
+
+The first implementation checkpoint passed 276 full-suite tests with ten opt-in live skips. After the retrieval and statistics additions, focused checks passed 38 tests and a separate 28 checks on SQLite 3.37.2 with optional Office libraries. Chromium at 390px and 1280px downloaded a generated PDF and rendered markup as literal text in a second file. A ten-page fixture returned all ten requested pages. The FastAPI TestClient process with report generation peaked at 76,596 KiB RSS. A separate PDF child reading ten short pages reached 29,760 KiB sampled RSS at 2 ms intervals. These local probes leave concurrent production loads unqualified.
+
+## Account lifecycle verification
+
+The account milestone passed its disposable-installation gate. The full suite passed 274 checks with ten opt-in live tests skipped (nine inference and one frozen cognition check). SQLite 3.37.2 passed 32 focused checks. Chromium passed the account lifecycle including ownership transfer at 390px and 1280px, plus the dashboard sweep at seven widths from 360px to 1920px and initial owner setup. The production frontend built with the existing chunk-size warning. Local implicit TLS and STARTTLS SMTP passed. External email delivery and a production rollout remain unverified.
+
+Schema 55 adds session-bound ownership offers with both parties' credentials, role-based owner checks and permanent bootstrap token retirement. The recipient must clear active work and review disabled schedules. The first regression run exposed three outdated migration fixtures. Rebuilding an actual schema 12 database and comparing legacy user columns in schemas 8 and 11 resolved them.
+
+Schemas 53 and 54 add normalized profile pictures, scoped private ZIP exports, and password-confirmed deletion with TOTP when enabled. Deletion immediately revokes access and strips private records, retaining a minimal tombstone for shared authorship and audit continuity. The background file cleanup retries on restart. The owner remains protected. The focused privacy and migration suite passed 13 checks, including an interrupted file cleanup and a shared-project preservation test.
+
+Schema 52 adds optional TOTP, replay protection, one-use hashed recovery codes and distinct throttling buckets for login, recovery, invitation, registration and sensitive settings. Password rotation and resets preserve an enrolled factor. A deployment bearer credential remains a separate machine credential. Twenty-six focused tests and disposable Chromium at 390px and 1280px passed.
+
+Schema 51 adds owner-opted-in public registration with a configurable account ceiling. The emailed token verifies the mailbox before the new member chooses a username and password. Invitation-only remains the default. Optional invitation email and password-change notifications use the same relay. Twenty-three focused API tests and the 390px/1280px Chromium signup workflow passed with disposable email.
+
+Schema 50 adds owner-configured TLS SMTP, encrypted relay passwords, test delivery, verified email changes and generic email recovery requests. The previous address stays active until confirmation. Relay and token flows passed 22 API tests and Chromium at 390px and 1280px with disposable mail fixtures. Gmail and Zoho delivery remain production-unverified.
+
+Schema 49 adds Team search and status filtering, account suspension and reactivation, admin credential revocation, and owner-assisted password recovery. Recovery links expire after 15 minutes, are stored only as digests and are consumed in the same transaction as password rotation and browser session revocation. Suspension cancels active work and revokes credentials. Twenty-three focused API tests and Chromium at 390px and 1280px passed.
+
+Schema 48 adds personal profile editing, password rotation, remembered sign-in and individual or all-device browser session revocation. Existing sessions and passwords migrate. A username change requires the current password. Nineteen focused tests, eleven SQLite 3.37.2 tests and Chromium at 390px and 1280px passed. The production frontend built. The browser found a consumed invitation remained in the UI after sign-out. A successful sign-in now clears it.
+
+The [account audit](ACCOUNT_SECURITY_AUDIT.md) records the starting gaps and verification. Advanced document work has yet to begin in this sequence.
+
+The comparative audit, four implementation checkpoints and final verification are complete for the scoped pass. The full offline suite passed 244 tests with ten live opt-in skips. SQLite 3.37.2 passed 18 focused checks. Chromium passed the seven-width dashboard sweep and owner setup, plus the separate chat and focused workspace workflows at 390px and 1280px. The expected Vite chunk-size warning remains. Production provider and VPS qualification remain pending.
+
+### Approved public webpage retrieval
+
+Tool-enabled browser chat and its durable jobs can retrieve HTML or text from exact HTTPS hosts listed in `ATLAS_WEB_FETCH_HOSTS`. Installation, user and project restrictions apply, and managed agents require their own grant. DNS answers must all be public and the connection uses a validated address. Up to two same-host redirects are validated separately. The returned text is bounded and labeled as untrusted. Query strings, authenticated pages, dynamic rendering and cross-host redirects are outside the current contract. The focused transport, MCP and inventory suite passed 26 checks. Chromium passed the setting and tool workflow at 390px and 1280px on disposable fixtures, and the production frontend built. The final offline suite passed 259 tests, including 33 focused checks exercised separately on SQLite 3.37.2. Ten opt-in live checks were skipped. Hosted HTTPS retrieval remains pending.
+
+### SearXNG fallback
+
+An optional deployment-controlled fallback is available for ordinary and managed chat search under the existing `web.search` permission. The controller makes at most two requests within ten seconds. It can fail over on rate limits, timeouts, network failures and transient service errors. A successful empty response and configuration errors keep their original behavior. The connection check displays a sanitized primary issue when the backup responds. Twenty-three focused tests and Chromium at 390px and 1280px passed with deterministic responses. No live provider requests were made.
+
+A pinned source comparison with official OpenClaw identifies the current UI and Milestone 3 improvements. See [the comparative audit](OPENCLAW_AUDIT.md) for findings, references, and acceptance checks. The first UX checkpoint centralizes route visibility and adds role-aware keyword search with keyboard selection. The frontend build and disposable Chromium navigation passed at 390px and 1280px. Integrations now groups Connections, MCP servers, Skills, HTTP tools, Sandbox and Capability access by permission. Its sections are deep-linkable, and inactive management panels issue no requests. Chromium checked reload, back navigation, role boundaries and a real fixture connector test at 390px and 1280px. The transcript displays Jump to latest when the reader scrolls away, preserves that position during streaming, and restores follow on request. Chromium verified this at 390px and 1280px. The pinned baseline exposed two stale browser assertions for the approval region and optional image resizing. The browser fixtures now use the current label and advertised resize capability.
 
 ### Execution-engine audit for extensible tools
 
@@ -23,13 +67,115 @@ Atlas v0.9.3 uses SQLite schema 37. The active goal is a stable, lightweight, mu
 
 Owners can configure multiple preapproved Streamable HTTP endpoints or sandboxed local stdio profiles in **Integrations & Connectors → MCP connections**. The optional official MCP SDK negotiates capabilities. Owners can test connections, browse tools, read resources, inspect argument-free prompts, manage personal or project read grants, and view sanitized activity. Imported configurations start disabled. The host policy blocks redirects and unapproved addresses. Chat and its background queue select up to four relevant tools from explicitly granted read-only capabilities. Revoking a grant or changing a definition fences in-flight and saved results.
 
-The execution foundation now supports this read-only slice. Before enabling protected external adapters, qualify each adapter's effects, safe review summaries and resume-time authorization. Legacy SSE, MCP write tools, managed-agent MCP grants and custom tools remain open. The local sandbox currently runs approved single-process MCP bundles. General-purpose shell and Python workers remain open.
+### Protected MCP tools
 
-The offline suite passed 202 cases with ten opt-in live checks skipped. The separate MCP and protected extension checks passed, including cancellation and reconnect on a disposable HTTP server and filesystem, socket and subprocess isolation on a disposable stdio profile. SQLite 3.37.2 passed 17 targeted checks. The production build and Chromium MCP management checks at 390px and 1440px passed. Production performance was outside this qualification.
+Schema 38 preserves existing read grants and adds an owner policy for approval-only grants. Tools with unknown or destructive effects require review. An annotated tool can run without review only after the owner explicitly grants verified read access. Ordinary background chat supports approval-only grants. Review displays the target, tool and validated JSON arguments. Atlas checks the current grant at approval, before invoking the tool, and before publishing its result. A new grant cannot reactivate an old review. A durable receipt prevents resending the same operation within the same task after an ambiguous result. An accepted remote call can continue on its server after Atlas disconnects.
+
+Chromium passed discovery, protected grants, inline approval, real Streamable HTTP dispatch and revocation at 390px and 1440px. The disposable controller process peaked at 94 MiB RSS after two calls with deterministic inference. The SQLite 3.37.2 focused suite passed 22 checks. The full suite passed 211 tests with ten opt-in live checks skipped.
+
+### Approved executable profiles
+
+Deployments can pin fixed Python programs by SHA-256. Owners can test isolation and grant or revoke the pinned program for a user or project under **Integrations & Connectors → Approved executables**. Tool-enabled standard chat passes short text as JSON to a separate sandbox and receives a bounded JSON result. Replacing the program invalidates old grants. The worker uses fresh temporary storage, namespaces, seccomp, CPU and memory ceilings, a deadline and cancellation cleanup. Chromium at 390px and 1440px verified the startup probe, grant, chat execution and revocation with deterministic inference and a real Bubblewrap worker. The disposable controller process peaked at 81 MiB RSS. This measurement excludes the child worker and Chromium. The SQLite 3.37.2 focused suite passed eight checks. The full suite passed 213 tests with ten opt-in live checks skipped.
+
+### Pinned Git skills
+
+Owners can import inert skills from deployment-approved bare Git mirrors at exact commits. The importer bounds directory listing, file size, total text and run time, rejects symbolic links and submodules, and uses the existing ZIP validator and scope policy. The owner view displays the source alias, commit and directory and can review individual references before enablement. Imported versions start disabled. Replacing a skill revokes prior grants. Chromium verified import, reference review, enablement, pinned replacement and removal at 390px and 1440px. The local controller fixture peaked at 80 MiB RSS, excluding Git subprocesses and Chromium. SQLite 3.37.2 passed six focused checks. The full suite passed 215 tests with ten opt-in live checks skipped. The added owner reference preview also passed focused checks after the full run started.
+
+### Managed-agent MCP and skill grants
+
+Owners can grant a specific read-only MCP tool or enabled skill to a managed agent. Private managed chat intersects the agent's permissions and exact versioned grants with the user's personal scope and installation policy. The executor rechecks these grants before a call, checkpoint replay and publication. The managed chat skill picker shows only authorized skills. Scheduled and autonomous execution retain their previous capabilities. Shared managed chats remain outside this slice. Chromium passed grant, skill selection and revoke at 390px and 1440px. The disposable controller peaked at about 97 MiB RSS. Sixteen focused checks passed on SQLite 3.37.2. A delayed MCP fixture verified that revocation during a call suppresses the returned data. The full suite passed 217 tests with ten opt-in live checks skipped. The additional in-flight revocation assertion passed separately.
+
+### Protected MCP in managed chat
+
+Owners can authorize approval-only MCP tools for a managed agent separately from read-only access. The user must also hold a matching approval-only grant. Durable review resolves the agent from the originating conversation, checks the agent's limits and current access, and matches both grant versions before approving. Revoking or changing the agent grant invalidates pending reviews and blocks reuse of results. Chromium verified approval and revocation at 390px and 1440px with a disposable MCP server. The fixture controller peaked at 97 MiB RSS. Nine focused checks passed on SQLite 3.37.2.
+
+### MCP discovery and prompt inspection
+
+Atlas follows bounded catalog pages during discovery and live tool verification. The owner can fill the published prompt arguments and preview returned text. Atlas validates field names and lengths, checks that the live argument definition still matches and keeps the existing connection credential and response limits. Nine focused tests passed. Chromium verified the real SDK prompt preview at 390px and 1440px. The controller fixture peaked at 96 MiB RSS.
+
+### Scoped HTTP methods
+
+Owners can configure fixed read-only GET endpoints and explicitly approved PUT, PATCH or DELETE operations. GET sends no arguments and can run in standard chat under an explicit tool grant. Other methods require durable per-call approval. Atlas binds credentials to the method and endpoint and clears them when either changes. Existing POST tools retain their prior configuration and approval flow. Chromium verified GET management and execution at 390px and 1440px. The local fixture controller peaked at 84 MiB RSS.
+
+### Managed HTTP and executable grants
+
+Owners can grant individual custom HTTP tools and fixed executable profiles to a managed agent. The user's personal grant and the agent's current exact grant are both required. Protected HTTP calls retain inline review, and their durable receipts suppress duplicate actions across grant revisions within a job. Executable profiles remain digest-pinned and isolated. Chromium exercised both the management control and a real sandbox invocation at 390px and 1440px. Controller process peak in the disposable fixture was 85 MiB, excluding the worker. The combined full regression suite passed 222 tests with ten opt-in live checks skipped.
+
+### Standard skill metadata
+
+The text package importer supports bounded Agent Skills YAML frontmatter, including multiline descriptions, license, compatibility, declared tools and version metadata. Owners can review these declarations. They never grant permissions or install dependencies. The parser rejects YAML aliases, custom tags, duplicate keys and oversized or nested metadata. Seven focused tests and eight SQLite 3.37.2 checks passed. Chromium verified import and metadata review at 390px and 1440px. The disposable controller peaked at 81 MiB RSS.
+
+### Reusable exact MCP approvals
+
+An owner can make a personal approval-only grant eligible for reuse after verifying the MCP tool is read-only. In chat, the requester can approve an exact call for 24 hours. The saved authorization binds the requester, exact argument digest, configured target, tool definition and both grant versions in a managed chat. An atomic dispatch reservation rechecks expiry and revocation. Owners and requesters can inspect or revoke saved approvals. High-impact calls and project-scope calls continue to require per-call review. Twenty-four focused tests and 13 focused SQLite 3.37.2 checks passed. Chromium verified reuse and revocation at 390px and 1440px, and the controller fixture peaked at 100 MiB RSS.
+
+### Reviewed Python and shell sandboxes
+
+The optional Python sandbox accepts a model-generated program only in personal background chat with a deployment opt-in, a user grant and inline approval of the exact source. The worker mounts only the Python runtime and fresh scratch space. A default-deny syscall policy restricts it to process-local operations. It returns bounded stdout. Ten focused tests and 16 SQLite 3.37.2 checks passed. Chromium passed the profile, grant and inline source-approval flow at 390px and 1440px. The local controller fixture peaked at 83 MiB RSS, excluding the worker. The optional shell profile also runs approved built-ins as a single network-free process. Four targeted tests, five SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The controller fixture peaked at 83 MiB RSS. Authorized sandbox stdout can also be attached directly as a bounded text download. Small PNG downloads are supported with the optional Pillow dependency. Other binary formats remain open.
+
+### Reviewed skill scripts
+
+ZIP packages and approved Git mirrors can include short Python and shell scripts under `scripts/`. Owners can review the exact source before enabling and granting the package. A script is exposed only when the requester explicitly selects that skill in personal background chat and holds the matching enabled sandbox grant. The exact package version and script path bind to the pending approval. Import and enablement never run a script. Twelve focused tests, 13 SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The local controller fixture peaked at 87 MiB RSS.
+
+### MCP OAuth client credentials
+
+Remote MCP connections can use OAuth 2.0 client credentials. Deployments pin the exact token endpoint for each resource endpoint. The controller stores client credentials encrypted with that binding and obtains a short-lived bearer per operation. It sanitizes failure details and does not persist returned tokens. The flow passed against a disposable token endpoint and MCP server. Thirteen focused tests, 14 SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The disposable controller peaked at 96 MiB RSS. Interactive browser-delegated OAuth remains open.
+
+### Legacy MCP SSE
+
+Atlas supports the MCP SDK's legacy SSE transport when deployment pins both the stream and a separate same-origin message endpoint. The SDK can only send one bounded session query to that approved message path. Endpoint changes invalidate the stored connection until reconfigured. Session identifiers stay out of client logs. Discovery and a real tool invocation passed against a disposable legacy server. Ten focused tests, 11 SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The fixture controller peaked at 95 MiB RSS.
+
+### Unified capability inventory
+
+Owners can inspect builtin, MCP, custom HTTP, sandbox and skill capabilities from one section under Integrations & Connectors. The view shows origin, scope restrictions for a selected user and project, approval mode, risk, available input schemas, connection diagnostics and recorded activity where adapters provide it. It does not disclose credentials, prompts or package contents. The owner API and Chromium at 390px and 1440px passed. The local controller fixture peaked at 91 MiB RSS.
+
+### Skill version history
+
+Atlas retains the four previous versions of each imported skill. Owners can preview and restore a snapshot into a new disabled version. Restoring revokes existing user grants and invalidates old managed-agent or script approvals. Deleting a skill removes its snapshots. Thirteen focused tests, nine SQLite 3.37.2 checks and Chromium at 390px and 1440px passed. The controller fixture peaked at 82 MiB RSS.
+
+### Separate sandbox worker
+
+Atlas can send reviewed Python, shell and approved skill source to an optional standalone worker using a pinned HTTPS endpoint and a dedicated connection credential. The worker reuses the strict sandbox limits, permits one active call, and cancels it when the controller disconnects. Switching the endpoint invalidates prior grants and approvals. Seven focused tests and eight SQLite 3.37.2 checks passed. Chromium at 390px and 1440px verified probe, grant, inline approval, authenticated download and revocation across an actual TCP connection. The combined disposable API fixture peaked at 86 MiB RSS, excluding the sandbox child and browser.
+
+### Sandbox PNG downloads
+
+An approved Python or skill script can attach a bounded static PNG. Atlas normalizes it and stores it through the durable artifact pipeline. Chromium at 390px and 1440px confirmed a real worker-generated PNG downloaded and decoded from chat. SQLite 3.37.2 passed ten focused checks. The disposable controller and API fixture peaked at 90 MiB RSS, excluding the worker child and browser.
+
+### Managed reviewed sandbox grants
+
+Owners can enable the reviewed Python or shell profile for a managed agent. The user requires a current personal grant, and selected packaged scripts also require live skill grants for both identities. Revoking and regranting a skill invalidates a waiting approval. Inline review stays mandatory in private background chat. SQLite 3.37.2 passed 14 focused checks. Chromium exercised granting, inline review, real worker dispatch and revocation at 390px and 1440px. The disposable controller peaked at 88 MiB RSS, excluding the worker child and browser.
+
+### Inert skill assets
+
+ZIP and pinned Git packages support small PNGs in the assets directory. Atlas normalizes them during import, keeps them disabled with the package until review, and returns attachments only within current skill grants. The owner can review files while a package is disabled. Model context receives a scoped download link. Ten skill and Git checks passed, along with SQLite 3.37.2 checks and Chromium import, review and download at 390px and 1440px. The disposable API fixture peaked at 84 MiB RSS.
+
+### Sandbox attachment input
+
+With owner-enabled sandbox access, users may approve reading the private message’s selected attachment, up to 16 KiB, through local or separate-worker stdin. Atlas checks conversation ownership and live permissions before dispatch. The review identifies the file and any transfer to the separate worker. Other conversation attachments and direct workspace mounts remain outside this path. Seventeen SQLite 3.37.2 checks passed. Chromium at 390px and 1440px verified upload, file-specific inline review, real separate-worker dispatch, authenticated download and revocation. The disposable API fixture peaked at 87 MiB RSS, excluding the isolated child and browser.
+
+### Milestone 2 completion audit
+
+The core extensible tools gate is implemented and qualified on disposable installations. The supported release scope uses schema 47 and preserves existing conversations, credentials, memories, agents, skills and pending jobs. The test suite uses deterministic inference, real local and remote-protocol MCP fixtures, and real Linux isolation. During a separate-process sandbox probe, the controller peaked at 69 MiB RSS and the worker API at 47 MiB RSS, excluding the isolated child. Chromium management and chat flows passed at 390px and 1440px. The frontend build passed with the existing Vite chunk-size warning. The full suite passed 241 cases and skipped ten requiring live opt-in, including the frozen cognition check. SQLite 3.37.2 passed 54 focused checks. The first combined run exposed test fixture logging leaking between modules. The corrected fixtures passed the full rerun.
+
+| Requirement | Status | Evidence or remaining work |
+| --- | --- | --- |
+| MCP client and transports | Completed and verified | Multiple owner-configured servers, SDK negotiation, isolated stdio, Streamable HTTP and pinned legacy SSE. Disposable servers verified cancellation, reconnect, timeout and endpoint policy. |
+| MCP management and capability discovery | Completed and verified | Disabled configuration imports, scoped server/tool restrictions, encrypted credentials, health and sanitized activity. Resource inspection and prompt preview support bounded pagination and arguments. Model context receives up to four relevant granted tools. |
+| MCP authentication | Implemented but awaiting live qualification | Dedicated headers, local environment credentials and OAuth2 Client Credentials work with disposable servers. Interactive delegated OAuth is explicitly deferred until the per-user consent, token refresh, revocation and provider-registration lifecycle can be qualified together. |
+| Built-in and extension inventory | Partially implemented | The single owner inventory covers built-ins, MCP tools, HTTP tools, skills and executables. It reports effective access, approval policy, risk, schemas when available and recorded health or activity. Per-tool telemetry remains limited where an adapter has no activity store. |
+| Owner custom tools | Completed and verified | Exact-destination HTTP GET, POST and explicitly deployment-approved PUT, PATCH and DELETE. Configurable flat JSON request/response schemas, encrypted credentials, bounded self-contained results, pinned egress, isolated fixed Python profiles and managed grants. |
+| Skill package lifecycle | Completed and verified | Disabled ZIP and pinned local Git-mirror imports, bounded YAML manifests, text references and templates, inert PNG assets, reviewed scripts, four historical versions, disabled restore, and owner-managed grants. Source fetching stays with the operator so imports cannot contact arbitrary repositories or run hooks. Tool and dependency declarations are informational. The execution worker uses a preinstalled, operator-managed runtime. |
+| Skill discovery and chat usage | Completed and verified | Five bundled guides, relevance-based discovery, explicit per-message selection and scoped on-demand document reads. Imported guidance cannot expand the user's permissions. |
+| Reviewed Python and restricted shell | Completed and verified | Optional Bubblewrap, seccomp, single process, isolated files, CPU, address-space, time, stdin and stdout ceilings. Both local and separate authenticated workers fail closed when isolation is unavailable. Private background chat supports reviewed source and selected, versioned skill scripts. |
+| Sandbox file interchange | Partially implemented | Bounded private message attachments reach approved code on stdin. Authorized text and PNG downloads publish through durable chat artifacts. Large data interchange, package installation, multiprocess toolchains and direct workspace mounts are deferred until an isolated worker can enforce their resource and storage boundaries. |
+| Risk policy and durable approvals | Completed and verified | Authorized low-risk operations can run automatically. Sensitive actions require inline approve-once or denial. Reusable grants are exact, revocable and limited to opt-in verified read-only personal MCP. Mutations retain per-operation review. Restart, cancellation, revocation and ambiguous-dispatch tests verify the lease, receipt and publication boundaries. |
+| Multi-user, project and managed-agent isolation | Completed and verified | Personal and project grants are enforced at discovery and dispatch. Managed private chat intersects scoped user access with a current explicit agent grant. Current access is checked for approval, checkpoint replay and publication. |
+| Hosted rollout and production load | Implemented but awaiting live qualification | Disposable TCP servers and real local worker processes were exercised. External credential and 1 GB VPS qualification require a separately authorized live deployment. |
+| Experimental cognition | Explicitly deferred | The owner's freeze remains in effect. |
 
 ### On-demand skills
 
-Schema 36 adds five bundled guides for documents, spreadsheets, software, research and workspace files. Owners can import disabled text-only ZIP packages, inspect the content, enable or disable packages and grant or revoke imported skills for a user or project. The assistant sees up to three matching tool descriptions and requests the guide and individual supporting files when needed. Skill contents are untrusted data and cannot add permissions. Guarded results use the existing checkpoint and publication checks. Standard chat also supports a per-message skill picker. The current grant and scope are rechecked when a queued request runs. The suite passed 210 tests with ten opt-in live checks skipped. SQLite 3.37.2 passed 16 focused checks. Chromium verified the picker in background chat at 390px and interactive chat at 1440px. Approved Git installation, managed-agent skill grants, scripts and general-purpose sandbox execution remain open.
+Schema 36 adds five bundled guides for documents, spreadsheets, software, research and workspace files. Owners can import disabled text-only ZIP packages, inspect the content, enable or disable packages and grant or revoke imported skills for a user or project. The assistant sees up to three matching tool descriptions and requests the guide and individual supporting files when needed. Skill contents are untrusted data and cannot add permissions. Guarded results use the existing checkpoint and publication checks. Standard chat also supports a per-message skill picker. The current grant and scope are rechecked when a queued request runs. The suite passed 210 tests with ten opt-in live checks skipped. SQLite 3.37.2 passed 16 focused checks. Chromium verified the picker in background chat at 390px and interactive chat at 1440px. This checkpoint preceded the reviewed sandbox and script support described above.
 
 Chromium passed owner ZIP import, enable, grant and revoke at 390px and 1440px. Scoped catalog tests cover user grants, project membership removal, on-demand reference loading and rejection of unsafe archive entries. The full suite passed 205 checks and skipped ten opt-in live tests. SQLite 3.37.2 passed 19 focused checks. The production build passed with the existing Vite chunk-size warning.
 

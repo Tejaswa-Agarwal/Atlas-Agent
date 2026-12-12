@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
-import { McpConnections } from './mcp-connections';
-import { HttpTools } from './http-tools';
-import { SkillCatalog } from './skill-catalog';
+import { visibleIntegrationSections } from './navigation';
+
+const McpConnections = lazy(() => import('./mcp-connections').then(module => ({default:module.McpConnections})));
+const HttpTools = lazy(() => import('./http-tools').then(module => ({default:module.HttpTools})));
+const ExecutableProfiles = lazy(() => import('./executable-profiles').then(module => ({default:module.ExecutableProfiles})));
+const CapabilityInventory = lazy(() => import('./capability-inventory').then(module => ({default:module.CapabilityInventory})));
+const SkillCatalog = lazy(() => import('./skill-catalog').then(module => ({default:module.SkillCatalog})));
+
+const integrationPanels = {mcp:McpConnections,http:HttpTools,sandbox:ExecutableProfiles,capabilities:CapabilityInventory,skills:SkillCatalog};
 
 type Props = {api: Api; user: User};
 const timestamp = (value: number) => new Date(value * 1000).toLocaleString();
@@ -110,6 +116,23 @@ export function Memory({api,user}: Props) {
 type Proposal = {id:string; name:string; expires:number; request_id:string; project_id:string | null; kind?: 'file' | 'tool'};
 type ProposalDetail = Omit<Proposal, 'request_id'> & {content:string; original_content:string | null; status:string};
 
+function ReusableApprovals({api}: {api: Api}) {
+  const [open,setOpen] = useState(false);
+  const reviews = useResource<{id:string; user:string; label:string; expires:number}[]>(api,open ? 'write-proposals/reusable' : '');
+  return <details className="policy-panel" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Reusable approvals</summary>
+    {open && <ResourceStatus resource={reviews}/>}
+    {reviews.value?.length === 0 && <p>No saved approvals.</p>}
+    {reviews.value?.map(item => <div key={item.id} className="note-row">
+      <span>{item.label} · {item.user} · Expires {timestamp(item.expires)}</span>
+      <ActionForm action="Revoke saved approval" onSubmit={async () => {
+        await api('write-proposals/reusable/'+item.id,'DELETE',{confirm:true});
+        reviews.reload();
+      }} children={null}/>
+    </div>)}
+  </details>;
+}
+
 export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: string; returnTo: string}) {
   const proposals = useResource<Proposal[]>(api,'write-proposals');
   const [selected,setSelected] = useState('');
@@ -170,6 +193,7 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
         </>}
       </section>
     </div>
+    {user.role !== 'viewer' && <ReusableApprovals api={api}/>}
     {confirmation!==undefined && review.value && <Modal title={review.value.kind === 'tool' ? 'Review tool operation' : confirmation ? 'Approve workspace change' : 'Reject workspace change'}
       close={() => {if (!busy) setConfirmation(undefined);}}>
       <p>{review.value.kind === 'tool' ? `${confirmation ? 'Approve' : 'Reject'} ${review.value.name}?` : confirmation ? `Apply the proposed change to ${review.value.name}?` : `Reject the proposed change to ${review.value.name}?`}</p>
@@ -267,28 +291,83 @@ export function DiscordAccountLink({api, user}: Props) {
   </section>;
 }
 
-type Member = User & {name:string; discord_id?:string};
+type Member = User & {name:string; discord_id?:string; suspended_at?:number;deleted_at?:number;cleanup_completed_at?:number;has_password:boolean;has_token:boolean};
+const userActions = {
+  suspend:'Suspend account',reactivate:'Reactivate account',
+  'revoke-sessions':'Revoke browser sessions','revoke-token':'Revoke bearer token',recover:'Create recovery link',delete:'Delete account permanently',
+} as const;
+type MemberAction = keyof typeof userActions;
 export function Team({api,user}: Props) {
   const [offset,setOffset] = useState(0);
-  const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset)}));
+  const [search,setSearch] = useState('');
+  const [roleFilter,setRoleFilter] = useState('');
+  const [showMail,setShowMail] = useState(false);
+  const [showRegistration,setShowRegistration] = useState(false);
+  const [statusFilter,setStatusFilter] = useState('');
+  const [management,setManagement] = useState<Member>();
+  const [adminAction,setAdminAction] = useState('');
+  const [recovery,setRecovery] = useState('');
+  const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset),q:search,role:roleFilter,status:statusFilter}));
   const [mode,setMode]=useState<'invite'|'token'|Member>();
   const [invitation,setInvitation]=useState('');
+  const [invitationDelivery,setInvitationDelivery]=useState('');
   const [token,setToken]=useState('');
   const [revokeDiscord, setRevokeDiscord] = useState<Member>();
   const roles=user.role==='owner' ? ['member','viewer','admin'] : ['member','viewer'];
   return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
-    action={<div className="command-row"><Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
-      <Button className="primary" onClick={() => {setInvitation('');setMode('invite');}}>Invite teammate</Button></div>}>
+    action={<div className="command-row">{user.role==='owner' && <><Button onClick={()=>setShowMail(true)}>Account email</Button><Button onClick={()=>setShowRegistration(true)}>Registration policy</Button></>}<Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
+      <Button className="primary" onClick={() => {setInvitation('');setInvitationDelivery('');setMode('invite');}}>Invite teammate</Button></div>}>
+    <div className="command-row">
+      <Field name="Search users"><input type="search" value={search} maxLength={100}
+        onChange={event=>{setSearch(event.target.value);setOffset(0);}}/></Field>
+      <Field name="Filter by role"><select value={roleFilter} onChange={event=>{setRoleFilter(event.target.value);setOffset(0);}}>
+        <option value="">All roles</option>{['owner','admin','member','viewer'].map(item=><option key={item}>{item}</option>)}
+      </select></Field>
+      <Field name="Account status"><select aria-label="Account status" value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setOffset(0);}}>
+        <option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="deleted">Deleted</option>
+      </select></Field>
+    </div>
     <ResourceStatus resource={members}/>
     <div className="data-panel">{members.value?.map(member => <div className="note-row" key={member.id}>
-      <div><strong>{member.name}</strong><p className="mono muted">{member.role}</p><code title="Member ID">{member.id}</code></div>
+      <div><strong>{member.name}</strong><p className="mono muted">{member.role}{member.deleted_at ? (member.cleanup_completed_at ? ' · Deleted' : ' · Deletion pending') : member.suspended_at ? ' · Suspended' : ''}</p><code title="Member ID">{member.id}</code></div>
       <div className="command-row">
-        {user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}
+        {!member.deleted_at && member.role!=='owner' && (user.role==='owner' || member.role!=='admin') &&
+          <Button onClick={()=>{setManagement(member);setRecovery('');setAdminAction('');}}>Manage {member.name}</Button>}
+        {!member.deleted_at && user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}
         {member.discord_id && (user.role==='owner' || ['member','viewer'].includes(member.role)) &&
           <Button aria-label={'Revoke Discord access for ' + member.name} onClick={() => setRevokeDiscord(member)}>Revoke Discord access</Button>}
       </div></div>)}</div>
     <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
       <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
+    {showRegistration && <RegistrationSettings api={api} close={()=>setShowRegistration(false)}/>}
+    {showMail && <MailSettings api={api} close={()=>setShowMail(false)}/>}
+    {management && <Modal title={'Manage '+management.name} close={()=>{setManagement(undefined);setRecovery('');}}>
+      {recovery ? <div className="stack"><p>Share this single-use link privately. It expires in 15 minutes.</p>
+        <Field name="Recovery link"><input readOnly value={recovery} onFocus={event=>event.currentTarget.select()}/></Field></div> :
+        <ActionForm action="Apply account action" onSubmit={async form=>{
+          const action=form.get('action') as MemberAction;
+          const result=await api<{code?:string}>('admin/users/'+management.id+'/'+action,'POST',{confirm:true});
+          if (result.code) {
+            const url=new URL('/dashboard/',location.origin);
+            url.hash=new URLSearchParams({reset:result.code}).toString();setRecovery(url.href);
+          } else setManagement(undefined);
+          members.reload();
+        }}>
+          <Field name="Action"><select name="action" required value={adminAction} onChange={event=>setAdminAction(event.target.value)}>
+            <option value="" disabled>Choose an action</option>
+            {management.suspended_at ? <option value="reactivate">{userActions.reactivate}</option> : <>
+              <option value="suspend">{userActions.suspend}</option>
+              <option value="revoke-sessions">{userActions['revoke-sessions']}</option>
+              {Boolean(management.has_token) && <option value="revoke-token">{userActions['revoke-token']}</option>}
+              {user.role==='owner' && Boolean(management.has_password) && <option value="recover">{userActions.recover}</option>}
+            </>}
+            <option value="delete">{userActions.delete}</option>
+          </select></Field>
+          {adminAction==='delete' && <><p className="muted">Deletion permanently removes private account data. Shared project content remains.</p>
+            <Field name="Type DELETE to confirm"><input required pattern="DELETE"/></Field></>}
+          <p className="muted">Suspension ends sessions, revokes bearer and Discord access, and stops scheduled and active tasks.</p>
+        </ActionForm>}
+    </Modal>}
     {revokeDiscord && <Modal title="Revoke Discord access" close={() => setRevokeDiscord(undefined)}>
       <ActionForm action="Revoke Discord access" onSubmit={async () => {
         await api('users/' + revokeDiscord.id + '/discord', 'DELETE', {confirm: true});
@@ -297,12 +376,13 @@ export function Team({api,user}: Props) {
       }}><p>Disconnect Discord for {revokeDiscord.name}?</p></ActionForm>
     </Modal>}
     {mode && <Modal title={mode==='invite' ? 'Invite teammate' : mode==='token' ? 'Add bearer member' : 'Change role'} close={() => {setMode(undefined);setInvitation('');setToken('');}}>
-      {invitation ? <><p>Share this single-use invitation privately.</p><input aria-label="Invitation link" value={invitation} readOnly onFocus={event => event.currentTarget.select()}/></> :
+      {invitation ? <><p>Share this single-use invitation privately.</p>{invitationDelivery && <p role="status">{invitationDelivery}</p>}<input aria-label="Invitation link" value={invitation} readOnly onFocus={event => event.currentTarget.select()}/></> :
         token ? <><p>Share this bearer token privately. Atlas displays it once.</p>
           <input aria-label="Generated bearer token" value={token} readOnly onFocus={event => event.currentTarget.select()}/></> :
         <ActionForm action={mode==='invite' ? 'Create invitation' : mode==='token' ? 'Create bearer member' : 'Save role'} onSubmit={async data => {
           if (mode==='invite') {
-            const {code}=await api<{code:string}>('browser/invitations','POST',{name:data.get('name'),role:data.get('role'),confirm:true});
+            const {code,email_status}=await api<{code:string;email_status?:string}>('browser/invitations','POST',{name:data.get('name'),role:data.get('role'),email:data.get('email') || null,confirm:true});
+            setInvitationDelivery(email_status ?? '');
             const url=new URL('/dashboard/',location.origin);url.hash=new URLSearchParams({invite:code}).toString();setInvitation(url.href);
           } else if (mode==='token') {
             const result = await api<{token:string}>('users','POST',{
@@ -312,11 +392,66 @@ export function Team({api,user}: Props) {
           } else {await api('users/'+mode.id+'/role','PUT',{role:data.get('role'),confirm:true});setMode(undefined);}
           members.reload();
         }}>
+          {mode==='invite' && <Field name="Send to email (optional)"><input name="email" type="email" maxLength={254}/></Field>}
           {typeof mode==='string' && <Field name="Name"><input name="name" required maxLength={100}/></Field>}
           <Field name="Role"><select name="role" defaultValue={typeof mode==='string' ? 'member' : mode.role}>{roles.map(role => <option key={role}>{role}</option>)}</select></Field>
         </ActionForm>}
     </Modal>}
   </Screen>;
+}
+
+function RegistrationSettings({api,close}:{api:Api;close:()=>void}) {
+  const policy=useResource<{enabled:boolean;account_limit:number;mail_ready:boolean}>(api,'admin/registration');
+  return <Modal title="Registration policy" close={close}>
+    <ResourceStatus resource={policy}/>
+    {policy.value && <ActionForm action="Save registration policy" onSubmit={async form=>{
+      await api('admin/registration','PUT',{enabled:form.has('enabled'),account_limit:Number(form.get('limit')),confirm:true});
+      close();
+    }}>
+      <p className="muted">Invitation-only is the default. Public registration links require a working email relay.</p>
+      <label className="account-checkbox"><input name="enabled" type="checkbox" defaultChecked={policy.value.enabled}
+        disabled={!policy.value.mail_ready}/> Allow verified public registration</label>
+      <Field name="Maximum accounts for public registration"><input name="limit" type="number" min={2} max={10000}
+        required defaultValue={policy.value.account_limit}/></Field>
+    </ActionForm>}
+  </Modal>;
+}
+
+type Relay = {host:string;mode:'tls'|'starttls';sender:string;username:string;public_origin:string};
+function MailSettings({api,close}:{api:Api;close:()=>void}) {
+  const config=useResource<{hosts:string[];relay:Relay | null}>(api,'admin/account-mail');
+  const [sent,setSent]=useState(false);
+  const [removing,setRemoving]=useState(false);
+  const relay=config.value?.relay;
+  return <Modal title="Account email" close={close}>
+    <ResourceStatus resource={config}/>
+    {config.value && <>
+      {!config.value.hosts.length ? <p className="muted">Configure approved SMTP relay hosts in the controller.</p> :
+        <ActionForm key={JSON.stringify(relay)} action="Save email relay" onSubmit={async form=>{
+          await api('admin/account-mail','PUT',{...Object.fromEntries(form),confirm:true});setSent(false);config.reload();
+        }}>
+          <Field name="SMTP relay"><select name="host" defaultValue={relay?.host} required>
+            {config.value.hosts.map(host=><option key={host}>{host}</option>)}</select></Field>
+          <Field name="Transport"><select name="mode" defaultValue={relay?.mode}><option value="tls">TLS · port 465</option>
+            <option value="starttls">STARTTLS · port 587</option></select></Field>
+          <Field name="Sender address"><input type="email" name="sender" required defaultValue={relay?.sender}/></Field>
+          <Field name="Relay username"><input name="username" required defaultValue={relay?.username} autoComplete="off"/></Field>
+          <Field name="App password"><input type="password" name="password" autoComplete="new-password"
+            required={!relay} placeholder={relay ? 'Leave blank to retain' : undefined}/></Field>
+          <Field name="Atlas public origin"><input type="url" name="public_origin" required defaultValue={relay?.public_origin ?? location.origin}/></Field>
+        </ActionForm>}
+      {relay && <ActionForm action="Send test email" onSubmit={async form=>{
+        setSent(false);await api('admin/account-mail/test','POST',{recipient:form.get('recipient'),confirm:true});setSent(true);
+      }}>
+        <Field name="Test recipient"><input name="recipient" type="email" required/></Field>
+        {sent && <p role="status">The relay accepted the test message.</p>}
+      </ActionForm>}
+      {relay && (removing ? <ActionForm action="Confirm remove relay" onSubmit={async ()=>{
+        await api('admin/account-mail','DELETE',{confirm:true});setRemoving(false);config.reload();
+      }}><p>Email verification and email recovery will be unavailable.</p></ActionForm> :
+        <Button onClick={()=>setRemoving(true)}>Remove email relay</Button>)}
+    </>}
+  </Modal>;
 }
 
 type RequestLog = {id:string; created_at:string; outcome:string; model:string | null; provider:string | null; duration_ms:number};
@@ -415,7 +550,7 @@ const toolConnectors = [
     description: 'Read public repository metadata. No GitHub credentials are required.',
     success: 'GitHub public metadata lookup succeeded.'},
   {name: 'SearXNG', endpoint: 'searxng', permission: 'web.search',
-    description: 'Search the web using the endpoint configured on this controller.',
+    description: 'Search the web using the controller’s configured SearXNG endpoints.',
     success: 'SearXNG search succeeded.'},
 ];
 
@@ -436,8 +571,8 @@ function ToolIntegration({api, canTest, policy, connector}: {
     setBusy(true); setError(''); setResult('');
     try {
       if (restrict === undefined) {
-        await api('integrations/' + endpoint + '/test', 'POST', {confirm: true});
-        setResult(success);
+        const check = await api<{fallback?: boolean; primary_issue?: string}>('integrations/' + endpoint + '/test', 'POST', {confirm: true});
+        setResult(check.fallback ? 'SearXNG fallback succeeded. Primary search: ' + check.primary_issue : success);
       } else {
         await api('agent-settings/tools/' + permission + '?scope=installation', 'PUT', {restricted: restrict, confirm: true});
         policy.reload();
@@ -463,7 +598,26 @@ function ToolIntegration({api, canTest, policy, connector}: {
   </section>;
 }
 
-export function Integrations({api,user}: Props) {
+export function Integrations({api,user,section}: Props & {section: string}) {
+  const sections = visibleIntegrationSections(user.role);
+  const current = sections.find(item => item.id === section) ?? sections[0];
+  const Panel = integrationPanels[current.id as keyof typeof integrationPanels];
+  return <Screen title="Integrations & Connectors">
+    {sections.length > 1 && <nav className="integration-navigation" aria-label="Integration sections">
+      {sections.map(({id,label,Icon}) => <a key={id} href={'#integrations'+query({section:id})}
+        aria-current={current.id === id ? 'page' : undefined}>
+        <Icon size={16} aria-hidden="true"/>{label}
+      </a>)}
+    </nav>}
+    <div className="integration-content" key={current.id}>
+      <Suspense fallback={<p className="resource-empty" role="status">Loading {current.label.toLowerCase()}…</p>}>
+        {Panel ? <Panel api={api}/> : <WorkspaceConnections api={api} user={user}/>}
+      </Suspense>
+    </div>
+  </Screen>;
+}
+
+function WorkspaceConnections({api,user}: Props) {
   const canManage = admin(user);
   const policy = useResource<InstallationPolicy>(api, canManage ? 'agent-settings?scope=installation' : '');
   const config = useResource<DiscordStatus>(api, canManage ? 'integrations/discord' : '');
@@ -482,11 +636,8 @@ export function Integrations({api,user}: Props) {
     catch (failure) { setError(errorText(failure)); }
     finally { setReconnecting(false); }
   }
-  return <Screen title="Integrations & Connectors" description="Manage workspace connections.">
+  return <>
     {toolConnectors.map(connector => <ToolIntegration key={connector.endpoint} api={api} canTest={canManage} policy={policy} connector={connector}/>)}
-    {user.role === 'owner' && <McpConnections api={api}/>}
-    {user.role === 'owner' && <SkillCatalog api={api}/>}
-    {user.role === 'owner' && <HttpTools api={api}/>}
     <section className="policy-panel" aria-label="Discord">
       <h2>Discord</h2>
       {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}
@@ -528,5 +679,5 @@ export function Integrations({api,user}: Props) {
         config.reload(); setError(''); setMode(undefined);
       }}><p>Clear the saved bot token and restore slash-command mode.</p></ActionForm>
     </Modal>}
-  </Screen>;
+  </>;
 }

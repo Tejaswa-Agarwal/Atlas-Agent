@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from hashlib import sha256
 import json
 import logging
 import math
@@ -12,6 +13,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
 from app.core import agents, cognition, controller_limits
+from app.core.account_data import erase_pending
 from app.core.execution_limits import current_limits
 from app.core.agent_settings import identity_reply, resolve
 from app.memory import automatic, context
@@ -23,7 +25,7 @@ from app.tools.registry import ApprovalPending, ToolFailure
 from app.tools.scoped import bind, proposal_key
 
 log = logging.getLogger("uvicorn.error.atlas.jobs")
-ACCESS = """EXISTS (SELECT 1 FROM users u WHERE u.id=owner_id AND u.role!='viewer'
+ACCESS = """EXISTS (SELECT 1 FROM users u WHERE u.id=owner_id AND u.role!='viewer' AND u.suspended_at IS NULL
     AND (project_id IS NULL OR EXISTS (SELECT 1 FROM project_members m WHERE m.user_id=u.id
     AND m.project_id=jobs.project_id)))"""
 
@@ -46,7 +48,9 @@ class Queue:
     async def running(self):
         await self.db.execute("""UPDATE jobs SET status='queued', progress='Recovering after restart'
                               WHERE kind='agent' AND status='running'""")
+        await erase_pending(self.state)
         scheduler = AsyncIOScheduler(timezone="UTC")
+        scheduler.add_job(erase_pending,"interval",seconds=30,args=(self.state,),max_instances=1,coalesce=True)
         scheduler.add_job(self.tick, "interval", seconds=1, max_instances=1, coalesce=True)
         scheduler.add_job(automatic.prune, "interval", minutes=10, args=(self.db,), max_instances=1, coalesce=True)
         scheduler.start()
@@ -63,7 +67,7 @@ class Queue:
     async def tick(self):
         now = int(time.time())
         await self.db.execute("""UPDATE job_schedules SET enabled=0 WHERE enabled=1 AND
-            (EXISTS(SELECT 1 FROM users WHERE id=owner_id AND role='viewer') OR
+            (EXISTS(SELECT 1 FROM users WHERE id=owner_id AND (role='viewer' OR suspended_at IS NOT NULL)) OR
             (project_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_members m WHERE
             m.user_id=owner_id AND m.project_id=job_schedules.project_id)))""")
         await self.db.execute("""UPDATE jobs SET status='queued', progress='Resuming after review'
@@ -85,7 +89,11 @@ class Queue:
             job = await self.claim("agent")
             if job:
                 self.active_id = job["id"]
-                self.task = asyncio.create_task(self.agent(job))
+                if "library_batch" in json.loads(job["spec"]):
+                    from app.workers.library import process
+                    self.task = asyncio.create_task(process(self,job))
+                else:
+                    self.task = asyncio.create_task(self.agent(job))
         bot = getattr(self.state, "discord_bot", None)
         if bot and bot.is_ready() and (self.delivery is None or self.delivery.done()):
             self.delivery = asyncio.create_task(self.notify())
@@ -152,9 +160,9 @@ class Queue:
             user.require("owner","admin","member")
             permissions = self.state.settings.tool_permissions if spec["use_tools"] else frozenset()
             tools = bind(self.state, user, job["project_id"], jid, [], durable=True) if permissions else {}
-            if "mcp.read" in permissions:
+            if {"mcp.read", "mcp.call"} & permissions:
                 from app.tools import mcp
-                tools.update(await mcp.bind(self.state,user,job["project_id"],spec["prompt"]))
+                tools.update(await mcp.bind(self.state,user,job["project_id"],spec["prompt"], protected=True))
             if "skills.read" in permissions:
                 from app.tools import skills
                 tools.update(await skills.bind(self.state,user,job["project_id"],spec["prompt"]))
@@ -256,10 +264,15 @@ class Queue:
             summary = tool.review(args)
             if not isinstance(summary, str) or not summary.strip() or len(summary) > 3500:
                 raise ToolFailure("This operation cannot be reviewed safely.")
+            digest = sha256(arguments.encode()).hexdigest() if tool.reusable_review and not job["project_id"] else None
+            if digest and await one(self.db,"""SELECT id FROM reusable_tool_reviews
+                WHERE owner_id=? AND tool_name=? AND argument_digest=? AND expires>CAST(strftime('%s','now') AS INTEGER)""",
+                (job["owner_id"],tool.name,digest)):
+                return digest
             await self.db.execute("""INSERT OR IGNORE INTO write_proposals
-                (id,request_id,owner_id,project_id,name,content,expires,kind,permission)
-                VALUES(?,?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER)+600,'tool',?)""",
-                (identifier,job["id"],job["owner_id"],job["project_id"],tool.name,summary,tool.permission))
+                (id,request_id,owner_id,project_id,name,content,expires,kind,permission,reusable_digest)
+                VALUES(?,?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER)+600,'tool',?,?)""",
+                (identifier,job["id"],job["owner_id"],job["project_id"],tool.name,summary,tool.permission,digest))
             raise ApprovalPending(identifier)
         if existing["expires"] <= time.time() or existing["status"] == "declined":
             raise ToolFailure("Tool approval was denied or expired.")
@@ -270,13 +283,14 @@ class Queue:
         jid = job["id"]
         async def run(args):
             await self.require_lease(job)
-            key = (jid, tool.name, json.dumps(args.model_dump(mode="json"),sort_keys=True))
-            if tool.review:
-                await self.tool_review(job, tool, args, key[-1])
+            key = (jid, tool.receipt_name or tool.name, json.dumps(args.model_dump(mode="json"),sort_keys=True))
+            reusable = await self.tool_review(job,tool,args,key[-1]) if tool.review else None
             claimed = await one(self.db, f"""INSERT INTO job_tool_calls(job_id,name,arguments)
                 SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM jobs WHERE id=? AND lease=? AND status='running'
-                AND deadline>CAST(strftime('%s','now') AS INTEGER) AND {ACCESS})
-                ON CONFLICT DO NOTHING RETURNING job_id""", (*key,jid,job["lease"]))
+                AND deadline>CAST(strftime('%s','now') AS INTEGER) AND {ACCESS}
+                AND (? IS NULL OR EXISTS (SELECT 1 FROM reusable_tool_reviews WHERE owner_id=? AND tool_name=?
+                    AND argument_digest=? AND expires>CAST(strftime('%s','now') AS INTEGER))))
+                ON CONFLICT DO NOTHING RETURNING job_id""", (*key,jid,job["lease"],reusable,job["owner_id"],tool.name,reusable))
             await self.require_lease(job)
             if tool.name == "file_write":
                 if claimed:
@@ -294,13 +308,18 @@ class Queue:
                 saved = await one(self.db, """SELECT result FROM job_tool_calls WHERE job_id=? AND name=?
                                  AND arguments=?""",key)
                 if saved and saved["result"] is not None:
-                    return saved["result"]
+                    if not tool.receipt_name:
+                        return saved["result"]
+                    stored = json.loads(saved["result"])
+                    if stored["definition"] != tool.name:
+                        raise ToolFailure("Atlas already performed this operation under an earlier grant.")
+                    return stored["result"]
                 if not saved or tool.name not in {"save_document_section", "export_task_document", "create_chat_file", "file_create"}:
                     raise ToolFailure("The prior tool outcome is unknown. Atlas did not repeat the operation.")
             result = await tool.handler(args)
             await self.require_lease(job)
             await self.db.execute("UPDATE job_tool_calls SET result=? WHERE job_id=? AND name=? AND arguments=?",
-                                  (result,*key))
+                                  (json.dumps({"definition":tool.name,"result":result}) if tool.receipt_name else result,*key))
             return result
         return run
 

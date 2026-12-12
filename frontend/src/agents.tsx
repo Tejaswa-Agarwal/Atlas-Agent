@@ -24,11 +24,13 @@ type Preferences = {
 
 const toolNames: Record<string, string> = {
   'clock.read': 'Current time', 'calendar.calculate': 'Calendar calculations', 'files.read': 'Read workspace files',
-  'files.create': 'Create new personal files', 'files.propose': 'Propose file changes', 'github.read': 'Public repository metadata', 'web.search': 'Web search',
+  'files.create': 'Create new personal files', 'files.propose': 'Propose file changes', 'github.read': 'Public repository metadata', 'web.search': 'Web search', 'web.fetch': 'Read approved public webpages',
   'system.read': 'System information', 'terminal.diagnostic': 'System diagnostics',
   'mcp.read': 'Read through MCP tools',
+  'mcp.call': 'Request approval to call MCP tools',
   'skills.read': 'Read assistant skills',
   'custom_http.call': 'Request approved custom HTTP operations',
+  'sandbox.run': 'Use deployment-approved executables',
 };
 
 function ToolRestrictions({api, settingsQuery, scope, policy, editable, reload}: {

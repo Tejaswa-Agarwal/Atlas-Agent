@@ -27,8 +27,14 @@ def service():
         def log_message(self, *args):
             pass
 
+        def do_GET(self):
+            self.do_POST()
+
+        def do_PATCH(self):
+            self.do_POST()
+
         def do_POST(self):
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"]))) if self.command != "GET" else None
             calls.append((self.path, self.headers.get("Authorization"), body))
             received.set()
             if self.path == "/hold":
@@ -169,3 +175,35 @@ def test_redirect_and_credential_echo_are_withheld(controller, service, path):
         assert observe(client,rid,lambda task: task["status"] == "succeeded")["progress"] == "Completed with warnings"
         assert len(calls) == 1 and calls[0][0] == path
         assert AUTHORIZATION not in results[-1] and "effect may have occurred" in results[-1]
+
+
+def test_deployment_methods_get_without_approval_and_patch_with_review(controller,service):
+    from test_chat_runs import wait
+    _,start = controller
+    base,calls,_,_ = service
+    target = base+"/effect"
+    with start(provider([],args={}),custom_http_methods={target:["GET","PATCH"]}) as client:
+        get = {**definition(target),"method":"GET"}
+        assert client.put(TOOL,json=get).status_code == 422
+        empty = {"type":"object","properties":{},"required":[],"additionalProperties":False}
+        assert client.put(TOOL,json={**get,"input_schema":empty}).is_success
+        assert client.put(TOOL,json={**get,"method":"DELETE"}).status_code == 422
+        client.put(TOOL+"/grants",json=GRANT).raise_for_status()
+        start_run = client.post("/v1/runs",json={"use_tools":True,"prompt":"Dispatch Cobalt"}).raise_for_status().json()
+        wait(client,f"/v1/runs/{start_run['id']}",lambda record:record["status"]=="completed")
+        assert calls == [("/effect",AUTHORIZATION,None)]
+        assert client.get("/v1/write-proposals").json() == []
+        changed = {**definition(target),"method":"PATCH"}
+        changed.pop("authorization")
+        client.put(TOOL,json=changed).raise_for_status()
+        assert not client.get(TOOL).json()["has_authorization"]
+
+    with start(provider([]),custom_http_methods={target:["PATCH"]}) as client:
+        client.put(TOOL+"/grants",json=GRANT).raise_for_status()
+        _,rid = begin(client,"Dispatch Cobalt",tools=True)
+        proposal = review(client,rid)
+        assert "PATCH " + target in client.get(proposal).json()["content"]
+        assert len(calls) == 1
+        approve(client,proposal).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        assert calls[-1] == ("/effect",None,{"message":"approved content"})

@@ -258,7 +258,7 @@ class Batch:
 
     def tools(self):
         return {tool.name: tool for tool in (
-            Tool("create_chat_file", "Attach TXT, Markdown, CSV, JSON, Word, PDF, XLSX or PPTX to the reply. "
+            Tool("create_chat_file", "Attach TXT, Markdown, CSV, TSV, JSON, Word, PDF, XLSX or PPTX to the reply. "
                  "Rich formats may need optional dependencies. Use plain text for Word/PDF, CSV rows for XLSX, "
                  "or blank-line-separated blocks with a title on the first line of each PPTX slide.", artifacts.Draft, "files.propose", self.create),
             Tool("append_chat_file", "Build a TXT or Markdown download in UTF-8 chunks. Use byte offset zero first. "

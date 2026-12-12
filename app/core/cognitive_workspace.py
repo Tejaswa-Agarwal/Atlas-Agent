@@ -15,8 +15,10 @@ REVIEW_SECONDS = 86400
 async def may_propose(db, config, agent, settings, goal):
     if not (settings.workspace_writes and settings.initiative and goal["workspace_target"]):
         return False
-    _, calls = await current_limits(db, "owner", None, (agent["turns"], agent["calls"]))
-    return calls > 0 and not (await tool_policy(db, config, "owner", "owner"))["files.propose"]
+    from app.core.agents import owner_id
+    uid = await owner_id(db)
+    _, calls = await current_limits(db, uid, None, (agent["turns"], agent["calls"]))
+    return calls > 0 and not (await tool_policy(db, config, uid, "owner"))["files.propose"]
 
 
 async def file(db, aid, name):

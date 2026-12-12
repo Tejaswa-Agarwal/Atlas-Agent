@@ -176,13 +176,17 @@ def test_schema_eight_preserves_existing_installation(tmp_path):
         db.execute("INSERT INTO managed_providers VALUES('nvidia','base','model',?,1)",(b'opaque ciphertext',))
         db.execute("PRAGMA user_version=8")
         tables=("users","projects","project_members","session_turns","memories","managed_providers")
-        before={t:db.execute("SELECT * FROM "+t).fetchall() for t in tables}
+        def snapshot(connection):
+            original = {"users":"id,name,role,token_hash,discord_id"}
+            return {t:connection.execute(f"SELECT {original.get(t,'*')} FROM {t}").fetchall() for t in tables}
+        before=snapshot(db)
     async def upgrade():
         async with open_database(path):
             pass
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert before=={t:db.execute("SELECT * FROM "+t).fetchall() for t in tables}
+        assert before==snapshot(db)
+        assert db.execute("SELECT count(*) FROM users WHERE suspended_at IS NOT NULL").fetchone()==(0,)
         assert db.execute("SELECT * FROM conversations").fetchone()==("c","reader","p","Legacy",0,None,None,None)
         assert db.execute("PRAGMA foreign_key_check").fetchall()==[]
 
@@ -331,6 +335,7 @@ def test_generated_download_is_scoped_and_committed_with_reply(team):
     assert item["name"] == "report.docx" and turn["reply"] == "The report is ready."
     download = f"/v1/runs/{rid}/artifacts/{item['id']}"
     response = c.get(download).raise_for_status()
+    assert item["size"] == len(response.content)
     assert "report.docx" in response.headers["content-disposition"]
     with ZipFile(BytesIO(response.content)) as docx:
         root = ElementTree.fromstring(docx.read("word/document.xml"))
@@ -351,8 +356,29 @@ def test_generated_download_is_scoped_and_committed_with_reply(team):
     for enabled, expected in ((False, 404), (True, 200), (False, 404)):
         c.put(access, json={"enabled": enabled, "confirm": True}).raise_for_status()
         assert c.get(download, headers=auth).status_code == expected
+        saved = c.post(download+"/save",headers=auth,json={"confirm":True})
+        assert saved.status_code == expected
+        if enabled:
+            library = "/v1/library/"+saved.json()["id"]
+            assert c.get(library,headers=auth).content == response.content
+            assert c.post(download+"/save",json={"confirm":True}).json()==saved.json()
+    assert c.get(library,headers=auth).status_code==404
+    assert c.request("DELETE",library,headers=auth,json={"confirm":True}).status_code==404
+    assert c.get("/v1/library").json()==[]
+    revision = c.post(download+"/revise",json={"confirm":True}).raise_for_status().json()
+    assert c.post(download+"/revise",json={"confirm":True}).json()==revision
+    assert c.post(download+"/revise",headers=auth,json={"confirm":True}).status_code==404
+    revised = c.post("/v1/runs",json={**args,"file_id":revision["id"],"prompt":"Revise report","use_tools":True}).raise_for_status().json()
+    wait(c, "/v1/runs/"+revised["id"],lambda result: result["status"]=="completed")
+    history = c.get("/v1/session",params={**args,"include_ids":True}).json()
+    child, = history[-1]["artifacts"]
+    assert child["version"]==2 and child["parent_id"]==item["id"]
+    assert c.get(download).content==response.content
     c.request("DELETE", f"/v1/conversations/{cid}", json={"confirm": True}).raise_for_status()
     assert c.get(download).status_code == 404
+    assert c.get(library).content == response.content
+    c.request("DELETE",library,json={"confirm":True}).raise_for_status()
+    assert c.get(library).status_code==404
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT count(*) FROM chat_artifacts").fetchone() == (0,)
 

@@ -108,7 +108,7 @@ def test_optional_pdf_and_office_pages_and_tables():
     assert "Atlas downloaded page text" in sections[0].text
     sheet = render(Draft(name="tables.xlsx", content="term,value\nLark,3"))
     sections, partial = office_extract.extract(BytesIO(sheet), "xlsx", set())
-    assert not partial and sections[-1].location == "Sheet 1, row 2"
+    assert not partial and sections[-1].location == "Data, row 2"
     assert "A2: Lark | B2: 3" == sections[-1].text
     deck = render(Draft(name="deck.pptx", content="Overview\nFirst item\n\nResults\nOutcome"))
     sections, partial = office_extract.extract(BytesIO(deck), "pptx", set())
@@ -141,3 +141,96 @@ def test_upload_and_artifact_quotas_apply_inside_storage_transactions(team):
         finally:
             batch.close()
     c.portal.call(check_artifact)
+
+
+def test_delimited_record_locations_and_bounds():
+    import pytest
+
+    for extension, sep in (("csv", ","), ("tsv", "\t")):
+        raw = f'key{sep}value\n"two\nlines"{sep}"a{sep}b"'.encode()
+        sections, partial = office_extract.extract(BytesIO(raw), extension, set())
+        assert not partial and sections[1].location == "Record 2"
+        assert json.loads(sections[1].text) == ["two\nlines", "a"+sep+"b"]
+        sections, partial = office_extract.extract(BytesIO(b"a\n"*513), extension, set())
+        assert partial and len(sections) == 512
+        with pytest.raises(ValueError):
+            office_extract.extract(BytesIO(b'"unterminated'), extension, set())
+
+
+def test_worksheet_provenance_and_formula_status():
+    book = archive({
+        "xl/workbook.xml": '<workbook xmlns:r="urn:test"><sheet name="Totals" r:id="rel"/></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rel" Target="worksheets/sheet4.xml"/></Relationships>',
+        "xl/worksheets/sheet4.xml": '<sheet><row r="8"><c r="B8"><f>1+1</f><v>2</v></c><c r="C8"><f>2+2</f></c></row></sheet>',
+    })
+    sections, partial = office_extract.extract(BytesIO(book),"xlsx",set())
+    assert not partial and sections[0].location == "Totals, row 8"
+    assert "formula =1+1 (cached value 2)" in sections[0].text
+    assert "formula =2+2 (recalculation required)" in sections[0].text
+
+
+def test_indexed_datasets_share_retrieval_and_keep_formulas_inert(team):
+    from app.memory.context import matching_sections
+
+    c, _ = team
+    cid = c.post("/v1/conversations",json={"name":"Analysis"}).raise_for_status().json()["id"]
+    path = f"/v1/conversations/{cid}/files"
+    for name, content in (("one.csv","Lark,2\n"*8),("two.tsv","Lark\t=2+3")):
+        fid = c.post(path,params={"name":name},content=content.encode()).raise_for_status().json()["id"]
+        tools = bind_documents(c.app.state,User("owner","owner"),None,cid,fid)
+        result = json.loads(c.portal.call(tools["index_chat_document"].handler,Document()))
+        assert result["state"] == "supported text indexed"
+    hits = c.portal.call(matching_sections,c.app.state.db,"owner",None,"Lark")
+    assert len(hits)==4 and {hit[0] for hit in hits[:2]}=={"one.csv","two.tsv"}
+    assert not c.portal.call(matching_sections,c.app.state.db,"outsider",None,"Lark")
+    assert render(Draft(name="out.tsv",content="Lark\t=2+3"))==b"Lark\t'=2+3\r\n"
+
+
+def test_slide_lookup_keeps_parts_and_rejects_ambiguous_locations(team):
+    import pytest
+
+    with pytest.raises(ValueError):
+        Section(number=2, page=2)
+    c, _ = team
+    cid = c.post("/v1/conversations",json={"name":"Slides"}).raise_for_status().json()["id"]
+    package = archive({"ppt/slides/slide1.xml":"<slide><p><t>"+"x"*4000+"tail</t></p></slide>",
+                       "ppt/slides/slide2.xml":"<slide><p><t>Second slide</t></p></slide>"})
+    fid = c.post(f"/v1/conversations/{cid}/files",params={"name":"deck.pptx"},content=package).raise_for_status().json()["id"]
+    tools = bind_documents(c.app.state,User("owner","owner"),None,cid,fid)
+    c.portal.call(tools["index_chat_document"].handler,Document())
+    def read(**location):
+        return json.loads(c.portal.call(tools["read_chat_document"].handler,Section(**location)))
+    assert read(slide=1)["indexed_parts"]==2
+    assert read(slide=1,part=2)["untrusted_text"]=="tail"
+    assert read(slide=2)["number"]==3
+    assert "error" in read(page=2)
+    assert "error" in read(slide=3)
+
+
+def test_presentation_order_uses_relationships():
+    package = archive({
+        "ppt/presentation.xml": '<deck xmlns:r="urn:r"><sldId id="10" r:id="second"/></deck>',
+        "ppt/_rels/presentation.xml.rels": '<Relationships><Relationship Id="second" Target="slides/slide2.xml"/></Relationships>',
+        "ppt/slides/slide1.xml":"<slide><p><t>Orphan</t></p></slide>",
+        "ppt/slides/slide2.xml":"<slide><p><t>First</t></p></slide>",
+    })
+    sections, partial = office_extract.extract(BytesIO(package),"pptx",set())
+    assert not partial and sections == [office_extract.Section("Slide 1","First")]
+
+
+def test_column_summary_excludes_formulas_missing_and_filtered_data(team):
+    from app.tools.document_index import Column
+
+    c, _ = team
+    cid = c.post("/v1/conversations",json={"name":"Reports"}).raise_for_status().json()["id"]
+    for body in [b"group,value\na,0.1\na,0.2\na,=SUM(B1)\na,\nb,45", b"a,1\n"*513]:
+        fid = c.post(f"/v1/conversations/{cid}/files",params={"name":"measure.csv"},content=body).raise_for_status().json()["id"]
+        tools = bind_documents(c.app.state,User("owner","owner"),None,cid,fid)
+        c.portal.call(tools["index_chat_document"].handler,Document())
+        options = Column(column=2,header=True,filter_column=1,equals="a")
+        result = json.loads(c.portal.call(tools["summarize_chat_column"].handler,options))
+        if len(body)>512:
+            assert "error" in result and "total" not in result
+        else:
+            assert result["total"]=="0.3" and result["median"]==result["mean"]=="0.15"
+            assert result["missing"]==result["filtered_out"]==result["non_numeric_or_unsupported"]==1

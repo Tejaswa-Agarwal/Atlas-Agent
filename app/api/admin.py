@@ -2,7 +2,7 @@
 from dataclasses import replace
 import math
 import time
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import Field
@@ -200,8 +200,17 @@ Page = Annotated[int, Query(ge=0,le=1000000)]
 
 
 @routes.get("/users")
-async def users(request: Request, offset: Page = 0):
-    return await rows(request.app.state.db,"SELECT id,name,role,discord_id FROM users ORDER BY name,id LIMIT 50 OFFSET ?",(offset,))
+async def users(request: Request, offset: Page = 0, q: str = Query("",max_length=100),
+                role: Literal["","owner","admin","member","viewer"] = "",
+                status: Literal["","active","suspended","deleted"] = ""):
+    return await rows(request.app.state.db,"""SELECT u.id,u.name,u.role,u.discord_id,
+        u.suspended_at, d.requested_at AS deleted_at, d.completed_at AS cleanup_completed_at, a.user_id IS NOT NULL AS has_password, u.token_hash IS NOT NULL AS has_token
+        FROM users u LEFT JOIN web_accounts a ON a.user_id=u.id
+        LEFT JOIN account_deletions d ON d.user_id=u.id
+        WHERE (?='' OR instr(lower(u.name),lower(?))>0 OR instr(u.id,?)>0 OR instr(lower(a.login),lower(?))>0)
+        AND (?='' OR u.role=?)
+        AND (?='' OR ?=CASE WHEN d.user_id IS NOT NULL THEN 'deleted' WHEN u.suspended_at IS NOT NULL THEN 'suspended' ELSE 'active' END)
+        ORDER BY u.name,u.id LIMIT 50 OFFSET ?""",(q,q,q,q,role,role,status,status,offset))
 
 
 @routes.get("/projects")

@@ -2,6 +2,88 @@
 
 ## Unreleased
 
+- Added scoped folders, modified dates, bulk move, copy and deletion, and bounded ZIP export and extraction in Files. Schema 57 preserves saved files and records batch receipts.
+
+- Add artifact revision inputs, version and parent metadata, independent private and project saves and a paged file library with sequential uploads, filtering, sorting, renaming and deletion.
+
+- Show file metadata and bounded plain-text previews in chat. Add TSV output, record-aware delimited search and numeric summaries, named worksheet and formula references, presentation ordering, page and slide lookup and multi-file retrieval.
+
+- Add profile pictures, downloadable private data archives and resumable private-data deletion that preserves shared projects.
+
+- Support two-party ownership transfer in Security settings. The transfer revokes both sessions and credentials, retires the deployment token and protects queued work from privilege changes.
+- Restore historical migration fixtures and exclude deleted accounts from public signup capacity.
+
+- Add optional authenticator-based sign-in, one-time recovery codes and separated account rate limits.
+
+- Add verified, opt-in public registration with an account limit, email invitations and password-change notices.
+
+- Configure TLS account email, verify a new email address and recover a password through a verified mailbox.
+
+- Add user search, security filters, suspension, administrative credential revocation and single-use owner-assisted recovery links.
+
+- Add personal profile editing, password rotation, remembered sign-in and device session management.
+
+- Prioritize the account lifecycle and security milestone and record a source audit of existing identity and access controls.
+
+- Read bounded static webpages from deployment-approved public HTTPS hosts in tool-enabled chat.
+
+- Verify the updated workspace and one-time owner setup across the desktop and mobile browser suite.
+
+- Add an optional SearXNG fallback for ordinary search with one bounded retry and sanitized connection diagnostics.
+
+- Keep transcript position while reading during streaming and add a keyboard-accessible Jump to latest control.
+
+- Organize Integrations into six bookmarkable sections and load owner tools only when opened.
+
+- Consolidate role-aware navigation and make the workspace finder searchable by feature, with keyboard selection.
+- Audit Atlas against a pinned official OpenClaw revision and record prioritized UX, execution and retrieval improvements.
+
+- Approve bounded input from the current private chat attachment for reviewed local and remote sandbox execution.
+
+- Import normalized static PNG assets in reviewed skill ZIPs and pinned Git packages, with authenticated downloads.
+
+- Grant reviewed sandbox profiles and selected skill scripts to individual managed agents with inline review and live scope checks.
+
+- Attach small reviewed sandbox PNG visualizations to chat without sending binary output to a model.
+
+- Run reviewed Python, shell and skill scripts on an optional separate authenticated sandbox worker.
+
+Added bounded skill version history with owner previews and disabled restoration.
+
+Added an owner inventory for capability metadata, scope restrictions and adapter health.
+
+Added legacy MCP SSE with distinct pinned stream and message endpoints.
+
+Added endpoint-pinned OAuth client credentials for remote MCP connections.
+
+Added import, owner review, and inline approval for bounded packaged Python and shell skill scripts.
+
+Added direct text downloads from reviewed sandbox stdout through durable chat artifact storage.
+
+Added a separately granted, review-only shell sandbox for single-process built-ins.
+
+Added an opt-in, approval-bound Python sandbox with process-local syscalls and bounded stdout.
+
+Added expiring reusable approvals for owner-enabled, exact read-only MCP calls, with user and owner revocation.
+
+Added bounded standard Agent Skills metadata and owner review for license, version, compatibility and declared tools.
+
+Added exact managed-agent grants for custom HTTP and approved executables, retaining approval and sandbox safeguards.
+
+Added method-specific HTTP tool policies for read-only GET and reviewable PUT, PATCH, and DELETE.
+
+Added bounded MCP catalog pagination and owner previews for prompts with arguments.
+
+Added approval-only MCP tools to managed background chats with live agent-scope validation.
+
+Added owner-controlled managed-agent grants for read-only MCP tools and skills, with version checks and the scoped chat skill picker.
+
+Added owner-reviewed skill imports from pinned commits in approved bare Git mirrors and reference previews before activation.
+
+Added digest-pinned, deployment-approved Python profiles with isolated execution and scoped dashboard grants.
+
+Added approval-only MCP tool grants, live revocation checks and durable receipts for reviewed external actions.
+
 Added explicit per-message skill selection in standard chat, with on-demand retrieval and the same scope controls as automatic discovery.
 
 Added protected custom HTTP POST tools with owner-controlled grants, credential binding and inline approve-once review.

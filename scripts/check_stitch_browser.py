@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.request import urlopen
@@ -98,11 +99,15 @@ def exercise(browser, url, token, _):
                 page.get_by_label("Attach file").set_input_files({
                     "name": "large-image.png", "mimeType": "image/png", "buffer": image,
                 })
-                expect(page.get_by_text("Model analysis accepts images up to 1 MiB.", exact=False)).to_be_visible()
+                resize = page.request.get(url + "/v1/conversations/attachment-capabilities").json()["image_resize"]
+                guidance = ("Atlas prepares a smaller image for the model and keeps the original."
+                            if resize else "Model analysis accepts images up to 1 MiB.")
+                expect(page.get_by_text(guidance, exact=False)).to_be_visible()
                 page.get_by_role("button", name="Save to chat").click()
                 expect(page.get_by_text("large-image.png saved to this conversation.")).to_be_visible()
                 paperclip.click()
-                expect(page.get_by_text("Download only", exact=True)).to_be_visible()
+                if not resize:
+                    expect(page.get_by_text("Download only", exact=True)).to_be_visible()
                 with page.expect_download() as saved:
                     page.get_by_role("link", name="large-image.png", exact=True).click()
                 assert saved.value.path().read_bytes() == image
@@ -233,6 +238,7 @@ def exercise(browser, url, token, _):
             page.keyboard.press("Escape")
         page.get_by_role("button", name="Account settings").click()
         if width in (390, 1440):
+            page.get_by_role("link", name="Connected accounts", exact=True).click()
             link = page.get_by_role("region", name="Discord account")
             link.get_by_label("Your Discord user ID").fill("123456789")
             link.get_by_role("button", name="Generate Discord link code").click()
@@ -244,6 +250,7 @@ def exercise(browser, url, token, _):
             link.get_by_role("button", name="Cancel link code").click()
             page.get_by_role("dialog").get_by_role("button", name="Remove Discord access").click()
             expect(link.get_by_role("button", name="Generate Discord link code")).to_be_visible()
+        page.get_by_role("link", name="Preferences", exact=True).click()
         page.get_by_role("button", name="light", exact=True).click()
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         capture("account")
@@ -902,7 +909,7 @@ uvicorn.run(create_app(settings), fd=int(sys.argv[2]), log_level="warning")
         fd = listener.fileno()
         url = f"http://127.0.0.1:{listener.getsockname()[1]}"
         process = subprocess.Popen(
-            [fixture.ROOT / ".venv/bin/python", "-c", source, str(database), str(fd)],
+            [sys.executable, "-c", source, str(database), str(fd)],
             cwd=fixture.ROOT, pass_fds=(fd,),
         )
         try:
