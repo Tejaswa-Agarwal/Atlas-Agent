@@ -147,7 +147,8 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
   const [folder,setFolder] = useState('all');
   const [checkedIds,setSelected] = useState<string[]>([]);
-  const [folderDialog,setFolderDialog] = useState<'create'|'delete'>();
+  const [folderDialog,setFolderDialog] = useState<'create'|'rename'|'delete'>();
+  const folderName=folders.value?.find(item=>item.id===folder)?.name;
   const [batch,setBatch] = useState<{action:keyof typeof batchLabels;id:string}>();
   const [renaming,setRenaming] = useState<SavedFile>();
   const [offset,setOffset] = useState(0);
@@ -216,20 +217,23 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
     {writable && <div className="command-row">
       <Button onClick={()=>setUpload(true)}>Upload to library</Button>
       <Button onClick={()=>setFolderDialog('create')}>New folder</Button>
+      {folderName && <Button onClick={()=>setFolderDialog('rename')}>Rename folder</Button>}
       {folder && folder!=='all' && <Button onClick={()=>setFolderDialog('delete')}>Delete folder</Button>}
     </div>}
-    {folderDialog && <Modal title={folderDialog==='create'?'New folder':'Delete empty folder'} close={()=>setFolderDialog(undefined)}>
-      <ActionForm action={folderDialog==='create'?'Create folder':'Confirm deletion'} onSubmit={async form=>{
+    {folderDialog && <Modal title={folderDialog==='create'?'New folder':folderDialog==='rename'?'Rename folder':'Delete empty folder'} close={()=>setFolderDialog(undefined)}>
+      <ActionForm action={folderDialog==='create'?'Create folder':folderDialog==='rename'?'Save folder name':'Confirm deletion'} onSubmit={async form=>{
         if (folderDialog==='create') {
           const created=await api<{id:string}>('library-folders'+scope,'POST',{name:form.get('name'),confirm:true});
           setFolder(created.id);
+        } else if (folderDialog==='rename') {
+          await api('library-folders/'+folder+scope,'PUT',{name:form.get('name'),original:folderName,confirm:true});
         } else {
           await api('library-folders/'+folder+scope,'DELETE',{confirm:true});
           setFolder('all');
         }
         clearFilter();folders.reload();setFolderDialog(undefined);
       }}>
-        {folderDialog==='create'?<Field name="Folder name"><input name="name" required maxLength={80}/></Field>:
+        {folderDialog!=='delete'?<Field name="Folder name"><input name="name" defaultValue={folderDialog==='rename'?folderName:''} required maxLength={80}/></Field>:
           <p>Delete {folders.value?.find(item=>item.id===folder)?.name}? Only empty folders can be removed.</p>}
       </ActionForm>
     </Modal>}

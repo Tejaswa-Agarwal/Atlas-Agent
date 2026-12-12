@@ -10,6 +10,10 @@ def test_folder_isolation_copy_replay_and_atomic_rollback(team):
     assert client.post("/v1/library-folders",json={**confirmed,"name":"../bad"}).status_code==422
     folder = client.post("/v1/library-folders",json={**confirmed,"name":"Plans"}).raise_for_status().json()["id"]
     assert client.get("/v1/library-folders",headers=auth).json()==[]
+    rename = {"original":"Plans","name":"Reviewed","confirm":True}
+    assert client.put("/v1/library-folders/"+folder,json=rename,headers=auth).status_code==404
+    client.put("/v1/library-folders/"+folder,json=rename).raise_for_status()
+    assert client.put("/v1/library-folders/"+folder,json=rename).status_code==409
     assert client.post("/v1/library",params={"name":"bad.txt","folder_id":folder},content=b"a",headers=auth).status_code==404
     ids = [client.post("/v1/library",params={"name":name},content=name.encode()).json()["id"]
            for name in ("first.md","second.md")]

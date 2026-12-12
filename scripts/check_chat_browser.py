@@ -567,6 +567,11 @@ def exercise(browser, url, token, width):
         library.get_by_role("button",name="Create folder").click()
         picker=library.get_by_role("combobox",name="Folder",exact=True)
         expect(picker).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
+        library.get_by_role("button",name="Rename folder").click()
+        folder_name=f"Reviewed {width}"
+        library.get_by_label("Folder name").fill(folder_name)
+        library.get_by_role("button",name="Save folder name").click()
+        expect(picker.get_by_role("option",name=folder_name)).to_have_count(1)
         picker.select_option("all")
         for filename in (names[0], f"changed-{width}.tsv"):
             library.get_by_label("Select "+filename,exact=True).check()

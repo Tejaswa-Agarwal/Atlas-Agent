@@ -360,3 +360,20 @@ async def retry_library(jid: str, data: Approval, request: Request, actor: Actor
         await db.execute("""UPDATE jobs SET status='queued',progress='Retrying file task',lease=NULL,
             lease_until=NULL,finished_at=NULL,deadline=NULL,error=NULL,run_at=? WHERE id=?""",(int(time.time()),jid))
     return {"id":jid}
+
+
+class RenameFolder(Folder):
+    original: str = Field(min_length=1,max_length=80)
+
+
+@routes.put("/library-folders/{folder}")
+async def rename_folder(folder: str, data: RenameFolder, request: Request, actor: Actor, project_id: str | None = None):
+    team = request.app.state.team
+    async with team.change(actor,"library_rename_folder",folder,WRITERS) as db:
+        await team.access(actor.id,project_id,db=db)
+        await require_folder(db,actor,project_id,folder)
+        changed = await db.execute("UPDATE library_folders SET name=? WHERE id=? AND name=? COLLATE BINARY",
+                                   (data.name,folder,data.original))
+        if not changed.rowcount:
+            raise HTTPException(409,"Folder name changed. Refresh Files before renaming.")
+    return {"id":folder,"name":data.name}
