@@ -2,19 +2,19 @@
 
 ## Current checkpoint
 
-Atlas v0.9.3, schema 57. Read README optional readers and conversion. Fixture code lives in tests/test_reports.py, tests/test_document_index.py, tests/test_library_jobs.py and scripts/check_chat_browser.py. LibreOffice at 512 MiB virtual address space failed for Impress. At 768 MiB isolated slide and PDF output worked. Calc still exhausted virtual memory, so keep XLSX on the worksheet data writer. Do not raise the controller ceiling. The browser reopened a PDF of the edited workbook and found A1. Production capacity remains unverified.
+Atlas v0.9.3, schema 57. The Files library supports scoped folders, rename, search, sorting, uploads, downloads and batch operations. Chat artifacts retain lineage and support revisions and saving to Files. New work uses the existing SQLite queue for bounded copies, archive operations, PDF and Office processing and image derivatives. The controller rechecks sources, membership, destination, quota and lease before committing outputs with a receipt. Restart repeats unpublished staging. Completed jobs cannot be republished by retrying the same request.
 
-Reviewed sandbox source can read up to four explicitly listed private conversation datasets and stage four named downloads together. The existing execution grant, agent scope and read/write checks still apply. Input is capped at 256 KiB including encoding and stdout at 16 KiB. A Bubblewrap test with a fixture provider combined two files and verified both downloads.
+Branch atlas-clawui. See DOCUMENT_AUDIT.md for the gate matrix and PROJECT_STATUS.md for current validation. Keep autonomy and Milestone 5 paused. The latest work includes upload progress and cancellation, bounded file retries, folder rename, multiple sandbox downloads and report rendering.
 
-Files queues copy, ZIP creation and extraction, PDF page assembly and targeted Office edits. A restart repeats staging from immutable source bytes. Permission checks, quotas, receipts and job completion share the publication transaction. Desktop and mobile Chromium at 1280px and 390px passed queued copies, archive round trips, PDF downloads and a reopened workbook edit. See app/workers/library.py, app/core/pdf_pages.py and app/core/office_edit.py. Run tests/test_library_jobs.py with requirements-documents.txt and python-docx for the optional Word test. Milestone 4 remains open. Staging restarts from the beginning. Copy holds the SQLite writer during publication. Existing size caps still apply. General PDF content editing and production VPS qualification remain outside the verified coverage.
+app/api/library.py selects files, app/workers/library.py owns publication and app/workers/office_render.py invokes the optional renderer. app/core/document_preview.py rechecks access. frontend/src/management.tsx, chat.tsx and document-preview.tsx handle Files and artifact actions. Tests live in tests/test_library_jobs.py, test_document_index.py, test_reports.py, test_executables.py and scripts/check_chat_browser.py.
 
-Atlas v0.9.3 on atlas-clawui. Milestone 4 remains open. Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation.
+LibreOffice needed 768 MiB virtual space for Impress. Calc still exhausted address space. Keep XLSX on the ReportLab data writer. The dashboard blocked data URLs, so normalized JPEG previews use same-origin authenticated URLs. Retry previously reused stale cancelled status. useResource now clears inactive results. A stale folder name returns 409.
 
-See migrations/057_library_folders.sql, app/api/library.py, app/tools/library_zip.py, app/core/attachments.py and frontend/src/management.tsx. The writer stays locked during bounded batches. Keep larger transformations out of this path. Browser verification switched from an unreliable option:checked locator to the actual folder combobox value. SQLite 3.37.2 passed 37 distinct focused checks including a populated schema 56 upgrade. The full run passed 285 tests with 10 opt-in live skips before the separate upgrade test. See PROJECT_STATUS.md for measurements and DOCUMENT_AUDIT.md for outstanding format and sandbox gates.
+Run npm ci --prefix frontend and npm run build --prefix frontend. Use python -m pytest -q -rs and python scripts/check_chat_browser.py with the optional dependencies and ATLAS_TEST_OFFICE_ROOT described in README.md. Back up the database, key and workspace, deploy the matching migrations and frontend, then run python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1. Verify /health. Drain pending file jobs before a downgrade and restore the matching prior backup.
 
-Queued library operations and document editing are available. Multi-file sandbox downloads and quota races passed. Follow DOCUMENT_AUDIT.md for remaining release checks. Keep Milestone 5 and autonomous development paused.
+A populated schema 56 database upgraded to 57, restored from its pre-upgrade backup and upgraded again with file bytes and timestamps preserved. Nineteen document and library checks passed under a 512 MiB per-process address-space ceiling with the optional LibreOffice test deselected. The system cgroup was read-only. Production load on a 1 GB VPS and live model fidelity remain unverified.
 
-Run npm run build --prefix frontend, python scripts/check_chat_browser.py and python -m pytest -q -rs. Back up SQLite, key and workspace together before restarting the controller with all migrations and matching dashboard. Check /health. Roll back with the prior release and matching backup.
+Next run a deployment qualification with a 1 GB cgroup and representative concurrent documents on a disposable installation. Record controller and worker peaks separately. Live providers require separate opt-in.
 
 ## Previous account milestone
 
@@ -242,7 +242,7 @@ The latest milestone 4 slice adds a SearXNG installation toggle and a connection
 
 Next, add an inventory of effective tool availability and restriction reasons to Tools & Approvals. Reuse the existing scoped policy and server permission checks. Keep separate agent creation and configurable heartbeats out of the UI until those capabilities exist.
 
-## Latest milestone 4 checkpoint
+## Historical provider checkpoint
 
 Discord browser administration is implemented. Schema 15 adds discord_integration. See app/core/discord_connection.py, app/api/integrations.py, app/interfaces/discord_bot.py and frontend/src/operations.tsx. The service starts without blocking FastAPI on an external gateway. A saved override can disable or replace the environment token. Reset clears the override. Existing notification jobs use the currently ready bot.
 

@@ -2,6 +2,10 @@
 
 ## Schema 57 library operations
 
+GET /v1/library-jobs returns the caller's first active job in the selected scope. Files reconnects through the existing jobs API. After cancellation or failure an explicit retry verifies ownership, scope, current source names and sizes, destination and receipt. The same job ID supports up to three claimed starts through manual retry. Publication and the final job transition share a transaction.
+
+Chat and library uploads use same-origin XMLHttpRequest with the existing CSRF header to measure transferred bytes. Transport completion is separate from persistence. A disconnected upload leaves the staging context before insertion. Preview responses are no-store. Image previews are metadata-free JPEGs served from the application origin.
+
 The preview API streams from the authorized download, validates length, bounds the projection and rechecks access after parsing. Structured indexing uses a 192 MiB parser process, with input, depth, section and CPU bounds. PDF pages, OCR and table data share the existing scoped index. Optional OCR invokes network-isolated Poppler and Tesseract. app/tools/report.py accepts declarative layout data, and the worker never evaluates user formulas.
 
 app/workers/office_render.py runs the configured LibreOffice binary in Bubblewrap with a fresh 64 MiB tmpfs, read-only runtime/fonts, no host home or network, an empty environment populated with fixed runtime variables, a 32-process restriction, a 768 MiB virtual address ceiling and an 18-second deadline. Only fixed conversion arguments are used. Inputs are anonymous descriptors. A bounded output descriptor is published under the same library lease. This renderer is optional. Calc exhausted address space on a one-cell workbook, so app/core/sheet_pdf.py exports an explicit worksheet listing using a 256 MiB ReportLab child.

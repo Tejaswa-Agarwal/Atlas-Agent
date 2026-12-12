@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added scoped retry and reconnect, measured upload progress and cancellation, folder renaming, image resize and conversion, static markup downloads and formatted paginated PDF reports. Corrected stale cancelled status, same-origin image previews and active chart labels.
+
 - Added structured reports and document retrieval, optional OCR and table extraction, scoped Office and PDF previews, image insertion, worksheet statistics, slide rendering and PDF export.
 
 Reviewed sandbox source can read up to four explicitly listed private conversation datasets and stage four named downloads together. The existing execution grant, agent scope and read/write checks still apply. Input is capped at 256 KiB including encoding and stdout at 16 KiB. A Bubblewrap test with a fixture provider combined two files and verified both downloads.
