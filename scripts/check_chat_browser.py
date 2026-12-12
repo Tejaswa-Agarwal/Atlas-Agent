@@ -472,7 +472,8 @@ def exercise(browser, url, token, width):
             library.get_by_role("dialog",name="Selected files").get_by_role("button",name="Convert to PDF").click()
             with library.expect_download() as converted:
                 library.get_by_role("link",name="Download Converted.pdf").click()
-            assert converted.value.path().read_bytes().startswith(b"%PDF-")
+            from pypdf import PdfReader
+            assert "A1: After" in PdfReader(converted.value.path()).pages[0].extract_text()
             cleanup.append("Converted.pdf")
         for filename in cleanup:
             library.get_by_role("button",name="Delete "+filename).click()

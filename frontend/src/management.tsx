@@ -243,7 +243,9 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
         clearFilter();setOffset(0);files.reload();setSelected([]);setBatch(undefined);
       }}>
         {(batch.action==='convert'||batch.action==='slide') && <>
-          <p>Requires the optional isolated LibreOffice worker. Check the result for font or layout changes.</p>
+          {visible.some(file=>selected.includes(file.id) && /[.]xlsx$/i.test(file.name)) ?
+            <p>Worksheet data PDF with cell addresses. Layout, charts and images are omitted. Formulas are not recalculated.</p> :
+            <p>Requires the optional isolated LibreOffice worker. Check the result for font or layout changes.</p>}
           {batch.action==='slide' && <Field name="Slide number"><input name="slide" type="number" min={1} max={100} required defaultValue={1}/></Field>}
           <Field name="Output filename"><input name="archive" required maxLength={100} defaultValue={batch.action==='slide'?'Slide.png':'Converted.pdf'}/></Field>
         </>}
