@@ -40,26 +40,18 @@ def test_scoped_preferences_reach_provider_after_restart(tmp_path):
         client.put(personal, json={**shared, "tone": None, "instructions": "Private formatting."}).raise_for_status()
         client.put(project, json={**shared, "tone": "concise", "instructions": None}).raise_for_status()
 
-    # Reopen the installation with the exact schema that predates tool restrictions.
+    # Replay the saved values in a real v12 database, including its original user schema.
+    from app.database.store import MIGRATIONS
     with sqlite3.connect(config.database) as db:
         settings = db.execute("SELECT user_id,project_id,tone,instructions FROM agent_settings").fetchall()
-        db.execute("DROP TABLE agent_settings")
-        from app.database.store import MIGRATIONS
-        db.executescript((MIGRATIONS / "012_agent_settings.sql").read_text())
+    config = Settings(SecretStr(token), tmp_path / "v12.sqlite3", config.providers)
+    with sqlite3.connect(config.database) as db:
+        for migration in sorted(MIGRATIONS.glob("*.sql"))[:12]:
+            db.executescript(migration.read_text())
+        db.execute("PRAGMA user_version=12")
+        db.execute("INSERT INTO projects VALUES(?,'Physics',NULL,'owner')",(project_id,))
+        db.execute("INSERT INTO project_members VALUES(?,'owner')",(project_id,))
         db.executemany("INSERT INTO agent_settings VALUES (?,?,?,?)", settings)
-        db.executescript("""DROP TABLE reusable_tool_reviews; ALTER TABLE write_proposals DROP COLUMN reusable_digest; DROP TABLE agent_http_grants; DROP TABLE agent_executable_grants; DROP TABLE agent_mcp_grants; DROP TABLE agent_skill_grants; DROP TABLE executable_grants; DROP TABLE custom_http_activity; DROP TABLE custom_http_grants; DROP TABLE custom_http_tools; DROP TABLE skill_versions; DROP TABLE skill_grants; DROP TABLE skills; DROP TABLE mcp_activity; DROP TABLE mcp_grants; DROP TABLE mcp_servers; ALTER TABLE write_proposals DROP COLUMN permission; ALTER TABLE write_proposals DROP COLUMN kind; DROP TRIGGER delete_linked_chat_task; DROP TABLE job_artifact_sources; DROP TRIGGER chat_task_terminal; DROP INDEX job_chat_run; DROP TABLE job_document_exports;
-            DROP TABLE job_drafts; DROP TABLE controller_execution_limits; ALTER TABLE jobs DROP COLUMN chat_run;
-            ALTER TABLE jobs DROP COLUMN active_remaining; ALTER TABLE jobs DROP COLUMN paused;
-            ALTER TABLE jobs DROP COLUMN retries; ALTER TABLE jobs DROP COLUMN answer_checkpoint;
-            ALTER TABLE jobs DROP COLUMN permission_checkpoint;""")
-        db.executescript("""DROP TABLE cognitive_route_reliability; DROP TABLE cognitive_lessons; DROP TABLE cognitive_discoveries; DROP TABLE cognitive_research_usage; DROP TABLE cognitive_topics;
-            DROP TABLE cognitive_write_proposals; DROP TABLE cognitive_workspace_files; DROP TABLE cognitive_profiles; DROP TABLE cognitive_usage; DROP TABLE cognitive_activity; DROP TABLE cognitive_evidence;
-            DROP TABLE cognitive_goals; DROP TABLE cognitive_policies;""")
-        db.executescript("DROP TRIGGER enqueue_scheduled_run; DROP INDEX schedule_managed_agent; DROP INDEX jobs_managed_agent; ALTER TABLE job_schedules DROP COLUMN agent_id; ALTER TABLE jobs DROP COLUMN agent_id; DROP TABLE agent_memories; DROP INDEX conversations_agent; ALTER TABLE conversations DROP COLUMN agent_id; DROP TABLE agent_daily_usage; DROP TABLE agent_default; DROP TABLE agent_access; DROP TABLE agents; DROP TABLE conversation_summaries; DROP TABLE memory_pending; DROP TABLE chat_document_sections; DROP TABLE chat_document_search; DROP TABLE chat_document_index; DROP TABLE chat_artifact_parts; ALTER TABLE chat_artifacts DROP COLUMN size; DROP TABLE memory_automatic; DROP TABLE memory_preferences; DROP TABLE chat_file_parts; ALTER TABLE chat_files DROP COLUMN size; DROP TABLE agent_documents; DROP TABLE chat_artifacts; DROP TABLE provider_sampling; DROP TABLE discord_link_challenges; DROP TABLE discord_integration; DROP TABLE execution_limits; DROP TABLE tool_restrictions; PRAGMA user_version=12;")
-        jobs_schema = (MIGRATIONS / "005_jobs.sql").read_text()
-        start_trigger = jobs_schema.index("CREATE TRIGGER enqueue_scheduled_run")
-        end_trigger = jobs_schema.index("CREATE TABLE job_tool_calls")
-        db.executescript(jobs_schema[start_trigger:end_trigger])
     with start() as client:
         assert client.get(personal).json()["tools"]["clock.read"] == []
         effective = client.get(project).json()["effective"]
@@ -258,8 +250,9 @@ def test_schema_11_upgrade_preserves_existing_records(tmp_path):
     columns = "id,creator,project_id,name,archived,preferred_provider,preferred_model"
 
     def snapshot(db):
+        original = {"users":"id,name,role,token_hash,discord_id","conversations":columns}
         return {
-            name: db.execute(f"SELECT {columns if name == 'conversations' else '*'} FROM {name} ORDER BY rowid").fetchall()
+            name: db.execute(f"SELECT {original.get(name, '*')} FROM {name} ORDER BY rowid").fetchall()
             for name in tables
         }
 

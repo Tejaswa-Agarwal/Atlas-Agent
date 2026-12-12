@@ -176,13 +176,17 @@ def test_schema_eight_preserves_existing_installation(tmp_path):
         db.execute("INSERT INTO managed_providers VALUES('nvidia','base','model',?,1)",(b'opaque ciphertext',))
         db.execute("PRAGMA user_version=8")
         tables=("users","projects","project_members","session_turns","memories","managed_providers")
-        before={t:db.execute("SELECT * FROM "+t).fetchall() for t in tables}
+        def snapshot(connection):
+            original = {"users":"id,name,role,token_hash,discord_id"}
+            return {t:connection.execute(f"SELECT {original.get(t,'*')} FROM {t}").fetchall() for t in tables}
+        before=snapshot(db)
     async def upgrade():
         async with open_database(path):
             pass
     asyncio.run(upgrade())
     with sqlite3.connect(path) as db:
-        assert before=={t:db.execute("SELECT * FROM "+t).fetchall() for t in tables}
+        assert before==snapshot(db)
+        assert db.execute("SELECT count(*) FROM users WHERE suspended_at IS NOT NULL").fetchone()==(0,)
         assert db.execute("SELECT * FROM conversations").fetchone()==("c","reader","p","Legacy",0,None,None,None)
         assert db.execute("PRAGMA foreign_key_check").fetchall()==[]
 
