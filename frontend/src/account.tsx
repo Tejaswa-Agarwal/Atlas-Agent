@@ -1,5 +1,5 @@
 import {useState, type ReactNode} from 'react';
-import {KeyRound, Laptop, Link2, Mail, Settings2, UserRound} from 'lucide-react';
+import {KeyRound, Laptop, Link2, Mail, Shield, Settings2, UserRound} from 'lucide-react';
 import {query, errorText, type Api, type User} from './api';
 import {Button, ErrorNotice, Field, Modal} from './components';
 import {ActionForm, ResourceStatus, Screen, useResource} from './management';
@@ -8,10 +8,10 @@ import {DiscordAccountLink} from './operations';
 const sections = [
   ['profile','Profile',UserRound], ['account','Account',Mail], ['security','Security',KeyRound],
   ['sessions','Sessions and devices',Laptop], ['preferences','Preferences',Settings2],
-  ['connected','Connected accounts',Link2],
+  ['privacy','Privacy and data',Shield], ['connected','Connected accounts',Link2],
 ] as const;
 
-type Profile = {name:string;login:string | null;role:User['role']};
+type Profile = {name:string;login:string | null;role:User['role'];has_avatar:boolean};
 type Session = {id:string;device:string;issued_at:number | null;expires:number;current:boolean};
 const formatTime = (stamp:number) => new Date(stamp*1000).toLocaleString();
 
@@ -36,7 +36,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
       <div className="personal-settings-content" key={active}>
         {active==='profile' && <><ResourceStatus resource={profile}/>{profile.value && <ProfileForm
           key={JSON.stringify(profile.value)} api={api} value={profile.value}
-          saved={profileSaved} reload={() => {setProfileSaved(true);profile.reload();}}/>}</>}
+          saved={profileSaved} reload={() => {setProfileSaved(true);profile.reload();}}/>}{profile.value && <Avatar api={api} available={profile.value.has_avatar} reload={profile.reload}/>}</>}
         {active==='account' && <EmailSettings api={api}/>}
         {active==='security' && <><ResourceStatus resource={profile}/>{profile.value && <section className="policy-panel">
           <h2>Change password</h2>
@@ -52,6 +52,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
         </section>}{profile.value?.login && <TwoFactor api={api}/>}</>}
         {active==='sessions' && <BrowserSessions api={api} signedOut={signedOut}/>}
         {active==='preferences' && <>{preferences}<a href="/dashboard/next/licenses/clawui.txt">Third-party licence</a></>}
+        {active==='privacy' && <PrivacySettings api={api} user={user} signedOut={signedOut}/>}
         {active==='connected' && <DiscordAccountLink api={api} user={user}/>}
       </div>
     </div>
@@ -158,6 +159,52 @@ function TwoFactor({api}:{api:Api}) {
       }}>
         <Field name="Current password"><input name="password" type="password" autoComplete="current-password" required/></Field>
         <Field name="Authenticator or recovery code"><input name="code" autoComplete="one-time-code" required/></Field>
+      </ActionForm>
+    </Modal>}
+  </section>;
+}
+
+
+function Avatar({api,available,reload}:{api:Api;available:boolean;reload:()=>void}) {
+  const [revision,setRevision]=useState(0);
+  const [error,setError]=useState('');
+  return <section className="policy-panel">
+    <h2>Profile picture</h2>
+    {available && <img className="profile-avatar" src={'/v1/account/avatar?v='+revision} alt="Your profile picture"/>}
+    <Field name="Upload profile picture"><input type="file" accept="image/png,image/jpeg,image/webp" onChange={async event=>{
+      const file=event.target.files?.[0];
+      if (!file) return;
+      event.target.value='';setError('');
+      try {await api('account/avatar','PUT',file);setRevision(value=>value+1);reload();}
+      catch (failure) {setError(errorText(failure));}
+    }}/></Field>
+    {available && <Button onClick={async ()=>{
+      setError('');
+      try {await api('account/avatar','DELETE',{confirm:true});reload();}
+      catch (failure) {setError(errorText(failure));}
+    }}>Remove profile picture</Button>}
+    <ErrorNotice message={error}/>
+  </section>;
+}
+
+function PrivacySettings({api,user,signedOut}:{api:Api;user:User;signedOut:()=>void}) {
+  const [deleting,setDeleting]=useState(false);
+  const credentials=useResource<{enabled:boolean;available:boolean}>(api,'account/factor');
+  return <section className="policy-panel">
+    <h2>Personal data</h2>
+    <p className="muted">Download your private conversations, memories, files and account profile in a ZIP archive.</p>
+    <a className="button" href="/v1/account/export" download>Download personal archive</a>
+    {user.role!=='owner' && credentials.value?.available && <div className="command-row">
+      <Button onClick={()=>setDeleting(true)}>Delete account</Button>
+    </div>}
+    {deleting && <Modal title="Delete your account" close={()=>setDeleting(false)}>
+      <ActionForm action="Delete account permanently" onSubmit={async form=>{
+        await api('account','DELETE',{...Object.fromEntries(form),confirm:true});signedOut();
+      }}>
+        <p>Download your archive first. Deletion ends access and removes private conversations, memories, and files. Shared project content remains.</p>
+        <Field name="Current password"><input name="password" type="password" autoComplete="current-password" required/></Field>
+        {credentials.value?.enabled && <Field name="Authenticator or recovery code"><input name="factor"
+          autoComplete="one-time-code" required/></Field>}
       </ActionForm>
     </Modal>}
   </section>;

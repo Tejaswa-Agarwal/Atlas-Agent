@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add profile pictures, downloadable private data archives and resumable private-data deletion that preserves shared projects.
+
+- Add profile pictures and an authenticated ZIP download of private personal data.
+
 - Add optional authenticator-based sign-in, one-time recovery codes and separated account rate limits.
 
 - Add verified, opt-in public registration with an account limit, email invitations and password-change notices.

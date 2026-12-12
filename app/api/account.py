@@ -43,10 +43,11 @@ async def keep_password(db, uid, saved):
 @routes.get("")
 async def profile(request: Request, response: Response):
     user = await cookie_user(request)
-    name, login = await row(request.app.state.db, """SELECT u.name,a.login FROM users u
+    name, login, has_avatar = await row(request.app.state.db, """SELECT u.name,a.login,
+        EXISTS(SELECT 1 FROM account_avatars image WHERE image.user_id=u.id) FROM users u
         LEFT JOIN web_accounts a ON u.id=a.user_id WHERE u.id=?""",(user.id,))
     response.headers["Cache-Control"]="no-store"
-    return {"name":name,"login":login,"role":user.role}
+    return {"name":name,"login":login,"role":user.role,"has_avatar":bool(has_avatar)}
 
 
 class EmailChange(Input):

@@ -291,10 +291,10 @@ export function DiscordAccountLink({api, user}: Props) {
   </section>;
 }
 
-type Member = User & {name:string; discord_id?:string; suspended_at?:number;has_password:boolean;has_token:boolean};
+type Member = User & {name:string; discord_id?:string; suspended_at?:number;deleted_at?:number;cleanup_completed_at?:number;has_password:boolean;has_token:boolean};
 const userActions = {
   suspend:'Suspend account',reactivate:'Reactivate account',
-  'revoke-sessions':'Revoke browser sessions','revoke-token':'Revoke bearer token',recover:'Create recovery link',
+  'revoke-sessions':'Revoke browser sessions','revoke-token':'Revoke bearer token',recover:'Create recovery link',delete:'Delete account permanently',
 } as const;
 type MemberAction = keyof typeof userActions;
 export function Team({api,user}: Props) {
@@ -305,6 +305,7 @@ export function Team({api,user}: Props) {
   const [showRegistration,setShowRegistration] = useState(false);
   const [statusFilter,setStatusFilter] = useState('');
   const [management,setManagement] = useState<Member>();
+  const [adminAction,setAdminAction] = useState('');
   const [recovery,setRecovery] = useState('');
   const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset),q:search,role:roleFilter,status:statusFilter}));
   const [mode,setMode]=useState<'invite'|'token'|Member>();
@@ -322,17 +323,17 @@ export function Team({api,user}: Props) {
       <Field name="Filter by role"><select value={roleFilter} onChange={event=>{setRoleFilter(event.target.value);setOffset(0);}}>
         <option value="">All roles</option>{['owner','admin','member','viewer'].map(item=><option key={item}>{item}</option>)}
       </select></Field>
-      <Field name="Account status"><select value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setOffset(0);}}>
-        <option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>
+      <Field name="Account status"><select aria-label="Account status" value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setOffset(0);}}>
+        <option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="deleted">Deleted</option>
       </select></Field>
     </div>
     <ResourceStatus resource={members}/>
     <div className="data-panel">{members.value?.map(member => <div className="note-row" key={member.id}>
-      <div><strong>{member.name}</strong><p className="mono muted">{member.role}{member.suspended_at ? ' · Suspended' : ''}</p><code title="Member ID">{member.id}</code></div>
+      <div><strong>{member.name}</strong><p className="mono muted">{member.role}{member.deleted_at ? (member.cleanup_completed_at ? ' · Deleted' : ' · Deletion pending') : member.suspended_at ? ' · Suspended' : ''}</p><code title="Member ID">{member.id}</code></div>
       <div className="command-row">
-        {member.role!=='owner' && (user.role==='owner' || member.role!=='admin') &&
-          <Button onClick={()=>{setManagement(member);setRecovery('');}}>Manage {member.name}</Button>}
-        {user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}
+        {!member.deleted_at && member.role!=='owner' && (user.role==='owner' || member.role!=='admin') &&
+          <Button onClick={()=>{setManagement(member);setRecovery('');setAdminAction('');}}>Manage {member.name}</Button>}
+        {!member.deleted_at && user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}
         {member.discord_id && (user.role==='owner' || ['member','viewer'].includes(member.role)) &&
           <Button aria-label={'Revoke Discord access for ' + member.name} onClick={() => setRevokeDiscord(member)}>Revoke Discord access</Button>}
       </div></div>)}</div>
@@ -352,7 +353,7 @@ export function Team({api,user}: Props) {
           } else setManagement(undefined);
           members.reload();
         }}>
-          <Field name="Action"><select name="action" required defaultValue="">
+          <Field name="Action"><select name="action" required value={adminAction} onChange={event=>setAdminAction(event.target.value)}>
             <option value="" disabled>Choose an action</option>
             {management.suspended_at ? <option value="reactivate">{userActions.reactivate}</option> : <>
               <option value="suspend">{userActions.suspend}</option>
@@ -360,7 +361,10 @@ export function Team({api,user}: Props) {
               {Boolean(management.has_token) && <option value="revoke-token">{userActions['revoke-token']}</option>}
               {user.role==='owner' && Boolean(management.has_password) && <option value="recover">{userActions.recover}</option>}
             </>}
+            <option value="delete">{userActions.delete}</option>
           </select></Field>
+          {adminAction==='delete' && <><p className="muted">Deletion permanently removes private account data. Shared project content remains.</p>
+            <Field name="Type DELETE to confirm"><input required pattern="DELETE"/></Field></>}
           <p className="muted">Suspension ends sessions, revokes bearer and Discord access, and stops scheduled and active tasks.</p>
         </ActionForm>}
     </Modal>}

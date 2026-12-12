@@ -42,7 +42,7 @@ def test_profile_password_and_device_revocation(tmp_path):
             login(device,"initial-name",PASSWORD).raise_for_status()
             assert member.put("/v1/account",json={"name":"Wrong","login":"cannot-rename"}).status_code==403
             member.put("/v1/account",json={"name":"New display","login":"new-login","password":PASSWORD}).raise_for_status()
-            assert member.get("/v1/account").json()=={"name":"New display","login":"new-login","role":"member"}
+            assert member.get("/v1/account").json()=={"name":"New display","login":"new-login","role":"member","has_avatar":False}
             assert owner.get("/v1/account").json()["login"]=="owner-login"
             assert member.put("/v1/account/password",json={"current":"wrong","password":NEW_PASSWORD}).status_code==403
             member.put("/v1/account/password",json={"current":PASSWORD,"password":NEW_PASSWORD}).raise_for_status()

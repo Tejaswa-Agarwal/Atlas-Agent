@@ -82,7 +82,7 @@ class Team:
 
     async def role(self, actor, uid, role):
         async with self.change(actor, "role."+role, uid, ("owner",)) as db:
-            cursor = await db.execute("UPDATE users SET role=? WHERE id=? AND id!='owner'", (role, uid))
+            cursor = await db.execute("UPDATE users SET role=? WHERE id=? AND id!='owner' AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE user_id=users.id)", (role, uid))
             if cursor.rowcount != 1:
                 raise HTTPException(404, "Mutable user not found")
 

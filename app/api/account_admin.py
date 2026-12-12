@@ -3,16 +3,17 @@ from secrets import token_urlsafe
 from time import time
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 
 from app.api.team import Actor, Approval
 from app.core.team import digest, row
+from app.core.account_data import delete_private, erase_pending, retire_access, stop_runs
 
 routes = APIRouter(prefix="/v1/admin/users", tags=["Account administration"])
 
 
 async def manageable(db, actor, uid):
-    record = await row(db,"SELECT role,suspended_at FROM users WHERE id=?",(uid,))
+    record = await row(db,"SELECT role,suspended_at FROM users WHERE id=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE user_id=users.id)",(uid,))
     if not record:
         raise HTTPException(404,"Account not found")
     role, suspended = record
@@ -23,8 +24,8 @@ async def manageable(db, actor, uid):
 
 
 @routes.post("/{uid}/{action}")
-async def manage_user(uid: str, action: Literal["suspend","reactivate","revoke-sessions","revoke-token","recover"],
-                      data: Approval, request: Request, response: Response, actor: Actor):
+async def manage_user(uid: str, action: Literal["suspend","reactivate","revoke-sessions","revoke-token","recover","delete"],
+                      data: Approval, request: Request, response: Response, actor: Actor, background: BackgroundTasks):
     state = request.app.state
     now = int(time())
     result = {"updated":True}
@@ -32,16 +33,9 @@ async def manage_user(uid: str, action: Literal["suspend","reactivate","revoke-s
     async with state.team.change(actor,"account_"+action,uid,("owner",) if action=="recover" else ("owner","admin")) as db:
         suspended = await manageable(db,actor,uid)
         if action=="suspend":
-            await db.execute("UPDATE users SET suspended_at=?,token_hash=NULL,discord_id=NULL WHERE id=?",(suspended or now,uid))
-            for table in ("web_sessions","invitations","discord_link_challenges","account_recovery","account_email_challenges","reusable_tool_reviews"):
-                key = "owner_id" if table=="reusable_tool_reviews" else "user_id"
-                await db.execute(f"DELETE FROM {table} WHERE {key}=?",(uid,))
-            await db.execute("UPDATE job_schedules SET enabled=0 WHERE owner_id=?",(uid,))
-            await db.execute("""UPDATE jobs SET status='cancelled',progress='Cancelled',finished_at=?,lease=NULL
-                WHERE owner_id=? AND status IN ('queued','running','waiting_approval')""",(now,uid))
-            await db.execute("UPDATE write_proposals SET status='declined' WHERE owner_id=? AND status='pending'",(uid,))
-            async with db.execute("UPDATE chat_runs SET status='cancelled' WHERE author=? AND status='running' RETURNING id",(uid,)) as cursor:
-                stopped = [rid async for rid, in cursor]
+            stopped=await retire_access(db,uid,now)
+        elif action=="delete":
+            stopped=await delete_private(db,uid)
         elif action=="reactivate":
             await db.execute("UPDATE users SET suspended_at=NULL WHERE id=?",(uid,))
         elif action=="revoke-sessions":
@@ -56,8 +50,8 @@ async def manage_user(uid: str, action: Literal["suspend","reactivate","revoke-s
             await db.execute("""INSERT INTO account_recovery(user_id,digest,expires) VALUES(?,?,?)
                 ON CONFLICT(user_id) DO UPDATE SET digest=excluded.digest,expires=excluded.expires""",(uid,digest(code),expires))
             result = {"code":code,"expires_at":expires}
-    for rid in stopped:
-        if task := state.run_tasks.get(rid):
-            task.cancel()
+    stop_runs(state,stopped)
+    if action=="delete":
+        background.add_task(erase_pending,state)
     response.headers["Cache-Control"]="no-store"
     return result

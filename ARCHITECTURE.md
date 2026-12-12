@@ -103,6 +103,8 @@ Production serves prebuilt assets without a Node.js server. Paginate lists and l
 
 ## Setup, identity and administration
 
+Account deletion uses one transaction to retire credentials and jobs, delete scoped private SQL data and retain a disabled display-name tombstone for shared project references. A persisted cleanup marker retries descriptor-relative workspace removal at startup and during operation. Backups, WAL and host storage snapshots follow the deployment retention policy. Private ZIP export is built in bounded temporary storage and rechecks the requesting session when streaming.
+
 TOTP provisioning is encrypted in the installation vault. The login transaction consumes an accepted TOTP step or a recovery-code digest before issuing a session. Password recovery preserves an enabled factor. Enabling TOTP retires the member’s bearer credential and other browser sessions. The installation bearer remains a separate machine credential.
 
 Schema 50 stores owner SMTP settings and encrypts the app password in the installation vault. Verified addresses and pending challenge digests are separate. Email links use the explicitly configured Atlas origin and put tokens in URL fragments. Forgot-password returns a generic acknowledgement before background recovery work.

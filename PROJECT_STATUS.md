@@ -6,6 +6,10 @@ Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, mu
 
 ## Current development priority
 
+Schemas 53 and 54 add normalized profile pictures, scoped private ZIP exports, and password-confirmed deletion with TOTP when enabled. Deletion immediately revokes access and strips private records, retaining a minimal tombstone for shared authorship and audit continuity. The background file cleanup retries on restart. The owner remains protected. The focused privacy and migration suite passed 13 checks, including an interrupted file cleanup and a shared-project preservation test.
+
+Schema 53 adds optional normalized profile pictures and a scoped personal ZIP export. Exports contain private conversations, messages, memories, jobs and files, with a 128 MiB and 2,048 entry limit. Twelve focused tests and Chromium at 390px and 1280px passed.
+
 Schema 52 adds optional TOTP, replay protection, one-use hashed recovery codes and distinct throttling buckets for login, recovery, invitation, registration and sensitive settings. Password rotation and resets preserve an enrolled factor. A deployment bearer credential remains a separate machine credential. Twenty-six focused tests and disposable Chromium at 390px and 1280px passed.
 
 Schema 51 adds owner-opted-in public registration with a configurable account ceiling. The emailed token verifies the mailbox before the new member chooses a username and password. Invitation-only remains the default. Optional invitation email and password-change notifications use the same relay. Twenty-three focused API tests and the 390px/1280px Chromium signup workflow passed with disposable email.

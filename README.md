@@ -394,6 +394,8 @@ SQLite starts in WAL mode and applies the versioned migration transactionally un
 
 ## Verification
 
+Account Settings → Privacy and data prepares a private archive up to 128 MiB. Account deletion requires the account password and an enrolled second factor, and immediately disables access. Shared project data retains an anonymized author reference. File removal may resume after restart. Retained backups remain subject to the operator’s retention policy.
+
 In Team & Access Control, the owner can configure Account email and send a test message. Gmail and Zoho relays are allowed by default. Use TLS on 465 or STARTTLS on 587, an app password, and your exact trusted Atlas public origin for email links. To use another relay, set `ATLAS_SMTP_HOSTS` to exact hostnames and restart. Members can verify email in Account Settings and request password recovery from the login screen.
 
 For installations without SMTP, the owner can create a 15-minute recovery link for an active password account in Team & Access Control. Share it privately. Using a link rotates the account password and ends browser sessions. The installation owner is protected from Team suspension and recovery actions.

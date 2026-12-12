@@ -1,12 +1,15 @@
 """Exercise account settings on desktop and mobile with disposable credentials."""
 from base64 import b32decode
 import json
+from io import BytesIO
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
+from zipfile import ZipFile
 import sys
 
+from PIL import Image
 from playwright.sync_api import expect
 
 import check_chat_browser as fixture
@@ -51,6 +54,20 @@ def exercise(browser,url,token,width):
         page.get_by_label("Current password").fill(PASSWORD)
         page.get_by_role("button",name="Save profile").click()
         expect(page.get_by_label("Display name")).to_have_value("Updated fixture profile")
+        photo=BytesIO()
+        Image.new("RGB",(2,2),"green").save(photo,format="PNG")
+        page.get_by_label("Upload profile picture").set_input_files({"name":"avatar.png","mimeType":"image/png","buffer":photo.getvalue()})
+        expect(page.get_by_role("img",name="Your profile picture")).to_be_visible()
+        page.get_by_role("link",name="Privacy and data").click()
+        with page.expect_download() as download:
+            page.get_by_role("link",name="Download personal archive").click()
+        with ZipFile(download.value.path()) as archive:
+            assert b"Updated fixture profile" in archive.read("profile.jsonl")
+            assert archive.read("avatar.png").startswith(b"\x89PNG")
+        page.get_by_role("link",name="Profile",exact=True).click()
+        page.get_by_role("button",name="Remove profile picture").click()
+        expect(page.get_by_role("img",name="Your profile picture")).to_have_count(0)
+
         page.get_by_role("link",name="Sessions and devices").click()
         expect(page.locator(".device-list li")).to_have_count(2)
         page.get_by_role("button",name="Sign out Chrome on Linux").click()
@@ -170,9 +187,30 @@ def exercise(browser,url,token,width):
         expect(operator.get_by_text("member · Suspended",exact=True)).to_be_visible()
         page.reload()
         expect(page.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
+        operator.get_by_role("button",name="Manage Updated fixture profile").click()
+        operator.get_by_label("Action").select_option("reactivate")
+        operator.get_by_role("button",name="Apply account action").click()
+        expect(operator.get_by_text("member · Suspended",exact=True)).to_have_count(0)
+        page.get_by_label("Operator login").fill(username+"-new")
+        page.get_by_label("Passphrase").fill(PASSWORD)
+        page.get_by_role("button",name="Continue").click()
+        page.get_by_label("Authenticator or recovery code").fill(recovery_codes[1])
+        page.get_by_role("button",name="Continue").click()
+        page.get_by_role("button",name="Account settings").click()
+        page.get_by_role("link",name="Privacy and data").click()
+        page.get_by_role("button",name="Delete account",exact=True).click()
+        dialog=page.get_by_role("dialog",name="Delete your account")
+        dialog.get_by_label("Current password").fill(PASSWORD)
+        dialog.get_by_label("Authenticator or recovery code").fill(recovery_codes[2])
+        dialog.get_by_role("button",name="Delete account permanently").click()
+        expect(page.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
+        operator.get_by_label("Search users").fill("")
+        operator.get_by_label("Account status",exact=True).select_option("deleted")
+        expect(operator.get_by_text("Deleted account",exact=True)).to_be_visible()
+
 
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        print(f"{width}px passed profile, remembered session, device revocation, email verification, registration, password rotation, two-factor sign-in, recovery and suspension",flush=True)
+        print(f"{width}px passed profile, avatar, private export, remembered session, device revocation, email verification, registration, password rotation, two-factor sign-in, recovery, suspension and deletion",flush=True)
     finally:
         operator.close()
         second.close()

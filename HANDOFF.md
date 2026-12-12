@@ -2,6 +2,10 @@
 
 ## Current checkpoint
 
+Schemas 53 and 54 deliver profile pictures, ZIP export and resumable deletion in app/api/privacy.py and app/core/account_data.py. Deleted users stay disabled. Retry only the private descriptor-relative workspace cleanup from the persisted marker. Next finish a two-party ownership transfer with a single effective owner and explicit session and deployment-token revocation.
+
+Schema 53 adds profile-picture normalization and bounded personal export in app/api/privacy.py and app/core/account_data.py. Browser tests verified image upload/removal and downloaded ZIP contents. Next implement resumable account removal that preserves shared project data.
+
 Schema 52 adds optional TOTP in app/core/account_factor.py and account settings. Provisioning is manual in an authenticator and returns eight one-use recovery codes. The browser fixture originally shared one controller across widths and hit the sign-in limiter. It now uses isolated installations, and traffic categories use separate throttle buckets. Next add profile pictures, personal export and durable deletion.
 
 Schema 51 stores public-registration policy and pending mailbox proofs separately. Existing users and default invitation policies are preserved. Verify the account browser flow with scripts/check_account_browser.py. Next add TOTP and transactional recovery-code consumption without weakening password recovery.

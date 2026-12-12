@@ -13,6 +13,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import HTTPException
 
 from app.core import agents, cognition, controller_limits
+from app.core.account_data import erase_pending
 from app.core.execution_limits import current_limits
 from app.core.agent_settings import identity_reply, resolve
 from app.memory import automatic, context
@@ -47,7 +48,9 @@ class Queue:
     async def running(self):
         await self.db.execute("""UPDATE jobs SET status='queued', progress='Recovering after restart'
                               WHERE kind='agent' AND status='running'""")
+        await erase_pending(self.state)
         scheduler = AsyncIOScheduler(timezone="UTC")
+        scheduler.add_job(erase_pending,"interval",seconds=30,args=(self.state,),max_instances=1,coalesce=True)
         scheduler.add_job(self.tick, "interval", seconds=1, max_instances=1, coalesce=True)
         scheduler.add_job(automatic.prune, "interval", minutes=10, args=(self.db,), max_instances=1, coalesce=True)
         scheduler.start()
