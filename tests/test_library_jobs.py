@@ -194,3 +194,38 @@ def test_edit_presentation(team):
     assert result.slides[0].shapes.title.text == "Changed"
     assert result.slides[0].notes_slide.notes_text_frame.text == "Changed notes"
     assert result.slides[0].slide_layout.name == slide.slide_layout.name
+
+
+def test_preview_scope_and_revocation(team,monkeypatch):
+    from app.core import office_extract
+    from app.tools.artifacts import word_document
+
+    client,path = team
+    person = client.post("/v1/users",json={"name":"Viewer","confirm":True}).json()
+    headers = {"Authorization":"Bearer "+person["token"]}
+    project = client.post("/v1/projects",json={"name":"Reports","confirm":True}).json()["id"]
+    client.put(f"/v1/projects/{project}/members/{person['id']}",
+               json={"confirm":True,"enabled":True}).raise_for_status()
+
+    def upload(**scope):
+        fid = client.post("/v1/library",params={"name":"report.docx",**scope},
+                          content=word_document("Confidential")).raise_for_status().json()["id"]
+        return "/v1/library/"+fid+"/preview"
+
+    private = upload()
+    assert client.get(private,headers=headers).status_code == 404
+    response = client.get(private)
+    assert response.headers["cache-control"] == "no-store"
+    assert "Confidential" in response.json()["text"]
+    shared = upload(project_id=project)
+    assert client.get(shared,headers=headers).status_code == 200
+    original = office_extract.extract
+
+    def revoke(*args):
+        with sqlite3.connect(path) as db:
+            db.execute("DELETE FROM project_members WHERE project_id=? AND user_id=?",(project,person["id"]))
+        return original(*args)
+
+    monkeypatch.setattr(office_extract,"extract",revoke)
+    denied = client.get(shared,headers=headers)
+    assert denied.status_code == 404 and "Confidential" not in denied.text
