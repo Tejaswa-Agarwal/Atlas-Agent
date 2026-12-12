@@ -1,0 +1,53 @@
+from io import BytesIO
+import json
+from zipfile import ZipFile
+
+import pytest
+
+from app.tools.artifacts import Draft, render
+from app.tools.report import PREFIX
+
+
+def report(ext, *sections):
+    data = {"title":"Quarterly review","sections":list(sections)}
+    return BytesIO(render(Draft(name="results."+ext,content=PREFIX+json.dumps(data))))
+
+
+def test_word_report():
+    docx = pytest.importorskip("docx")
+    source = report("docx",{"title":"Sales","text":"Growth","bullets":["First"],
+                            "rows":[["Team","Score"],["Atlas",3]]})
+    result = docx.Document(source)
+    assert result.sections[0].header.paragraphs[0].text == "Quarterly review"
+    assert result.tables[0].cell(1,0).text == "Atlas"
+    assert result.paragraphs[-1].style.name=="List Bullet"
+    with ZipFile(source) as package:
+        assert b'PAGE' in package.read("word/footer1.xml")
+
+
+def test_excel_report():
+    excel = pytest.importorskip("openpyxl")
+    source = report("xlsx",{"title":"Data","chart":True,"total":True,"rows":[["Team","Score"],["=1+1",3]]},
+                    {"title":"Expenses","rows":[["Item","Cost"],["Travel",4]]})
+    book = excel.load_workbook(source)
+    assert book.sheetnames==["Data","Expenses"]
+    assert book.active["A2"].data_type=="s"
+    assert book.active["B3"].value=="=SUM(B2:B2)"
+    assert len(book.active._charts)==1 and len(book.active.tables)==1
+    assert excel.load_workbook(source,data_only=True).active["B3"].value is None
+
+
+def test_slides_report():
+    pptx = pytest.importorskip("pptx")
+    rows = [["Team","Score"],["Atlas",3]]
+    deck = pptx.Presentation(report("pptx",{"title":"Stats","notes":"Present this","rows":rows,"chart":True},
+                                    {"title":"Source","rows":rows}))
+    assert deck.slides[0].notes_slide.notes_text_frame.text=="Present this"
+    assert deck.slides[0].shapes[1].has_chart
+    assert deck.slides[1].shapes[1].table.cell(1,0).text=="Atlas"
+
+
+def test_invalid_report_data():
+    for rows in ([["a","a"],[1,2]], [["a","b"],[1]], [["a","b"],["x","=1+2"]]):
+        with pytest.raises(ValueError):
+            report("xlsx",{"title":"Bad","rows":rows,"total":True})
