@@ -89,7 +89,11 @@ class Queue:
             job = await self.claim("agent")
             if job:
                 self.active_id = job["id"]
-                self.task = asyncio.create_task(self.agent(job))
+                if "library_batch" in json.loads(job["spec"]):
+                    from app.workers.library import process
+                    self.task = asyncio.create_task(process(self,job))
+                else:
+                    self.task = asyncio.create_task(self.agent(job))
         bot = getattr(self.state, "discord_bot", None)
         if bot and bot.is_ready() and (self.delivery is None or self.delivery.done()):
             self.delivery = asyncio.create_task(self.notify())

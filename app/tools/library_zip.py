@@ -31,7 +31,7 @@ async def save(db, actor, project, folder, name, file, size, settings):
     await attachments.store_parts(db,fid,file,size,library=True)
 
 
-async def pack(db, state, actor, project, folder, sources, name):
+async def pack(db, state, actor, project, folder, sources, name, *, emit=None):
     if not name or not name.lower().endswith(".zip"):
         raise HTTPException(422,"Choose a ZIP filename")
     attachments.upload_format(name)
@@ -48,10 +48,13 @@ async def pack(db, state, actor, project, folder, sources, name):
                     await transfer(db,fid,size,entry)
         size = output.tell()
         await attachments.check_storage(db,state.settings,size)
-        await save(db,actor,project,folder,name,output,size,state.settings)
+        if emit:
+            await emit(name,output,size)
+        else:
+            await save(db,actor,project,folder,name,output,size,state.settings)
 
 
-async def unpack(db, state, actor, project, folder, sources):
+async def unpack(db, state, actor, project, folder, sources, *, emit=None):
     if len(sources)!=1 or not sources[0][1].lower().endswith(".zip"):
         raise HTTPException(422,"Select one ZIP file")
     fid,_,size = sources[0]
@@ -79,6 +82,9 @@ async def unpack(db, state, actor, project, folder, sources):
                             document=document,maximum=min(info.file_size,state.settings.attachment_limit_bytes))
                         if written!=info.file_size:
                             raise ValueError("Incomplete archive member")
-                        await save(db,actor,project,folder,name,output,written,state.settings)
+                        if emit:
+                            await emit(name,output,written)
+                        else:
+                            await save(db,actor,project,folder,name,output,written,state.settings)
         except (BadZipFile,ValueError,DeflateError,EOFError,NotImplementedError) as exc:
             raise HTTPException(422,"Unsafe, damaged or oversized ZIP archive") from exc

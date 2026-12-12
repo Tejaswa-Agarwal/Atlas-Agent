@@ -1,4 +1,6 @@
 """Transactional snapshots of generated files in their originating scope."""
+import json
+import time
 from typing import Literal
 from urllib.parse import quote
 from uuid import uuid4
@@ -217,7 +219,7 @@ async def batch(data: Batch, request: Request, actor: Actor, project_id: str | N
     state = request.app.state
     if len(set(data.files))!=len(data.files) or any(len(fid)>64 for fid in data.files):
         raise HTTPException(422,"Select distinct files")
-    fingerprint = digest(repr((project_id,data.action,data.files,data.destination,data.name)))
+    fingerprint = signature(project_id,data)
     async with state.team.change(actor,"library_"+data.action,data.request_id,WRITERS) as db:
         await state.team.access(actor.id,project_id,db=db)
         previous = await row(db,"SELECT fingerprint FROM library_operations WHERE actor=? AND request_id=?",
@@ -226,18 +228,7 @@ async def batch(data: Batch, request: Request, actor: Actor, project_id: str | N
             if previous[0]!=fingerprint:
                 raise HTTPException(409,"This request identifier has already been used")
             return {"processed":len(data.files)}
-        await require_folder(db,actor,project_id,data.destination)
-        placeholders = ",".join("?" for _ in data.files)
-        async with db.execute(f"""SELECT id,name,size FROM library_files WHERE project_id IS ?
-            AND {VISIBLE} AND id IN ({placeholders})""",(project_id,actor.id,actor.id,*data.files)) as cursor:
-            sources = await cursor.fetchall()
-        if len(sources)!=len(data.files):
-            raise HTTPException(404,"Selection unavailable. Refresh Files.")
-        if data.action=="copy":
-            total = sum(size for _,_,size in sources)
-            if total>state.settings.attachment_limit_bytes:
-                raise HTTPException(413,"Copy fewer files in one request")
-            await attachments.check_storage(db,state.settings,total)
+        sources = await selected_sources(db,state,actor,project_id,data)
         if data.action=="zip":
             await library_zip.pack(db,state,actor,project_id,data.destination,sources,data.name)
         elif data.action=="extract":
@@ -264,3 +255,47 @@ async def apply_files(db,actor,project_id,data,sources):
             copied, = await row(db,"SELECT coalesce(sum(length(content)),0) FROM library_parts WHERE file_id=?",(target,))
             if copied!=size:
                 raise HTTPException(409,"Incomplete source file")
+
+
+def signature(project_id,data):
+    return digest(repr((project_id,data.action,data.files,data.destination,data.name)))
+
+
+async def selected_sources(db,state,actor,project_id,data):
+    await require_folder(db,actor,project_id,data.destination)
+    placeholders = ",".join("?" for _ in data.files)
+    async with db.execute(f"""SELECT id,name,size FROM library_files WHERE project_id IS ?
+        AND {VISIBLE} AND id IN ({placeholders})""",(project_id,actor.id,actor.id,*data.files)) as cursor:
+        sources = await cursor.fetchall()
+    if len(sources)!=len(data.files):
+        raise HTTPException(404,"Selection unavailable. Refresh Files.")
+    if data.action=="copy":
+        total = sum(size for _,_,size in sources)
+        if total>state.settings.attachment_limit_bytes:
+            raise HTTPException(413,"Copy fewer files in one request")
+        await attachments.check_storage(db,state.settings,total)
+    return sources
+
+
+@routes.post("/library-jobs",status_code=202)
+async def enqueue_library(data: Batch, request: Request, actor: Actor, project_id: str | None = None):
+    state = request.app.state
+    if data.action not in ("copy","zip","extract") or len(set(data.files))!=len(data.files):
+        raise HTTPException(422,"Select distinct files to copy, package or extract")
+    jid = digest("library:"+actor.id+":"+data.request_id)[:32]
+    fingerprint = signature(project_id,data)
+    async with state.team.change(actor,"library_queue",jid,WRITERS) as db:
+        await state.team.access(actor.id,project_id,db=db)
+        existing = await row(db,"SELECT spec FROM jobs WHERE id=? AND owner_id=?",(jid,actor.id))
+        if existing:
+            if json.loads(existing[0]).get("fingerprint")!=fingerprint:
+                raise HTTPException(409,"Request ID already used")
+            return {"id":jid}
+        if await row(db,"SELECT 1 FROM library_operations WHERE actor=? AND request_id=?",(actor.id,data.request_id)):
+            raise HTTPException(409,"Request already completed")
+        sources = await selected_sources(db,state,actor,project_id,data)
+        spec = json.dumps({"library_batch":data.model_dump(),"fingerprint":fingerprint,
+                           "sources":sorted(sources),"kind":"agent","prompt":"Library "+data.action})
+        await db.execute("""INSERT INTO jobs(id,owner_id,project_id,kind,spec,run_at,progress)
+            VALUES(?,?,?,'agent',?,?,?)""",(jid,actor.id,project_id,spec,int(time.time()),"Queued library "+data.action))
+    return {"id":jid}
