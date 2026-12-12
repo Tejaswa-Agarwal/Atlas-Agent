@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add artifact revision inputs, version and parent metadata, independent private and project saves and a paged file library with sequential uploads, filtering, sorting, renaming and deletion.
+
 - Show file metadata and bounded plain-text previews in chat. Add TSV output, record-aware delimited search and numeric summaries, named worksheet and formula references, presentation ordering, page and slide lookup and multi-file retrieval.
 
 - Add profile pictures, downloadable private data archives and resumable private-data deletion that preserves shared projects.

@@ -140,7 +140,7 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
 }
 
 type SavedFile = {id:string;name:string;size:number;created_at:number};
-function SavedFiles({api,scope,filter,writable}:{api:Api;scope:string;filter:string;writable:boolean}) {
+function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
   const [renaming,setRenaming] = useState<SavedFile>();
   const [offset,setOffset] = useState(0);
   const [removing,setRemoving] = useState<SavedFile>();
@@ -200,7 +200,7 @@ function SavedFiles({api,scope,filter,writable}:{api:Api;scope:string;filter:str
     {renaming && <Modal title="Rename saved file" close={()=>setRenaming(undefined)}>
       <ActionForm action="Rename file" onSubmit={async form=>{
         await api('library/'+renaming.id,'PUT',{confirm:true,original:renaming.name,name:form.get('name')});
-        setRenaming(undefined);files.reload();
+        setRenaming(undefined);clearFilter();setOffset(0);files.reload();
       }}><Field name="New filename"><input name="name" required maxLength={100} defaultValue={renaming.name}/></Field></ActionForm>
     </Modal>}
     {removing && <Modal title="Delete saved file" close={()=>setRemoving(undefined)}>
@@ -228,7 +228,7 @@ export function Files({api,user}: Props) {
       <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>
         <ResourceStatus resource={projects}/></section>
       <section className="data-panel"><label className="search-field"><Search size={15}/><input placeholder="Filter files…" aria-label="Filter files" value={filter} onChange={event => setFilter(event.target.value)}/></label>
-        <SavedFiles api={api} key={scope} scope={scope} filter={filter} writable={writable}/>
+        <SavedFiles api={api} key={scope} scope={scope} filter={filter} writable={writable} clearFilter={()=>setFilter('')}/>
         <ResourceStatus resource={files}/>
         {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
           <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}

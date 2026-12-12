@@ -4,6 +4,8 @@ Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI 
 
 ## Milestone 4 in progress
 
+Schema 56 implements revision inputs and saved copies. Remaining library gates include folders, moves, batch changes, safe archive extraction and durable large copies. Verify format-specific edits and isolated analysis before closing this milestone.
+
 The [document audit](DOCUMENT_AUDIT.md) defines seven release gates. Keep memory expansion and autonomous work paused.
 
 ## Account lifecycle and security

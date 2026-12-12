@@ -436,7 +436,8 @@ def exercise(browser, url, token, width):
         library.get_by_role("button",name="Rename "+names[1]).click()
         library.get_by_label("New filename").fill(f"changed-{width}.tsv")
         library.get_by_role("button",name="Rename file",exact=True).click()
-        library.get_by_label("Filter files").fill("")
+        expect(library.get_by_role("dialog",name="Rename saved file")).to_have_count(0)
+        expect(library.get_by_label("Filter files")).to_have_value("")
         expect(library.get_by_role("link",name=f"Download changed-{width}.tsv")).to_be_visible()
         assert library.evaluate("document.documentElement.scrollWidth <= innerWidth")
     finally:

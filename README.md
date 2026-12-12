@@ -392,11 +392,19 @@ Cooldowns last at least 30 seconds, or five minutes for credential and billing f
 
 SQLite starts in WAL mode and applies the versioned migration transactionally under a write lock. Request rows contain timestamps, IDs, outcomes, selected provider/model on success, and duration. The request ledger excludes message bodies, replies and keys. The separate session table stores explicitly scoped conversations. Rows accumulate until an operator archives or removes them. Use SQLite's backup API or CLI backup command for a consistent online backup.
 
+## Revisions and saved files
+
+On a generated file, open **File actions → Revise in chat**. Atlas attaches a copy to the composer and enables Tools. Add your instructions and send. Outputs retain their parent ID and show the next version number. Each distinct revision source uses a slot in the chat’s 16-attachment limit. Rich documents may need indexing and a compatible model. Check the new download before relying on its formatting.
+
+**Save to personal files** and **Save to project files** make independent copies in the chat's scope. Project members can access shared copies. Deleting a chat keeps saved copies. In **Files**, choose the scope, upload one or more files, search, sort, rename, download or delete. Each upload commits separately. Cancelling leaves earlier completed uploads available. The small editable workspace remains separate.
+
+Back up the SQLite database, key and workspace together. Build with `npm run build --prefix frontend` and restart the matching controller to apply schema 56. No additional services or variables are required. Roll back using the matching pre-upgrade backup and prior release. Preserve later uploads separately before restoring.
+
 ## Document retrieval and chat files
 
 With Tools enabled and file access granted, ask Atlas to index an uploaded CSV, TSV, PDF, Office file or safe ZIP. Ask for a PDF page, slide, worksheet row or a numeric summary by column. For delimited numbers specify the header and any exact text filter. Summaries require a complete index and accept plain decimal notation. Check missing and unsupported counts before using results. Formula caches can be stale. Atlas does not recalculate workbooks.
 
-Generated file cards show the byte size and download link. Text previews are limited to 256 KiB. Install the optional libraries with `python -m pip install -r requirements-documents.txt`, build with `npm run build --prefix frontend`, and restart the controller. This increment keeps schema 55. Restore the previous controller and matching compiled assets to roll back. Older indexes keep their original locations. Upload a new copy to index with the new reader.
+Generated file cards show the byte size and download link. Text previews are limited to 256 KiB. Install the optional libraries with `python -m pip install -r requirements-documents.txt`, build with `npm run build --prefix frontend`, and restart the controller. Older indexes keep their original locations. Upload a new copy to index with the new reader.
 
 ## Accounts and ownership
 
@@ -478,7 +486,7 @@ curl -fsS http://127.0.0.1:8000/health
 
 1. Build the frontend from the same release as the Python app. Install `requirements.txt` in the controller venv. If enabling MCP, install `requirements-mcp.txt` or pass `--mcp` to the managed installer. If enabling PNG visualization or skill assets, install `requirements-documents.txt`.
 2. Use the existing service identity and data paths. Stop Atlas before taking a consistent backup of the state directory and the active release and service configuration. Include SQLite sidecars, the encryption-key companion file, and filesystem-backed attachments. Keep environment and backups private.
-3. Deploy the matching `app/`, compiled dashboard and complete `migrations/` directory. Start Atlas and check `/health`. Atlas migrates existing state to schema 55. Check a prior conversation and pending job, and test only the optional integrations you have enabled. Imported capabilities require owner review and scope grants.
+3. Deploy the matching `app/`, compiled dashboard and complete `migrations/` directory. Start Atlas and check `/health`. Atlas migrates existing state to schema 56. Check a prior conversation and pending job, and test only the optional integrations you have enabled. Imported capabilities require owner review and scope grants.
 4. To roll back, stop the services, preserve the current state separately, then restore the previous release, configuration and its matching pre-upgrade state backup together. A backup restore excludes activity created after the backup. Test rollback on a disposable copy before relying on it in production.
 
 ### Upgrade an existing VPS with the SQLite launcher workaround

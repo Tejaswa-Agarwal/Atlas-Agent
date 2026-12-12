@@ -1,5 +1,11 @@
 # Atlas web control panel architecture
 
+## Schema 56 artifact sources and library
+
+A completed artifact can become a revision input in its own active conversation. The snapshot runs under Team.change, verifies membership and agent access, and copies legacy bytes or SQLite parts into the attachment store. A unique source index makes repeated requests reuse an attachment. The artifact insertion trigger follows the run’s input to set the immutable parent ID and depth on every output, including durable jobs. Sibling outputs can share a version number. The relationship records derivation, with no guarantee of content fidelity.
+
+An explicit save copies data to library_files and library_parts under the same personal or project scope. Chat deletion clears the source reference and retains the copy. Active project members with write roles can delete or rename shared copies. Account export and deletion include private copies. Chat uploads, revision inputs and library files share the attachment quota. Snapshots are bounded SQLite transactions and may hold the writer lock during large copies. Library uploads spool into anonymous temporary files and recheck access in the publication transaction. Saved-file downloads recheck access per part.
+
 ## Milestone 4 document paths
 
 Session history derives artifact size from chunk metadata or the legacy BLOB length. The React preview fetches through the existing authorized download endpoint only on demand and renders text as escaped content. The FTS5 context builder selects one hit per distinct authorized attachment before filling remaining slots, up to four results. Each query stays scoped by project membership or conversation creator.
