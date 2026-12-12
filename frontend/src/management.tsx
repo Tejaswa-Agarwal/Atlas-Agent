@@ -166,6 +166,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   options.set('offset',String(offset));
   const files = useResource<SavedFile[]>(api,'library?'+options);
   const visible = files.value?.slice(0,50) ?? [];
+  const selected = checkedIds.filter(id=>visible.some(file=>file.id===id));
   const template = visible.find(file=>selected.includes(file.id) && /[.](docx|pptx)$/i.test(file.name));
   const [task,setTask] = useState('');
   const [failure,setFailure] = useState('');
@@ -180,7 +181,6 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
     setTask('');
     files.reload();
   },[task,job.value]);
-  const selected = checkedIds.filter(id=>visible.some(file=>file.id===id));
   return <>
     {task && <div className="command-row">
       <span role="status">{job.error || job.value?.progress || 'Queuing files…'}</span>
