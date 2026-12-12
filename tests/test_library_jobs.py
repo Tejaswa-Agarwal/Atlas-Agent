@@ -133,3 +133,64 @@ def test_pdf_page_assembly(team):
     output, = client.get("/v1/library?q=combined.pdf").json()
     reader = pdf.PdfReader(BytesIO(client.get("/v1/library/"+output["id"]).content))
     assert [page.mediabox.width for page in reader.pages] == [350,150,250,450]
+
+
+def edited(client, document, ext, target="Original", value="Changed", sheet=""):
+    from io import BytesIO
+    source = BytesIO()
+    document.save(source)
+    fid = client.post("/v1/library?name=source."+ext,content=source.getvalue()).raise_for_status().json()["id"]
+    data = dict(action="edit",confirm=True,files=[fid],request_id=uuid4().hex,name="edited."+ext,
+                target=target,value=value,sheet=sheet)
+    jid = client.post("/v1/library-jobs",json=data).raise_for_status().json()["id"]
+    job = wait(client,jid)
+    assert job["status"] == "succeeded", job
+    assert client.get("/v1/library/"+fid).content == source.getvalue()
+    output, = client.get("/v1/library?q=edited.").json()
+    return BytesIO(client.get("/v1/library/"+output["id"]).content)
+
+
+def test_edit_word(team):
+    import pytest
+    docx = pytest.importorskip("docx")
+    document = docx.Document()
+    document.add_heading("Original",level=1)
+    document.sections[0].header.paragraphs[0].text = "Original report"
+    document.add_table(1,1).cell(0,0).text = "Original"
+    result = docx.Document(edited(team[0],document,"docx"))
+    assert result.paragraphs[0].style.name == "Heading 1"
+    assert result.paragraphs[0].text == "Changed"
+    assert result.sections[0].header.paragraphs[0].text == "Changed report"
+    assert result.tables[0].cell(0,0).text == "Changed"
+
+
+def test_edit_workbook(team):
+    import pytest
+    excel = pytest.importorskip("openpyxl")
+    from openpyxl.chart import BarChart, Reference
+    book = excel.Workbook()
+    sheet = book.active
+    sheet["A1"] = "Original"
+    sheet["A1"].font = excel.styles.Font(bold=True)
+    sheet["B1"] = 12
+    chart = BarChart()
+    chart.add_data(Reference(sheet,min_col=2,min_row=1,max_row=1))
+    sheet.add_chart(chart,"D1")
+    book.create_sheet("Second")["C2"] = "=Sheet!B1"
+    result = excel.load_workbook(edited(team[0],book,"xlsx","A1","=1+1","Sheet"))
+    assert result.active["A1"].value == "=1+1" and result.active["A1"].data_type == "s"
+    assert result.active["A1"].font.bold and len(result.active._charts)==1
+    assert result["Second"]["C2"].value == "=Sheet!B1"
+
+
+def test_edit_presentation(team):
+    import pytest
+    pptx = pytest.importorskip("pptx")
+    deck = pptx.Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[0])
+    slide.shapes.title.text = "Original"
+    slide.notes_slide.notes_text_frame.text = "Original notes"
+    result = pptx.Presentation(edited(team[0],deck,"pptx"))
+    assert result.slides[0].shapes.title.text == "Changed"
+    assert result.slides[0].notes_slide.notes_text_frame.text == "Changed notes"
+    assert result.slides[0].slide_layout.name == slide.slide_layout.name
