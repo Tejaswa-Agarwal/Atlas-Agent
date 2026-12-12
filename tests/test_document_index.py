@@ -271,3 +271,52 @@ def test_hostile_structured_inputs():
         file.write(b'["abcdef"]')
         rows,partial = office_extract.extract(file,"json",set(),3)
         assert partial and len(rows[0].text)==3
+
+
+def test_optional_pdf_table_reindex(team):
+    import pytest
+    pytest.importorskip("pdfplumber")
+    pytest.importorskip("pypdf")
+    pytest.importorskip("reportlab")
+    from reportlab.pdfgen.canvas import Canvas
+    from app.tools.document_index import Index
+
+    buf = BytesIO()
+    page = Canvas(buf)
+    page.setTitle("Inventory")
+    page.grid([20,120,220],[400,425,450])
+    for x,y,text in [(30,430,"Name"),(130,430,"Count"),(30,405,"Lark"),(130,405,"52")]:
+        page.drawString(x,y,text)
+    page.save()
+    client, _ = team
+    cid = client.post("/v1/conversations",json={"name":"Grid"}).json()["id"]
+    fid = client.post(f"/v1/conversations/{cid}/files",params={"name":"grid.pdf"},
+                      content=buf.getvalue()).raise_for_status().json()["id"]
+    tools = bind_documents(client.app.state,User("owner","owner"),None,cid,fid)
+    for tables in (False, True):
+        status = json.loads(client.portal.call(tools["index_chat_document"].handler,Index(tables=tables)))
+        assert status["state"] == "supported text indexed", status
+    page = json.loads(client.portal.call(tools["read_chat_document"].handler,Section(page=1)))
+    assert '["Lark", "52"]' in page["untrusted_text"]
+    matches = json.loads(client.portal.call(tools["search_chat_document"].handler,Find(query="Inventory")))
+    assert matches["hits"][0]["location"] == "PDF metadata"
+
+
+def test_optional_scanned_pdf():
+    import pytest
+    import tempfile
+    from pathlib import Path
+    pytest.importorskip("pypdf")
+    pytest.importorskip("PIL")
+    from PIL import Image, ImageDraw, ImageFont
+    font = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    if not all(Path(p).exists() for p in (font,"/usr/bin/bwrap","/usr/bin/tesseract","/usr/bin/pdftoppm")):
+        pytest.skip("Optional English OCR dependencies unavailable")
+    image = Image.new("RGB",(800,160),"white")
+    ImageDraw.Draw(image).text((20,20),"Atlas report 123",font=ImageFont.truetype(font,64),fill="black")
+    with tempfile.TemporaryFile() as file:
+        image.save(file,format="PDF")
+        _,partial = office_extract.extract_pdf(file,10000)
+        assert partial
+        sections,_ = office_extract.extract_pdf(file,10000,ocr=True)
+        assert "OCR estimate" in sections[0].text and "Atlas report" in sections[0].text
