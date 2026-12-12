@@ -757,3 +757,12 @@ async def subscribe(rid: str, request: Request, actor: Actor, after: int = Query
 
     return StreamingResponse(frames(),media_type="text/event-stream",
                              headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})
+
+
+@routes.get("/{rid}/artifacts/{artifact_id}/preview")
+async def preview_artifact(rid: str, artifact_id: str, request: Request, response: Response, actor: Actor):
+    from app.core.document_preview import preview
+    state = request.app.state
+    result = await preview(state,response,await download_artifact(rid,artifact_id,request,actor))
+    await record(state,actor,rid)
+    return result

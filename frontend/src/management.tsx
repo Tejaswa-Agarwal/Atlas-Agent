@@ -1,3 +1,4 @@
+import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server, Users } from 'lucide-react';
 import { errorText, query, type Api, type Project, type Thread, type User } from './api';
@@ -300,6 +301,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
           <small className="block muted">{file.size.toLocaleString()} bytes · Created {new Date(file.created_at*1000).toLocaleString()}
           {file.modified_at!==file.created_at && ' · Modified '+new Date(file.modified_at*1000).toLocaleString()}
           {folder==='all' && file.folder_id && ' · '+(folders.value?.find(item=>item.id===file.folder_id)?.name ?? '')}</small></a>
+        <DocumentPreview api={api} path={'library/'+file.id} name={file.name} size={file.size}/>
         {writable && <Button aria-label={'Rename '+file.name} onClick={()=>setRenaming(file)}>Rename</Button>}
         {writable && <Button aria-label={'Delete '+file.name} onClick={()=>setRemoving(file)}>Delete</Button>}
       </div>)}

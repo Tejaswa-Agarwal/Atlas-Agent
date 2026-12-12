@@ -1,3 +1,4 @@
+import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Ellipsis, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
@@ -690,6 +691,7 @@ function Artifact({run,item,api,writable,project,revise}:{
       </div>
       {saved && <p role="status">Saved to Files</p>}
     </Modal>}
+    <DocumentPreview api={api} path={href.slice(4)} name={item.name} size={item.size}/>
     {readable && <Button onClick={()=>setOpen(true)}>Preview</Button>}
     <a href={href} aria-label={'Download '+item.name} title="Download"><Download size={19}/></a>
     {open && <Modal title={item.name} close={()=>setOpen(false)}>

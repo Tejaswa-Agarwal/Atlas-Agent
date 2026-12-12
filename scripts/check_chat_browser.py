@@ -401,6 +401,10 @@ def exercise(browser, url, token, width):
     with page.expect_download() as saved:
         pdf.click()
     assert saved.value.path().read_bytes().startswith(b"%PDF")
+    card.get_by_role("button",name="Preview summary.pdf").click()
+    projection = page.get_by_role("dialog",name="summary.pdf")
+    expect(projection).to_contain_text("Approved workflow content.")
+    projection.get_by_role("button",name="Close").click()
     page.get_by_role("button",name="Preview",exact=True).click()
     preview = page.get_by_role("dialog",name="summary.txt")
     expect(preview).to_contain_text("<b>Untrusted preview</b>")
@@ -456,6 +460,10 @@ def exercise(browser, url, token, width):
         with library.expect_download() as revised:
             library.get_by_role("link",name="Download Edited.xlsx").click()
         assert load_workbook(BytesIO(revised.value.path().read_bytes())).active["A1"].value == "After"
+        library.get_by_role("button",name="Preview Edited.xlsx").click()
+        projection = library.get_by_role("dialog",name="Edited.xlsx")
+        expect(projection).to_contain_text("A1: After")
+        projection.get_by_role("button",name="Close").click()
         for filename in ("Edited.xlsx","book.xlsx"):
             library.get_by_role("button",name="Delete "+filename).click()
             library.get_by_role("button",name="Delete permanently").click()

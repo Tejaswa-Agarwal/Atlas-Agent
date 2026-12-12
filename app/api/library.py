@@ -310,3 +310,11 @@ async def enqueue_library(data: Batch, request: Request, actor: Actor, project_i
         await db.execute("""INSERT INTO jobs(id,owner_id,project_id,kind,spec,run_at,progress)
             VALUES(?,?,?,'agent',?,?,?)""",(jid,actor.id,project_id,spec,int(time.time()),"Queued library "+data.action))
     return {"id":jid}
+
+
+@routes.get("/library/{fid}/preview")
+async def preview_file(fid: str, request: Request, response: Response, actor: Actor):
+    from app.core.document_preview import preview
+    result = await preview(request.app.state,response,await download(fid,request,actor))
+    await download(fid,request,actor)
+    return result
