@@ -21,6 +21,7 @@ MAX_EXPANDED = 24 * 1024 * 1024
 MAX_TEXT = 1_000_000
 OFFICE = {"docx", "xlsx", "pptx"}
 ARCHIVES = {*OFFICE, "zip"}
+STRUCTURED = {"json","xml","yaml","yml","html","md"}
 DOCUMENTS = {*ARCHIVES, "pdf"}
 
 
@@ -244,6 +245,19 @@ def delimited(file, extension, limit):
 
 
 def extract(file, extension, text_suffixes, limit=MAX_TEXT):
+    if extension in STRUCTURED:
+        if extension in ("yaml","yml") and find_spec("yaml") is None:
+            raise ValueError("Install the optional document requirements for YAML")
+        file.seek(0)
+        try:
+            child = subprocess.run([sys.executable,"-m","app.core.structured_worker",str(file.fileno()),
+                                    extension,str(min(limit,MAX_TEXT))],pass_fds=(file.fileno(),),
+                                   env={"PYTHONPATH":os.environ.get("PYTHONPATH","")},timeout=7,check=True,
+                                   stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+        except (subprocess.TimeoutExpired,subprocess.CalledProcessError) as exc:
+            raise ValueError("Check structured syntax, nesting and 4 MiB source limit. XML DTDs and YAML aliases are disabled.") from exc
+        sections,partial = json.loads(child.stdout)
+        return [Section(location,text) for location,text in sections], partial
     if extension in {"csv", "tsv"}:
         return delimited(file, extension, limit)
     if extension == "pdf":

@@ -59,7 +59,7 @@ def bind_index(state, actor, project, conversation, selected, authorize):
         await authorize(target)
         item = await row(state.db, f"""SELECT name,{attachments.FILE_SIZE} FROM chat_files
                          WHERE id=? AND conversation_id=?""", (fid, target))
-        if item is None or office_extract.suffix(item[0]) not in office_extract.DOCUMENTS | {"csv","tsv"}:
+        if item is None or office_extract.suffix(item[0]) not in office_extract.DOCUMENTS | office_extract.STRUCTURED | {"csv","tsv"}:
             return None
         return fid, target, *item
 
@@ -75,7 +75,7 @@ def bind_index(state, actor, project, conversation, selected, authorize):
     async def build(args):
         item = await resolve(args)
         if item is None:
-            return json.dumps({"error": "No supported CSV, TSV, PDF, Office or ZIP document matches that attachment"})
+            return json.dumps({"error": "No supported JSON, YAML, XML, HTML, Markdown, CSV, TSV, PDF, Office or ZIP document matches that attachment"})
         fid, target, name, size = item
         async with state.document_processing:
             await authorize(target)
@@ -195,9 +195,9 @@ def bind_index(state, actor, project, conversation, selected, authorize):
         Tool("summarize_chat_column", "Calculate numeric statistics for a fully indexed CSV or TSV. "
              "Use 1-based columns, state whether a header exists, optionally filter exact text. "
              "Report missing and unsupported counts with results.", Column, "files.read", summarize),
-        Tool("index_chat_document", "Extract and index a CSV, TSV, PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
+        Tool("index_chat_document", "Extract and index a JSON, YAML, XML, HTML, Markdown, CSV, TSV, PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
              "Reports whether supported text was indexed or processing was partial.", Document, "files.read", build),
-        Tool("search_chat_document", "Search an indexed CSV, TSV, PDF, Office or ZIP document. Cite the file name and location. Use section numbers to read matches.",
+        Tool("search_chat_document", "Search an indexed JSON, YAML, XML, HTML, Markdown, CSV, TSV, PDF, Office or ZIP document. Cite the file name and location. Use section numbers to read matches.",
              Find, "files.read", find),
         Tool("read_chat_document", "Read by section number, PDF page or slide. For long pages or slides request each indexed part starting at 1.",
              Section, "files.read", read),

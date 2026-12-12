@@ -5,3 +5,4 @@ python-pptx>=1.0,<2
 Pillow>=11.3,<14
 pypdf>=6.1,<7
 lxml>=5.4,<7
+PyYAML>=6.0.2,<7
