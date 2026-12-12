@@ -420,6 +420,8 @@ def exercise(browser, url, token, width):
     page.get_by_role("button",name="Remove attachment").click()
     library = browser.new_page(storage_state=page.context.storage_state())
     try:
+        library.on("pageerror", lambda error: errors.append(str(error)))
+        library.on("response", lambda result: errors.append(f"library HTTP {result.status}") if result.status>=400 else None)
         library.set_viewport_size({"width":width,"height":850})
         library.goto(url+"/dashboard/#files")
         with library.expect_download() as copy:
@@ -498,6 +500,10 @@ def exercise(browser, url, token, width):
             library.get_by_role("button",name="Render slide").click()
             selection.get_by_label("Slide number").fill("2")
             selection.get_by_role("button",name="Render slide").click()
+            library.get_by_role("button",name="Cancel file task").click()
+            library.get_by_role("button",name="Retry file task").click()
+            expect(library.get_by_role("button",name="Cancel file task")).to_be_visible()
+            library.reload()
             library.get_by_role("button",name="Preview Slide.png").click()
             image = library.get_by_role("img",name="Preview of Slide.png")
             expect(image).to_be_visible()
