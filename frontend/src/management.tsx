@@ -139,8 +139,13 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   </Screen>;
 }
 
-type SavedFile = {id:string;name:string;size:number;created_at:number};
+type SavedFile = {id:string;name:string;size:number;created_at:number;modified_at:number;folder_id:string|null};
 function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
+  const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
+  const [folder,setFolder] = useState('all');
+  const [selected,setSelected] = useState<string[]>([]);
+  const [folderDialog,setFolderDialog] = useState<'create'|'delete'>();
+  const [batch,setBatch] = useState<{action:'move'|'copy'|'delete';id:string}>();
   const [renaming,setRenaming] = useState<SavedFile>();
   const [offset,setOffset] = useState(0);
   const [removing,setRemoving] = useState<SavedFile>();
@@ -150,15 +155,62 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   const [selection,setSelection] = useState(0);
   const uploading = useRef<AbortController|null>(null);
   useEffect(()=>()=>uploading.current?.abort(),[]);
-  useEffect(()=>setOffset(0),[filter,sort]);
+  useEffect(()=>setOffset(0),[filter,sort,folder]);
+  useEffect(()=>setSelected([]),[filter,sort,folder,offset]);
   const options = new URLSearchParams(scope);
+  if (folder!=='all') options.set('folder_id',folder);
   options.set('sort',sort);
   options.set('q',filter);
   options.set('offset',String(offset));
   const files = useResource<SavedFile[]>(api,'library?'+options);
   const visible = files.value?.slice(0,50) ?? [];
   return <>
-    {writable && <Button onClick={()=>setUpload(true)}>Upload to library</Button>}
+    <Field name="Folder"><select value={folder} onChange={event=>setFolder(event.target.value)}>
+      <option value="all">All files</option><option value="">Unfiled</option>
+      {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+    </select></Field>
+    <ResourceStatus resource={folders}/>
+    {writable && <div className="command-row">
+      <Button onClick={()=>setUpload(true)}>Upload to library</Button>
+      <Button onClick={()=>setFolderDialog('create')}>New folder</Button>
+      {folder && folder!=='all' && <Button onClick={()=>setFolderDialog('delete')}>Delete folder</Button>}
+    </div>}
+    {folderDialog && <Modal title={folderDialog==='create'?'New folder':'Delete empty folder'} close={()=>setFolderDialog(undefined)}>
+      <ActionForm action={folderDialog==='create'?'Create folder':'Confirm deletion'} onSubmit={async form=>{
+        if (folderDialog==='create') {
+          const created=await api<{id:string}>('library-folders'+scope,'POST',{name:form.get('name'),confirm:true});
+          setFolder(created.id);
+        } else {
+          await api('library-folders/'+folder+scope,'DELETE',{confirm:true});
+          setFolder('all');
+        }
+        clearFilter();folders.reload();setFolderDialog(undefined);
+      }}>
+        {folderDialog==='create'?<Field name="Folder name"><input name="name" required maxLength={80}/></Field>:
+          <p>Delete {folders.value?.find(item=>item.id===folder)?.name}? Only empty folders can be removed.</p>}
+      </ActionForm>
+    </Modal>}
+    {selected.length>0 && <div className="command-row">
+      <span>{selected.length} selected</span>
+      {(['move','copy','delete'] as const).map(action=><Button key={action} onClick={()=>setBatch({action,id:crypto.randomUUID()})}>
+        {action==='move'?'Move':action==='copy'?'Copy':'Delete selected'}</Button>)}
+      <Button onClick={()=>setSelected([])}>Clear selection</Button>
+    </div>}
+    {batch && <Modal title="Selected files" close={()=>setBatch(undefined)}>
+      <ActionForm action={batch.action==='move'?'Move files':batch.action==='copy'?'Copy files':'Delete permanently'} onSubmit={async form=>{
+        const destination=String(form.get('destination') ?? '');
+        await api('library-batch'+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,destination:destination || null,confirm:true});
+        if (batch.action!=='delete') setFolder(destination);
+        clearFilter();setOffset(0);files.reload();setSelected([]);setBatch(undefined);
+      }}>
+        <ul>{visible.filter(item=>selected.includes(item.id)).map(item=><li key={item.id}>{item.name}</li>)}</ul>
+        {batch.action==='delete'?<p>These saved copies will be permanently deleted.</p>:
+          <Field name="Destination"><select name="destination">
+            <option value="">Unfiled</option>
+            {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></Field>}
+      </ActionForm>
+    </Modal>}
     {upload && <Modal title="Upload to library" close={()=>{uploading.current?.abort();setUpload(false);setProgress('');files.reload();}}>
       <ActionForm action="Upload" onSubmit={async form=>{
         const controller = new AbortController();
@@ -167,7 +219,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
         for (const [index,file] of selected.entries()) {
           setProgress('Uploading '+(index+1)+' of '+selected.length+' · '+file.name);
           try {
-            await api('library'+scope+(scope?'&':'?')+'name='+encodeURIComponent(file.name),'POST',file,controller.signal);
+            await api('library'+scope+(scope?'&':'?')+(folder && folder!=='all'?'folder_id='+folder+'&':'')+'name='+encodeURIComponent(file.name),'POST',file,controller.signal);
           } catch (error) {
             if (controller.signal.aborted) return;
             setSelection(value=>value+1);
@@ -188,8 +240,12 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
         <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
       </select></Field>
       {visible.map(file=><div className="command-row" key={file.id}>
+        {writable && <input type="checkbox" aria-label={'Select '+file.name} checked={selected.includes(file.id)}
+          onChange={event=>setSelected(event.target.checked?[...selected,file.id]:selected.filter(id=>id!==file.id))}/>}
         <a className="break-all" href={'/v1/library/'+file.id} aria-label={'Download '+file.name}>{file.name}
-          <small className="block muted">{file.size.toLocaleString()} bytes · {new Date(file.created_at*1000).toLocaleString()}</small></a>
+          <small className="block muted">{file.size.toLocaleString()} bytes · Created {new Date(file.created_at*1000).toLocaleString()}
+          {file.modified_at!==file.created_at && ' · Modified '+new Date(file.modified_at*1000).toLocaleString()}
+          {folder==='all' && file.folder_id && ' · '+(folders.value?.find(item=>item.id===file.folder_id)?.name ?? '')}</small></a>
         {writable && <Button aria-label={'Rename '+file.name} onClick={()=>setRenaming(file)}>Rename</Button>}
         {writable && <Button aria-label={'Delete '+file.name} onClick={()=>setRemoving(file)}>Delete</Button>}
       </div>)}
@@ -205,7 +261,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
     </Modal>}
     {removing && <Modal title="Delete saved file" close={()=>setRemoving(undefined)}>
       <ActionForm action="Delete permanently" onSubmit={async()=>{
-        await api('library/'+removing.id,'DELETE',{confirm:true});setRemoving(undefined);files.reload();
+        await api('library/'+removing.id,'DELETE',{confirm:true});setRemoving(undefined);setSelected([]);files.reload();
       }}><p>Delete the saved copy of {removing.name}?</p></ActionForm>
     </Modal>}
   </>;
