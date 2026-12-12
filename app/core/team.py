@@ -145,7 +145,7 @@ class Team:
             SELECT id,author,prompt,reply,
                 (SELECT id FROM chat_runs WHERE result_turn=session_turns.id),
                 (SELECT file_id FROM chat_runs WHERE result_turn=session_turns.id),
-                CASE WHEN ? THEN (SELECT json_group_array(json_object('id', a.id, 'name', a.name))
+                CASE WHEN ? THEN (SELECT json_group_array(json_object('id', a.id, 'name', a.name, 'size', coalesce(a.size,length(a.content))))
                     FROM chat_artifacts a WHERE a.run_id=(SELECT id FROM chat_runs WHERE result_turn=session_turns.id))
                 END FROM session_turns
             WHERE conversation_id IS ? AND (? IS NULL OR id < ?) AND ((project_id IS NULL AND ? IS NULL AND author=?)

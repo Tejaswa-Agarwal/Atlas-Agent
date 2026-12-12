@@ -391,6 +391,8 @@ def exercise(browser, url, token, width):
     expect(tools).to_have_attribute("aria-pressed", "true")
     message.press("Enter")
     pdf = page.get_by_role("link", name="Download summary.pdf")
+    card = page.locator(".chat-artifact").filter(has=pdf)
+    expect(card).to_contain_text("PDF · ")
     with page.expect_download() as saved:
         pdf.click()
     assert saved.value.path().read_bytes().startswith(b"%PDF")

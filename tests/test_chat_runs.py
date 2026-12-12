@@ -335,6 +335,7 @@ def test_generated_download_is_scoped_and_committed_with_reply(team):
     assert item["name"] == "report.docx" and turn["reply"] == "The report is ready."
     download = f"/v1/runs/{rid}/artifacts/{item['id']}"
     response = c.get(download).raise_for_status()
+    assert item["size"] == len(response.content)
     assert "report.docx" in response.headers["content-disposition"]
     with ZipFile(BytesIO(response.content)) as docx:
         root = ElementTree.fromstring(docx.read("word/document.xml"))

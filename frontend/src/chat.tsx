@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -409,8 +409,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
                 </div></div>,
                 <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
                   {turn.run_id && turn.artifacts?.map(item =>
-                    <a className="chat-artifact" key={item.id}
-                      href={'/v1/runs/' + turn.run_id + '/artifacts/' + item.id}>Download {item.name}</a>)}
+                    <Artifact key={item.id} run={turn.run_id!} item={item}/>)}
                   {run && run.id === turn.run_id && !active && <><InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>
                     {(run.warning || task?.progress === 'Completed with warnings') && <p role="status">Completed with warnings. See execution details.</p>}</>}
                   <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
@@ -632,4 +631,35 @@ function JobActivity({api}: {api: Api}) {
     {!items.length&&!error&&<p className="muted">No job activity yet.</p>}
     {items.map(item=><p className="mono" key={item.id}>{item.job.slice(0,8)} · {item.description}</p>)}
   </details>;
+}
+
+function Artifact({run,item}:{run:string;item:NonNullable<Turn['artifacts']>[number]}) {
+  const href = '/v1/runs/'+run+'/artifacts/'+item.id;
+  const format = item.name.split('.').pop()?.toUpperCase() ?? 'FILE';
+  const [open,setOpen] = useState(false);
+  const [preview,setPreview] = useState('');
+  const [error,setError] = useState('');
+  const readable = item.size<=262144 && ['TXT','MD','CSV','TSV','JSON','YAML','YML','XML','HTML'].includes(format);
+  useEffect(()=>{
+    if (!open || !readable) return;
+    const controller = new AbortController();
+    setError('');
+    setPreview('');
+    fetch(href,{signal:controller.signal,cache:'no-store'}).then(async response=>{
+      if (!response.ok || Number(response.headers.get('Content-Length'))!==item.size)
+        throw new Error('Preview unavailable. Reopen the conversation and try again.');
+      const value = await response.text();
+      if (!controller.signal.aborted) setPreview(value || 'Empty file');
+    }).catch(reason=>{if (!controller.signal.aborted) setError(errorText(reason));});
+    return ()=>controller.abort();
+  },[open,readable,href,item.size]);
+  return <div className="chat-artifact">
+    <FileText size={22} aria-hidden="true"/>
+    <span>{item.name}<small>{format} · {item.size.toLocaleString()} bytes</small></span>
+    {readable && <Button onClick={()=>setOpen(true)}>Preview</Button>}
+    <a href={href} aria-label={'Download '+item.name} title="Download"><Download size={19}/></a>
+    {open && <Modal title={item.name} close={()=>setOpen(false)}>
+      {error ? <ErrorNotice message={error}/> : preview ? <pre className="artifact-preview">{preview}</pre> : <p role="status">Loading…</p>}
+    </Modal>}
+  </div>;
 }

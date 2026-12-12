@@ -345,7 +345,12 @@ summary {color:var(--muted);margin-top:6px}
   .feed .message-actions .button {min-height:32px}
 }
 
-.chat-artifact {display:block;max-width:100%;overflow-wrap:anywhere;margin-top:8px}
+.chat-artifact {display:flex;align-items:center;gap:12px;width:min(100%,28rem);margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.chat-artifact > span {flex:1;min-width:0;overflow-wrap:anywhere;color:var(--ink)}
+.chat-artifact small {display:block;color:var(--muted);font-size:12px}
+.chat-artifact > a {display:grid;place-items:center;width:44px;height:44px;border-radius:9px;color:var(--ink)}
+.chat-artifact > a:hover {background:var(--hover)}
+.artifact-preview {white-space:pre-wrap;overflow-wrap:anywhere;max-height:60dvh;overflow:auto}
 
 .assistant-sections .button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:var(--accent-subtle)}
 
