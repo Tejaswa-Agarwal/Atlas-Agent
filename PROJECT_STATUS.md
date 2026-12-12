@@ -183,8 +183,6 @@ Chromium passed owner ZIP import, enable, grant and revoke at 390px and 1440px. 
 
 Owners can configure an exact deployment-approved POST endpoint, request and response schemas, encrypted authentication, a timeout and personal or project grants. Background chat can discover a matching tool and requests approval for that exact URL and body before dispatch. The requester can deny or approve once. Editing the tool or revoking its grant fences pending work. The executor preserves the no-repeat guarantee for an ambiguous receipt. The owner can review bounded activity without request bodies or credentials. Executable tools, general-purpose Python isolation, persistent approval grants and managed-agent custom tools remain open.
 
-The full suite with ZIP operations passed 285 tests with 10 opt-in live skips and two warnings. The populated schema 56 regression ran separately on SQLite 3.37.2.
-
 Chromium at 390px and 1440px exercised tool creation, grants, approval in chat, a real disposable endpoint call, activity, revocation and deletion. The local fixture measured about 77 MiB peak RSS before browser activity and 87 MiB after two approved runs. This measures the test controller process, including fixture code, with deterministic inference. The full suite passed 209 tests with ten opt-in live checks skipped. SQLite 3.37.2 passed 23 focused checks for custom HTTP, MCP, skills and durable execution.
 
 ### Prior execution checkpoint
