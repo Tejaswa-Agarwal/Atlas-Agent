@@ -1,9 +1,8 @@
 """Plain-text previews over an already authorized download."""
 import asyncio
-import base64
 from urllib.parse import unquote
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
@@ -37,7 +36,7 @@ async def preview(state, response, download):
             try:
                 result = await asyncio.shield(task)
                 if image:
-                    return {"jpeg":base64.b64encode(result).decode("ascii")}
+                    return Response(result,media_type="image/jpeg",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
                 sections, partial = result
             except image_preview.ImagePreparationError:
                 raise HTTPException(422,"Check the image type and 16 megapixel limit") from None
