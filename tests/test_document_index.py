@@ -216,3 +216,21 @@ def test_presentation_order_uses_relationships():
     })
     sections, partial = office_extract.extract(BytesIO(package),"pptx",set())
     assert not partial and sections == [office_extract.Section("Slide 1","First")]
+
+
+def test_column_summary_excludes_formulas_missing_and_filtered_data(team):
+    from app.tools.document_index import Column
+
+    c, _ = team
+    cid = c.post("/v1/conversations",json={"name":"Reports"}).raise_for_status().json()["id"]
+    for body in [b"group,value\na,0.1\na,0.2\na,=SUM(B1)\na,\nb,45", b"a,1\n"*513]:
+        fid = c.post(f"/v1/conversations/{cid}/files",params={"name":"measure.csv"},content=body).raise_for_status().json()["id"]
+        tools = bind_documents(c.app.state,User("owner","owner"),None,cid,fid)
+        c.portal.call(tools["index_chat_document"].handler,Document())
+        options = Column(column=2,header=True,filter_column=1,equals="a")
+        result = json.loads(c.portal.call(tools["summarize_chat_column"].handler,options))
+        if len(body)>512:
+            assert "error" in result and "total" not in result
+        else:
+            assert result["total"]=="0.3" and result["median"]==result["mean"]=="0.15"
+            assert result["missing"]==result["filtered_out"]==result["non_numeric_or_unsupported"]==1
