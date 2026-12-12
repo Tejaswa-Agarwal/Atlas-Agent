@@ -2,11 +2,13 @@
 
 ## Current checkpoint
 
+Files queues copy, ZIP creation and extraction, PDF page assembly and targeted Office edits. A restart repeats staging from immutable source bytes. Permission checks, quotas, receipts and job completion share the publication transaction. Desktop and mobile Chromium at 1280px and 390px passed queued copies, archive round trips, PDF downloads and a reopened workbook edit. See app/workers/library.py, app/core/pdf_pages.py and app/core/office_edit.py. Run tests/test_library_jobs.py with requirements-documents.txt and python-docx for the optional Word test. Milestone 4 remains open. Staging restarts from the beginning. Copy holds the SQLite writer during publication. Existing size caps still apply. No OCR, slide rendering, general PDF content editor or production VPS qualification yet.
+
 Atlas v0.9.3 on atlas-clawui. Milestone 4 remains open. Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation.
 
 See migrations/057_library_folders.sql, app/api/library.py, app/tools/library_zip.py, app/core/attachments.py and frontend/src/management.tsx. The writer stays locked during bounded batches. Keep larger transformations out of this path. Browser verification switched from an unreliable option:checked locator to the actual folder combobox value. SQLite 3.37.2 passed 37 distinct focused checks including a populated schema 56 upgrade. The full run passed 285 tests with 10 opt-in live skips before the separate upgrade test. See PROJECT_STATUS.md for measurements and DOCUMENT_AUDIT.md for outstanding format and sandbox gates.
 
-Next move large copies and archive jobs onto the durable queue. Test cancellation, restart after staging, revocation before publication, quota races and exactly one visible result. Keep Milestone 5 and autonomous development paused.
+Queued library operations and document editing are available. Next verify sandboxed multi-file analysis, quota races and remaining document gates in DOCUMENT_AUDIT.md. Keep Milestone 5 and autonomous development paused.
 
 Run npm run build --prefix frontend, python scripts/check_chat_browser.py and python -m pytest -q -rs. Back up SQLite, key and workspace together before restarting the controller with all migrations and matching dashboard. Check /health. Roll back with the prior release and matching backup.
 

@@ -1,5 +1,7 @@
 # Milestone 4 audit and release criteria
 
+Files queues copy, ZIP creation and extraction, PDF page assembly and targeted Office edits. A restart repeats staging from immutable source bytes. Permission checks, quotas, receipts and job completion share the publication transaction. Desktop and mobile Chromium at 1280px and 390px passed queued copies, archive round trips, PDF downloads and a reopened workbook edit. Milestone 4 remains open. Staging restarts from the beginning. Copy holds the SQLite writer during publication. Existing size caps still apply. No OCR, slide rendering, general PDF content editor or production VPS qualification yet.
+
 Schema 57 checkpoint. Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation. A disposable FastAPI TestClient run on six 4 MiB text files took 0.31 s to package and 0.37 s to extract, with 103,508 KiB combined peak RSS including the test client. No separate worker participated. VPS concurrency and large jobs remain unqualified. Next move large copies and archive jobs onto the durable queue. Test cancellation, restart after staging, revocation before publication, quota races and exactly one visible result. Keep Milestone 5 and autonomous development paused.
 
 Baseline 41917b8, schema 55. Run each gate against disposable private and project conversations. Keep Milestone 5 paused.

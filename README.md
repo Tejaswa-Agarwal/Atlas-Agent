@@ -394,6 +394,14 @@ SQLite starts in WAL mode and applies the versioned migration transactionally un
 
 ## Revisions and saved files
 
+Install optional libraries with `python -m pip install -r requirements-documents.txt` on the POSIX controller. Rebuild the dashboard and restart Atlas. No new migration beyond schema 57. Drain or cancel outstanding library jobs before downgrading to a controller that predates library job dispatch.
+
+In **Files**, select PDFs in order and use **Assemble PDF**. Enter page numbers or ranges per file, or leave blank for all pages. Up to ten files, 100 output pages and 24 MiB input and output, subject to configured upload limits. Annotations and interactive form fields are omitted. To split a file, repeat with different page selections.
+
+Select one DOCX, PPTX or XLSX and choose **Edit a copy**. Exact text matches must fit a single text run. For spreadsheets specify an existing worksheet and non-formula cell. New values are text. Recalculate dependent formulas externally. Package limits apply, including 4 MiB per member. Embedded objects, macros and signed packages can prevent editing. Keep trusted originals and inspect results. Repackaging is not sanitization.
+
+These operations continue after closing Files. Check Jobs for completion after reconnecting. Cancel before publication. To retry a failed operation, select the sources again.
+
 In **Files**, choose a personal or project library and create a folder or select **Unfiled**. Upload into the selected folder or choose up to 50 items on the current page to move, copy, delete or package. Only empty folders can be deleted. Folders are one level deep. Operations stay within the selected library.
 
 For ZIP interchange use distinct supported filenames, up to 4 MiB each and 24 MiB total. Select a single ZIP to extract stored or deflated files. Nested paths, nested archives, links, encrypted entries and excessive expansion are rejected. Upload and storage limits still apply. Batches finish together or roll back together. Check the destination after a lost response before starting a fresh batch.

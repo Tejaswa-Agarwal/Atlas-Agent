@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added queued library operations, ordered PDF page assembly and editable copies of Word, Excel and PowerPoint files. Originals remain unchanged.
+
 - Added scoped folders, modified dates, bulk move, copy and deletion, and bounded ZIP export and extraction in Files. Schema 57 preserves saved files and records batch receipts.
 
 - Add artifact revision inputs, version and parent metadata, independent private and project saves and a paged file library with sequential uploads, filtering, sorting, renaming and deletion.

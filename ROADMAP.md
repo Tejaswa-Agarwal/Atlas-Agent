@@ -4,7 +4,7 @@ Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI 
 
 ## Milestone 4 in progress
 
-Schema 57 covers revisions, scoped snapshots, single-level folders, bounded batch changes and flat ZIP interchange. Next move large copies and archive jobs onto the durable queue. Test cancellation, restart after staging, revocation before publication, quota races and exactly one visible result. Keep Milestone 5 and autonomous development paused. Format-specific editing, rich document fidelity and isolated multi-file analysis remain release gates.
+Schema 57 covers revisions, scoped snapshots, single-level folders, bounded batch changes and flat ZIP interchange. Queued library operations and document editing are available. Next verify sandboxed multi-file analysis, quota races and remaining document gates in DOCUMENT_AUDIT.md. Keep Milestone 5 and autonomous development paused. Format-specific editing, rich document fidelity and isolated multi-file analysis remain release gates.
 
 The [document audit](DOCUMENT_AUDIT.md) defines seven release gates. Keep memory expansion and autonomous work paused.
 
