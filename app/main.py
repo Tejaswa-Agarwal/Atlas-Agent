@@ -10,7 +10,7 @@ from app.workers.cognition import Worker as CognitiveWorker
 from app.workers.queue import Queue
 from app.api.jobs import routes as job_routes, internal as worker_routes
 from app.core.web_identity import initialize
-from app.api import account, account_admin, admin, mail, browser, conversations, registration, privacy, provider_setup, runs, workspace
+from app.api import library, account, account_admin, admin, mail, browser, conversations, registration, privacy, provider_setup, runs, workspace
 from app.api import agent_documents, agent_settings, agents, cognition, custom_http, executables, integrations, mcp, redesign, skills
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -82,6 +82,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
 
     app.include_router(browser.routes)
     app.include_router(account.routes)
+    app.include_router(library.routes)
     app.include_router(account_admin.routes)
     app.include_router(mail.routes)
     app.include_router(registration.routes)

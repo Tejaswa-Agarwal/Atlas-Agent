@@ -257,7 +257,7 @@ async def upload(cid: str, request: Request, actor: Actor, name: str = Query(min
         size = await attachments.stage(request, file, attachments.image_mime(name), document=document, maximum=limit)
         async with team.change(actor, "attach_file", cid, ("owner", "admin", "member")) as db:
             await agents.conversation_agent(db, cid, actor.id)
-            used, = await row(db, f"SELECT coalesce(sum({attachments.FILE_SIZE}),0) FROM chat_files")
+            used, = await row(db, f"SELECT coalesce(sum({attachments.FILE_SIZE}),0) + (SELECT coalesce(sum(size),0) FROM library_files) FROM chat_files")
             if used + size > request.app.state.settings.attachment_storage_bytes:
                 raise HTTPException(413, "Attachment storage quota reached")
             cur = await db.execute("""INSERT INTO chat_files(id,conversation_id,author,name,content,size)

@@ -15,6 +15,7 @@ from app.tools import workspace
 EXPORT_LIMIT = 128 * 1024 * 1024
 EXPORT_ENTRIES = 2048
 EXPORT_QUERIES = {
+    "library": "SELECT id,name,size,created_at FROM library_files WHERE author=? AND project_id IS NULL",
     "profile": "SELECT u.name,a.login,e.email FROM users u LEFT JOIN web_accounts a ON a.user_id=u.id LEFT JOIN account_emails e ON e.user_id=u.id WHERE u.id=?",
     "conversations": "SELECT id,name,archived,agent_id FROM conversations WHERE creator=? AND project_id IS NULL",
     "messages": "SELECT id,prompt,reply,created_at,conversation_id FROM session_turns WHERE author=? AND project_id IS NULL",
@@ -57,12 +58,14 @@ async def export_archive(db, database, uid, file, authorize):
                         write(output,(json.dumps(dict(zip(columns,values)),ensure_ascii=False)+"\n").encode())
 
         for name,table,parts,parent,fence in (
+            ("library","library_files","library_parts","file_id","WHERE f.author=? AND f.project_id IS NULL"),
             ("attachments","chat_files","chat_file_parts","file_id",
              "JOIN conversations c ON c.id=f.conversation_id WHERE c.creator=? AND c.project_id IS NULL"),
             ("artifacts","chat_artifacts","chat_artifact_parts","artifact_id",
              "JOIN chat_runs r ON r.id=f.run_id WHERE r.author=? AND r.project_id IS NULL"),
         ):
-            async with db.execute(f"SELECT f.id,f.size,length(f.content) FROM {table} f {fence}",(uid,)) as files:
+            legacy_length = "0" if table=="library_files" else "length(f.content)"
+            async with db.execute(f"SELECT f.id,f.size,{legacy_length} FROM {table} f {fence}",(uid,)) as files:
                 async for fid,size,legacy_size in files:
                     await authorize()
                     with entry(f"{name}/{fid}") as output:
@@ -156,6 +159,7 @@ async def delete_private(db, uid):
     stopped=await retire_access(db,uid,now)
     await db.execute("INSERT INTO account_deletions(user_id,requested_at) VALUES(?,?)",(uid,now))
     await db.execute("UPDATE users SET name='Deleted account' WHERE id=?",(uid,))
+    await db.execute("DELETE FROM library_files WHERE author=? AND project_id IS NULL",(uid,))
     await db.execute("DELETE FROM chat_runs WHERE author=? AND project_id IS NULL",(uid,))
     await db.execute("DELETE FROM conversations WHERE creator=? AND project_id IS NULL",(uid,))
     await db.execute("DELETE FROM session_turns WHERE author=? AND project_id IS NULL",(uid,))
