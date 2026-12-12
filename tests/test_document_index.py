@@ -167,3 +167,20 @@ def test_worksheet_provenance_and_formula_status():
     assert not partial and sections[0].location == "Totals, row 8"
     assert "formula =1+1 (cached value 2)" in sections[0].text
     assert "formula =2+2 (recalculation required)" in sections[0].text
+
+
+def test_indexed_datasets_share_retrieval_and_keep_formulas_inert(team):
+    from app.memory.context import matching_sections
+
+    c, _ = team
+    cid = c.post("/v1/conversations",json={"name":"Analysis"}).raise_for_status().json()["id"]
+    path = f"/v1/conversations/{cid}/files"
+    for name, content in (("one.csv","Lark,2\n"*8),("two.tsv","Lark\t=2+3")):
+        fid = c.post(path,params={"name":name},content=content.encode()).raise_for_status().json()["id"]
+        tools = bind_documents(c.app.state,User("owner","owner"),None,cid,fid)
+        result = json.loads(c.portal.call(tools["index_chat_document"].handler,Document()))
+        assert result["state"] == "supported text indexed"
+    hits = c.portal.call(matching_sections,c.app.state.db,"owner",None,"Lark")
+    assert len(hits)==4 and {hit[0] for hit in hits[:2]}=={"one.csv","two.tsv"}
+    assert not c.portal.call(matching_sections,c.app.state.db,"outsider",None,"Lark")
+    assert render(Draft(name="out.tsv",content="Lark\t=2+3"))==b"Lark\t'=2+3\r\n"

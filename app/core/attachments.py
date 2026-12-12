@@ -125,5 +125,5 @@ async def model_input(db, fid, cid, *, directory=None, gate=None):
     clipped = size > limit
     text = codecs.getincrementaldecoder("utf-8")().decode(data, final=not clipped)
     if clipped:
-        text += "\n\n[Only the first 64 KiB are included. The rest of the file is unavailable to the model.]"
+        text += "\n\n[Only the first 64 KiB are included. Use authorized attachment tools to search or read later byte ranges.]"
     return name, None, text

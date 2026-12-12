@@ -11,7 +11,7 @@ from pydantic import Field
 from app.tools import rich_output
 from app.tools.registry import NoArguments
 
-NAME = r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}\.(?:txt|md|csv|json|docx|pdf|xlsx|pptx)"
+NAME = r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}\.(?:txt|md|csv|tsv|json|docx|pdf|xlsx|pptx)"
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 PACKAGE_NS = "http://schemas.openxmlformats.org/package/2006"
 OFFICE_NS = "http://schemas.openxmlformats.org/officeDocument/2006"
@@ -76,18 +76,19 @@ def render(draft):
         return rich_output.spreadsheet(draft.content)
     if draft.name.endswith(".pptx"):
         return rich_output.slides(draft.content)
-    if draft.name.endswith(".csv"):
+    if draft.name.endswith((".csv", ".tsv")):
+        delimiter = "\t" if draft.name.endswith(".tsv") else ","
         output = StringIO(newline="")
-        writer = csv.writer(output)
+        writer = csv.writer(output, delimiter=delimiter)
         try:
-            for row in csv.reader(StringIO(draft.content, newline=""), strict=True):
+            for row in csv.reader(StringIO(draft.content, newline=""), delimiter=delimiter, strict=True):
                 # Treat formula-like cells as text when opened by spreadsheet software.
                 writer.writerow([
                     "'" + cell if cell.lstrip().startswith(("=", "+", "-", "@")) and
                     not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", cell) else cell for cell in row
                 ])
         except csv.Error as exc:
-            raise ValueError("Invalid CSV content") from exc
+            raise ValueError("Invalid CSV or TSV content") from exc
         return output.getvalue().encode("utf-8")
     if draft.name.endswith(".json"):
         json.loads(draft.content)
