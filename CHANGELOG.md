@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Milestone 4 passed offline qualification on schema 57. Production rollout and live model fidelity remain unverified.
+
 - Added scoped retry and reconnect, measured upload progress and cancellation, folder renaming, image resize and conversion, static markup downloads and formatted paginated PDF reports. Corrected stale cancelled status, same-origin image previews and active chart labels.
 
 - Added structured reports and document retrieval, optional OCR and table extraction, scoped Office and PDF previews, image insertion, worksheet statistics, slide rendering and PDF export.

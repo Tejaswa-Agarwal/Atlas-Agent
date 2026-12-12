@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+The Milestone 4 offline release gate passed on atlas-clawui at implementation checkpoint d0e334e. The full Python suite passed 317 tests with zero failures and two dependency deprecation warnings. Nine live inference checks lacked opt-in and one live cognition check stayed frozen. A separate SQLite 3.37.2 run passed 66 focused tests with optional PDF, OCR and rendering dependencies. The production frontend build passed with a large bundle warning. Chromium at 1280px and 390px verified throttled upload cancellation and byte-identical retry, folder rename, document previews, PDF page assembly, workbook editing and export, slide image insertion, render cancellation and retry across reload, image resizing and archive operations.
+
 Atlas v0.9.3, schema 57. The Files library supports scoped folders, rename, search, sorting, uploads, downloads and batch operations. Chat artifacts retain lineage and support revisions and saving to Files. New work uses the existing SQLite queue for bounded copies, archive operations, PDF and Office processing and image derivatives. The controller rechecks sources, membership, destination, quota and lease before committing outputs with a receipt. Restart repeats unpublished staging. Completed jobs cannot be republished by retrying the same request.
 
 Branch atlas-clawui. See DOCUMENT_AUDIT.md for the gate matrix and PROJECT_STATUS.md for current validation. Keep autonomy and Milestone 5 paused. The latest work includes upload progress and cancellation, bounded file retries, folder rename, multiple sandbox downloads and report rendering.

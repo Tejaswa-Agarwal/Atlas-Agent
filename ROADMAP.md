@@ -2,11 +2,11 @@
 
 Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI assistant. Keep one controller process, SQLite WAL, static web assets and an approximately 1 GB RAM deployment target. Run expensive optional workloads on isolated workers as needed. Develop one usable slice at a time, starting with long-running execution. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current baseline and verification.
 
-## Milestone 4 in progress
+## Milestone 4 offline gate passed
 
-Schema 57 covers revisions, scoped snapshots, single-level folders, bounded batch changes and flat ZIP interchange. Queued library operations and document editing are available. Multi-file sandbox downloads and quota races passed. Follow DOCUMENT_AUDIT.md for remaining release checks. Keep Milestone 5 and autonomous development paused. Format-specific editing, rich document fidelity and isolated multi-file analysis remain release gates.
+The document and file workflows passed the [seven offline checks](DOCUMENT_AUDIT.md) within the documented format, resource and isolation limits. See [project status](PROJECT_STATUS.md#milestone-4-verification) for test totals and exclusions. Atlas remains v0.9.3 on schema 57.
 
-The [document audit](DOCUMENT_AUDIT.md) defines seven release gates. Keep memory expansion and autonomous work paused.
+Before production rollout, qualify representative concurrent workloads on a 1 GB host and verify live model behavior with explicit opt-in. Milestone 5 has not started. Autonomous development remains frozen.
 
 ## Account lifecycle and security
 
