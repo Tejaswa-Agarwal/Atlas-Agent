@@ -114,3 +114,27 @@ def test_library_upload_quota_export_and_account_removal(tmp_path):
             assert archive.read("library/"+item["id"])==content
         member.request("DELETE","/v1/account",json={"password":PASSWORD,"confirm":True}).raise_for_status()
         owner.post(path,params={"name":"replacement.txt"},content=content).raise_for_status()
+
+
+def test_library_pages_and_rename_are_scoped(tmp_path):
+    import sqlite3
+
+    config = Settings(SecretStr(""),tmp_path/"library.db",())
+    with open_client(config) as owner, open_client(config) as member:
+        claim(owner)
+        uid = member_account(owner,member,"library-reader")
+        with sqlite3.connect(config.database) as db:
+            db.executemany("INSERT INTO library_files(id,author,name,size) VALUES(?,?,?,0)",
+                           [(str(i),uid,f"report-{i:02}.txt") for i in range(55)])
+        first = member.get("/v1/library?sort=name").json()
+        second = member.get("/v1/library?sort=name&offset=50").json()
+        assert len(first)==51 and len(second)==5 and first[-1]==second[0]
+        assert owner.get("/v1/library?sort=name").json()==[]
+        target = "/v1/library/54"
+        edit = {"name":"final.txt","original":"report-54.txt","confirm":True}
+        assert owner.put(target,json=edit).status_code==409
+        for bad in ("../outside.txt","payload.html","payload.exe"):
+            assert member.put(target,json={**edit,"name":bad}).status_code==422
+        member.put(target,json=edit).raise_for_status()
+        assert member.put(target,json=edit).status_code==409
+        assert [f["id"] for f in member.get("/v1/library?q=FINAL").json()]==["54"]
