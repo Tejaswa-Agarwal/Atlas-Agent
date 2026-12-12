@@ -1,12 +1,13 @@
 """Plain-text previews over an already authorized download."""
 import asyncio
+import base64
 from urllib.parse import unquote
 
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
-from app.core import attachments, office_extract
+from app.core import attachments, image_preview, office_extract
 
 
 async def preview(state, response, download):
@@ -14,8 +15,8 @@ async def preview(state, response, download):
     name = unquote(download.headers["Content-Disposition"].split("''",1)[1])
     extension = office_extract.suffix(name)
     size = int(download.headers["Content-Length"])
-    if size > 8 << 20 or extension not in {"pdf","docx","xlsx","pptx"}:
-        raise HTTPException(422,"Choose a PDF or Office document up to 8 MiB")
+    if size > 8 << 20 or extension not in {"pdf","docx","xlsx","pptx","png","jpg","jpeg"}:
+        raise HTTPException(422,"Choose an image, PDF or Office document up to 8 MiB")
     async with state.document_processing:
         with attachments.temporary_file(state.settings.database.parent) as file:
             if isinstance(download,StreamingResponse):
@@ -27,9 +28,19 @@ async def preview(state, response, download):
                 await run_in_threadpool(file.write,download.body)
             if file.tell()!=size:
                 raise HTTPException(409,"Document no longer available")
-            task = asyncio.create_task(run_in_threadpool(office_extract.extract,file,extension,set(),16000))
+            image = extension in {"png","jpg","jpeg"}
+            file.seek(0)
+            if image and not image_preview.available():
+                raise HTTPException(503,"Install Pillow for image previews")
+            operation = (image_preview.prepare,file,512*1024) if image else (office_extract.extract,file,extension,set(),16000)
+            task = asyncio.create_task(run_in_threadpool(*operation))
             try:
-                sections,partial = await asyncio.shield(task)
+                result = await asyncio.shield(task)
+                if image:
+                    return {"jpeg":base64.b64encode(result).decode("ascii")}
+                sections, partial = result
+            except image_preview.ImagePreparationError:
+                raise HTTPException(422,"Check the image type and 16 megapixel limit") from None
             except asyncio.CancelledError:
                 await asyncio.gather(task,return_exceptions=True)
                 raise

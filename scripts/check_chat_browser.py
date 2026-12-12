@@ -475,6 +475,31 @@ def exercise(browser, url, token, width):
             from pypdf import PdfReader
             assert "A1: After" in PdfReader(converted.value.path()).pages[0].extract_text()
             cleanup.append("Converted.pdf")
+            from PIL import Image
+            from app.tools.rich_output import slides
+            photo = BytesIO()
+            Image.new("RGB",(100,60),"green").save(photo,format="PNG")
+            library.get_by_role("button",name="Upload to library").click()
+            dialog.get_by_label("Choose files").set_input_files([
+                {"name":"cover.png","mimeType":"image/png","buffer":photo.getvalue()},
+                {"name":"deck.pptx","mimeType":"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                 "buffer":slides("Heading\nContent")}])
+            dialog.get_by_role("button",name="Upload",exact=True).click()
+            for filename in ("deck.pptx","cover.png"):
+                library.get_by_label("Select "+filename,exact=True).check()
+            library.get_by_role("button",name="Append image").click()
+            selection = library.get_by_role("dialog",name="Selected files")
+            selection.get_by_role("button",name="Append image").click()
+            library.get_by_label("Select Illustrated.pptx",exact=True).check()
+            library.get_by_role("button",name="Render slide").click()
+            selection.get_by_label("Slide number").fill("2")
+            selection.get_by_role("button",name="Render slide").click()
+            library.get_by_role("button",name="Preview Slide.png").click()
+            image = library.get_by_role("img",name="Preview of Slide.png")
+            expect(image).to_be_visible()
+            assert image.evaluate("async img => {await img.decode(); return img.naturalWidth > 0}")
+            library.get_by_role("dialog",name="Slide.png").get_by_role("button",name="Close").click()
+            cleanup.extend(["cover.png","deck.pptx","Illustrated.pptx","Slide.png"])
         for filename in cleanup:
             library.get_by_role("button",name="Delete "+filename).click()
             library.get_by_role("button",name="Delete permanently").click()
