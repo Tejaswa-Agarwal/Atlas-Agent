@@ -301,3 +301,31 @@ def test_recheck_quota_after_staging(team,monkeypatch):
     with sqlite3.connect(path) as db:
         assert not db.execute("SELECT * FROM library_operations").fetchall()
         assert db.execute("SELECT sum(size) FROM library_files").fetchone()==(185,)
+
+
+def test_append_picture_to_private_documents(team):
+    from io import BytesIO
+    import pytest
+    from app.tools.artifacts import word_document
+    from app.tools.rich_output import slides
+    image = pytest.importorskip("PIL.Image")
+    docx = pytest.importorskip("docx")
+    pptx = pytest.importorskip("pptx")
+    client,_ = team
+    photo = BytesIO()
+    image.new("RGB",(100,60),"blue").save(photo,format="PNG")
+    def upload(name,content):
+        return client.post("/v1/library",params={"name":name},content=content).raise_for_status().json()["id"]
+    pic = upload("view.png",photo.getvalue())
+    for ext,source in [("docx",word_document("Report")),("pptx",slides("Deck\nOverview"))]:
+        fid = upload("source."+ext,source)
+        data = dict(action="illustrate",confirm=True,files=[pic,fid],name="new."+ext,request_id=uuid4().hex)
+        jid = client.post("/v1/library-jobs",json=data).raise_for_status().json()["id"]
+        job = wait(client,jid)
+        assert job["status"]=="succeeded", job["error"]
+        result, = client.get("/v1/library?q=new."+ext).json()
+        raw = BytesIO(client.get("/v1/library/"+result["id"]).content)
+        if ext=="docx":
+            assert len(docx.Document(raw).inline_shapes)==1
+        else:
+            assert pptx.Presentation(raw).slides[1].shapes[-1].image.size==(100,60)

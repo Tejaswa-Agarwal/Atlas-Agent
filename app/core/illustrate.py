@@ -24,10 +24,11 @@ def append(source, photo, destination, kind):
         image.seek(0)
     if kind=="docx":
         from docx import Document
+        from docx.shared import Inches
         document = Document(source)
         section = document.sections[-1]
-        width = section.page_width-section.left_margin-section.right_margin
-        height = section.page_height-section.top_margin-section.bottom_margin
+        width = (section.page_width or Inches(8.5))-(section.left_margin or Inches(1))-(section.right_margin or Inches(1))
+        height = (section.page_height or Inches(11))-(section.top_margin or Inches(1))-(section.bottom_margin or Inches(1))
         scale = min(width/clean.width,height/clean.height)
         document.add_picture(image,width=int(clean.width*scale),height=int(clean.height*scale))
     elif kind=="pptx":
