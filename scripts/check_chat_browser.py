@@ -1,5 +1,6 @@
 """Desktop/mobile smoke check. Invoke with a Python that has Playwright and a system Chromium."""
 import argparse
+import re
 import asyncio
 import json
 import os
@@ -444,14 +445,14 @@ def exercise(browser, url, token, width):
         library.get_by_label("Folder name").fill(folder_name)
         library.get_by_role("button",name="Create folder").click()
         picker=library.get_by_role("combobox",name="Folder",exact=True)
-        expect(picker.locator("option:checked")).to_have_text(folder_name)
+        expect(picker).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
         picker.select_option("all")
         for filename in (names[0], f"changed-{width}.tsv"):
             library.get_by_label("Select "+filename,exact=True).check()
         library.get_by_role("button",name="Copy",exact=True).click()
         library.get_by_label("Destination").select_option(label=folder_name)
         library.get_by_role("button",name="Copy files").click()
-        expect(picker.locator("option:checked")).to_have_text(folder_name)
+        expect(picker).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
         expect(library.get_by_role("checkbox",name="Select ",exact=False)).to_have_count(2)
         library.get_by_label("Select "+names[0],exact=True).check()
         library.get_by_role("button",name="Delete selected").click()
@@ -460,11 +461,20 @@ def exercise(browser, url, token, width):
         library.get_by_label(f"Select changed-{width}.tsv").check()
         library.get_by_role("button",name="Move",exact=True).click()
         library.get_by_role("button",name="Move files").click()
-        expect(picker.locator("option:checked")).to_have_text("Unfiled")
+        expect(picker).to_have_value("")
         picker.select_option(label=folder_name)
         library.get_by_role("button",name="Delete folder").click()
         library.get_by_role("button",name="Confirm deletion").click()
-        expect(picker.locator("option:checked")).to_have_text("All files")
+        expect(picker).to_have_value("all")
+        library.get_by_label("Select "+names[0],exact=True).check()
+        library.get_by_role("button",name="Create ZIP").click()
+        dialog=library.get_by_role("dialog",name="Selected files")
+        dialog.get_by_label("Archive name").fill(f"sample-{width}.zip")
+        dialog.get_by_role("button",name="Create ZIP").click()
+        library.get_by_label(f"Select sample-{width}.zip").check()
+        library.get_by_role("button",name="Extract ZIP").click()
+        dialog.get_by_role("button",name="Extract ZIP").click()
+        expect(library.get_by_label("Select "+names[0],exact=True)).to_have_count(2)
         assert library.evaluate("document.documentElement.scrollWidth <= innerWidth")
     finally:
         library.close()
