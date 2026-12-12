@@ -61,6 +61,8 @@ class Team:
             current = await row(db, "SELECT role FROM users WHERE id=? AND suspended_at IS NULL", (actor.id,))
             if not current:
                 raise HTTPException(403, "Account access changed")
+            if actor.role != current[0]:
+                raise HTTPException(403, "Account role changed")
             User(actor.id, current[0]).require(*roles)
             try:
                 yield db
@@ -74,7 +76,7 @@ class Team:
         uid = uuid4().hex
         token = secrets.token_urlsafe(32)
         async with self.change(actor, "register", uid, ("owner", "admin")) as db:
-            if role == "admin" and actor.id != "owner":
+            if role == "admin" and actor.role != "owner":
                 raise HTTPException(403, "Owner permission required")
             await db.execute("INSERT INTO users(id,name,role,token_hash,discord_id) VALUES(?,?,?,?,?)",
                              (uid, name, role, digest(token), discord_id))
@@ -82,7 +84,7 @@ class Team:
 
     async def role(self, actor, uid, role):
         async with self.change(actor, "role."+role, uid, ("owner",)) as db:
-            cursor = await db.execute("UPDATE users SET role=? WHERE id=? AND id!='owner' AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE user_id=users.id)", (role, uid))
+            cursor = await db.execute("UPDATE users SET role=? WHERE id=? AND role!='owner' AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE user_id=users.id)", (role, uid))
             if cursor.rowcount != 1:
                 raise HTTPException(404, "Mutable user not found")
 
@@ -96,7 +98,7 @@ class Team:
     async def membership(self, actor, pid, uid, enabled):
         async with self.change(actor, "join" if enabled else "remove", f"{pid}/{uid}", ("owner","admin")) as db:
             if not await row(db, "SELECT 1 FROM projects WHERE id=? AND (created_by=? OR ?='owner')",
-                             (pid, actor.id, actor.id)):
+                             (pid, actor.id, actor.role)):
                 raise HTTPException(404, "Manageable project not found")
             if not await row(db, "SELECT 1 FROM users WHERE id=?", (uid,)):
                 raise HTTPException(404, "User not found")

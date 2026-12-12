@@ -38,8 +38,10 @@ async def unused_topics(db, aid, settings):
 async def capabilities(state, db, agent, settings):
     if not experimental(agent) or not settings.initiative:
         return set()
-    _, calls = await current_limits(db, "owner", None, (agent["turns"], agent["calls"]))
-    reasons = await tool_policy(db, state.settings, "owner", "owner") if calls else {}
+    from app.core.agents import owner_id
+    uid = await owner_id(db)
+    _, calls = await current_limits(db, uid, None, (agent["turns"], agent["calls"]))
+    reasons = await tool_policy(db, state.settings, uid, "owner") if calls else {}
     grants = {grant for grant, sources in reasons.items() if not sources}
     actions = set()
     if settings.autonomous_research and state.settings.search_url and "web.search" in grants:

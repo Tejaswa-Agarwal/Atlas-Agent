@@ -49,6 +49,17 @@ async def open_database(path: Path):
         if version > len(files):
             raise RuntimeError("Unsupported database schema version")
         for number, file in enumerate(files[version:], version + 1):
+            if number == 55:
+                # SQLite requires foreign key enforcement off outside a transaction
+                # while replacing the parent table. Preserve every referencing row.
+                if version == 0:
+                    await db.execute("UPDATE installation SET state='unclaimed' WHERE id=1")
+                await db.commit()
+                await db.execute("PRAGMA foreign_keys=OFF")
+                await db.execute("BEGIN IMMEDIATE")
+                async with db.execute("PRAGMA user_version") as cursor:
+                    if (await cursor.fetchone())[0] != 54:
+                        raise RuntimeError("Concurrent database upgrade. Restart Atlas.")
             # Execute individually to preserve the write transaction across all upgrades.
             statement = ""
             for line in file.read_text().splitlines(keepends=True):
@@ -59,7 +70,12 @@ async def open_database(path: Path):
             if statement.strip():
                 raise RuntimeError(f"Incomplete SQL in {file.name}")
             await db.execute(f"PRAGMA user_version={number}")
-        if version == 0:
-            await db.execute("UPDATE installation SET state='unclaimed' WHERE id=1")
+            if number == 55:
+                async with db.execute("PRAGMA foreign_key_check") as cursor:
+                    if await cursor.fetchone():
+                        raise RuntimeError("Ownership migration found invalid foreign keys")
+                await db.commit()
+                await db.execute("PRAGMA foreign_keys=ON")
+                await db.execute("BEGIN IMMEDIATE")
         await db.commit()
         yield db

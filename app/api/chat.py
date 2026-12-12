@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.tools.scoped import bind
 from app.tools import mcp, skills
 from app.core.web_identity import cookie_user
-from app.core.team import User, digest, principal
+from app.core.team import User, digest, principal, row
 from app.core.execution_limits import current_limits
 from app.core.tool_policy import current_grants
 from app.core.executor import ExecutionLimit, execute
@@ -48,6 +48,8 @@ async def authenticate(request: Request, credentials: HTTPAuthorizationCredentia
     expected = request.app.state.settings.token.get_secret_value().encode()
     if credentials:
         if expected and compare_digest(credentials.credentials.encode(), expected):
+            if not await row(request.app.state.db,"SELECT 1 FROM installation WHERE token_retired=0"):
+                raise HTTPException(401,"Unrecognized identity")
             return User("owner", "owner")
         return await principal(request.app.state.db, "token", digest(credentials.credentials))
     return await cookie_user(request)

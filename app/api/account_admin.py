@@ -18,7 +18,7 @@ async def manageable(db, actor, uid):
         raise HTTPException(404,"Account not found")
     role, suspended = record
     # The installation identity is also used for non-browser administration.
-    if role=="owner" or (role=="admin" and actor.id!="owner"):
+    if role=="owner" or (role=="admin" and actor.role!="owner"):
         raise HTTPException(403,"This account is protected")
     return suspended
 

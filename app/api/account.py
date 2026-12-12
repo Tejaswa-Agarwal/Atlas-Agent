@@ -244,3 +244,94 @@ async def disable_factor(data: FactorProof, request: Request):
         await db.execute("DELETE FROM account_recovery_codes WHERE user_id=?",(user.id,))
         await db.execute("DELETE FROM web_sessions WHERE user_id=? AND digest!=?",(user.id,session_digest(request)))
     return {"disabled":True}
+
+
+class Transfer(Approval):
+    password: SecretStr = Field(min_length=1, max_length=512)
+    code: SecretStr = Field(default=SecretStr(""), max_length=32)
+
+
+class Offer(Transfer):
+    login: str = Field(min_length=3, max_length=64)
+
+
+async def active_offer(db):
+    return await row(db, """SELECT u.id,t.recipient,a.login,t.expires FROM ownership_offer t
+        JOIN web_sessions s ON s.digest=t.session_digest
+        JOIN users u ON u.id=s.user_id AND u.role='owner'
+        JOIN web_accounts a ON a.user_id=t.recipient
+        JOIN users r ON r.id=t.recipient AND r.suspended_at IS NULL
+        WHERE min(t.expires,s.expires)>?""",(int(time.time()),))
+
+
+@routes.get("/ownership")
+async def ownership(request: Request, response: Response):
+    user = await cookie_user(request)
+    response.headers["Cache-Control"]="no-store"
+    offer = await active_offer(request.app.state.db)
+    if not offer or user.id not in offer[:2]:
+        return {"pending":False}
+    return {"pending":True,"login":offer[2],"expires":offer[3]}
+
+
+@routes.post("/ownership")
+async def offer_ownership(data: Offer, request: Request):
+    user = await cookie_user(request)
+    user.require("owner")
+    state = request.app.state
+    limit_login_attempts(request,purpose="ownership")
+    password = data.password.get_secret_value()
+    saved = None
+    if await row(state.db,"SELECT 1 FROM web_accounts WHERE user_id=?",(user.id,)):
+        saved = await verify_password(state,user.id,password)
+    elif not compare_digest(password.encode(),state.settings.token.get_secret_value().encode()):
+        raise HTTPException(403,"Invalid deployment token")
+    async with state.team.change(user,"ownership_offer",data.login,("owner",)) as db:
+        await require_current_session(db,request,user.id)
+        if saved:
+            await keep_password(db,user.id,saved)
+        elif not await row(db,"SELECT 1 FROM installation WHERE state='legacy' AND token_retired=0"):
+            raise HTTPException(403,"Password account required")
+        await account_factor.require(db,state.vault,user.id,data.code.get_secret_value().strip())
+        target = await row(db,"""SELECT u.id FROM web_accounts a JOIN users u ON u.id=a.user_id
+            WHERE a.login=? AND u.suspended_at IS NULL AND u.role!='owner'""",(data.login,))
+        if not target or await active_offer(db):
+            raise HTTPException(409,"Check the recipient username and any pending transfer.")
+        await db.execute("INSERT OR REPLACE INTO ownership_offer VALUES(1,?,?,?)",
+                         (session_digest(request),target[0],int(time.time())+900))
+    return {"pending":True}
+
+
+@routes.delete("/ownership")
+async def cancel_ownership(data: Approval, request: Request):
+    user = await cookie_user(request)
+    async with request.app.state.team.change(user,"ownership_cancel",user.id,ALL_ROLES) as db:
+        await require_current_session(db,request,user.id)
+        offer = await active_offer(db)
+        if not offer or user.id not in offer[:2]:
+            raise HTTPException(404,"No active ownership offer")
+        await db.execute("DELETE FROM ownership_offer")
+    return {"pending":False}
+
+
+@routes.post("/ownership/accept")
+async def accept_ownership(data: Transfer, request: Request, response: Response):
+    user = await cookie_user(request)
+    state = request.app.state
+    limit_login_attempts(request,purpose="ownership")
+    saved = await verify_password(state,user.id,data.password.get_secret_value())
+    async with state.team.change(user,"ownership_accepted",user.id,("admin","member","viewer")) as db:
+        await require_current_session(db,request,user.id)
+        await keep_password(db,user.id,saved)
+        offer = await active_offer(db)
+        if not offer or offer[1]!=user.id:
+            raise HTTPException(404,"No active ownership offer")
+        await account_factor.require(db,state.vault,user.id,data.code.get_secret_value().strip())
+        await db.execute("DELETE FROM ownership_offer")
+        for table in ("web_sessions","account_recovery","account_email_challenges","invitations"):
+            await db.execute(f"DELETE FROM {table} WHERE user_id IN (?,?)",offer[:2])
+        await db.execute("UPDATE installation SET token_retired=1,state='claimed'")
+        await db.execute("UPDATE users SET role='member',token_hash=NULL,discord_id=NULL WHERE id=?",(offer[0],))
+        await db.execute("UPDATE users SET role='owner',token_hash=NULL,discord_id=NULL WHERE id=?",(user.id,))
+    response.delete_cookie(COOKIE,path="/")
+    return {"signed_out":True}

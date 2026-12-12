@@ -67,7 +67,7 @@ async def login(data:Login,request:Request,response:Response):
             raise HTTPException(401,"Invalid login")
         user=User(*saved[:2])
         password_proof = (data.login,*saved[2:])
-    return await issue(request,response,user,remember=data.remember,password_proof=password_proof,bearer_proof=bearer_proof,factor=data.factor.get_secret_value().strip())
+    return await issue(request,response,user,remember=data.remember,deployment=bool(token and not bearer_proof),password_proof=password_proof,bearer_proof=bearer_proof,factor=data.factor.get_secret_value().strip())
 
 
 @routes.post("/logout")
@@ -95,7 +95,7 @@ async def invite(data:Invitation,request:Request,actor:Actor,response:Response):
     uid=uuid4().hex
     code=token_urlsafe(32)
     async with request.app.state.team.change(actor,"invite",uid,("admin","owner")) as db:
-        if data.role=="admin" and actor.id!="owner":
+        if data.role=="admin" and actor.role!="owner":
             raise HTTPException(403,"Owner permission required")
         await db.execute("INSERT INTO users(id,name,role,discord_id) VALUES(?,?,?,?)",(uid,data.name,data.role,data.discord_id))
         await db.execute("INSERT INTO invitations VALUES(?,?,?)",(digest(code),uid,int(time.time())+86400))
@@ -180,7 +180,7 @@ async def reset_password(data: PasswordReset, request: Request, response: Respon
     uid, = found
     salt = os.urandom(16)
     derived = await verifier(state,data.password.get_secret_value(),salt)
-    async with state.team.change(User(uid,"member"),"account_recovered",uid,("owner","admin","member","viewer")) as db:
+    async with state.team.change(await state.team.access(uid,None),"account_recovered",uid,("owner","admin","member","viewer")) as db:
         if not await row(db,match+" AND r.user_id=?",(key,int(time.time()),uid)):
             raise HTTPException(400,"Invalid or expired recovery link")
         await db.execute("UPDATE web_accounts SET salt=?,verifier=? WHERE user_id=?",(salt,derived,uid))
@@ -210,7 +210,7 @@ async def verify_email(data: EmailProof, request: Request):
     if not record:
         raise HTTPException(400,"Invalid or expired verification link")
     uid,address=record
-    async with state.team.change(User(uid,"member"),"account_email_verified",uid,("owner","admin","member","viewer")) as db:
+    async with state.team.change(await state.team.access(uid,None),"account_email_verified",uid,("owner","admin","member","viewer")) as db:
         if record!=await row(db,match,(key,int(time.time()))):
             raise HTTPException(400,"Invalid or expired verification link")
         await db.execute("""INSERT INTO account_emails VALUES(?,?,?)
@@ -237,7 +237,7 @@ async def send_recovery(state, email):
     code=token_urlsafe(32)
     key=digest(code)
     try:
-        async with state.team.change(User(uid,"member"),"account_recovery_requested",uid,("owner","admin","member","viewer")) as db:
+        async with state.team.change(await state.team.access(uid,None),"account_recovery_requested",uid,("owner","admin","member","viewer")) as db:
             if found!=await row(db,match,(email,)):
                 return
             existing=await row(db,"SELECT expires FROM account_recovery WHERE user_id=?",(uid,))

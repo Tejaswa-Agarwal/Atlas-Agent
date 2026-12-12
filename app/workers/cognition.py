@@ -155,7 +155,7 @@ class Worker:
     async def process(self, goal):
         settings = brain.Settings.model_validate_json(goal["settings"])
         try:
-            agent = await agents.lookup(self.db, goal["agent_id"], "owner", available=True)
+            agent = await agents.lookup(self.db, goal["agent_id"], await agents.owner_id(self.db), available=True)
             history = await brain.rows(self.db, """SELECT id,kind,content FROM cognitive_evidence
                 WHERE goal_id=? ORDER BY id DESC LIMIT 8""", (goal["id"],))
             allowed = await self.available_actions(goal, agent, settings, history)
@@ -219,9 +219,9 @@ class Worker:
         if settings.reflection and any(e["kind"] in ("observed", "owner", "job")
                                        and e["id"] > goal["reflected_at"] for e in history):
             actions.add("reflect")
-        _, calls = await current_limits(self.db, "owner", None, (agent["turns"], agent["calls"]))
+        _, calls = await current_limits(self.db, await agents.owner_id(self.db), None, (agent["turns"], agent["calls"]))
         if settings.initiative and calls:
-            owner = User("owner", "owner")
+            owner = User(await agents.owner_id(self.db), "owner")
             grants = set(agent["grants"]) & await current_grants(self.state, owner, None)
             if "clock.read" in grants and not any(e["kind"] == "observed" and e["content"].startswith("UTC time:") for e in history):
                 actions.add("observe_time")
@@ -505,7 +505,7 @@ class Worker:
             live_goal = await brain.current(db, goal)
             if not live_goal:
                 return False
-            agent = await agents.lookup(db, aid, "owner", available=True)
+            agent = await agents.lookup(db, aid, await agents.owner_id(db), available=True)
             experimental = self_directed.experimental(agent)
             if action in ("research", "write_note", "read_note", "select_goal"):
                 capabilities = await self_directed.capabilities(self.state, db, agent, settings)
@@ -560,7 +560,7 @@ class Worker:
                     if not brain.SECRET.search(text):
                         await brain.evidence(db, gid, "inferred", "Untrusted note content: " + text)
             elif action == "propose_file":
-                agent = await agents.lookup(db, aid, "owner", available=True)
+                agent = await agents.lookup(db, aid, await agents.owner_id(db), available=True)
                 if not await workspace.may_propose(db, self.state.settings, agent, settings, live_goal):
                     raise ValueError("Workspace write permission lost")
                 proposal_id = await workspace.create(db, live_goal, decision.draft.content)
@@ -654,13 +654,13 @@ class Worker:
         bot = getattr(self.state, "discord_bot", None)
         if bot is None or not bot.is_ready():
             return
-        identity = await brain.one(self.db, "SELECT discord_id FROM users WHERE id='owner'")
+        identity = await brain.one(self.db, "SELECT discord_id FROM users WHERE role='owner'")
         if not identity or not identity["discord_id"]:
             return
         try:
             async with asyncio.timeout(10):
                 recipient = await bot.fetch_user(int(identity["discord_id"]))
-                current = await brain.one(self.db, "SELECT discord_id FROM users WHERE id='owner'")
+                current = await brain.one(self.db, "SELECT discord_id FROM users WHERE role='owner'")
                 if self.state.discord_bot is bot and current == identity:
                     await recipient.send("An Atlas cognitive goal completed. Open the owner dashboard to review it.")
         except Exception:

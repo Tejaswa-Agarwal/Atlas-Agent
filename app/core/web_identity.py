@@ -107,12 +107,14 @@ def device_label(request):
     return f"{browser} on {platform}" if platform else browser
 
 
-async def issue(request,response,user,*,remember=False,password_proof=None,bearer_proof=None,factor=""):
+async def issue(request,response,user,*,remember=False,deployment=False,password_proof=None,bearer_proof=None,factor=""):
     raw = token_urlsafe(32)
     state = request.app.state
     now = int(time.time())
     lifetime = state.settings.remember_days*86400 if remember else state.settings.session_hours*3600
     async with state.team.change(user,"browser_sign_in",user.id,("owner","admin","member","viewer")) as db:
+        if deployment and not await row(db,"SELECT 1 FROM installation WHERE token_retired=0"):
+            raise HTTPException(401,"Invalid login")
         if password_proof and not await row(db, """SELECT 1 FROM web_accounts
             WHERE user_id=? AND login=? AND salt=? AND verifier=?""",(user.id,*password_proof)):
             raise HTTPException(401,"Invalid login")
