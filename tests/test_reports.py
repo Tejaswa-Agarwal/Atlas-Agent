@@ -76,3 +76,14 @@ def test_paginated_pdf_report_does_not_render_input_as_markup():
     assert '<img src="file:///missing"/>' in document.pages[0].extract_text()
     for i,page in enumerate(document.pages,1):
         assert f"Page {i}" in page.extract_text() and "Count" in page.extract_text()
+
+
+def test_static_document_downloads():
+    pytest.importorskip("yaml")
+    for ext, text in [("yaml","items: [Lark]"),("xml","<name>Lark</name>"),
+                      ("html","<h1>Lark</h1><p>&lt;script&gt;</p>")]:
+        assert b"Lark" in render(Draft(name="copy."+ext,content=text))
+    for ext, text in [("yaml","items: &a [*a]"),("yaml","a: 2\na: 3"),("xml",'<?xml-stylesheet href="x"?><a/>'),
+                      ("html",'<p onclick="alert(1)">Bad</p>'),("html","<script>example</script>")]:
+        with pytest.raises(ValueError):
+            render(Draft(name="copy."+ext,content=text))

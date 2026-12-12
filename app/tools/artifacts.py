@@ -11,7 +11,7 @@ from pydantic import Field
 from app.tools import rich_output, report
 from app.tools.registry import NoArguments
 
-NAME = r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}\.(?:txt|md|csv|tsv|json|docx|pdf|xlsx|pptx)"
+NAME = r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}\.(?:txt|md|csv|tsv|json|yaml|yml|xml|html|docx|pdf|xlsx|pptx)"
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 PACKAGE_NS = "http://schemas.openxmlformats.org/package/2006"
 OFFICE_NS = "http://schemas.openxmlformats.org/officeDocument/2006"
@@ -92,6 +92,9 @@ def render(draft):
         except csv.Error as exc:
             raise ValueError("Invalid CSV or TSV content") from exc
         return output.getvalue().encode("utf-8")
+    if draft.name.endswith((".yaml",".yml",".xml",".html")):
+        from app.tools import passive_output
+        return passive_output.render(draft.name.rsplit(".",1)[1],draft.content)
     if draft.name.endswith(".json"):
         json.loads(draft.content)
     return draft.content.encode("utf-8")

@@ -90,7 +90,7 @@ def tools(state, job, actor, permit, *, long_only=False):
              "Use only after all requested pages have been saved.", Export, "files.propose", export),
     ]
     if not long_only:
-        definitions.append(Tool("create_chat_file", "Save a short TXT, Markdown, CSV, TSV, JSON, Word, PDF, XLSX or PPTX download. "
+        definitions.append(Tool("create_chat_file", "Save a short TXT, Markdown, CSV, TSV, JSON, YAML, plain XML, static HTML (formatting tags without attributes), Word, PDF, XLSX or PPTX download. "
                                 "Use plain text for Word/PDF, CSV rows for XLSX, or separated slide sections for PPTX."+artifacts.report.HELP,
                                 artifacts.Draft, "files.propose", create))
     return {tool.name:tool for tool in definitions}
