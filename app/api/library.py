@@ -321,3 +321,39 @@ async def preview_file(fid: str, request: Request, response: Response, actor: Ac
     result = await preview(request.app.state,response,await download(fid,request,actor))
     await download(fid,request,actor)
     return result
+
+
+@routes.get("/library-jobs")
+async def active_library(request: Request, response: Response, actor: Actor, project_id: str | None = None):
+    response.headers["Cache-Control"]="no-store"
+    state = request.app.state
+    await state.team.access(actor.id,project_id)
+    entry = await row(state.db,"""SELECT id FROM jobs WHERE owner_id=? AND project_id IS ?
+        AND status IN ('queued','running') AND json_type(spec,'$.library_batch')='object'
+        ORDER BY rowid LIMIT 1""",(actor.id,project_id))
+    return {"id":entry[0] if entry else None}
+
+
+@routes.post("/library-jobs/{jid}/retry",status_code=202)
+async def retry_library(jid: str, data: Approval, request: Request, actor: Actor):
+    state = request.app.state
+    async with state.team.change(actor,"library_retry",jid,WRITERS) as db:
+        entry = await row(db,"""SELECT project_id,spec,status,attempts FROM jobs
+            WHERE id=? AND owner_id=? AND json_type(spec,'$.library_batch')='object'""",(jid,actor.id))
+        if not entry:
+            raise HTTPException(404,"File task unavailable")
+        pid,source,status,attempts = entry
+        await state.team.access(actor.id,pid,db=db)
+        spec = json.loads(source)
+        batch_data = Batch.model_validate(spec["library_batch"])
+        if status not in ("failed","cancelled") or attempts>=3:
+            raise HTTPException(409,"Task is active, complete or out of retries")
+        if await row(db,"SELECT 1 FROM library_operations WHERE actor=? AND request_id=?",
+                     (actor.id,batch_data.request_id)):
+            raise HTTPException(409,"Task already published")
+        records = await selected_sources(db,state,actor,pid,batch_data)
+        if sorted(map(list,records))!=spec["sources"]:
+            raise HTTPException(409,"Source files changed. Start a new task.")
+        await db.execute("""UPDATE jobs SET status='queued',progress='Retrying file task',lease=NULL,
+            lease_until=NULL,finished_at=NULL,deadline=NULL,error=NULL,run_at=? WHERE id=?""",(int(time.time()),jid))
+    return {"id":jid}

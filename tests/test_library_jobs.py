@@ -329,3 +329,22 @@ def test_append_picture_to_private_documents(team):
             assert len(docx.Document(raw).inline_shapes)==1
         else:
             assert pptx.Presentation(raw).slides[1].shapes[-1].image.size==(100,60)
+
+
+def test_resume_active_selection_and_retry_once(team,monkeypatch):
+    client,_ = team
+    staged,release = pause_after_staging(monkeypatch)
+    jid = submit(client)
+    assert staged.wait(5)
+    member = client.post("/v1/users",json={"name":"Elsewhere","confirm":True}).json()
+    auth = {"Authorization":"Bearer "+member["token"]}
+    retry = f"/v1/library-jobs/{jid}/retry"
+    assert client.get("/v1/library-jobs").json()["id"]==jid
+    assert client.get("/v1/library-jobs",headers=auth).json()["id"] is None
+    client.post("/v1/jobs/"+jid+"/cancel").raise_for_status()
+    release.set()
+    assert client.post(retry,json={"confirm":True},headers=auth).status_code==404
+    client.post(retry,json={"confirm":True}).raise_for_status()
+    assert wait(client,jid)["status"]=="succeeded"
+    assert client.post(retry,json={"confirm":True}).status_code==409
+    assert len(client.get("/v1/library?q=done.zip").json())==1

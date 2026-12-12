@@ -169,15 +169,23 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   const selected = checkedIds.filter(id=>visible.some(file=>file.id===id));
   const template = visible.find(file=>selected.includes(file.id) && /[.](docx|pptx)$/i.test(file.name));
   const [task,setTask] = useState('');
+  const [retry,setRetry] = useState('');
+  const pending=useResource<{id:string|null}>(api,'library-jobs'+scope);
+  useEffect(()=>{
+    if (pending.value?.id) setTask(active=>active || pending.value!.id!);
+  },[pending.value]);
   const [failure,setFailure] = useState('');
-  const job = useResource<{status:string;progress:string;error?:string}>(api,task?'jobs/'+task:'');
+  const job = useResource<{status:string;progress:string;attempts:number;error?:string}>(api,task?'jobs/'+task:'');
   useEffect(()=>{
     if (!task || !job.value) return;
     if (['running','queued'].includes(job.value.status)) {
       const timer = window.setTimeout(job.reload,750);
       return ()=>window.clearTimeout(timer);
     }
-    setFailure(job.value.error ?? '');
+    const incomplete=['failed','cancelled'].includes(job.value.status);
+    setRetry(incomplete && job.value.attempts<3?task:'');
+    setFailure(job.value.error ?? (incomplete?'File task cancelled.':''));
+    pending.reload();
     setTask('');
     files.reload();
   },[task,job.value]);
@@ -192,6 +200,12 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
         }}>Cancel file task</Button>}
     </div>}
     {failure && <p role="alert">{failure}</p>}
+    {retry && !task && <Button onClick={async ()=>{
+      try {
+        await api('library-jobs/'+retry+'/retry','POST',{confirm:true});
+        setTask(retry);setFailure('');setRetry('');
+      } catch (error) {setFailure(errorText(error));}
+    }}>Retry file task</Button>}
     <Field name="Folder"><select value={folder} onChange={event=>setFolder(event.target.value)}>
       <option value="all">All files</option><option value="">Unfiled</option>
       {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
@@ -241,7 +255,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
         const queued=['copy','zip','extract','pdf','edit','convert','slide','illustrate'].includes(batch.action);
         const result=await api<{id?:string}>((queued?'library-jobs':'library-batch')+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,slide:Number(form.get('slide')??1),...(batch.action==='edit'?{target:form.get('target'),value:form.get('value'),sheet:form.get('sheet')??''}:{}),pages:batch.action==='pdf'?form.getAll('pages'):undefined,name:form.get('archive'),destination:destination || null,confirm:true});
         setFailure('');
-        if (result.id) setTask(result.id);
+        if (result.id) {setRetry('');setTask(result.id);}
         if (batch.action!=='delete') setFolder(destination);
         clearFilter();setOffset(0);files.reload();setSelected([]);setBatch(undefined);
       }}>
