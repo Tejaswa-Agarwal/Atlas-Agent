@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from pydantic import Field
 
-from app.tools import rich_output
+from app.tools import rich_output, report
 from app.tools.registry import NoArguments
 
 NAME = r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}\.(?:txt|md|csv|tsv|json|docx|pdf|xlsx|pptx)"
@@ -68,6 +68,8 @@ def word_document(text, *, pages=None):
 def render(draft):
     if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", draft.content):
         raise ValueError("Unsupported control characters")
+    if draft.name.endswith((".docx",".xlsx",".pptx")) and draft.content.startswith(report.PREFIX):
+        return report.render(draft.name.rsplit(".",1)[1],draft.content)
     if draft.name.endswith(".docx"):
         return word_document(draft.content)
     if draft.name.endswith(".pdf"):
