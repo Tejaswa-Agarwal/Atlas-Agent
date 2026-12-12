@@ -11,7 +11,7 @@ type Capability = {
 
 export function CapabilityInventory({api}: {api: Api}) {
   const [open,setOpen] = useState(false);
-  const [subject,setSubject] = useState('owner');
+  const [subject,setSubject] = useState('');
   const [project,setProject] = useState('');
   const [filter,setFilter] = useState('');
   const users = useResource<{id:string;name:string}[]>(api,open ? 'admin/users' : '');
@@ -24,8 +24,8 @@ export function CapabilityInventory({api}: {api: Api}) {
     <summary>Capability inventory</summary>
     <div className="command-row mt-3">
       <Field name="Inspect permissions for"><select value={subject} onChange={event => setSubject(event.target.value)}>
-        <option value="owner">Owner</option>
-        {users.value?.filter(item => item.id !== 'owner').map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+        <option value="">Current owner</option>
+        {users.value?.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
       </select></Field>
       <Field name="Inspect scope"><select value={project} onChange={event => setProject(event.target.value)}>
         <option value="">Personal chat</option>

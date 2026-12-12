@@ -63,8 +63,7 @@ function ProfileCard({api,profile,grants,reload}: {api: Api; profile: Profile; g
         </select></Field>
         <Field name="Executable recipient"><select name="subject" key={scope} required defaultValue="">
           <option value="">Select a recipient</option>
-          {scope === 'personal' && <option value="owner">Owner</option>}
-          {subjects.value?.filter(item => scope !== 'personal' || item.id !== 'owner').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {subjects.value?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></Field>
       </ActionForm>}
     </details>

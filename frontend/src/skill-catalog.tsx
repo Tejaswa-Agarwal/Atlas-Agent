@@ -125,7 +125,6 @@ function SkillEditor({api, id, close, reload}: {api: Api; id: string; close: () 
           <option value="personal">Personal</option><option value="project">Project</option></select></Field>
         <Field name="Skill recipient"><select name="subject" key={scope} defaultValue="" required>
           <option value="">Select a recipient</option>
-          {scope === 'personal' && !subjects.value?.some(subject => subject.id === 'owner') && <option value="owner">Owner</option>}
           {subjects.value?.map(subject => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
         </select></Field>
       </ActionForm>}

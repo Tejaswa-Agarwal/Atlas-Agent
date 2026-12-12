@@ -49,7 +49,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
             <Field name="New password"><input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256}/></Field>
             <Field name="Confirm new password"><input name="repeat" type="password" autoComplete="new-password" required minLength={12} maxLength={256}/></Field>
           </ActionForm> : <p className="muted">This account signs in with a bearer token.</p>}
-        </section>}{profile.value?.login && <TwoFactor api={api}/>}</>}
+        </section>}{profile.value?.login && <TwoFactor api={api}/>}{profile.value && <Ownership api={api} profile={profile.value} signedOut={signedOut}/>}</>}
         {active==='sessions' && <BrowserSessions api={api} signedOut={signedOut}/>}
         {active==='preferences' && <>{preferences}<a href="/dashboard/next/licenses/clawui.txt">Third-party licence</a></>}
         {active==='privacy' && <PrivacySettings api={api} user={user} signedOut={signedOut}/>}
@@ -207,5 +207,43 @@ function PrivacySettings({api,user,signedOut}:{api:Api;user:User;signedOut:()=>v
           autoComplete="one-time-code" required/></Field>}
       </ActionForm>
     </Modal>}
+  </section>;
+}
+
+function Ownership({api,profile,signedOut}:{api:Api;profile:Profile;signedOut:()=>void}) {
+  const owner = profile.role==='owner';
+  const offer = useResource<{pending:boolean;login?:string;expires?:number}>(api,'account/ownership');
+  const factor = useResource<{enabled:boolean}>(api,'account/factor');
+  if (!offer.value || !factor.value) return <><ResourceStatus resource={offer}/><ResourceStatus resource={factor}/></>;
+  if (!owner && !offer.value.pending) return null;
+  return <section className="policy-panel">
+    <h2>Transfer ownership</h2>
+    <p>The recipient gains full control of Atlas. The previous owner becomes a member.
+      Both accounts will be signed out, their Discord links removed and their API tokens revoked.
+      The original deployment token will stop working.</p>
+    {offer.value.pending && <p role="status">Ownership offered to {offer.value.login} until {formatTime(offer.value.expires!)}.
+      {owner && ' Keep this session open. Ask the recipient to open Account Settings → Security.'}</p>}
+    {!offer.value.pending && <p>Choose an active account by its exact username. The recipient has 15 minutes to accept.</p>}
+    {(!owner || !offer.value.pending) && <ActionForm action={owner?'Offer ownership':'Accept ownership'} onSubmit={async form=>{
+      const proof={confirm:true,password:form.get('password'),code:form.get('code') ?? ''};
+      if (owner) {
+        await api('account/ownership','POST',{...proof,login:form.get('login')});
+        offer.reload();
+      } else {
+        await api('account/ownership/accept','POST',proof);
+        signedOut();
+      }
+    }}>
+      {owner && <Field name="Recipient username"><input name="login" maxLength={64} autoComplete="off" required/></Field>}
+      <Field name={profile.login?'Confirm account password':'Deployment token'}>
+        <input name="password" type="password" autoComplete="current-password" required/>
+      </Field>
+      {factor.value.enabled && <Field name="Transfer authenticator or recovery code"><input name="code" autoComplete="one-time-code" required/></Field>}
+      <label><input type="checkbox" required/> I understand the access changes</label>
+    </ActionForm>}
+    {offer.value.pending && <ActionForm action={owner?'Cancel transfer':'Decline transfer'} onSubmit={async()=>{
+      await api('account/ownership','DELETE',{confirm:true});
+      offer.reload();
+    }}><></></ActionForm>}
   </section>;
 }

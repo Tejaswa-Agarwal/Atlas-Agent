@@ -205,8 +205,7 @@ function Grants({api, server, grants, reload}: {api: Api; server: Server; grants
         <option value="personal">Personal chats</option><option value="project">Project chats</option></select></Field>
       <Field name="Grant recipient"><select name="subject" key={scope} required defaultValue="">
         <option value="">Select a recipient</option>
-        {scope === 'personal' && <option value="owner">Owner</option>}
-        {subjects.value?.filter(item => scope !== 'personal' || item.id !== 'owner').map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+        {subjects.value?.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
       </select></Field>
       {mode === 'review' && scope === 'personal' && <label>
         <input type="checkbox" name="reuse"/> Allow 24-hour reuse of approved exact arguments for this verified read-only tool

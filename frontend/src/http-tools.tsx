@@ -110,8 +110,7 @@ function Manage({api,id,close,edit,removed}: {api: Api; id: string; close: () =>
         </select></Field>
         <Field name="HTTP tool recipient"><select name="subject" key={scope} defaultValue="" required>
           <option value="">Select a recipient</option>
-          {scope === 'personal' && <option value="owner">Owner</option>}
-          {subjects.value?.filter(item => scope !== 'personal' || item.id !== 'owner').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {subjects.value?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></Field>
       </ActionForm>}
       <details><summary>Execution history</summary>

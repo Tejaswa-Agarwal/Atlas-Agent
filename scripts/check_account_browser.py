@@ -209,8 +209,26 @@ def exercise(browser,url,token,width):
         expect(operator.get_by_text("Deleted account",exact=True)).to_be_visible()
 
 
+        operator.goto(url+"/dashboard/#account?section=security")
+        operator.get_by_label("Recipient username").fill(f"open-member-{width}")
+        operator.get_by_label("Deployment token",exact=True).fill(token)
+        operator.get_by_label("I understand the access changes").check()
+        operator.get_by_role("button",name="Offer ownership").click()
+        expect(operator.get_by_role("button",name="Cancel transfer")).to_be_visible()
+        sign_in(page,url,f"open-member-{width}",PASSWORD)
+        page.get_by_role("button",name="Account settings").click()
+        page.get_by_role("link",name="Security",exact=True).click()
+        page.get_by_label("Confirm account password").fill(PASSWORD)
+        page.get_by_label("I understand the access changes").check()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        print(f"{width}px passed profile, avatar, private export, remembered session, device revocation, email verification, registration, password rotation, two-factor sign-in, recovery, suspension and deletion",flush=True)
+        page.get_by_role("button",name="Accept ownership").click()
+        expect(page.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
+        operator.reload()
+        expect(operator.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
+        assert operator.request.get(url+"/v1/me",headers={"Authorization":"Bearer "+token}).status==401
+        assert page.request.post(url+"/v1/browser/login",headers={"origin":url},
+            data={"login":f"open-member-{width}","password":PASSWORD}).json()["role"]=="owner"
+        print(f"{width}px passed ownership transfer, profile, avatar, private export, remembered session, device revocation, email verification, registration, password rotation, two-factor sign-in, recovery, suspension and deletion",flush=True)
     finally:
         operator.close()
         second.close()
