@@ -140,7 +140,7 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   </Screen>;
 }
 
-const batchLabels = {move:'Move files',copy:'Copy files',delete:'Delete permanently',zip:'Create ZIP',extract:'Extract ZIP',pdf:'Assemble PDF',edit:'Save edited copy',convert:'Convert to PDF',slide:'Render slide'};
+const batchLabels = {move:'Move files',copy:'Copy files',delete:'Delete permanently',zip:'Create ZIP',extract:'Extract ZIP',pdf:'Assemble PDF',edit:'Save edited copy',convert:'Convert to PDF',slide:'Render slide',illustrate:'Append image'};
 type SavedFile = {id:string;name:string;size:number;created_at:number;modified_at:number;folder_id:string|null};
 function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
   const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
@@ -166,6 +166,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   options.set('offset',String(offset));
   const files = useResource<SavedFile[]>(api,'library?'+options);
   const visible = files.value?.slice(0,50) ?? [];
+  const template = visible.find(file=>selected.includes(file.id) && /[.](docx|pptx)$/i.test(file.name));
   const [task,setTask] = useState('');
   const [failure,setFailure] = useState('');
   const job = useResource<{status:string;progress:string;error?:string}>(api,task?'jobs/'+task:'');
@@ -228,6 +229,8 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
           <Button onClick={()=>setBatch({action:'convert',id:crypto.randomUUID()})}>Convert to PDF</Button>
           {visible.some(file=>selected.includes(file.id) && /[.]pptx$/i.test(file.name)) &&
             <Button onClick={()=>setBatch({action:'slide',id:crypto.randomUUID()})}>Render slide</Button>}</>}
+      {selected.length===2 && template && visible.some(file=>selected.includes(file.id) && /[.](png|jpe?g)$/i.test(file.name)) &&
+        <Button onClick={()=>setBatch({action:'illustrate',id:crypto.randomUUID()})}>Append image</Button>}
       {selected.length<=10 && selected.every(id=>visible.some(file=>file.id===id && /[.]pdf$/i.test(file.name))) &&
         <Button onClick={()=>setBatch({action:'pdf',id:crypto.randomUUID()})}>Assemble PDF</Button>}
       <Button onClick={()=>setSelected([])}>Clear selection</Button>
@@ -235,7 +238,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
     {batch && <Modal title="Selected files" close={()=>setBatch(undefined)}>
       <ActionForm action={batchLabels[batch.action]} onSubmit={async form=>{
         const destination=String(form.get('destination') ?? '');
-        const queued=['copy','zip','extract','pdf','edit','convert','slide'].includes(batch.action);
+        const queued=['copy','zip','extract','pdf','edit','convert','slide','illustrate'].includes(batch.action);
         const result=await api<{id?:string}>((queued?'library-jobs':'library-batch')+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,slide:Number(form.get('slide')??1),...(batch.action==='edit'?{target:form.get('target'),value:form.get('value'),sheet:form.get('sheet')??''}:{}),pages:batch.action==='pdf'?form.getAll('pages'):undefined,name:form.get('archive'),destination:destination || null,confirm:true});
         setFailure('');
         if (result.id) setTask(result.id);
@@ -248,6 +251,10 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
             <p>Requires the optional isolated LibreOffice worker. Check the result for font or layout changes.</p>}
           {batch.action==='slide' && <Field name="Slide number"><input name="slide" type="number" min={1} max={100} required defaultValue={1}/></Field>}
           <Field name="Output filename"><input name="archive" required maxLength={100} defaultValue={batch.action==='slide'?'Slide.png':'Converted.pdf'}/></Field>
+        </>}
+        {batch.action==='illustrate' && <>
+          <p>Add the image to the end of a Word copy or as a new slide. The original files stay unchanged.</p>
+          <Field name="Output filename"><input name="archive" required maxLength={100} defaultValue={'Illustrated.'+template?.name.split('.').pop()}/></Field>
         </>}
         {batch.action==='edit' && <>
           <Field name="Output filename"><input name="archive" required maxLength={100} defaultValue={'Edited.'+visible.find(file=>file.id===selected[0])?.name.split('.').pop()}/></Field>
