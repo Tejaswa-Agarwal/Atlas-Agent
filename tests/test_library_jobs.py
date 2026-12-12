@@ -371,3 +371,51 @@ def test_resize_preserves_original_and_strips_metadata(team):
     assert picture.size==(80,40) and picture.getpixel((0,0))==(255,255,255)
     assert "Author" not in picture.info
     assert client.get("/v1/library/"+fid).content==source.getvalue()
+
+
+def test_interrupt_copy_and_conversion_inside_publication(tmp_path, monkeypatch):
+    import asyncio
+    import secrets
+    import threading
+    import pytest
+    from fastapi.testclient import TestClient
+    from pydantic import SecretStr
+    from app.config import Settings
+    from app.main import create_app
+    from app.tools import library_zip, rich_output
+    from app.api import library
+
+    pytest.importorskip("openpyxl")
+    pytest.importorskip("reportlab")
+    owner = secrets.token_urlsafe()
+    headers = {"Authorization":"Bearer "+owner}
+    for action, module, function in (("copy",library,"apply_files"), ("convert",library_zip,"save")):
+        settings = Settings(SecretStr(owner),tmp_path/(action+".db"),())
+        inserted = threading.Event()
+        original = getattr(module,function)
+
+        async def stop_before_receipt(*args, **kwargs):
+            await original(*args,**kwargs)
+            inserted.set()
+            await asyncio.Event().wait()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(module,function,stop_before_receipt)
+            with TestClient(create_app(settings), headers=headers) as client:
+                book = rich_output.spreadsheet("Team,Count\nAtlas,5")
+                fid = client.post("/v1/library?name=sheet.xlsx",content=book).json()["id"]
+                data = dict(action=action,confirm=True,files=[fid],request_id=uuid4().hex)
+                if action=="convert":
+                    data["name"] = "sheet.pdf"
+                jid = client.post("/v1/library-jobs",json=data).raise_for_status().json()["id"]
+                assert inserted.wait(6)
+                assert len(client.get("/v1/library").json())==1
+        with sqlite3.connect(settings.database) as db:
+            assert db.execute("SELECT count(*) FROM library_files").fetchone()==(1,)
+            assert db.execute("SELECT count(*) FROM library_operations").fetchone()==(0,)
+        with TestClient(create_app(settings), headers=headers) as client:
+            assert wait(client,jid)["status"]=="succeeded"
+        with TestClient(create_app(settings), headers=headers) as client:
+            assert client.post("/v1/library-jobs",json=data).json()["id"]==jid
+            assert wait(client,jid)["attempts"]==2
+            assert len(client.get("/v1/library").json())==2
