@@ -20,6 +20,11 @@ class Document(NoArguments):
     conversation_id: str | None = Field(default=None, max_length=64)
 
 
+class Index(Document):
+    ocr: bool = False
+    tables: bool = False
+
+
 class Find(Document):
     query: str = Field(min_length=1, max_length=128)
 
@@ -80,7 +85,10 @@ def bind_index(state, actor, project, conversation, selected, authorize):
         async with state.document_processing:
             await authorize(target)
             current = await status(fid, name)
-            if current["state"] != "stored":
+            advanced = getattr(args,"ocr",False) or getattr(args,"tables",False)
+            if advanced and office_extract.suffix(name)!="pdf":
+                return json.dumps({"error":"OCR and table detection are PDF options"})
+            if current["state"] != "stored" and not advanced:
                 return json.dumps(current)
             with attachments.temporary_file(state.settings.database.parent) as source:
                 async for block in attachments.parts(state.db, fid, size):
@@ -88,10 +96,10 @@ def bind_index(state, actor, project, conversation, selected, authorize):
                     await run_in_threadpool(source.write, block)
                 if source.tell() != size:
                     return json.dumps({"error": "Source unavailable", **current})
-                task = asyncio.create_task(run_in_threadpool(
-                    office_extract.extract, source, office_extract.suffix(name), attachments.TEXT_SUFFIXES,
-                    state.settings.document_text_limit,
-                ))
+                limit = state.settings.document_text_limit
+                operation = ((office_extract.extract_pdf,source,limit,args.ocr,args.tables) if advanced else
+                             (office_extract.extract,source,office_extract.suffix(name),attachments.TEXT_SUFFIXES,limit))
+                task = asyncio.create_task(run_in_threadpool(*operation))
                 try:
                     sections, partial = await asyncio.shield(task)
                 except asyncio.CancelledError:
@@ -108,6 +116,9 @@ def bind_index(state, actor, project, conversation, selected, authorize):
                     (fid, target, project, actor.id, actor.id))
                 if not allowed:
                     raise HTTPException(404, "Attachment access changed")
+                if advanced:
+                    await db.execute("DELETE FROM chat_document_sections WHERE file_id=?",(fid,))
+                    await db.execute("DELETE FROM chat_document_index WHERE file_id=?",(fid,))
                 await db.execute("INSERT INTO chat_document_index(file_id,partial) VALUES(?,?)", (fid, partial))
                 await db.executemany("""INSERT INTO chat_document_sections(file_id,ordinal,location,content)
                     VALUES(?,?,?,?)""", ((fid, idx, section.location, section.text)
@@ -196,7 +207,7 @@ def bind_index(state, actor, project, conversation, selected, authorize):
              "Use 1-based columns, state whether a header exists, optionally filter exact text. "
              "Report missing and unsupported counts with results.", Column, "files.read", summarize),
         Tool("index_chat_document", "Extract and index a JSON, YAML, XML, HTML, Markdown, CSV, TSV, PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
-             "Reports whether supported text was indexed or processing was partial.", Document, "files.read", build),
+             "Optional PDF ocr reads image-only pages 1-3, tables detects ruled tables on pages 1-10. These options rebuild the index.", Index, "files.read", build),
         Tool("search_chat_document", "Search an indexed JSON, YAML, XML, HTML, Markdown, CSV, TSV, PDF, Office or ZIP document. Cite the file name and location. Use section numbers to read matches.",
              Find, "files.read", find),
         Tool("read_chat_document", "Read by section number, PDF page or slide. For long pages or slides request each indexed part starting at 1.",

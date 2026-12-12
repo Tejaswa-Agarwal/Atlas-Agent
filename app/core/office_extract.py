@@ -201,18 +201,23 @@ def sheets(archive, entries):
                 yield Section(f"{title}, row {line.get('r', str(index))}", " | ".join(entries_in_row))
 
 
-def extract_pdf(file, limit):
+def extract_pdf(file, limit, ocr=False, tables=False):
+    if tables and find_spec("pdfplumber") is None:
+        raise ValueError("Install requirements-pdf-tables.txt for optional PDF table detection")
+    if ocr and not all(os.access("/usr/bin/"+name,os.X_OK) for name in ("pdftoppm","tesseract","bwrap")):
+        raise ValueError("OCR requires Linux Bubblewrap, Poppler utilities, Tesseract and English language data")
     if find_spec("pypdf") is None:
         raise ValueError("Install the optional document requirements to index PDF text")
     # Suppress parser logs, which can contain untrusted PDF data. The child receives
     # only a descriptor to the original and emits a size-bounded JSON projection.
     file.seek(0)
     try:
-        result = subprocess.run([sys.executable, "-m", "app.core.pdf_worker", str(file.fileno()), str(limit)],
+        result = subprocess.run([sys.executable, "-m", "app.core.pdf_worker", str(file.fileno()), str(limit),
+                                 "--ocr" if ocr else "", "--tables" if tables else ""],
                                 pass_fds=(file.fileno(),), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                 env={"PYTHONPATH": os.environ.get("PYTHONPATH", "")}, timeout=12, check=True)
     except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
-        raise ValueError("PDF text extraction failed or reached its processing budget") from exc
+        raise ValueError("PDF extraction failed. Check format, processing limits and optional OCR namespace support") from exc
     sections, partial = json.loads(result.stdout)
     return [Section(location, text) for location, text in sections], partial
 
