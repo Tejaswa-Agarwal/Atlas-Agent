@@ -18,6 +18,7 @@ def test_transfer_requires_both_accounts_and_revokes_access(tmp_path):
         claim(owner)
         uid = member_account(owner,recipient,"successor")
         member_account(owner,other,"third-party")
+        agent = owner.post("/v1/agents/manage",json={"name":"Private assistant","confirm":True}).raise_for_status().json()["id"]
         private = owner.post("/v1/conversations",json={"name":"private"}).raise_for_status().json()["id"]
         assert other.post(PATH,json=OWNER).status_code==403
         assert owner.post(PATH,json={**OWNER,"password":"incorrect"}).status_code==403
@@ -36,6 +37,9 @@ def test_transfer_requires_both_accounts_and_revokes_access(tmp_path):
         assert login(new,"successor",PASSWORD).json()["role"]=="owner"
         assert former.get("/v1/team/audit").status_code==403
         assert new.get("/v1/team/audit").status_code==200
+        assert agent not in former.get("/v1/agents").raise_for_status().text
+        assert agent in new.get("/v1/agents").raise_for_status().text
+        assert new.put(f"/v1/users/{uid}/role",json={"role":"member","confirm":True}).status_code==404
         assert private not in new.get("/v1/conversations").text
         assert private in former.get("/v1/conversations").text
         assert new.post(PATH+"/accept",json=ACCEPT).status_code==403
