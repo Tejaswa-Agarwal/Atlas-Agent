@@ -2,6 +2,10 @@
 
 ## Schema 57 library operations
 
+The preview API streams from the authorized download, validates length, bounds the projection and rechecks access after parsing. Structured indexing uses a 192 MiB parser process, with input, depth, section and CPU bounds. PDF pages, OCR and table data share the existing scoped index. Optional OCR invokes network-isolated Poppler and Tesseract. app/tools/report.py accepts declarative layout data, and the worker never evaluates user formulas.
+
+app/workers/office_render.py runs the configured LibreOffice binary in Bubblewrap with a fresh 64 MiB tmpfs, read-only runtime/fonts, no host home or network, an empty environment populated with fixed runtime variables, a 32-process restriction, a 768 MiB virtual address ceiling and an 18-second deadline. Only fixed conversion arguments are used. Inputs are anonymous descriptors. A bounded output descriptor is published under the same library lease. This renderer is optional. Calc exhausted address space on a one-cell workbook, so app/core/sheet_pdf.py exports an explicit worksheet listing using a 256 MiB ReportLab child.
+
 Reviewed sandbox source can read up to four explicitly listed private conversation datasets and stage four named downloads together. The existing execution grant, agent scope and read/write checks still apply. Input is capped at 256 KiB including encoding and stdout at 16 KiB. A Bubblewrap test with a fixture provider combined two files and verified both downloads.
 
 POST /v1/library-jobs stores a typed library_batch in the existing agent queue lane. Only this server-built specification selects app/workers/library.py. The worker never calls a model. Queue leases, cancellation and startup recovery apply. ZIP staging uses anonymous descriptors outside the writer. PDF and Office transforms run in separate POSIX children with 384 MiB address space, 8 CPU seconds, 12 seconds elapsed and bounded output. Only the input and output descriptors, interpreter path configuration and operation parameters are supplied. These parser limits do not establish a general code sandbox. The synchronous batch API remains compatible.

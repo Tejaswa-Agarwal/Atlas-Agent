@@ -396,6 +396,27 @@ SQLite starts in WAL mode and applies the versioned migration transactionally un
 
 ## Revisions and saved files
 
+### Optional readers and conversion
+
+- Install `requirements-documents.txt` for structured reports, image previews and YAML support. For ruled PDF table detection also run `python -m pip install -r requirements-pdf-tables.txt`. The controller imports these packages on demand. Restart after updating dependencies.
+- In chat enable Tools and ask for indexing. JSON and YAML use key paths, XML uses element locations, and Markdown and HTML use headings. The structured parser accepts up to 4 MiB and rejects YAML aliases, duplicate mapping keys and XML declarations of entities or DTDs. Ask for statistics on an indexed CSV, TSV or named worksheet, including exact filters and ranked rows. Formulas are excluded from totals. Incomplete indexes cannot produce totals.
+- Ask for OCR on scanned PDFs or table extraction on ruled pages. OCR is limited to image-only pages among the first three. It requires Linux user namespaces, `bubblewrap`, `poppler-utils`, `tesseract-ocr` and English data at the distribution defaults. Table detection covers the first ten pages. Request both options together to keep both projections. Verify OCR and inferred tables against the original. PDF metadata and document text are untrusted.
+- Select a Word document or presentation and a PNG or JPEG together to **Append image**. Word adds it at the end. PowerPoint adds a new slide. Size is limited to 16 megapixels and a 1600-pixel preview edge. Embedded objects, macros or external relationships can prevent processing.
+- For optional Word and PowerPoint conversion install a self-contained, trusted LibreOffice distribution and set `ATLAS_OFFICE_ROOT` to its absolute directory containing `program/soffice.bin`. Keep it read-only to Atlas and free of secrets. Linux Bubblewrap, util-linux, dash, Poppler utilities, fontconfig and fonts are required. The renderer is off by default. **Convert to PDF** exports a layout-based copy. **Render slide** produces a PNG for the specified slide. **Preview** opens an image derivative or a text projection of Office and PDF files up to 8 MiB.
+- For XLSX, **Convert to PDF** uses ReportLab to list worksheet rows and cell addresses with formula status. It omits graphics and styles, accepts up to 512 sections and 60,000 Western text characters, and never executes formulas.
+- To qualify a disposable renderer set `ATLAS_TEST_OFFICE_ROOT` to the same trusted location when running `python -m pytest tests/test_library_jobs.py` and `python scripts/check_chat_browser.py`. Unset the controller variable to disable rendering. Drain jobs before rolling back and restore the matched release and backup.
+
+### Generating reports
+
+Ask for a structured report with titled sections, a Word table and bullets, a workbook with a tab per section, or PowerPoint slides with speaker notes. The file tool accepts `ATLAS-REPORT/1` on its own first line followed by a JSON object. Example for XLSX follows.
+
+```text
+ATLAS-REPORT/1
+{"title":"Quarterly results","sections":[{"title":"Sales","rows":[["Team","Units"],["North",12],["West",8]],"chart":true,"total":true}]}
+```
+
+Up to 12 sections share the short file tool's content limit. Numeric two-column charts use the first column as labels. Only Atlas writes the optional SUM formula. Recalculate it in a spreadsheet application. All user-provided strings remain data. Simple TXT, CSV and blank-line-separated slide inputs still work.
+
 Install optional libraries with `python -m pip install -r requirements-documents.txt` on the POSIX controller. Rebuild the dashboard and restart Atlas. No new migration beyond schema 57. Drain or cancel outstanding library jobs before downgrading to a controller that predates library job dispatch.
 
 In **Files**, select PDFs in order and use **Assemble PDF**. Enter page numbers or ranges per file, or leave blank for all pages. Up to ten files, 100 output pages and 24 MiB input and output, subject to configured upload limits. Annotations and interactive form fields are omitted. To split a file, repeat with different page selections.
