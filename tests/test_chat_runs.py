@@ -356,8 +356,29 @@ def test_generated_download_is_scoped_and_committed_with_reply(team):
     for enabled, expected in ((False, 404), (True, 200), (False, 404)):
         c.put(access, json={"enabled": enabled, "confirm": True}).raise_for_status()
         assert c.get(download, headers=auth).status_code == expected
+        saved = c.post(download+"/save",headers=auth,json={"confirm":True})
+        assert saved.status_code == expected
+        if enabled:
+            library = "/v1/library/"+saved.json()["id"]
+            assert c.get(library,headers=auth).content == response.content
+            assert c.post(download+"/save",json={"confirm":True}).json()==saved.json()
+    assert c.get(library,headers=auth).status_code==404
+    assert c.request("DELETE",library,headers=auth,json={"confirm":True}).status_code==404
+    assert c.get("/v1/library").json()==[]
+    revision = c.post(download+"/revise",json={"confirm":True}).raise_for_status().json()
+    assert c.post(download+"/revise",json={"confirm":True}).json()==revision
+    assert c.post(download+"/revise",headers=auth,json={"confirm":True}).status_code==404
+    revised = c.post("/v1/runs",json={**args,"file_id":revision["id"],"prompt":"Revise report","use_tools":True}).raise_for_status().json()
+    wait(c, "/v1/runs/"+revised["id"],lambda result: result["status"]=="completed")
+    history = c.get("/v1/session",params={**args,"include_ids":True}).json()
+    child, = history[-1]["artifacts"]
+    assert child["version"]==2 and child["parent_id"]==item["id"]
+    assert c.get(download).content==response.content
     c.request("DELETE", f"/v1/conversations/{cid}", json={"confirm": True}).raise_for_status()
     assert c.get(download).status_code == 404
+    assert c.get(library).content == response.content
+    c.request("DELETE",library,json={"confirm":True}).raise_for_status()
+    assert c.get(library).status_code==404
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT count(*) FROM chat_artifacts").fetchone() == (0,)
 

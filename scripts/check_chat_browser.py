@@ -405,6 +405,25 @@ def exercise(browser, url, token, width):
     expect(preview).to_contain_text("<b>Untrusted preview</b>")
     expect(preview.locator("b")).to_have_count(0)
     preview.get_by_role("button",name="Close").click()
+    card.get_by_role("button",name="File actions for summary.pdf").click()
+    actions = page.get_by_role("dialog",name="summary.pdf")
+    actions.get_by_role("button",name="Save to personal files").click()
+    expect(actions.get_by_text("Saved to Files")).to_be_visible()
+    actions.get_by_role("button",name="Revise in chat").click()
+    expect(page.locator(".attachment-name")).to_contain_text("summary.pdf")
+    page.get_by_role("button",name="Remove attachment").click()
+    library = page.context.new_page()
+    try:
+        library.set_viewport_size({"width":width,"height":850})
+        library.goto(url+"/dashboard/#files")
+        with library.expect_download() as copy:
+            library.get_by_role("link",name="Download summary.pdf").click()
+        assert copy.value.path().read_bytes()==saved.value.path().read_bytes()
+        library.get_by_role("button",name="Delete summary.pdf").click()
+        library.get_by_role("button",name="Delete permanently").click()
+        expect(library.get_by_role("link",name="Download summary.pdf")).to_have_count(0)
+    finally:
+        library.close()
     expect(page.get_by_role("region", name="Task approval")).to_have_count(0)
     headers = {"Authorization": "Bearer " + token}
     assert page.request.put(url + f"/v1/workspace/protected-{width}.md", headers=headers,
