@@ -82,6 +82,9 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const uploadThread = useRef('');
+  const transfer = useRef<AbortController|null>(null);
+  const [percent,setPercent] = useState<number>();
+  useEffect(()=>()=>transfer.current?.abort(),[]);
   const follow = useRef(true);
   const loadedScope = useRef<string | undefined>(undefined);
   const scope = {project_id: project, conversation_id: thread};
@@ -231,11 +234,19 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   async function uploadFile(upload: File, title: string) {
     let target = thread || uploadThread.current;
     if (!target) target = await startThread(title);
-    const saved = await api<Attachment>('conversations/' + target + '/files' +
-      query({project_id: project, name: upload.name}), 'POST', upload);
-    setFiles(current => [...current, saved]);
-    setFile(undefined);
-    return {saved, target};
+    const controller = new AbortController();
+    transfer.current = controller;
+    setPercent(0);
+    try {
+      const saved = await api<Attachment>('conversations/' + target + '/files' +
+        query({project_id: project, name: upload.name}), 'POST', upload,controller.signal,setPercent);
+      setFiles(current => [...current, saved]);
+      setFile(undefined);
+      return {saved, target};
+    } finally {
+      transfer.current=null;
+      setPercent(undefined);
+    }
   }
   async function saveAttachment() {
     if (!file || sending) return;
@@ -374,7 +385,10 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       <p className="muted" role="status">{(detail?.agent ?? landingAgent) && !(detail?.agent ?? landingAgent)?.capabilities.includes('tools') ? 'This agent stores the original for download.' :
         'The original is retained. Enable Tools and ask Atlas to index and read the document.'}</p>}
     {!imageAttached && largeAttachment && attachmentName && !/\.(docx|xlsx|pptx|zip|pdf)$/i.test(attachmentName) && <p className="muted" role="status">The initial model input includes the first 64 KiB. Enable Tools to search or read more from a text file.</p>}
-    {sending && file && <p className="muted" role="status">Uploading attachment…</p>}
+    {percent!==undefined && <div className="command-row">
+      <span className="muted" role="status">{percent===100?'Saving attachment…':'Uploading attachment · '+percent+'%'}</span>
+      {percent<100 && <Button type="button" onClick={()=>transfer.current?.abort()}>Cancel upload</Button>}
+    </div>}
     {attachmentNotice && <p className="muted" role="status">{attachmentNotice}</p>}
     {imageAttached && !oversizedImage && selectedImageSupport === false && !error &&
       <p className="error" role="status">The selected model cannot accept images.</p>}

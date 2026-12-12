@@ -312,9 +312,11 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
         uploading.current = controller;
         const selected = form.getAll('files').filter((value):value is File=>value instanceof File);
         for (const [index,file] of selected.entries()) {
-          setProgress('Uploading '+(index+1)+' of '+selected.length+' · '+file.name);
+          const label=(index+1)+' of '+selected.length+' · '+file.name;
+          setProgress('Uploading '+label);
           try {
-            await api('library'+scope+(scope?'&':'?')+(folder && folder!=='all'?'folder_id='+folder+'&':'')+'name='+encodeURIComponent(file.name),'POST',file,controller.signal);
+            await api('library'+scope+(scope?'&':'?')+(folder && folder!=='all'?'folder_id='+folder+'&':'')+'name='+encodeURIComponent(file.name),'POST',file,controller.signal,
+              percent=>setProgress((percent===100?'Saving':percent+'%')+' · '+label));
           } catch (error) {
             if (controller.signal.aborted) return;
             setSelection(value=>value+1);

@@ -11,8 +11,30 @@ export const query = (values: Record<string, string>) => {
   return params.size ? '?' + params.toString() : '';
 };
 export function client(csrf = '') {
-  return async function request<T>(path: string, method = 'GET', data?: unknown, signal?: AbortSignal): Promise<T> {
+  return async function request<T>(path: string, method = 'GET', data?: unknown, signal?: AbortSignal,
+                                   progress?: (percent:number)=>void): Promise<T> {
     const raw = data instanceof Blob;
+    if (raw && progress) return new Promise<T>((resolve,reject)=>{
+      const transfer = new XMLHttpRequest();
+      const abort = () => transfer.abort();
+      if (signal?.aborted) {reject(new Error('Upload cancelled.'));return;}
+      transfer.open(method,'/v1/'+path);
+      transfer.setRequestHeader('X-Atlas-CSRF',csrf);
+      transfer.responseType='json';
+      transfer.upload.onprogress=event=>{
+        if (event.lengthComputable && event.total) progress(Math.floor(100*event.loaded/event.total));
+      };
+      transfer.onload=()=>{
+        if (transfer.status>=200 && transfer.status<300 && transfer.response) resolve(transfer.response);
+        else reject(new Error(typeof transfer.response?.detail==='string'?transfer.response.detail:
+          'Upload failed ('+transfer.status+'). Check the file type and size.'));
+      };
+      transfer.onerror=()=>reject(new Error('Connection lost. Check saved files before retrying.'));
+      transfer.onabort=()=>reject(new Error('Upload cancelled.'));
+      transfer.onloadend=()=>signal?.removeEventListener('abort',abort);
+      signal?.addEventListener('abort',abort,{once:true});
+      transfer.send(data);
+    });
     const response = await fetch('/v1/' + path, {
       method, signal, cache: 'no-store', credentials: 'same-origin',
       headers: {'X-Atlas-CSRF': csrf, ...(!raw && data !== undefined ? {'Content-Type': 'application/json'} : {})},
