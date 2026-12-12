@@ -46,8 +46,9 @@ def test_worker_authentication_output_and_limits(isolation):
             assert await remote_execution.run(route,b"print(sum(range(10)))",shell=False) == b"45\n"
             program = b"import sys; print(len(sys.stdin.buffer.read()))"
             assert await remote_execution.run(route,program,shell=False,payload=b"A"*16384) == b"16384\n"
+            assert await remote_execution.run(route,program,shell=False,payload=b"A"*262144) == b"262144\n"
             with pytest.raises(ToolFailure,match="HTTP 422"):
-                await remote_execution.run(route,program,shell=False,payload=b"A"*16385)
+                await remote_execution.run(route,program,shell=False,payload=b"A"*262145)
             assert await remote_execution.run(route,b"printf '%s' approved",shell=True) == b"approved"
             with pytest.raises(ToolFailure,match="HTTP 422"):
                 await remote_execution.run(route,b"print('X' * 100_000)",shell=False)

@@ -329,3 +329,46 @@ def test_sandbox_reads_only_the_reviewed_message_attachment(controller,isolation
                     json={"confirm":True,"approve":True}).raise_for_status()
         observe(client,rid,lambda task:task["status"]=="succeeded")
         assert verified[0].splitlines()[-1] == "2"
+
+
+def test_reviewed_multi_dataset_downloads(controller,isolation):
+    _, start = controller
+    ids = []
+    program = """import sys,json,base64
+inputs=json.load(sys.stdin)
+sizes=[len(base64.b64decode(item['base64'])) for item in inputs]
+print(json.dumps([str(sum(sizes)),json.dumps(sizes)]))
+"""
+    def model(request):
+        body = json.loads(request.content)
+        if body["messages"][-1]["role"] == "tool":
+            return frame("Files ready.")
+        name = next(entry["function"]["name"] for entry in body["tools"]
+                    if entry["function"]["name"].startswith("execute_python_sandbox_"))
+        return frame(tool=name,arguments={"source":program,"input_ids":ids,"output_names":["total.txt","sizes.json"]})
+
+    with start(model,python_sandbox=True) as client:
+        client.put(BASE+"/python-sandbox/grants",json={"enabled":True,"confirm":True,
+                   "scope":"personal","subject":"owner"}).raise_for_status()
+        cid = client.post("/v1/conversations",json={"name":"Comparison"}).json()["id"]
+        for name, size in [("first.csv",32000),("second.csv",20000)]:
+            ids.append(client.post(f"/v1/conversations/{cid}/files",params={"name":name},
+                                   content=b"x"*size).raise_for_status().json()["id"])
+        _,rid = begin(client,"Compare my data with Python",tools=True,cid=cid)
+        observe(client,rid,lambda task:task["status"]=="waiting_approval")
+        item, = client.get("/v1/write-proposals",params={"request_id":rid}).json()
+        url = "/v1/write-proposals/"+item["id"]
+        review = client.get(url).json()["content"]
+        assert all(name in review for name in ["first.csv","second.csv","sizes.json","total.txt",*ids])
+        client.post(url+"/decision",json={"confirm":True,"approve":True}).raise_for_status()
+        observe(client,rid,lambda task:task["status"]=="succeeded")
+        history = client.get("/v1/session",params={"conversation_id":cid,"include_ids":True}).json()
+        files = {a["name"]:client.get(f"/v1/runs/{rid}/artifacts/{a['id']}").content for a in history[0]["artifacts"]}
+        assert files["total.txt"] == b"52000"
+        assert json.loads(files["sizes.json"]) == [32000,20000]
+
+
+def test_multi_output_refuses_partial_and_invalid_sets():
+    for payload in (b'["one"]', b'["one","not a png"]', b'{"secret":"no"}'):
+        with pytest.raises(ToolFailure):
+            asyncio.run(local_execution.output_drafts(["one.txt","two.png"],payload))
