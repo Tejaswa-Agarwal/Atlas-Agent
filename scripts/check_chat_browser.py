@@ -420,6 +420,17 @@ def exercise(browser, url, token, width):
         with library.expect_download() as copy:
             library.get_by_role("link",name="Download summary.pdf").click()
         assert copy.value.path().read_bytes()==saved.value.path().read_bytes()
+        library.get_by_label("Select summary.pdf",exact=True).check()
+        library.get_by_role("button",name="Assemble PDF").click()
+        assembly = library.get_by_role("dialog",name="Selected files")
+        assembly.get_by_label("Pages from summary.pdf").fill("1")
+        assembly.get_by_role("button",name="Assemble PDF").click()
+        with library.expect_download() as assembled:
+            library.get_by_role("link",name="Download Selected.pdf").click()
+        assert assembled.value.path().read_bytes().startswith(b"%PDF-")
+        library.get_by_role("button",name="Delete Selected.pdf").click()
+        library.get_by_role("button",name="Delete permanently").click()
+        expect(library.get_by_role("link",name="Download Selected.pdf")).to_have_count(0)
         library.get_by_role("button",name="Delete summary.pdf").click()
         library.get_by_role("button",name="Delete permanently").click()
         expect(library.get_by_role("link",name="Download summary.pdf")).to_have_count(0)

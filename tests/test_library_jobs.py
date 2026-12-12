@@ -110,3 +110,26 @@ def test_restart_after_staging(tmp_path, monkeypatch):
         job = wait(client, jid)
         assert job["status"] == "succeeded" and job["attempts"] == 2
         assert len(client.get("/v1/library?q=done.zip").json()) == 1
+
+
+def test_pdf_page_assembly(team):
+    from io import BytesIO
+    import pytest
+    pdf = pytest.importorskip("pypdf")
+    client, _ = team
+    ids = []
+    for name, widths in [("first.pdf",[150,250,350]), ("second.pdf",[450])]:
+        document = pdf.PdfWriter()
+        for width in widths:
+            document.add_blank_page(width=width,height=500)
+        body = BytesIO()
+        document.write(body)
+        ids.append(client.post("/v1/library",params={"name":name},content=body.getvalue()).raise_for_status().json()["id"])
+    for ranges, success in [(["3,1-2",""],True),(["4",""],False),(["0",""],False),(["1-999999",""],False)]:
+        data = dict(action="pdf",confirm=True,files=ids,request_id=uuid4().hex,name="combined.pdf",pages=ranges)
+        jid = client.post("/v1/library-jobs",json=data).raise_for_status().json()["id"]
+        job = wait(client,jid)
+        assert job["status"] == ("succeeded" if success else "failed"), job
+    output, = client.get("/v1/library?q=combined.pdf").json()
+    reader = pdf.PdfReader(BytesIO(client.get("/v1/library/"+output["id"]).content))
+    assert [page.mediabox.width for page in reader.pages] == [350,150,250,450]
