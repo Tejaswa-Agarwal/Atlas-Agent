@@ -139,7 +139,7 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   </Screen>;
 }
 
-const batchLabels = {move:'Move files',copy:'Copy files',delete:'Delete permanently',zip:'Create ZIP',extract:'Extract ZIP',pdf:'Assemble PDF'};
+const batchLabels = {move:'Move files',copy:'Copy files',delete:'Delete permanently',zip:'Create ZIP',extract:'Extract ZIP',pdf:'Assemble PDF',edit:'Save edited copy'};
 type SavedFile = {id:string;name:string;size:number;created_at:number;modified_at:number;folder_id:string|null};
 function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
   const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
@@ -222,6 +222,8 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
       {selected.length===1 && visible.some(file=>selected.includes(file.id) && /[.]zip$/i.test(file.name)) ?
         <Button onClick={()=>setBatch({action:'extract',id:crypto.randomUUID()})}>Extract ZIP</Button> :
         <Button onClick={()=>setBatch({action:'zip',id:crypto.randomUUID()})}>Create ZIP</Button>}
+      {selected.length===1 && visible.some(file=>selected.includes(file.id) && /[.](docx|xlsx|pptx)$/i.test(file.name)) &&
+        <Button onClick={()=>setBatch({action:'edit',id:crypto.randomUUID()})}>Edit a copy</Button>}
       {selected.length<=10 && selected.every(id=>visible.some(file=>file.id===id && /[.]pdf$/i.test(file.name))) &&
         <Button onClick={()=>setBatch({action:'pdf',id:crypto.randomUUID()})}>Assemble PDF</Button>}
       <Button onClick={()=>setSelected([])}>Clear selection</Button>
@@ -229,13 +231,25 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
     {batch && <Modal title="Selected files" close={()=>setBatch(undefined)}>
       <ActionForm action={batchLabels[batch.action]} onSubmit={async form=>{
         const destination=String(form.get('destination') ?? '');
-        const queued=['copy','zip','extract','pdf'].includes(batch.action);
-        const result=await api<{id?:string}>((queued?'library-jobs':'library-batch')+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,pages:batch.action==='pdf'?form.getAll('pages'):undefined,name:form.get('archive'),destination:destination || null,confirm:true});
+        const queued=['copy','zip','extract','pdf','edit'].includes(batch.action);
+        const result=await api<{id?:string}>((queued?'library-jobs':'library-batch')+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,...(batch.action==='edit'?{target:form.get('target'),value:form.get('value'),sheet:form.get('sheet')??''}:{}),pages:batch.action==='pdf'?form.getAll('pages'):undefined,name:form.get('archive'),destination:destination || null,confirm:true});
         setFailure('');
         if (result.id) setTask(result.id);
         if (batch.action!=='delete') setFolder(destination);
         clearFilter();setOffset(0);files.reload();setSelected([]);setBatch(undefined);
       }}>
+        {batch.action==='edit' && <>
+          <Field name="Output filename"><input name="archive" required maxLength={100} defaultValue={'Edited.'+visible.find(file=>file.id===selected[0])?.name.split('.').pop()}/></Field>
+          {visible.some(file=>file.id===selected[0] && /[.]xlsx$/i.test(file.name)) ? <>
+            <Field name="Worksheet"><input name="sheet" required maxLength={64}/></Field>
+            <Field name="Existing cell"><input name="target" required placeholder="B2" maxLength={12}/></Field>
+            <p>Writes plain text. Formula cells are protected. Recalculate dependent formulas in your spreadsheet app.</p>
+          </>:<>
+            <Field name="Find text"><input name="target" required maxLength={256}/></Field>
+            <p>Replaces all exact matches within individual text runs, including headers, footers or slide notes.</p>
+          </>}
+          <Field name="Replacement text"><input name="value" maxLength={2000}/></Field>
+        </>}
         {batch.action==='pdf'?<>
           <Field name="Output filename"><input name="archive" required maxLength={100} defaultValue="Selected.pdf"/></Field>
           <p>Files follow selection order. Leave blank for all pages or enter a sequence such as 3,1-2. Up to 100 output pages and 24 MiB. Annotations and form fields are omitted.</p>

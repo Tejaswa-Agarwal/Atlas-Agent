@@ -57,8 +57,8 @@ async def execute(queue, job, stack):
         await library_zip.pack(*args, data.name, emit=emit)
     elif data.action == "extract":
         await library_zip.unpack(*args, emit=emit)
-    elif data.action == "pdf":
-        await pdf_pages(queue, data, sources, stack, emit)
+    elif data.action in ("pdf", "edit"):
+        await transform(queue, data, sources, stack, emit)
     elif data.action != "copy":
         raise HTTPException(422, "Unsupported library operation")
 
@@ -84,20 +84,25 @@ async def execute(queue, job, stack):
             raise HTTPException(409, "Task cancelled or expired")
 
 
-async def pdf_pages(queue, data, sources, stack, emit):
+async def transform(queue, data, sources, stack, emit):
     import asyncio
     from importlib.util import find_spec
     import os
     import sys
 
-    if find_spec("pypdf") is None or os.name != "posix":
-        raise HTTPException(503, "PDF editing requires a POSIX controller and requirements-documents.txt")
-    if not data.name or not data.name.lower().endswith(".pdf"):
-        raise HTTPException(422, "Choose a PDF filename")
+    editing = data.action == "edit"
+    kind = sources[0][1].lower().split(".")[-1] if editing else "pdf"
+    if editing and (len(sources)!=1 or kind not in ("docx","pptx","xlsx") or not data.target
+                    or (kind=="xlsx" and not data.sheet)):
+        raise HTTPException(422, "Choose a single Office document and specify a target")
+    if find_spec("lxml" if editing else "pypdf") is None or os.name != "posix":
+        raise HTTPException(503, "Editing requires a POSIX controller and requirements-documents.txt")
+    if not data.name or not data.name.lower().endswith("."+kind):
+        raise HTTPException(422, "Use the original file extension")
     attachments.upload_format(data.name)
     limit = min(queue.state.settings.attachment_limit_bytes, 24 << 20)
     if sum(size for _, _, size in sources) > limit or len(sources) > 10:
-        raise HTTPException(413, "Choose up to ten PDFs within the 24 MiB and upload limits")
+        raise HTTPException(413, "Choose up to ten files within the 24 MiB and upload limits")
     if data.pages and len(data.pages) != len(sources):
         raise HTTPException(422, "Specify one page selection per file")
 
@@ -107,22 +112,27 @@ async def pdf_pages(queue, data, sources, stack, emit):
     output = temporary()
     descriptors = [output.fileno()]
     for fid, name, size in sorted(sources, key=lambda item: data.files.index(item[0])):
-        if not name.lower().endswith(".pdf"):
+        if not name.lower().endswith("."+kind):
             raise HTTPException(422, "Choose PDF files only")
         source = temporary()
         await library_zip.transfer(queue.db, fid, size, source)
         source.seek(0)
         descriptors.append(source.fileno())
     ranges = data.pages or [""] * len(sources)
+    module = "app.core.office_edit" if editing else "app.core.pdf_pages"
+    params = json.dumps([kind,data.target,data.value,data.sheet]).encode() if editing else b""
     child = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "app.core.pdf_pages", str(limit), str(output.fileno()), json.dumps(ranges),
+        sys.executable, "-m", module, str(limit), str(output.fileno()), json.dumps(ranges),
         *map(str, descriptors[1:]), pass_fds=descriptors, env={"PYTHONPATH":os.getenv("PYTHONPATH","")},
-        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
     try:
-        if await asyncio.wait_for(child.wait(), 12):
+        await asyncio.wait_for(child.communicate(params), 12)
+        if child.returncode:
+            if editing:
+                raise HTTPException(422, "Check the text or existing non-formula cell, package safety and size limits")
             raise HTTPException(422, "Check PDF page numbers, encryption, document integrity and size limits")
     except asyncio.TimeoutError as exc:
-        raise HTTPException(408, "PDF processing deadline reached") from exc
+        raise HTTPException(408, "Document processing deadline reached") from exc
     finally:
         if child.returncode is None:
             child.kill()
