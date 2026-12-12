@@ -509,7 +509,15 @@ def exercise(browser, url, token, width):
             expect(image).to_be_visible()
             assert image.evaluate("async img => {await img.decode(); return img.naturalWidth > 0}")
             library.get_by_role("dialog",name="Slide.png").get_by_role("button",name="Close").click()
-            cleanup.extend(["cover.png","deck.pptx","Illustrated.pptx","Slide.png"])
+            library.get_by_label("Select Slide.png",exact=True).check()
+            library.get_by_role("button",name="Resize image").click()
+            selection.get_by_label("Maximum edge in pixels").fill("250")
+            selection.get_by_role("button",name="Save image copy").click()
+            with library.expect_download() as derivative:
+                library.get_by_role("link",name="Download Resized.jpg").click()
+            with Image.open(derivative.value.path()) as resized:
+                assert max(resized.size)==250 and resized.format=="JPEG"
+            cleanup.extend(["cover.png","deck.pptx","Illustrated.pptx","Slide.png","Resized.jpg"])
         for filename in cleanup:
             library.get_by_role("button",name="Delete "+filename).click()
             library.get_by_role("button",name="Delete permanently").click()
