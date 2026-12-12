@@ -165,8 +165,31 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   options.set('offset',String(offset));
   const files = useResource<SavedFile[]>(api,'library?'+options);
   const visible = files.value?.slice(0,50) ?? [];
+  const [task,setTask] = useState('');
+  const [failure,setFailure] = useState('');
+  const job = useResource<{status:string;progress:string;error?:string}>(api,task?'jobs/'+task:'');
+  useEffect(()=>{
+    if (!task || !job.value) return;
+    if (['running','queued'].includes(job.value.status)) {
+      const timer = window.setTimeout(job.reload,750);
+      return ()=>window.clearTimeout(timer);
+    }
+    setFailure(job.value.error ?? '');
+    setTask('');
+    files.reload();
+  },[task,job.value]);
   const selected = checkedIds.filter(id=>visible.some(file=>file.id===id));
   return <>
+    {task && <div className="command-row">
+      <span role="status">{job.error || job.value?.progress || 'Queuing files…'}</span>
+      {job.error ? <Button onClick={job.reload}>Check again</Button> :
+        <Button onClick={async ()=>{
+          try { await api('jobs/'+task+'/cancel','POST',{}); }
+          catch (error) { setFailure(errorText(error)); }
+          job.reload();
+        }}>Cancel file task</Button>}
+    </div>}
+    {failure && <p role="alert">{failure}</p>}
     <Field name="Folder"><select value={folder} onChange={event=>setFolder(event.target.value)}>
       <option value="all">All files</option><option value="">Unfiled</option>
       {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
@@ -192,7 +215,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
           <p>Delete {folders.value?.find(item=>item.id===folder)?.name}? Only empty folders can be removed.</p>}
       </ActionForm>
     </Modal>}
-    {selected.length>0 && <div className="command-row">
+    {!task && selected.length>0 && <div className="command-row">
       <span>{selected.length} selected</span>
       {(['move','copy','delete'] as const).map(action=><Button key={action} onClick={()=>setBatch({action,id:crypto.randomUUID()})}>
         {action==='move'?'Move':action==='copy'?'Copy':'Delete selected'}</Button>)}
@@ -204,7 +227,10 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
     {batch && <Modal title="Selected files" close={()=>setBatch(undefined)}>
       <ActionForm action={batchLabels[batch.action]} onSubmit={async form=>{
         const destination=String(form.get('destination') ?? '');
-        await api('library-batch'+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,name:form.get('archive'),destination:destination || null,confirm:true});
+        const queued=['copy','zip','extract'].includes(batch.action);
+        const result=await api<{id?:string}>((queued?'library-jobs':'library-batch')+scope,'POST',{action:batch.action,request_id:batch.id,files:selected,name:form.get('archive'),destination:destination || null,confirm:true});
+        setFailure('');
+        if (result.id) setTask(result.id);
         if (batch.action!=='delete') setFolder(destination);
         clearFilter();setOffset(0);files.reload();setSelected([]);setBatch(undefined);
       }}>
