@@ -428,11 +428,16 @@ def exercise(browser, url, token, width):
         dialog.get_by_label("Choose files").set_input_files([
             {"name":name,"mimeType":"text/plain","buffer":b"sample"} for name in names])
         dialog.get_by_role("button",name="Upload",exact=True).click()
-        for name in names:
-            expect(library.get_by_role("link",name="Download "+name)).to_be_visible()
+        for filename in names:
+            expect(library.get_by_role("link",name="Download "+filename)).to_be_visible()
         library.get_by_label("Filter files").fill(names[1])
         expect(library.get_by_role("link",name="Download "+names[0])).to_have_count(0)
         library.get_by_label("File library").select_option("size")
+        library.get_by_role("button",name="Rename "+names[1]).click()
+        library.get_by_label("New filename").fill(f"changed-{width}.tsv")
+        library.get_by_role("button",name="Rename file",exact=True).click()
+        library.get_by_label("Filter files").fill("")
+        expect(library.get_by_role("link",name=f"Download changed-{width}.tsv")).to_be_visible()
         assert library.evaluate("document.documentElement.scrollWidth <= innerWidth")
     finally:
         library.close()

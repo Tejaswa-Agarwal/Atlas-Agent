@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
+from pydantic import Field
 
 from app.api.team import Actor, Approval
 from app.core import agents, attachments
@@ -87,12 +88,16 @@ async def upload(request: Request, actor: Actor, name: str = Query(min_length=1,
 
 
 @routes.get("/library")
-async def listing(request: Request, response: Response, actor: Actor, project_id: str | None = None):
+async def listing(request: Request, response: Response, actor: Actor, project_id: str | None = None,
+                  q: str = Query("",max_length=100), offset: int = Query(0,ge=0,le=2147483647),
+                  sort: Literal["recent","size","name"]="recent"):
+    order = {"recent":"created_at DESC","size":"size DESC","name":"name COLLATE NOCASE"}[sort]
     team = request.app.state.team
     await team.access(actor.id,project_id)
     response.headers["Cache-Control"]="no-store"
     async with team.db.execute(f"""SELECT id,name,size,created_at FROM library_files
-        WHERE project_id IS ? AND {VISIBLE} ORDER BY created_at DESC,id""",(project_id,actor.id,actor.id)) as cursor:
+        WHERE project_id IS ? AND {VISIBLE} AND instr(lower(name),lower(?))>0
+        ORDER BY {order},id LIMIT 51 OFFSET ?""",(project_id,actor.id,actor.id,q,offset)) as cursor:
         return [dict(id=fid,name=name,size=size,created_at=stamp) async for fid,name,size,stamp in cursor]
 
 
@@ -125,3 +130,20 @@ async def remove(fid: str, data: Approval, actor: Actor, request: Request):
         if not deleted.rowcount:
             raise HTTPException(404,"Saved file unavailable")
     return {"deleted":True}
+
+class Rename(Approval):
+    original: str = Field(min_length=1,max_length=100)
+    name: str = Field(min_length=1,max_length=100)
+
+
+@routes.put("/library/{fid}")
+async def rename(fid: str, data: Rename, actor: Actor, request: Request):
+    attachments.upload_format(data.name)
+    if data.original.rsplit(".",1)[-1].lower()!=data.name.rsplit(".",1)[-1].lower():
+        raise HTTPException(422,"Keep the original file extension")
+    async with request.app.state.team.change(actor,"library_rename",fid,WRITERS) as db:
+        updated = await db.execute(f"UPDATE library_files SET name=? WHERE id=? AND name=? AND {VISIBLE}",
+                                   (data.name,fid,data.original,actor.id,actor.id))
+        if not updated.rowcount:
+            raise HTTPException(409,"File unavailable or renamed. Refresh Files.")
+    return {"updated":True}

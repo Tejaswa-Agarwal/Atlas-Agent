@@ -141,7 +141,8 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
 
 type SavedFile = {id:string;name:string;size:number;created_at:number};
 function SavedFiles({api,scope,filter,writable}:{api:Api;scope:string;filter:string;writable:boolean}) {
-  const files = useResource<SavedFile[]>(api,'library'+scope);
+  const [renaming,setRenaming] = useState<SavedFile>();
+  const [offset,setOffset] = useState(0);
   const [removing,setRemoving] = useState<SavedFile>();
   const [sort,setSort] = useState('recent');
   const [upload,setUpload] = useState(false);
@@ -149,9 +150,13 @@ function SavedFiles({api,scope,filter,writable}:{api:Api;scope:string;filter:str
   const [selection,setSelection] = useState(0);
   const uploading = useRef<AbortController|null>(null);
   useEffect(()=>()=>uploading.current?.abort(),[]);
-  const visible = files.value?.filter(file=>file.name.toLowerCase().includes(filter.toLowerCase())) ?? [];
-  if (sort==='name') visible.sort((a,b)=>a.name.localeCompare(b.name));
-  if (sort==='size') visible.sort((a,b)=>b.size-a.size);
+  useEffect(()=>setOffset(0),[filter,sort]);
+  const options = new URLSearchParams(scope);
+  options.set('sort',sort);
+  options.set('q',filter);
+  options.set('offset',String(offset));
+  const files = useResource<SavedFile[]>(api,'library?'+options);
+  const visible = files.value?.slice(0,50) ?? [];
   return <>
     {writable && <Button onClick={()=>setUpload(true)}>Upload to library</Button>}
     {upload && <Modal title="Upload to library" close={()=>{uploading.current?.abort();setUpload(false);setProgress('');files.reload();}}>
@@ -178,17 +183,26 @@ function SavedFiles({api,scope,filter,writable}:{api:Api;scope:string;filter:str
       </ActionForm>
     </Modal>}
     <ResourceStatus resource={files}/>
-    {!!files.value?.length && <>
+    {(!!files.value?.length || offset>0 || filter) && <>
       <Field name="File library"><select value={sort} onChange={event=>setSort(event.target.value)}>
         <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
       </select></Field>
       {visible.map(file=><div className="command-row" key={file.id}>
         <a className="break-all" href={'/v1/library/'+file.id} aria-label={'Download '+file.name}>{file.name}
           <small className="block muted">{file.size.toLocaleString()} bytes · {new Date(file.created_at*1000).toLocaleString()}</small></a>
+        {writable && <Button aria-label={'Rename '+file.name} onClick={()=>setRenaming(file)}>Rename</Button>}
         {writable && <Button aria-label={'Delete '+file.name} onClick={()=>setRemoving(file)}>Delete</Button>}
       </div>)}
-      {!visible.length && <p>No matching saved files.</p>}
+      {files.value && !visible.length && <p>No matching saved files.</p>}
+      {offset>0 && <Button onClick={()=>setOffset(offset-50)}>Previous files</Button>}
+      {files.value?.length===51 && <Button onClick={()=>setOffset(offset+50)}>Next files</Button>}
     </>}
+    {renaming && <Modal title="Rename saved file" close={()=>setRenaming(undefined)}>
+      <ActionForm action="Rename file" onSubmit={async form=>{
+        await api('library/'+renaming.id,'PUT',{confirm:true,original:renaming.name,name:form.get('name')});
+        setRenaming(undefined);files.reload();
+      }}><Field name="New filename"><input name="name" required maxLength={100} defaultValue={renaming.name}/></Field></ActionForm>
+    </Modal>}
     {removing && <Modal title="Delete saved file" close={()=>setRemoving(undefined)}>
       <ActionForm action="Delete permanently" onSubmit={async()=>{
         await api('library/'+removing.id,'DELETE',{confirm:true});setRemoving(undefined);files.reload();
