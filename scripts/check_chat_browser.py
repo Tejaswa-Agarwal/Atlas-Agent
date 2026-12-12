@@ -412,7 +412,7 @@ def exercise(browser, url, token, width):
     actions.get_by_role("button",name="Revise in chat").click()
     expect(page.locator(".attachment-name")).to_contain_text("summary.pdf")
     page.get_by_role("button",name="Remove attachment").click()
-    library = page.context.new_page()
+    library = browser.new_page(storage_state=page.context.storage_state())
     try:
         library.set_viewport_size({"width":width,"height":850})
         library.goto(url+"/dashboard/#files")
