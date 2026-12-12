@@ -8,6 +8,8 @@ Atlas v0.9.3 uses SQLite schema 57. The active goal is a stable, lightweight, mu
 
 Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation.
 
+The full suite with ZIP operations passed 285 tests with 10 opt-in live skips and two warnings. The populated schema 56 regression ran separately on SQLite 3.37.2.
+
 Chromium at 390px and 1280px passed folder and archive workflows after the selection fix. Vite built with the existing large chunk warning. 37 distinct focused checks passed on SQLite 3.37.2, including preservation of multi-part schema 56 saves and timestamps, forced rollback, replay, malformed archives and revoked access. A disposable FastAPI TestClient run on six 4 MiB text files took 0.31 s to package and 0.37 s to extract, with 103,508 KiB combined peak RSS including the test client. No separate worker participated. VPS concurrency and large jobs remain unqualified.
 
 Schema 56 adds revision attachments and version lineage, independent personal and project saves, sequential uploads, paged search, sorting, rename and deletion. The first revision checkpoint passed 280 tests with ten live opt-in skips. After upload and library changes, 31 focused and 32 SQLite 3.37.2 checks passed. Five privacy checks passed after adding pagination and stale rename coverage. Vite built with the existing chunk warning. Chromium at 390px and 1280px verified attaching for revision, saving and downloading identical bytes, deleting, uploading multiple files, filtering, sorting and renaming. The API fixture generated a second version and verified project revocation and source chat deletion. Live provider editing fidelity remains unqualified.
@@ -180,6 +182,8 @@ Chromium passed owner ZIP import, enable, grant and revoke at 390px and 1440px. 
 ### Protected custom HTTP tools
 
 Owners can configure an exact deployment-approved POST endpoint, request and response schemas, encrypted authentication, a timeout and personal or project grants. Background chat can discover a matching tool and requests approval for that exact URL and body before dispatch. The requester can deny or approve once. Editing the tool or revoking its grant fences pending work. The executor preserves the no-repeat guarantee for an ambiguous receipt. The owner can review bounded activity without request bodies or credentials. Executable tools, general-purpose Python isolation, persistent approval grants and managed-agent custom tools remain open.
+
+The full suite with ZIP operations passed 285 tests with 10 opt-in live skips and two warnings. The populated schema 56 regression ran separately on SQLite 3.37.2.
 
 Chromium at 390px and 1440px exercised tool creation, grants, approval in chat, a real disposable endpoint call, activity, revocation and deletion. The local fixture measured about 77 MiB peak RSS before browser activity and 87 MiB after two approved runs. This measures the test controller process, including fixture code, with deterministic inference. The full suite passed 209 tests with ten opt-in live checks skipped. SQLite 3.37.2 passed 23 focused checks for custom HTTP, MCP, skills and durable execution.
 
