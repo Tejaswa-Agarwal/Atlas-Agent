@@ -5,7 +5,7 @@ import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { hordeAvailability, type ModelAvailability } from './model-availability';
 
 type Props = {api: Api; user: User};
-type Resource<T> = {value?: T; error: string; reload: () => void};
+export type Resource<T> = {value?: T; error: string; reload: () => void};
 export function useResource<T>(api: Api, path: string, refresh = 0): Resource<T> {
   const [result, setResult] = useState<{path: string; value?: T; error: string}>();
   const [revision, setRevision] = useState(0);

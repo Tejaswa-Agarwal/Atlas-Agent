@@ -244,7 +244,7 @@ For managed chats such as Blaze, the owner enables **Manage Agents → Tools and
 
 ## Team and project sessions
 
-The controller token authenticates the owner. Keep it with the operator. Use the authenticated local `/docs` explorer to provision the team. Management requests require `"confirm": true`. Atlas logs the actor, action, subject and time in the same transaction as the change.
+The controller token authenticates the initial owner until ownership transfers. Keep it with the operator. Use the authenticated local `/docs` explorer to provision the team. Management requests require `"confirm": true`. Atlas logs the actor, action, subject and time in the same transaction as the change.
 
 1. Call `POST /v1/users` with `{"name":"Alice","role":"member","discord_id":"123456789012345678","confirm":true}`. Substitute the actual Discord user ID or omit the field for API-only users. Give the returned bearer token privately to that user. Atlas stores only its SHA-256 digest.
 2. Call `POST /v1/projects` with `{"name":"Engineering","confirm":true}`. Include the optional string `discord_channel` to bind one Discord channel to this project. The creator becomes its first member.
@@ -392,15 +392,25 @@ Cooldowns last at least 30 seconds, or five minutes for credential and billing f
 
 SQLite starts in WAL mode and applies the versioned migration transactionally under a write lock. Request rows contain timestamps, IDs, outcomes, selected provider/model on success, and duration. The request ledger excludes message bodies, replies and keys. The separate session table stores explicitly scoped conversations. Rows accumulate until an operator archives or removes them. Use SQLite's backup API or CLI backup command for a consistent online backup.
 
-## Verification
+## Accounts and ownership
 
-Account Settings → Privacy and data prepares a private archive up to 128 MiB. Account deletion requires the account password and an enrolled second factor, and immediately disables access. Shared project data retains an anonymized author reference. File removal may resume after restart. Retained backups remain subject to the operator’s retention policy.
+Invite members from Team & Access Control. Public registration is off by default. To enable it, configure account email, then open Registration policy and set the signup limit. Deleted accounts free capacity. In Account Settings → Security, enroll an authenticator and store the eight one-use recovery codes privately. Resetting a password keeps the second factor in force.
+
+To transfer ownership, verify the recipient’s Atlas username with them. They need an active password account. A token-only owner should export private data first because the deployment credential will be permanently retired and that account will lose access.
+
+1. Open **Account Settings → Security**. Enter the username and confirm with your current password or legacy deployment token, plus your second factor if enabled. Choose **Offer ownership** and stay signed in.
+2. Ask the recipient to finish or cancel active chats and jobs, open **Account Settings → Security**, and accept with their own password and any enabled second factor. The offer expires within 15 minutes. Either side can cancel before acceptance.
+3. Both users must sign in again. The previous owner becomes a member. Both lose old API tokens, Discord links, pending account links and reusable approvals. The new owner must review disabled schedules before re-enabling them. Remove the retired ATLAS_API_TOKEN from deployment settings and update clients that used it.
+
+Account Settings → Privacy and data prepares a private archive up to 128 MiB. Account deletion requires the account password and any enabled second factor, and immediately disables access. Shared project data retains an anonymized author reference. File removal may resume after restart. Retained backups remain subject to the operator’s retention policy.
 
 In Team & Access Control, the owner can configure Account email and send a test message. Gmail and Zoho relays are allowed by default. Use TLS on 465 or STARTTLS on 587, an app password, and your exact trusted Atlas public origin for email links. To use another relay, set `ATLAS_SMTP_HOSTS` to exact hostnames and restart. Members can verify email in Account Settings and request password recovery from the login screen.
 
 For installations without SMTP, the owner can create a 15-minute recovery link for an active password account in Team & Access Control. Share it privately. Using a link rotates the account password and ends browser sessions. The installation owner is protected from Team suspension and recovery actions.
 
 Configure browser expiry with `ATLAS_SESSION_HOURS` and `ATLAS_REMEMBER_DAYS`. The defaults are 12 hours and 30 days. Remember Me opts into the longer lifetime. Personal Account Settings can update profile details, change the password and revoke browser sessions.
+
+## Verification
 
 ```sh
 .venv/bin/python -m pip install -r requirements-dev.txt
@@ -462,7 +472,7 @@ curl -fsS http://127.0.0.1:8000/health
 
 1. Build the frontend from the same release as the Python app. Install `requirements.txt` in the controller venv. If enabling MCP, install `requirements-mcp.txt` or pass `--mcp` to the managed installer. If enabling PNG visualization or skill assets, install `requirements-documents.txt`.
 2. Use the existing service identity and data paths. Stop Atlas before taking a consistent backup of the state directory and the active release and service configuration. Include SQLite sidecars, the encryption-key companion file, and filesystem-backed attachments. Keep environment and backups private.
-3. Deploy the matching `app/`, compiled dashboard and complete `migrations/` directory. Start Atlas and check `/health`. Atlas migrates existing state to schema 47. Check a prior conversation and pending job, and test only the optional integrations you have enabled. Imported capabilities require owner review and scope grants.
+3. Deploy the matching `app/`, compiled dashboard and complete `migrations/` directory. Start Atlas and check `/health`. Atlas migrates existing state to schema 55. Check a prior conversation and pending job, and test only the optional integrations you have enabled. Imported capabilities require owner review and scope grants.
 4. To roll back, stop the services, preserve the current state separately, then restore the previous release, configuration and its matching pre-upgrade state backup together. A backup restore excludes activity created after the backup. Test rollback on a disposable copy before relying on it in production.
 
 ### Upgrade an existing VPS with the SQLite launcher workaround

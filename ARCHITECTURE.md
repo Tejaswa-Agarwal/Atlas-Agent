@@ -1,5 +1,11 @@
 # Atlas web control panel architecture
 
+## Account authority and schema 55
+
+The partial unique index on users.role permits a single owner. Stable user IDs preserve project authorship and personal data. Schema 55 replaces the old ID check using SQLite’s parent-table rebuild procedure in a dedicated write transaction after schema 54. The migration connection suspends foreign key enforcement for this rebuild, checks every foreign key before commit and restores enforcement before application startup. Back up the database and matching key and workspace before upgrading. Roll back with a matching pre-upgrade snapshot and release.
+
+Account Settings uses cookie-only /v1/account/ownership routes. The offer binds the originating session digest to an active password account for at most 15 minutes. Session deletion, recipient password or username changes and suspension cancel the offer. The acceptance transaction checks both accounts, expiry, current credentials and any enrolled factor before swapping roles and auditing the change. The former owner's ID never follows the role. Existing agent visibility, policy checks and notification destinations resolve the current owner by role. The deployment token stays retired even if ownership later returns to the original account.
+
 ## Product contract
 
 An administrator installs Atlas, opens its web address, claims the installation, configures and tests a provider, and invites a teammate. The teammate accepts the invitation and starts a persistent private or project conversation. The same application handles settings, approvals, automation and recovery. ChatGPT and OpenClaw inform the interaction design. Atlas retains its own permission model, low-resource controller and optional messaging clients.

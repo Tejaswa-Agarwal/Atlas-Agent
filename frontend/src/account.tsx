@@ -2,7 +2,7 @@ import {useState, type ReactNode} from 'react';
 import {KeyRound, Laptop, Link2, Mail, Shield, Settings2, UserRound} from 'lucide-react';
 import {query, errorText, type Api, type User} from './api';
 import {Button, ErrorNotice, Field, Modal} from './components';
-import {ActionForm, ResourceStatus, Screen, useResource} from './management';
+import {ActionForm, ResourceStatus, Screen, useResource, type Resource} from './management';
 import {DiscordAccountLink} from './operations';
 
 const sections = [
@@ -19,6 +19,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
   api:Api;user:User;section:string;signedOut:() => void;preferences:ReactNode;
 }) {
   const active = sections.find(([id])=>id===section)?.[0] ?? 'profile';
+  const factor = useResource<{enabled:boolean;available:boolean}>(api,active==='security' ? 'account/factor' : '');
   const profile = useResource<Profile>(api,active==='profile' || active==='security' ? 'account' : '');
   const [error,setError] = useState('');
   const [profileSaved,setProfileSaved] = useState(false);
@@ -49,7 +50,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
             <Field name="New password"><input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256}/></Field>
             <Field name="Confirm new password"><input name="repeat" type="password" autoComplete="new-password" required minLength={12} maxLength={256}/></Field>
           </ActionForm> : <p className="muted">This account signs in with a bearer token.</p>}
-        </section>}{profile.value?.login && <TwoFactor api={api}/>}{profile.value && <Ownership api={api} profile={profile.value} signedOut={signedOut}/>}</>}
+        </section>}{profile.value?.login && <TwoFactor api={api} status={factor}/>}{profile.value && factor.value && <Ownership api={api} requiresCode={factor.value.enabled} profile={profile.value} signedOut={signedOut}/>}</>}
         {active==='sessions' && <BrowserSessions api={api} signedOut={signedOut}/>}
         {active==='preferences' && <>{preferences}<a href="/dashboard/next/licenses/clawui.txt">Third-party licence</a></>}
         {active==='privacy' && <PrivacySettings api={api} user={user} signedOut={signedOut}/>}
@@ -126,8 +127,7 @@ function EmailSettings({api}:{api:Api}) {
   </section>;
 }
 
-function TwoFactor({api}:{api:Api}) {
-  const status=useResource<{enabled:boolean;available:boolean}>(api,'account/factor');
+function TwoFactor({api,status}:{api:Api;status:Resource<{enabled:boolean;available:boolean}>}) {
   const [secret,setSecret]=useState('');
   const [codes,setCodes]=useState<string[]>([]);
   const [disabling,setDisabling]=useState(false);
@@ -210,11 +210,10 @@ function PrivacySettings({api,user,signedOut}:{api:Api;user:User;signedOut:()=>v
   </section>;
 }
 
-function Ownership({api,profile,signedOut}:{api:Api;profile:Profile;signedOut:()=>void}) {
+function Ownership({api,profile,signedOut,requiresCode}:{api:Api;requiresCode:boolean;profile:Profile;signedOut:()=>void}) {
   const owner = profile.role==='owner';
   const offer = useResource<{pending:boolean;login?:string;expires?:number}>(api,'account/ownership');
-  const factor = useResource<{enabled:boolean}>(api,'account/factor');
-  if (!offer.value || !factor.value) return <><ResourceStatus resource={offer}/><ResourceStatus resource={factor}/></>;
+  if (!offer.value) return <ResourceStatus resource={offer}/>;
   if (!owner && !offer.value.pending) return null;
   return <section className="policy-panel">
     <h2>Transfer ownership</h2>
@@ -239,7 +238,7 @@ function Ownership({api,profile,signedOut}:{api:Api;profile:Profile;signedOut:()
       <Field name={profile.login?'Confirm account password':'Deployment token'}>
         <input name="password" type="password" autoComplete="current-password" required/>
       </Field>
-      {factor.value.enabled && <Field name="Transfer authenticator or recovery code"><input name="code" autoComplete="one-time-code" required/></Field>}
+      {requiresCode && <Field name="Transfer authenticator or recovery code"><input name="code" autoComplete="one-time-code" required/></Field>}
       <label><input type="checkbox" required/> I understand the access changes</label>
     </ActionForm>}
     {offer.value.pending && <ActionForm action={owner?'Cancel transfer':'Decline transfer'} onSubmit={async()=>{

@@ -2,13 +2,11 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 47. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 55. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Current development priority
 
 Schemas 53 and 54 add normalized profile pictures, scoped private ZIP exports, and password-confirmed deletion with TOTP when enabled. Deletion immediately revokes access and strips private records, retaining a minimal tombstone for shared authorship and audit continuity. The background file cleanup retries on restart. The owner remains protected. The focused privacy and migration suite passed 13 checks, including an interrupted file cleanup and a shared-project preservation test.
-
-Schema 53 adds optional normalized profile pictures and a scoped personal ZIP export. Exports contain private conversations, messages, memories, jobs and files, with a 128 MiB and 2,048 entry limit. Twelve focused tests and Chromium at 390px and 1280px passed.
 
 Schema 52 adds optional TOTP, replay protection, one-use hashed recovery codes and distinct throttling buckets for login, recovery, invitation, registration and sensitive settings. Password rotation and resets preserve an enrolled factor. A deployment bearer credential remains a separate machine credential. Twenty-six focused tests and disposable Chromium at 390px and 1280px passed.
 
@@ -16,7 +14,7 @@ Schema 51 adds owner-opted-in public registration with a configurable account ce
 
 Schema 50 adds owner-configured TLS SMTP, encrypted relay passwords, test delivery, verified email changes and generic email recovery requests. The previous address stays active until confirmation. Relay and token flows passed 22 API tests and Chromium at 390px and 1280px with disposable mail fixtures. Gmail and Zoho delivery remain production-unverified.
 
-Schema 49 adds Team search and status filtering, account suspension and reactivation, admin credential revocation, and owner-assisted password recovery. Recovery links expire after 15 minutes, are stored only as digests and are consumed in the same transaction as password rotation and browser session revocation. Suspension cancels active work and revokes credentials. Twenty-three focused API tests and Chromium at 390px and 1280px passed. SMTP, verified email, MFA, deletion and transfer are pending.
+Schema 49 adds Team search and status filtering, account suspension and reactivation, admin credential revocation, and owner-assisted password recovery. Recovery links expire after 15 minutes, are stored only as digests and are consumed in the same transaction as password rotation and browser session revocation. Suspension cancels active work and revokes credentials. Twenty-three focused API tests and Chromium at 390px and 1280px passed.
 
 Schema 48 adds personal profile editing, password rotation, remembered sign-in and individual or all-device browser session revocation. Existing sessions and passwords migrate. A username change requires the current password. Nineteen focused tests, eleven SQLite 3.37.2 tests and Chromium at 390px and 1280px passed. The production frontend built. The browser found a consumed invitation remained in the UI after sign-out. A successful sign-in now clears it.
 

@@ -4,7 +4,8 @@
 
 - Add profile pictures, downloadable private data archives and resumable private-data deletion that preserves shared projects.
 
-- Add profile pictures and an authenticated ZIP download of private personal data.
+- Support two-party ownership transfer in Security settings. The transfer revokes both sessions and credentials, retires the deployment token and protects queued work from privilege changes.
+- Restore historical migration fixtures and exclude deleted accounts from public signup capacity.
 
 - Add optional authenticator-based sign-in, one-time recovery codes and separated account rate limits.
 
