@@ -394,11 +394,15 @@ SQLite starts in WAL mode and applies the versioned migration transactionally un
 
 ## Revisions and saved files
 
+In **Files**, choose a personal or project library and create a folder or select **Unfiled**. Upload into the selected folder or choose up to 50 items on the current page to move, copy, delete or package. Only empty folders can be deleted. Folders are one level deep. Operations stay within the selected library.
+
+For ZIP interchange use distinct supported filenames, up to 4 MiB each and 24 MiB total. Select a single ZIP to extract stored or deflated files. Nested paths, nested archives, links, encrypted entries and excessive expansion are rejected. Upload and storage limits still apply. Batches finish together or roll back together. Check the destination after a lost response before starting a fresh batch.
+
 On a generated file, open **File actions → Revise in chat**. Atlas attaches a copy to the composer and enables Tools. Add your instructions and send. Outputs retain their parent ID and show the next version number. Each distinct revision source uses a slot in the chat’s 16-attachment limit. Rich documents may need indexing and a compatible model. Check the new download before relying on its formatting.
 
 **Save to personal files** and **Save to project files** make independent copies in the chat's scope. Project members can access shared copies. Deleting a chat keeps saved copies. In **Files**, choose the scope, upload one or more files, search, sort, rename, download or delete. Each upload commits separately. Cancelling leaves earlier completed uploads available. The small editable workspace remains separate.
 
-Back up the SQLite database, key and workspace together. Build with `npm run build --prefix frontend` and restart the matching controller to apply schema 56. No additional services or variables are required. Roll back using the matching pre-upgrade backup and prior release. Preserve later uploads separately before restoring.
+Back up the SQLite database, key and workspace together. Build with `npm run build --prefix frontend` and restart the matching controller to apply schema 57. No additional services or variables are required. Roll back using the matching pre-upgrade backup and prior release. Preserve later uploads separately before restoring.
 
 ## Document retrieval and chat files
 
@@ -486,7 +490,7 @@ curl -fsS http://127.0.0.1:8000/health
 
 1. Build the frontend from the same release as the Python app. Install `requirements.txt` in the controller venv. If enabling MCP, install `requirements-mcp.txt` or pass `--mcp` to the managed installer. If enabling PNG visualization or skill assets, install `requirements-documents.txt`.
 2. Use the existing service identity and data paths. Stop Atlas before taking a consistent backup of the state directory and the active release and service configuration. Include SQLite sidecars, the encryption-key companion file, and filesystem-backed attachments. Keep environment and backups private.
-3. Deploy the matching `app/`, compiled dashboard and complete `migrations/` directory. Start Atlas and check `/health`. Atlas migrates existing state to schema 56. Check a prior conversation and pending job, and test only the optional integrations you have enabled. Imported capabilities require owner review and scope grants.
+3. Deploy the matching `app/`, compiled dashboard and complete `migrations/` directory. Start Atlas and check `/health`. Atlas migrates existing state to schema 57. Check a prior conversation and pending job, and test only the optional integrations you have enabled. Imported capabilities require owner review and scope grants.
 4. To roll back, stop the services, preserve the current state separately, then restore the previous release, configuration and its matching pre-upgrade state backup together. A backup restore excludes activity created after the backup. Test rollback on a disposable copy before relying on it in production.
 
 ### Upgrade an existing VPS with the SQLite launcher workaround

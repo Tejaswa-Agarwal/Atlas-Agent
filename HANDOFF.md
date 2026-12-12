@@ -2,11 +2,13 @@
 
 ## Current checkpoint
 
-Atlas v0.9.3 on atlas-clawui, Milestone 4 open. See DOCUMENT_AUDIT.md for the remaining gates. The latest implementation checkpoint is f1309e6. app/api/library.py and migrations/056_artifact_sources.sql define scoped snapshots. frontend/src/chat.tsx and management.tsx provide file actions. The browser fixture originally tried to reuse a single-page Playwright context and overwrote the expected chat title with a filename. It now opens a separate authenticated context and verifies rename clears the stale filter.
+Atlas v0.9.3 on atlas-clawui. Milestone 4 remains open. Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation.
 
-Schema 56 adds revision attachments and version lineage, independent personal and project saves, sequential uploads, paged search, sorting, rename and deletion. The first revision checkpoint passed 280 tests with ten live opt-in skips. After upload and library changes, 31 focused and 32 SQLite 3.37.2 checks passed. Five privacy checks passed after adding pagination and stale rename coverage. Vite built with the existing chunk warning. Chromium at 390px and 1280px verified attaching for revision, saving and downloading identical bytes, deleting, uploading multiple files, filtering, sorting and renaming. The API fixture generated a second version and verified project revocation and source chat deletion. Live provider editing fidelity remains unqualified.
+See migrations/057_library_folders.sql, app/api/library.py, app/tools/library_zip.py, app/core/attachments.py and frontend/src/management.tsx. The writer stays locked during bounded batches. Keep larger transformations out of this path. Browser verification switched from an unreliable option:checked locator to the actual folder combobox value. SQLite 3.37.2 passed 36 focused checks. See PROJECT_STATUS.md for measurements and DOCUMENT_AUDIT.md for outstanding format and sandbox gates.
 
-Next introduce scoped folder metadata and atomic bulk move/copy with permission revocation and interruption tests. Keep Milestone 5 and autonomous development paused. Use npm run build --prefix frontend, python scripts/check_chat_browser.py and python -m pytest -q -rs. Back up SQLite, the key and workspace before upgrading. Roll back with the matching backup and app release.
+Next move large copies and archive jobs onto the durable queue. Test cancellation, restart after staging, revocation before publication, quota races and exactly one visible result. Keep Milestone 5 and autonomous development paused.
+
+Run npm run build --prefix frontend, python scripts/check_chat_browser.py and python -m pytest -q -rs. Back up SQLite, key and workspace together before restarting the controller with all migrations and matching dashboard. Check /health. Roll back with the prior release and matching backup.
 
 ## Previous account milestone
 

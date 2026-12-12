@@ -2,9 +2,13 @@
 
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Atlas v0.9.3 uses SQLite schema 56. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
+Atlas v0.9.3 uses SQLite schema 57. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
 ## Milestone 4 in progress
+
+Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation.
+
+Chromium at 390px and 1280px passed folder and archive workflows after the selection fix. Vite built with the existing large chunk warning. 36 focused checks passed on SQLite 3.37.2, including forced rollback, replay, malformed archives and revoked access. A disposable FastAPI TestClient run on six 4 MiB text files took 0.31 s to package and 0.37 s to extract, with 103,508 KiB combined peak RSS including the test client. No separate worker participated. VPS concurrency and large jobs remain unqualified.
 
 Schema 56 adds revision attachments and version lineage, independent personal and project saves, sequential uploads, paged search, sorting, rename and deletion. The first revision checkpoint passed 280 tests with ten live opt-in skips. After upload and library changes, 31 focused and 32 SQLite 3.37.2 checks passed. Five privacy checks passed after adding pagination and stale rename coverage. Vite built with the existing chunk warning. Chromium at 390px and 1280px verified attaching for revision, saving and downloading identical bytes, deleting, uploading multiple files, filtering, sorting and renaming. The API fixture generated a second version and verified project revocation and source chat deletion. Live provider editing fidelity remains unqualified.
 

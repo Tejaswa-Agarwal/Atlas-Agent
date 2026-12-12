@@ -1,5 +1,11 @@
 # Atlas web control panel architecture
 
+## Schema 57 library operations
+
+Folders are scope-local SQLite labels. A null folder means unfiled. The library API authorizes the current user and project inside the write transaction before accepting a receipt replay. The actor and request ID identify the operation. Reusing an ID for different parameters conflicts. Copy uses SQLite chunk rows. File metadata, chunks and receipt commit together. A new submission with a fresh ID is a separate operation.
+
+app/tools/library_zip.py streams stored ZIPs through temporary files and shares central-directory checks with Office extraction. Extracted members pass normal upload validation before publication. No member name becomes a host path. These synchronous batches hold the SQLite writer during processing. Keep the bounds in place until expensive staging can run outside the transaction with cancellation and final permission checks.
+
 ## Schema 56 artifact sources and library
 
 A completed artifact can become a revision input in its own active conversation. The snapshot runs under Team.change, verifies membership and agent access, and copies legacy bytes or SQLite parts into the attachment store. A unique source index makes repeated requests reuse an attachment. The artifact insertion trigger follows the run’s input to set the immutable parent ID and depth on every output, including durable jobs. Sibling outputs can share a version number. The relationship records derivation, with no guarantee of content fidelity.
