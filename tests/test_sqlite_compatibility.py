@@ -51,3 +51,34 @@ def test_legacy_run_default_upgrade(team, tmp_path, monkeypatch):
             assert abs(current - time.time()) < 30
             assert db.execute("PRAGMA foreign_key_check").fetchall() == []
             assert db.execute("PRAGMA user_version").fetchone() == (57,)
+
+
+def test_schema_56_library_upgrade_preserves_chunks_and_timestamp(tmp_path, monkeypatch):
+    import asyncio
+
+    path = tmp_path / "library.sqlite3"
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    for migration in sorted(store.MIGRATIONS.glob("*.sql"))[:56]:
+        shutil.copyfile(migration, legacy / migration.name)
+
+    async def migrate():
+        async with store.open_database(path):
+            pass
+
+    with monkeypatch.context() as scope:
+        scope.setattr(store, "MIGRATIONS", legacy)
+        asyncio.run(migrate())
+        with sqlite3.connect(path) as db:
+            assert db.execute("PRAGMA user_version").fetchone() == (56,)
+            db.execute("""INSERT INTO library_files(id,author,name,size,created_at)
+                          SELECT 'saved',id,'archive.txt',6,123 FROM users WHERE role='owner'""")
+            db.executemany("INSERT INTO library_parts VALUES('saved',?,?)", [(0, b"abc"), (1, b"def")])
+
+    asyncio.run(migrate())
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT folder_id,created_at,modified_at,size FROM library_files").fetchall() == [
+            (None, 123, 123, 6)
+        ]
+        assert db.execute("SELECT content FROM library_parts ORDER BY part").fetchall() == [(b"abc",), (b"def",)]
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []

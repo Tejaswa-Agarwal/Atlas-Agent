@@ -4,7 +4,7 @@
 
 Atlas v0.9.3 on atlas-clawui. Milestone 4 remains open. Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation.
 
-See migrations/057_library_folders.sql, app/api/library.py, app/tools/library_zip.py, app/core/attachments.py and frontend/src/management.tsx. The writer stays locked during bounded batches. Keep larger transformations out of this path. Browser verification switched from an unreliable option:checked locator to the actual folder combobox value. SQLite 3.37.2 passed 36 focused checks. See PROJECT_STATUS.md for measurements and DOCUMENT_AUDIT.md for outstanding format and sandbox gates.
+See migrations/057_library_folders.sql, app/api/library.py, app/tools/library_zip.py, app/core/attachments.py and frontend/src/management.tsx. The writer stays locked during bounded batches. Keep larger transformations out of this path. Browser verification switched from an unreliable option:checked locator to the actual folder combobox value. SQLite 3.37.2 passed 37 distinct focused checks including a populated schema 56 upgrade. See PROJECT_STATUS.md for measurements and DOCUMENT_AUDIT.md for outstanding format and sandbox gates.
 
 Next move large copies and archive jobs onto the durable queue. Test cancellation, restart after staging, revocation before publication, quota races and exactly one visible result. Keep Milestone 5 and autonomous development paused.
 
