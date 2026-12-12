@@ -229,3 +229,58 @@ def test_preview_scope_and_revocation(team,monkeypatch):
     monkeypatch.setattr(office_extract,"extract",revoke)
     denied = client.get(shared,headers=headers)
     assert denied.status_code == 404 and "Confidential" not in denied.text
+
+
+def test_rendering_disabled_and_external_links(team):
+    from app.tools.artifacts import word_document
+    from app.workers.office_render import preflight
+    from io import BytesIO
+    from zipfile import ZipFile
+    from fastapi import HTTPException
+    import pytest
+
+    client,_ = team
+    raw = word_document("No rendering service")
+    fid = client.post("/v1/library?name=example.docx",content=raw).json()["id"]
+    data = dict(action="convert",confirm=True,files=[fid],name="copy.pdf",request_id=uuid4().hex)
+    jid = client.post("/v1/library-jobs",json=data).json()["id"]
+    assert "ATLAS_OFFICE_ROOT" in wait(client,jid)["error"]
+    altered = BytesIO(raw)
+    with ZipFile(altered,"a") as archive:
+        archive.writestr("word/_rels/document.xml.rels",'<Relationships><Relationship TargetMode="External"/></Relationships>')
+    with pytest.raises(HTTPException):
+        preflight(altered,"docx")
+
+
+def test_optional_render_worker(team):
+    from dataclasses import replace
+    from io import BytesIO
+    import os
+    import pytest
+    from app.tools.rich_output import slides
+
+    root = os.getenv("ATLAS_TEST_OFFICE_ROOT")
+    if not root:
+        pytest.skip("Set ATLAS_TEST_OFFICE_ROOT to qualify the optional rendering worker")
+    pdf = pytest.importorskip("pypdf")
+    image = pytest.importorskip("PIL.Image")
+    pytest.importorskip("pptx")
+    client,_ = team
+    state = client.app.state
+    state.settings = replace(state.settings,office_root=root)
+    content = slides("Overview\nFirst slide\n\nConclusion\nLast slide")
+    fid = client.post("/v1/library?name=deck.pptx",content=content).json()["id"]
+    for action,name in [("convert","deck.pdf"),("slide","preview.png")]:
+        data = dict(action=action,confirm=True,files=[fid],name=name,slide=2,request_id=uuid4().hex)
+        jid = client.post("/v1/library-jobs",json=data).json()["id"]
+        job = wait(client,jid)
+        assert job["status"]=="succeeded",(action,job["error"])
+        result, = client.get("/v1/library?q="+name).json()
+        raw = BytesIO(client.get("/v1/library/"+result["id"]).content)
+        if action=="convert":
+            document = pdf.PdfReader(raw)
+            assert len(document.pages)==2 and "Conclusion" in document.pages[1].extract_text()
+        else:
+            png = image.open(raw)
+            assert png.format=="PNG" and max(png.size)==1400
+            png.verify()

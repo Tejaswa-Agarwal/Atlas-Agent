@@ -1,6 +1,7 @@
 """Opt-in local conversion with a fresh, network-free mount namespace."""
 import asyncio
 import os
+import re
 from pathlib import Path
 from zipfile import ZipFile, BadZipFile
 from xml.etree.ElementTree import ParseError
@@ -21,10 +22,17 @@ def preflight(source, ext):
             if main[ext] not in entries:
                 raise ValueError
             for name, info in entries.items():
+                if re.fullmatch(r"(ppt|xl|word)/printerSettings/printerSettings[0-9]+[.]bin",name):
+                    continue
                 if name.lower().endswith((".bin",".vba",".exe")) or "embeddings/" in name.lower():
                     raise ValueError
                 if name.endswith((".xml",".rels")):
                     root = office_extract.xml(archive, info)
+                    if name=="[Content_Types].xml" and any(
+                        any(key in part.get("ContentType","").lower() for key in ("macroenabled","vba","activex"))
+                        for part in root
+                    ):
+                        raise ValueError
                     if name.endswith(".rels") and any(
                         rel.get("TargetMode","").lower()=="external" for rel in root
                     ):
