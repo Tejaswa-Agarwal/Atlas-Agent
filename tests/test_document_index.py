@@ -234,3 +234,40 @@ def test_column_summary_excludes_formulas_missing_and_filtered_data(team):
         else:
             assert result["total"]=="0.3" and result["median"]==result["mean"]=="0.15"
             assert result["missing"]==result["filtered_out"]==result["non_numeric_or_unsupported"]==1
+
+
+def test_structured_source_retrieval(team):
+    import pytest
+    pytest.importorskip("yaml")
+    client, _ = team
+    cid = client.post("/v1/conversations",json={"name":"Structured"}).json()["id"]
+    for ext,raw,location in [
+        ("json",'{"items":[{"name":"Lark"}]}','$["items"][0]["name"]'),
+        ("yaml","team:\n  name: Lark",'$["team"]["name"]'),
+        ("xml",'<team name="Lark"/>',"/team/@name"),
+        ("md","# Report\nLark","Report"),
+        ("html","<h2>Report</h2><script>dangerous</script><p>Lark</p>","Report"),
+    ]:
+        fid = client.post(f"/v1/conversations/{cid}/files",params={"name":"input."+ext},
+                          content=raw.encode()).raise_for_status().json()["id"]
+        tools = bind_documents(client.app.state,User("owner","owner"),None,cid,fid)
+        status = json.loads(client.portal.call(tools["index_chat_document"].handler,Document()))
+        assert status["state"] == "supported text indexed", status
+        matches = json.loads(client.portal.call(tools["search_chat_document"].handler,Find(query="Lark")))
+        assert matches["hits"][0]["location"] == location
+        assert not json.loads(client.portal.call(tools["search_chat_document"].handler,Find(query="dangerous")))["hits"]
+
+
+def test_hostile_structured_inputs():
+    import pytest
+    from tempfile import TemporaryFile
+    for ext,raw in [("xml",b'<!DOCTYPE a [<!ENTITY x "secret">]><a>&x;</a>'),
+                    ("yaml",b"a: &a [*a]"),("json",b'{"a":1,"a":2}'),("json",b'['*1000+b']'*1000)]:
+        with TemporaryFile() as file:
+            file.write(raw)
+            with pytest.raises(ValueError):
+                office_extract.extract(file,ext,set())
+    with TemporaryFile() as file:
+        file.write(b'["abcdef"]')
+        rows,partial = office_extract.extract(file,"json",set(),3)
+        assert partial and len(rows[0].text)==3
