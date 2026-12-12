@@ -343,3 +343,16 @@ def test_workbook_named_sheet_filter_and_rank(team):
     assert result["total"]=="20" and result["median"]=="10"
     assert result["ranked"][0]=={"location":"Territories, row 4","value":"11"}
     assert result["filtered_out"]==result["non_numeric_or_unsupported"]==1
+
+
+def test_missing_optional_document_readers(monkeypatch):
+    import pytest
+    monkeypatch.setattr(office_extract,"find_spec",lambda name:None)
+    with pytest.raises(ValueError,match="optional document requirements"):
+        office_extract.extract(BytesIO(b"%PDF"),"pdf",set())
+    with pytest.raises(ValueError,match="requirements-pdf-tables"):
+        office_extract.extract_pdf(BytesIO(b"%PDF"),100,tables=True)
+    with pytest.raises(ValueError,match="YAML"):
+        office_extract.extract(BytesIO(b"- example"),"yaml",set())
+    rows,partial = office_extract.extract(BytesIO(b"id,count\na,2"),"csv",set())
+    assert not partial and len(rows)==2
