@@ -37,7 +37,7 @@ async def available(db):
     return await row(db,"""SELECT 1 FROM registration_policy p JOIN installation i ON i.id=1
         WHERE p.id=1 AND p.enabled=1 AND i.state!='unclaimed'
         AND EXISTS(SELECT 1 FROM account_mail WHERE id=1)
-        AND (SELECT count(*) FROM users)<p.account_limit""")
+        AND (SELECT count(*) FROM users u WHERE NOT EXISTS(SELECT 1 FROM account_deletions d WHERE d.user_id=u.id))<p.account_limit""")
 
 
 @routes.get("/v1/admin/registration")

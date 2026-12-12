@@ -220,7 +220,8 @@ function Ownership({api,profile,signedOut}:{api:Api;profile:Profile;signedOut:()
     <h2>Transfer ownership</h2>
     <p>The recipient gains full control of Atlas. The previous owner becomes a member.
       Both accounts will be signed out, their Discord links removed and their API tokens revoked.
-      The original deployment token will stop working.</p>
+      The original deployment token will stop working. The recipient’s schedules will be disabled for review.</p>
+    {owner && !profile.login && <p>This account has no password. Export your data before transferring. You will lose access to this account.</p>}
     {offer.value.pending && <p role="status">Ownership offered to {offer.value.login} until {formatTime(offer.value.expires!)}.
       {owner && ' Keep this session open. Ask the recipient to open Account Settings → Security.'}</p>}
     {!offer.value.pending && <p>Choose an active account by its exact username. The recipient has 15 minutes to accept.</p>}

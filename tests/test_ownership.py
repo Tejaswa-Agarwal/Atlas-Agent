@@ -62,3 +62,34 @@ def test_expiry_decline_and_owner_logout_invalidate_offer(tmp_path):
         owner.post(PATH,json=OWNER).raise_for_status()
         owner.post("/v1/browser/logout").raise_for_status()
         assert recipient.post(PATH+"/accept",json=ACCEPT).status_code==404
+
+
+def test_transfer_checks_factors_and_blocks_inherited_work(tmp_path):
+    from base64 import b32decode
+    from time import time
+    from app.core.account_factor import code
+
+    def enroll(client,password):
+        path = "/v1/account/factor"
+        setup = client.post(path+"/setup",json={"password":password}).raise_for_status().json()
+        proof = code(b32decode(setup["secret"]),int(time())//30)
+        result = client.post(path+"/enable",json={"password":password,"code":proof}).raise_for_status()
+        return result.json()["recovery_codes"][0]
+
+    config = Settings(SecretStr(""),tmp_path/"atlas.sqlite3",())
+    with open_client(config) as owner, open_client(config) as recipient:
+        claim(owner)
+        uid = member_account(owner,recipient,"successor")
+        owner_code = enroll(owner,OWNER["password"])
+        recipient_code = enroll(recipient,PASSWORD)
+        assert owner.post(PATH,json=OWNER).status_code==403
+        owner.post(PATH,json={**OWNER,"code":owner_code}).raise_for_status()
+        assert recipient.post(PATH+"/accept",json=ACCEPT).status_code==403
+        with sqlite3.connect(config.database) as db:
+            db.execute("INSERT INTO jobs(id,owner_id,spec,kind,run_at) VALUES('pending',?,'{}','agent',?)",
+                       (uid,int(time())+3600))
+        proof = {**ACCEPT,"code":recipient_code}
+        assert recipient.post(PATH+"/accept",json=proof).status_code==409
+        with sqlite3.connect(config.database) as db:
+            db.execute("UPDATE jobs SET status='cancelled' WHERE id='pending'")
+        recipient.post(PATH+"/accept",json=proof).raise_for_status()

@@ -286,16 +286,19 @@ async def offer_ownership(data: Offer, request: Request):
         saved = await verify_password(state,user.id,password)
     elif not compare_digest(password.encode(),state.settings.token.get_secret_value().encode()):
         raise HTTPException(403,"Invalid deployment token")
-    async with state.team.change(user,"ownership_offer",data.login,("owner",)) as db:
+    lookup = """SELECT u.id FROM web_accounts a JOIN users u ON u.id=a.user_id
+        WHERE a.login=? AND u.suspended_at IS NULL AND u.role!='owner'"""
+    target = await row(state.db,lookup,(data.login,))
+    if not target:
+        raise HTTPException(409,"Choose an active password account by username.")
+    async with state.team.change(user,"ownership_offer",target[0],("owner",)) as db:
         await require_current_session(db,request,user.id)
         if saved:
             await keep_password(db,user.id,saved)
         elif not await row(db,"SELECT 1 FROM installation WHERE state='legacy' AND token_retired=0"):
             raise HTTPException(403,"Password account required")
         await account_factor.require(db,state.vault,user.id,data.code.get_secret_value().strip())
-        target = await row(db,"""SELECT u.id FROM web_accounts a JOIN users u ON u.id=a.user_id
-            WHERE a.login=? AND u.suspended_at IS NULL AND u.role!='owner'""",(data.login,))
-        if not target or await active_offer(db):
+        if target != await row(db,lookup,(data.login,)) or await active_offer(db):
             raise HTTPException(409,"Check the recipient username and any pending transfer.")
         await db.execute("INSERT OR REPLACE INTO ownership_offer VALUES(1,?,?,?)",
                          (session_digest(request),target[0],int(time.time())+900))
@@ -328,7 +331,14 @@ async def accept_ownership(data: Transfer, request: Request, response: Response)
             raise HTTPException(404,"No active ownership offer")
         await account_factor.require(db,state.vault,user.id,data.code.get_secret_value().strip())
         await db.execute("DELETE FROM ownership_offer")
-        for table in ("web_sessions","account_recovery","account_email_challenges","invitations"):
+        # Jobs admitted before promotion must never inherit the new authority.
+        if await row(db,"""SELECT 1 FROM jobs WHERE owner_id=? AND status IN ('queued','running','waiting_approval')
+                UNION ALL SELECT 1 FROM chat_runs WHERE author=? AND status='running' LIMIT 1""",(user.id,user.id)):
+            raise HTTPException(409,"Finish or cancel active chats and jobs before accepting ownership.")
+        await db.execute("UPDATE job_schedules SET enabled=0 WHERE owner_id=?",(user.id,))
+        await db.execute("DELETE FROM reusable_tool_reviews WHERE owner_id IN (?,?)",offer[:2])
+        for table in ("web_sessions","account_recovery","account_email_challenges","invitations",
+                      "discord_link_challenges"):
             await db.execute(f"DELETE FROM {table} WHERE user_id IN (?,?)",offer[:2])
         await db.execute("UPDATE installation SET token_retired=1,state='claimed'")
         await db.execute("UPDATE users SET role='member',token_hash=NULL,discord_id=NULL WHERE id=?",(offer[0],))
