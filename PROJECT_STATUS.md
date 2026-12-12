@@ -6,6 +6,8 @@ Atlas v0.9.3 uses SQLite schema 57. The active goal is a stable, lightweight, mu
 
 ## Milestone 4 in progress
 
+Reviewed sandbox source can read up to four explicitly listed private conversation datasets and stage four named downloads together. The existing execution grant, agent scope and read/write checks still apply. Input is capped at 256 KiB including encoding and stdout at 16 KiB. A Bubblewrap test with a fixture provider combined two files and verified both downloads.
+
 Files queues copy, ZIP creation and extraction, PDF page assembly and targeted Office edits. A restart repeats staging from immutable source bytes. Permission checks, quotas, receipts and job completion share the publication transaction. Desktop and mobile Chromium at 1280px and 390px passed queued copies, archive round trips, PDF downloads and a reopened workbook edit. Three reopened Office fixtures preserved Word headings, headers and tables, spreadsheet styles, charts and formulas, and slide layouts and notes. The restart, cancellation, project revocation, ordered PDF and replay fixtures passed. Milestone 4 remains open. Staging restarts from the beginning. Copy holds the SQLite writer during publication. Existing size caps still apply. No OCR, slide rendering, general PDF content editor or production VPS qualification yet.
 
 Schema 57 adds single-level personal and project folders, modification dates and atomic move, copy, delete, ZIP creation and extraction for up to 50 visible files. Existing saves start unfiled. A retry with the same actor, request ID and payload cannot duplicate a committed operation.

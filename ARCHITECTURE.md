@@ -2,6 +2,8 @@
 
 ## Schema 57 library operations
 
+Reviewed sandbox source can read up to four explicitly listed private conversation datasets and stage four named downloads together. The existing execution grant, agent scope and read/write checks still apply. Input is capped at 256 KiB including encoding and stdout at 16 KiB. A Bubblewrap test with a fixture provider combined two files and verified both downloads.
+
 POST /v1/library-jobs stores a typed library_batch in the existing agent queue lane. Only this server-built specification selects app/workers/library.py. The worker never calls a model. Queue leases, cancellation and startup recovery apply. ZIP staging uses anonymous descriptors outside the writer. PDF and Office transforms run in separate POSIX children with 384 MiB address space, 8 CPU seconds, 12 seconds elapsed and bounded output. Only the input and output descriptors, interpreter path configuration and operation parameters are supplied. These parser limits do not establish a general code sandbox. The synchronous batch API remains compatible.
 
 Folders are scope-local SQLite labels. A null folder means unfiled. The library API authorizes the current user and project inside the write transaction before accepting a receipt replay. The actor and request ID identify the operation. Reusing an ID for different parameters conflicts. Copy uses SQLite chunk rows. File metadata, chunks and receipt commit together. A new submission with a fresh ID is a separate operation.
