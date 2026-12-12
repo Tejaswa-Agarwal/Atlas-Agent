@@ -14,6 +14,8 @@ The initial audit used Atlas 41917b8, schema 55. The implementation now runs on 
 
 ## Resource observations
 
+Run `MALLOC_ARENA_MAX=2 OPENBLAS_NUM_THREADS=1 python scripts/check_document_capacity.py` on Linux with optional document dependencies installed. This disposable fixture applies a 512 MiB address-space ceiling per process, queues a 24 MiB ZIP, a 100-page PDF assembly and a 24 MiB copy, and repeatedly reads the library while the shared worker runs. It verified exactly 15 files in 2.61 seconds with 40 concurrent reads. The slowest observed read took 52 ms. Linux getrusage reported 98,120 KiB peak RSS for the controller and TestClient and the same high-water mark for the largest child. The child measurement can include inherited memory at fork. These ceilings do not simulate a 1 GB whole-host cgroup. The separate LibreOffice measurement below did not use this per-process ceiling.
+
 Packaging six 4 MiB files took 0.31 s and extracting them took 0.37 s in a local TestClient run with combined peak RSS of 103,508 KiB. The archive case ran in the controller. For an isolated two-slide presentation converted to PDF and a second slide rendered as PNG, Linux process-tree samples every 20 ms showed 102,064 KiB for pytest, TestClient and controller, 119,704 KiB summed worker peak RSS and 221,768 KiB peak combined. Summing RSS may count shared pages twice. These measurements exclude the browser.
 
 ## Reference implementation

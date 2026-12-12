@@ -396,6 +396,8 @@ SQLite starts in WAL mode and applies the versioned migration transactionally un
 
 ## Revisions and saved files
 
+For a repeatable Linux capacity check, use `MALLOC_ARENA_MAX=2 OPENBLAS_NUM_THREADS=1 python scripts/check_document_capacity.py` with the optional document requirements installed. This starts a disposable controller with a 512 MiB address-space limit per process. It does not use the production database. See [resource observations](DOCUMENT_AUDIT.md#resource-observations) for measured results and the separate optional LibreOffice test.
+
 Use **Rename folder** to update a folder label without moving its contents. **Resize image** creates a PNG or JPEG copy with a longest edge between 32 and 3200 pixels, without enlarging the original. JPEG composites transparent pixels onto white. Image workers accept static sources up to 16 megapixels.
 
 Uploads show transferred bytes as a percentage. Wait for the saved confirmation. If a connection drops after transfer, check Files or the chat before retrying. Reopening Files reconnects to active work in the selected library. **Retry file task** rechecks eligibility and source access after a cancellation or failure. It cannot republish a completed task. After three claimed starts, select the source files again if needed.
