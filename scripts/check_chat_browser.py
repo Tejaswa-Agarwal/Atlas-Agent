@@ -476,14 +476,18 @@ def exercise(browser, url, token, width):
             assert "A1: After" in PdfReader(converted.value.path()).pages[0].extract_text()
             cleanup.append("Converted.pdf")
             from PIL import Image
-            from app.tools.rich_output import slides
+            from pptx import Presentation
+            deck=Presentation()
+            deck.slides.add_slide(deck.slide_layouts[0]).shapes.title.text="Heading"
+            prepared=BytesIO()
+            deck.save(prepared)
             photo = BytesIO()
             Image.new("RGB",(100,60),"green").save(photo,format="PNG")
             library.get_by_role("button",name="Upload to library").click()
             dialog.get_by_label("Choose files").set_input_files([
                 {"name":"cover.png","mimeType":"image/png","buffer":photo.getvalue()},
                 {"name":"deck.pptx","mimeType":"application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                 "buffer":slides("Heading\nContent")}])
+                 "buffer":prepared.getvalue()}])
             dialog.get_by_role("button",name="Upload",exact=True).click()
             for filename in ("deck.pptx","cover.png"):
                 library.get_by_label("Select "+filename,exact=True).check()
