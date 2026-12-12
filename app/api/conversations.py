@@ -282,7 +282,7 @@ async def files(cid: str, request: Request, actor: Actor, project_id: str | None
         items = []
         for fid, name, size, partial in await cur.fetchall():
             item = {"id": fid, "name": name, "size": size}
-            if office_extract.suffix(name) in office_extract.DOCUMENTS:
+            if office_extract.suffix(name) in office_extract.DOCUMENTS | {"csv","tsv"}:
                 item["processing_state"] = ("stored" if partial is None else
                                             "partially indexed" if partial else "supported text indexed")
             items.append(item)

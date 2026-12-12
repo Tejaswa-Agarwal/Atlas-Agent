@@ -13,7 +13,7 @@ from app.providers.capabilities import IMAGE_MIME
 MAX_UPLOAD = 50_000_000
 PART_SIZE = 256 * 1024
 TEXT_SUFFIXES = {
-    "txt", "md", "csv", "json", "py", "js", "ts", "jsx", "tsx", "go", "rs", "java",
+    "txt", "md", "csv", "tsv", "xml", "json", "py", "js", "ts", "jsx", "tsx", "go", "rs", "java",
     "sql", "yaml", "yml", "toml", "html", "css", "sh", "c", "cpp", "h",
 }
 

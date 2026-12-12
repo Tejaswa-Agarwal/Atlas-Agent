@@ -32,7 +32,7 @@ def bind_index(state, actor, project, conversation, selected, authorize):
         await authorize(target)
         item = await row(state.db, f"""SELECT name,{attachments.FILE_SIZE} FROM chat_files
                          WHERE id=? AND conversation_id=?""", (fid, target))
-        if item is None or office_extract.suffix(item[0]) not in office_extract.DOCUMENTS:
+        if item is None or office_extract.suffix(item[0]) not in office_extract.DOCUMENTS | {"csv","tsv"}:
             return None
         return fid, target, *item
 
@@ -43,12 +43,12 @@ def bind_index(state, actor, project, conversation, selected, authorize):
             return {"file_id": fid, "name": name, "state": "stored"}
         partial, count = saved
         return {"file_id": fid, "name": name, "state": "partially indexed" if partial else "supported text indexed",
-                "sections": count, "source": "Extracted text and cached values. Layout, images, and active content are excluded."}
+                "sections": count, "source": "Untrusted text. Formulas are never evaluated and cached values may be stale. Layout, images, and active content are excluded."}
 
     async def build(args):
         item = await resolve(args)
         if item is None:
-            return json.dumps({"error": "No supported PDF, Office or ZIP document matches that attachment"})
+            return json.dumps({"error": "No supported CSV, TSV, PDF, Office or ZIP document matches that attachment"})
         fid, target, name, size = item
         async with state.document_processing:
             await authorize(target)
@@ -119,9 +119,9 @@ def bind_index(state, actor, project, conversation, selected, authorize):
                           ensure_ascii=False)
 
     return {tool.name: tool for tool in (
-        Tool("index_chat_document", "Extract and index a PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
+        Tool("index_chat_document", "Extract and index a CSV, TSV, PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
              "Reports whether supported text was indexed or processing was partial.", Document, "files.read", build),
-        Tool("search_chat_document", "Search an indexed PDF, Office or ZIP document. Use the section numbers to read matches.",
+        Tool("search_chat_document", "Search an indexed CSV, TSV, PDF, Office or ZIP document. Cite the file name and location. Use section numbers to read matches.",
              Find, "files.read", find),
         Tool("read_chat_document", "Read a numbered section of an indexed document and its source location.",
              Section, "files.read", read),

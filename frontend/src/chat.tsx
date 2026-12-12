@@ -445,7 +445,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
         <p className="muted">Upload a document, ZIP archive, PNG or JPEG up to {displayLimit}. Use Save to chat to store the original.</p>
-        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.docx,.xlsx,.pptx,.zip,.pdf,.png,.jpeg,.jpg" onChange={event=>{
+        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.tsv,.xml,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.docx,.xlsx,.pptx,.zip,.pdf,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
           if (!upload) return;
           if (upload.size > uploadLimit) {

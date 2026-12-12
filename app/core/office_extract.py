@@ -1,7 +1,8 @@
 """Bounded, passive extraction from Office packages and ZIP text archives."""
 from dataclasses import dataclass
 from importlib.util import find_spec
-from io import SEEK_END
+import csv
+from io import SEEK_END, TextIOWrapper
 import json
 import os
 from pathlib import PurePosixPath
@@ -125,15 +126,36 @@ def slides(archive, entries):
         yield Section(f"Slide {number}", "\n".join(text(node) for node in slide.iter() if local(node.tag) == "p"))
 
 
+def worksheet_names(archive, entries):
+    workbook = "xl/workbook.xml"
+    relationships = "xl/_rels/workbook.xml.rels"
+    if workbook not in entries or relationships not in entries:
+        return {}
+    targets = {}
+    for rel in xml(archive, entries[relationships]):
+        target = rel.get("Target", "")
+        if rel.get("TargetMode") != "External" and rel.get("Id"):
+            targets[rel.get("Id")] = target[1:] if target.startswith("/") else "xl/" + target
+    labels = {}
+    for node in xml(archive, entries[workbook]).iter():
+        if local(node.tag) == "sheet":
+            key = next((v for k,v in node.attrib.items() if local(k) == "id"), None)
+            if key in targets:
+                labels[targets[key]] = node.get("name", "")[:64]
+    return labels
+
+
 def sheets(archive, entries):
     names = [(int(match[1]), name) for name in entries
              if (match := re.fullmatch(r"xl/worksheets/sheet(\d+)\.xml", name))]
     if not names or "xl/vbaProject.bin" in entries:
         raise ValueError("Expected a macro-free spreadsheet")
+    labels = worksheet_names(archive, entries)
     strings = []
     if "xl/sharedStrings.xml" in entries:
         strings = [text(node) for node in xml(archive, entries["xl/sharedStrings.xml"]) if local(node.tag) == "si"]
     for number, name in sorted(names):
+        title = labels.get(name) or f"Sheet {number}"
         sheet = xml(archive, entries[name])
         for index, line in enumerate((node for node in sheet.iter() if local(node.tag) == "row"), 1):
             entries_in_row = []
@@ -145,10 +167,14 @@ def sheets(archive, entries):
                     value = strings[position] if position < len(strings) else ""
                 elif cell.get("t") == "inlineStr":
                     value = text(cell)
+                formula = next((node for node in cell if local(node.tag) == "f"), None)
+                if formula is not None:
+                    cached = f"cached value {value}" if value else "recalculation required"
+                    value = f"formula ={formula.text or '[shared]'} ({cached})"
                 if value:
                     entries_in_row.append(f"{label}: {value}")
             if entries_in_row:
-                yield Section(f"Sheet {number}, row {line.get('r', str(index))}", " | ".join(entries_in_row))
+                yield Section(f"{title}, row {line.get('r', str(index))}", " | ".join(entries_in_row))
 
 
 def extract_pdf(file, limit):
@@ -167,7 +193,36 @@ def extract_pdf(file, limit):
     return [Section(location, text) for location, text in sections], partial
 
 
+def delimited(file, extension, limit):
+    file.seek(0)
+    stream = TextIOWrapper(file, encoding="utf-8-sig", newline="")
+    sections = []
+    try:
+        def lines():
+            while line := stream.readline(16385):
+                if len(line) > 16384:
+                    raise ValueError("Delimited line exceeds 16384 characters")
+                yield line
+
+        reader = csv.reader(lines(), delimiter="," if extension == "csv" else "\t", strict=True)
+        for index, cells in enumerate(reader, 1):
+            if index > 512 or len(cells) > 256:
+                return sections, True
+            value = json.dumps(cells, ensure_ascii=False)
+            if len(value) > min(4000, limit):
+                return sections, True
+            sections.append(Section(f"Record {index}", value))
+            limit -= len(value)
+        return sections, False
+    except (csv.Error, UnicodeError) as exc:
+        raise ValueError("Malformed or oversized delimited record") from exc
+    finally:
+        stream.detach()
+
+
 def extract(file, extension, text_suffixes, limit=MAX_TEXT):
+    if extension in {"csv", "tsv"}:
+        return delimited(file, extension, limit)
     if extension == "pdf":
         return extract_pdf(file, limit)
     check_directory(file)

@@ -229,11 +229,15 @@ def serve(fd):
                 "content": "Approved workflow content.",
                 **({"replace_existing": True} if not pdf else {}),
             })}}
-            frame = {"choices": [{"delta": {"tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+            calls = [call]
+            if pdf:
+                calls.append({"index":1,"id":"source","function":{"name":"create_chat_file",
+                    "arguments":json.dumps({"name":"summary.txt","content":"<b>Untrusted preview</b>"})}})
+            frame = {"choices": [{"delta": {"tool_calls": calls}, "finish_reason": "tool_calls"}]}
             return httpx.Response(200, content=f"data: {json.dumps(frame)}\n\n")
         if body["messages"][-1]["role"] == "tool" and "The user approved the change" in content:
             return httpx.Response(200, stream=Tokens("Continued after approval."))
-        if body["messages"][-1]["role"] == "tool" and "Staged summary.pdf" in content:
+        if body["messages"][-1]["role"] == "tool" and "Staged summary.txt" in content:
             return httpx.Response(200, stream=Tokens("Your PDF is ready."))
         if content == "Read the browser fixture page":
             if not any(item["function"]["name"]=="web_fetch" for item in body.get("tools",[])):
@@ -396,6 +400,11 @@ def exercise(browser, url, token, width):
     with page.expect_download() as saved:
         pdf.click()
     assert saved.value.path().read_bytes().startswith(b"%PDF")
+    page.get_by_role("button",name="Preview",exact=True).click()
+    preview = page.get_by_role("dialog",name="summary.txt")
+    expect(preview).to_contain_text("<b>Untrusted preview</b>")
+    expect(preview.locator("b")).to_have_count(0)
+    preview.get_by_role("button",name="Close").click()
     expect(page.get_by_role("region", name="Task approval")).to_have_count(0)
     headers = {"Authorization": "Bearer " + token}
     assert page.request.put(url + f"/v1/workspace/protected-{width}.md", headers=headers,
