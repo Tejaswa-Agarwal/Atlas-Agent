@@ -1,5 +1,11 @@
 # Atlas web control panel architecture
 
+## Milestone 4 document paths
+
+Session history derives artifact size from chunk metadata or the legacy BLOB length. The React preview fetches through the existing authorized download endpoint only on demand and renders text as escaped content. The FTS5 context builder selects one hit per distinct authorized attachment before filling remaining slots, up to four results. Each query stays scoped by project membership or conversation creator.
+
+The delimited reader streams UTF-8 records using strict CSV parsing. It reports partial coverage beyond 512 records, 256 columns, 4,000 serialized characters per record or the configured text budget. Oversized physical lines and malformed quoting fail closed. Numeric summaries use bounded Decimal inputs, exact text filters and explicit exclusion counts. OOXML relationships resolve local member names without fetching URLs. Slide parts and page parts refer to indexed text, which may omit scanned pages.
+
 ## Account authority and schema 55
 
 The partial unique index on users.role permits a single owner. Stable user IDs preserve project authorship and personal data. Schema 55 replaces the old ID check using SQLite’s parent-table rebuild procedure in a dedicated write transaction after schema 54. The migration connection suspends foreign key enforcement for this rebuild, checks every foreign key before commit and restores enforcement before application startup. Back up the database and matching key and workspace before upgrading. Roll back with a matching pre-upgrade snapshot and release.

@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+Milestone 4 is open on atlas-clawui at schema 55. The account gate below is historical. See DOCUMENT_AUDIT.md for remaining work. Through 9263d1d, app/tools/document_index.py handles delimited summaries and indexed location reads, app/core/office_extract.py parses record and relationship metadata, and frontend/src/chat.tsx previews short text artifacts. Run python -m pytest tests/test_document*.py tests/test_chat_runs.py tests/test_memory*.py and python scripts/check_chat_browser.py after building. Focused runs passed 38 tests and 28 compatibility checks. The first compatibility run lacked openpyxl and python-pptx. Installing optional wheels resolved both skips. Next implement versioned artifact sources with scope checks on revision and library save. Keep the autonomy freeze and Milestone 5 hold.
+
 Atlas v0.9.3, schema 55, branch atlas-clawui. The recovered privacy checkpoint is cf031d1. Ownership transfer landed through 456085d in app/api/account.py, frontend/src/account.tsx and migrations/055_ownership.sql. Resolve privilege by role. The literal initial ID is only for bootstrap and the original deployment credential. Retain the session-bound two-party confirmation and permanent deployment-token retirement. Production SMTP delivery remains unverified.
 
 Run npm run build --prefix frontend, python -m pytest -q -rs and python scripts/check_account_browser.py with the optional test libraries installed. Use a disposable database. The old schema 12 test tried to reverse a current database and collided with session columns. It now loads the actual historical migrations. Back up SQLite, its key and the workspace before deployment. Review README.md for transfer consequences and recovery.

@@ -4,6 +4,12 @@
 
 Atlas v0.9.3 uses SQLite schema 55. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
 
+## Milestone 4 in progress
+
+See the [audit and release criteria](DOCUMENT_AUDIT.md). Chat now shows generated file sizes and formats and previews small text outputs. CSV and TSV indexing preserves quoted records, bounded numeric summaries refuse partial indexes, and TSV downloads protect formula-like cells. XLSX cells retain worksheet names and distinguish formula caches. Indexed PDF pages and presentation slides support numbered parts. Scoped retrieval favors distinct files within its top 24 hits and requests location citations. Provider citation accuracy is unqualified.
+
+The first implementation checkpoint passed 276 full-suite tests with ten opt-in live skips. After the retrieval and statistics additions, focused checks passed 38 tests and a separate 28 checks on SQLite 3.37.2 with optional Office libraries. Chromium at 390px and 1280px downloaded a generated PDF and rendered markup as literal text in a second file. A ten-page fixture returned all ten requested pages. The FastAPI TestClient process with report generation peaked at 76,596 KiB RSS. A separate PDF child reading ten short pages reached 29,760 KiB sampled RSS at 2 ms intervals. These local probes leave concurrent production loads unqualified.
+
 ## Account lifecycle verification
 
 The account milestone passed its disposable-installation gate. The full suite passed 274 checks with ten opt-in live tests skipped (nine inference and one frozen cognition check). SQLite 3.37.2 passed 32 focused checks. Chromium passed the account lifecycle including ownership transfer at 390px and 1280px, plus the dashboard sweep at seven widths from 360px to 1920px and initial owner setup. The production frontend built with the existing chunk-size warning. Local implicit TLS and STARTTLS SMTP passed. External email delivery and a production rollout remain unverified.

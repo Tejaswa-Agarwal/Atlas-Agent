@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show file metadata and bounded plain-text previews in chat. Add TSV output, record-aware delimited search and numeric summaries, named worksheet and formula references, presentation ordering, page and slide lookup and multi-file retrieval.
+
 - Add profile pictures, downloadable private data archives and resumable private-data deletion that preserves shared projects.
 
 - Support two-party ownership transfer in Security settings. The transfer revokes both sessions and credentials, retires the deployment token and protects queued work from privilege changes.

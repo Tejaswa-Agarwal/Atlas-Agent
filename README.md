@@ -392,6 +392,12 @@ Cooldowns last at least 30 seconds, or five minutes for credential and billing f
 
 SQLite starts in WAL mode and applies the versioned migration transactionally under a write lock. Request rows contain timestamps, IDs, outcomes, selected provider/model on success, and duration. The request ledger excludes message bodies, replies and keys. The separate session table stores explicitly scoped conversations. Rows accumulate until an operator archives or removes them. Use SQLite's backup API or CLI backup command for a consistent online backup.
 
+## Document retrieval and chat files
+
+With Tools enabled and file access granted, ask Atlas to index an uploaded CSV, TSV, PDF, Office file or safe ZIP. Ask for a PDF page, slide, worksheet row or a numeric summary by column. For delimited numbers specify the header and any exact text filter. Summaries require a complete index and accept plain decimal notation. Check missing and unsupported counts before using results. Formula caches can be stale. Atlas does not recalculate workbooks.
+
+Generated file cards show the byte size and download link. Text previews are limited to 256 KiB. Install the optional libraries with `python -m pip install -r requirements-documents.txt`, build with `npm run build --prefix frontend`, and restart the controller. This increment keeps schema 55. Restore the previous controller and matching compiled assets to roll back. Older indexes keep their original locations. Upload a new copy to index with the new reader.
+
 ## Accounts and ownership
 
 Invite members from Team & Access Control. Public registration is off by default. To enable it, configure account email, then open Registration policy and set the signup limit. Deleted accounts free capacity. In Account Settings → Security, enroll an authenticator and store the eight one-use recovery codes privately. Resetting a password keeps the second factor in force.
