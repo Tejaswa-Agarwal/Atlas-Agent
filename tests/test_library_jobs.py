@@ -348,3 +348,26 @@ def test_resume_active_selection_and_retry_once(team,monkeypatch):
     assert wait(client,jid)["status"]=="succeeded"
     assert client.post(retry,json={"confirm":True}).status_code==409
     assert len(client.get("/v1/library?q=done.zip").json())==1
+
+
+def test_resize_preserves_original_and_strips_metadata(team):
+    from io import BytesIO
+    import pytest
+    image = pytest.importorskip("PIL.Image")
+    from PIL.PngImagePlugin import PngInfo
+    client,_ = team
+    meta = PngInfo()
+    meta.add_text("Author","Fixture")
+    source = BytesIO()
+    image.new("RGBA",(200,100),(0,0,0,0)).save(source,format="PNG",pnginfo=meta)
+    fid = client.post("/v1/library?name=original.png",content=source.getvalue()).json()["id"]
+    data = dict(action="resize",confirm=True,files=[fid],name="copy.jpg",edge=80,request_id=uuid4().hex)
+    jid = client.post("/v1/library-jobs",json=data).raise_for_status().json()["id"]
+    assert wait(client,jid)["status"]=="succeeded"
+    result, = client.get("/v1/library?q=copy.jpg").json()
+    preview = client.get("/v1/library/"+result["id"]+"/preview")
+    assert preview.headers["content-type"]=="image/jpeg" and preview.headers["cache-control"]=="no-store"
+    picture = image.open(BytesIO(preview.content))
+    assert picture.size==(80,40) and picture.getpixel((0,0))==(255,255,255)
+    assert "Author" not in picture.info
+    assert client.get("/v1/library/"+fid).content==source.getvalue()

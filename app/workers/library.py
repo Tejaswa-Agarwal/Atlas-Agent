@@ -57,7 +57,7 @@ async def execute(queue, job, stack):
         await library_zip.pack(*args, data.name, emit=emit)
     elif data.action == "extract":
         await library_zip.unpack(*args, emit=emit)
-    elif data.action in ("pdf", "edit", "illustrate") or (data.action=="convert" and sources[0][1].lower().endswith(".xlsx")):
+    elif data.action in ("pdf", "edit", "illustrate", "resize") or (data.action=="convert" and sources[0][1].lower().endswith(".xlsx")):
         await transform(queue, data, sources, stack, emit)
     elif data.action in ("slide","convert"):
         from app.workers.office_render import render
@@ -93,6 +93,7 @@ async def transform(queue, data, sources, stack, emit):
     import os
     import sys
 
+    resize = data.action=="resize"
     picture = data.action=="illustrate"
     spreadsheet = data.action=="convert"
     editing = data.action == "edit"
@@ -112,9 +113,13 @@ async def transform(queue, data, sources, stack, emit):
         if len(ordered)!=2 or kind not in ("pptx","docx") or not attachments.image_mime(ordered[1][1]):
             raise HTTPException(422,"Choose a Word document or presentation and one JPEG or PNG")
         dependency = kind
+    if resize:
+        if len(sources)!=1 or not attachments.image_mime(sources[0][1]) or not attachments.image_mime(data.name or ""):
+            raise HTTPException(422,"Select one JPEG or PNG and use a .jpg or .png output name")
+        dependency = "PIL"
     if find_spec(dependency) is None or os.name != "posix":
         raise HTTPException(503, "Editing requires a POSIX controller and requirements-documents.txt")
-    if not data.name or not data.name.lower().endswith(".pdf" if spreadsheet else "."+kind):
+    if not data.name or not resize and not data.name.lower().endswith(".pdf" if spreadsheet else "."+kind):
         raise HTTPException(422, "Use the original file extension")
     attachments.upload_format(data.name)
     limit = min(queue.state.settings.attachment_limit_bytes, 24 << 20)
@@ -129,7 +134,7 @@ async def transform(queue, data, sources, stack, emit):
     output = temporary()
     descriptors = [output.fileno()]
     for fid, name, size in ordered:
-        if not picture and not name.lower().endswith("."+kind):
+        if not (picture or resize) and not name.lower().endswith("."+kind):
             raise HTTPException(422, "Choose PDF files only")
         source = temporary()
         await library_zip.transfer(queue.db, fid, size, source)
@@ -142,14 +147,18 @@ async def transform(queue, data, sources, stack, emit):
     if picture:
         module = "app.core.illustrate"
     params = json.dumps([kind,data.target,data.value,data.sheet]).encode() if editing else b""
+    option = kind if picture else json.dumps(ranges)
+    if resize:
+        module = "app.core.image_copy"
+        option = f"{data.edge}:"+attachments.image_mime(data.name).split("/")[1]
     child = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", module, str(limit), str(output.fileno()), kind if picture else json.dumps(ranges),
+        sys.executable, "-m", module, str(limit), str(output.fileno()), option,
         *map(str, descriptors[1:]), pass_fds=descriptors, env={"PYTHONPATH":os.getenv("PYTHONPATH","")},
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
     try:
         await asyncio.wait_for(child.communicate(params), 12)
         if child.returncode:
-            if picture:
+            if picture or resize:
                 raise HTTPException(422,"Check the document template, external links and static image limit of 16 megapixels")
             if spreadsheet:
                 raise HTTPException(422,"Choose a valid workbook within 512 sections and 60,000 Western text characters")
