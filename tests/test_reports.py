@@ -51,3 +51,16 @@ def test_invalid_report_data():
     for rows in ([["a","a"],[1,2]], [["a","b"],[1]], [["a","b"],["x","=1+2"]]):
         with pytest.raises(ValueError):
             report("xlsx",{"title":"Bad","rows":rows,"total":True})
+
+
+def test_chart_embedded_workbook_labels_remain_text():
+    pytest.importorskip("pptx")
+    excel = pytest.importorskip("openpyxl")
+    source = report("pptx",{"title":"Counts","chart":True,
+                            "rows":[["Team","=SUM(1,1)"],["=2+3",5],["https://example.org",4]]})
+    with ZipFile(source) as deck:
+        workbook, = [n for n in deck.namelist() if n.endswith(".xlsx")]
+        sheet = excel.load_workbook(BytesIO(deck.read(workbook))).active
+        assert sheet["B1"].data_type==sheet["A2"].data_type=="s"
+        assert sheet["A2"].value=="=2+3" and sheet["A3"].hyperlink is None
+        assert sheet["B3"].value==4

@@ -123,6 +123,26 @@ def presentation(report):
     from pptx.enum.chart import XL_CHART_TYPE
     from pptx.util import Inches
 
+    class LabelSafeChart(CategoryChartData):
+        # python-pptx otherwise auto-detects formulas and URLs in untrusted labels.
+        def __init__(self, rows):
+            super().__init__()
+            self.rows = rows
+
+        @property
+        def xlsx_blob(self):
+            from xlsxwriter import Workbook
+            stream = BytesIO()
+            with Workbook(stream, {"in_memory":True}) as book:
+                sheet = book.add_worksheet("Sheet1")
+                for index, (label, value) in enumerate(self.rows):
+                    sheet.write_string(index,0,str(label))
+                    if index:
+                        sheet.write_number(index,1,value)
+                    else:
+                        sheet.write_string(index,1,value)
+            return stream.getvalue()
+
     deck = Presentation()
     deck.core_properties.title = report.title
     for part in report.sections:
@@ -135,7 +155,7 @@ def presentation(report):
             slide.notes_slide.notes_text_frame.text = part.notes
         bounds = tuple(Inches(v) for v in (.6,1.7,8.8,5))
         if part.chart:
-            data = CategoryChartData()
+            data = LabelSafeChart(part.rows)
             data.categories = [str(r[0]) for r in part.rows[1:]]
             data.add_series(part.rows[0][1],[r[1] for r in part.rows[1:]])
             slide.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED,*bounds,data)
