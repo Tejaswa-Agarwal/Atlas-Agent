@@ -169,7 +169,7 @@ def worksheet_names(archive, entries):
     return labels
 
 
-def sheets(archive, entries):
+def sheets(archive, entries, *, structured=False):
     names = [(int(match[1]), name) for name in entries
              if (match := re.fullmatch(r"xl/worksheets/sheet(\d+)\.xml", name))]
     if not names or "xl/vbaProject.bin" in entries:
@@ -183,6 +183,7 @@ def sheets(archive, entries):
         sheet = xml(archive, entries[name])
         for index, line in enumerate((node for node in sheet.iter() if local(node.tag) == "row"), 1):
             entries_in_row = []
+            fields = {}
             for cell in line:
                 label = cell.get("r", "")
                 value = next((node.text or "" for node in cell if local(node.tag) == "v"), "")
@@ -196,8 +197,15 @@ def sheets(archive, entries):
                     cached = f"cached value {value}" if value else "recalculation required"
                     value = f"formula ={formula.text or '[shared]'} ({cached})"
                 if value:
+                    if structured:
+                        address = re.fullmatch(r"([A-Z]{1,3})([0-9]+)",label)
+                        if not address or address[1] in fields or address[2]!=line.get("r",str(index)):
+                            raise ValueError("Missing or ambiguous cell address")
+                        fields[address[1]] = value
                     entries_in_row.append(f"{label}: {value}")
-            if entries_in_row:
+            if entries_in_row and structured:
+                yield title,line.get("r",str(index)),fields
+            elif entries_in_row:
                 yield Section(f"{title}, row {line.get('r', str(index))}", " | ".join(entries_in_row))
 
 
@@ -308,3 +316,24 @@ def extract(file, extension, text_suffixes, limit=MAX_TEXT):
             return sections, partial
     except (BadZipFile, ElementTree.ParseError, UnicodeError, NotImplementedError) as exc:
         raise ValueError("Invalid or unsupported document container") from exc
+
+
+def sheet_records(file, worksheet, columns):
+    check_directory(file)
+    output = []
+    remaining = MAX_TEXT
+    try:
+        with ZipFile(file) as archive:
+            for title,number,fields in sheets(archive,validated_entries(archive),structured=True):
+                if title != worksheet:
+                    continue
+                values = [fields.get(key,"") for key in columns]
+                remaining -= sum(map(len,values))
+                if remaining<0 or len(output)>=512:
+                    raise ValueError("Worksheet exceeds analysis limit")
+                output.append((f"{title}, row {number}",values))
+    except (BadZipFile, ElementTree.ParseError, UnicodeError, NotImplementedError) as exc:
+        raise ValueError("Invalid worksheet package") from exc
+    if not output:
+        raise ValueError("No populated records for this worksheet")
+    return output

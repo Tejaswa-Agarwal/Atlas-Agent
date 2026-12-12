@@ -320,3 +320,26 @@ def test_optional_scanned_pdf():
         assert partial
         sections,_ = office_extract.extract_pdf(file,10000,ocr=True)
         assert "OCR estimate" in sections[0].text and "Atlas report" in sections[0].text
+
+
+def test_workbook_named_sheet_filter_and_rank(team):
+    import pytest
+    excel = pytest.importorskip("openpyxl")
+    from app.tools.document_index import Column
+    client,_ = team
+    cid = client.post("/v1/conversations",json={"name":"Sales"}).json()["id"]
+    book = excel.Workbook()
+    sheet = book.create_sheet("Territories")
+    for i,(team_name,amount) in enumerate([("team","amount"),("A",9),("B",55),("A",11),("A","=2+2")],1):
+        sheet[f"B{i}"]=team_name
+        sheet[f"AA{i}"]=amount
+    buf = BytesIO()
+    book.save(buf)
+    fid = client.post(f"/v1/conversations/{cid}/files?name=data.xlsx",content=buf.getvalue()).json()["id"]
+    tools = bind_documents(client.app.state,User("owner","owner"),None,cid,fid)
+    client.portal.call(tools["index_chat_document"].handler,Document())
+    args = Column(worksheet="Territories",column=27,header=True,filter_column=2,equals="A",order="descending")
+    result = json.loads(client.portal.call(tools["summarize_chat_column"].handler,args))
+    assert result["total"]=="20" and result["median"]=="10"
+    assert result["ranked"][0]=={"location":"Territories, row 4","value":"11"}
+    assert result["filtered_out"]==result["non_numeric_or_unsupported"]==1

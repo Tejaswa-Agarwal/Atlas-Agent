@@ -4,6 +4,7 @@ import json
 import re
 from decimal import Decimal, localcontext
 from statistics import median
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import Field, model_validator
@@ -30,6 +31,9 @@ class Find(Document):
 
 
 class Column(Document):
+    worksheet: str | None = Field(default=None,min_length=1,max_length=64)
+    order: Literal["ascending","descending"] | None = None
+    top: int = Field(default=10,ge=1,le=25)
     column: int = Field(ge=1, le=256)
     header: bool
     filter_column: int | None = Field(default=None, ge=1, le=256)
@@ -168,32 +172,59 @@ def bind_index(state, actor, project, conversation, selected, authorize):
 
     async def summarize(args):
         item = await resolve(args)
-        if item is None or office_extract.suffix(item[2]) not in {"csv", "tsv"}:
-            return json.dumps({"error": "Select a CSV or TSV attachment"})
-        fid, target, name, _ = item
+        if item is None or office_extract.suffix(item[2]) not in {"csv", "tsv","xlsx"}:
+            return json.dumps({"error": "Select a CSV, TSV or XLSX attachment"})
+        fid, target, name, size = item
         current = await status(fid, name)
         if current["state"] != "supported text indexed":
             return json.dumps({**current, "error": "A complete record index is required for totals"})
+        records = []
+        if office_extract.suffix(name)=="xlsx":
+            if not args.worksheet:
+                return json.dumps({"error":"Specify the exact worksheet name"})
+            def letter(number):
+                return (chr(64+(number-1)//26) if number>26 else "")+chr(65+(number-1)%26)
+            columns = [letter(args.column),letter(args.filter_column or args.column)]
+            async with state.document_processing:
+                with attachments.temporary_file(state.settings.database.parent) as source:
+                    async for block in attachments.parts(state.db,fid,size):
+                        await authorize(target)
+                        await run_in_threadpool(source.write,block)
+                    if source.tell()!=size:
+                        return json.dumps({"error":"Source unavailable"})
+                    try:
+                        records = await run_in_threadpool(office_extract.sheet_records,source,args.worksheet,columns)
+                    except ValueError:
+                        return json.dumps({"error":"Check worksheet name, cell addresses and record limits"})
+        else:
+            async with state.db.execute("""SELECT location,content FROM chat_document_sections
+                WHERE file_id=? ORDER BY ordinal""",(fid,)) as cursor:
+                async for location,content in cursor:
+                    cells = json.loads(content)
+                    records.append((location,[cells[n-1] if n<=len(cells) else "" for n in
+                                              (args.column,args.filter_column or args.column)]))
         values = []
+        ranked = []
         excluded = missing = invalid = 0
-        async with state.db.execute("""SELECT content FROM chat_document_sections
-            WHERE file_id=? AND ordinal>? ORDER BY ordinal""", (fid, int(args.header))) as cursor:
-            async for (content,) in cursor:
-                cells = json.loads(content)
-                if args.filter_column and (len(cells)<args.filter_column or cells[args.filter_column-1]!=args.equals):
-                    excluded += 1
-                    continue
-                value = cells[args.column-1].strip() if len(cells)>=args.column else ""
-                if not value:
-                    missing += 1
-                elif re.fullmatch(r"[+-]?[0-9]{1,24}(?:[.][0-9]{1,16})?", value):
-                    values.append(Decimal(value))
-                else:
-                    invalid += 1
+        for location,(raw,key) in records[int(args.header):]:
+            if args.filter_column and key!=args.equals:
+                excluded += 1
+                continue
+            value = raw.strip()
+            if not value:
+                missing += 1
+            elif re.fullmatch(r"[+-]?[0-9]{1,24}(?:[.][0-9]{1,16})?", value):
+                values.append(Decimal(value))
+                ranked.append((location,values[-1]))
+            else:
+                invalid += 1
         await authorize(target)
         result = {**current, "column":args.column, "header_skipped":args.header,
                   "filtered_out":excluded, "missing":missing, "non_numeric_or_unsupported":invalid,
                   "numeric_count":len(values)}
+        if args.order:
+            ranked.sort(key=lambda pair:pair[1],reverse=args.order=="descending")
+            result["ranked"] = [{"location":loc,"value":val} for loc,val in ranked[:args.top]]
         if values:
             with localcontext() as context:
                 context.prec = 48
@@ -203,7 +234,7 @@ def bind_index(state, actor, project, conversation, selected, authorize):
         return json.dumps(result, default=str)
 
     return {tool.name: tool for tool in (
-        Tool("summarize_chat_column", "Calculate numeric statistics for a fully indexed CSV or TSV. "
+        Tool("summarize_chat_column", "Calculate and optionally rank numeric values for fully indexed CSV, TSV or XLSX (specify worksheet). Formulas excluded. "
              "Use 1-based columns, state whether a header exists, optionally filter exact text. "
              "Report missing and unsupported counts with results.", Column, "files.read", summarize),
         Tool("index_chat_document", "Extract and index a JSON, YAML, XML, HTML, Markdown, CSV, TSV, PDF, DOCX, XLSX, PPTX or safe ZIP attachment. "
