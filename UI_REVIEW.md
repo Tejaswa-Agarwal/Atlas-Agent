@@ -1,0 +1,10 @@
+# Control UI review
+
+Compared official openclaw/openclaw 419b3d6274373d38f1ff3d03949f890d464c3d46 (ui/src/app-navigation.ts, styles/sidebar-rail.css, styles/app-sidebar.css, styles/chat, styles/config.css, styles/command-palette.css, pages/chat and e2e/mobile-sidebar-sections.e2e.test.ts) against Atlas. Ran the published 2026.12.10 Control UI in Chromium at 1360×850 and 390×810 with local gateway responses. The reference has a 52px rail, adjacent session panel, quiet title row and a bottom composer even with no messages. Mobile keeps one title and a drawer. No upstream runtime or assets needed.
+
+## Disposition by surface
+
+1. Replace the stacked history, three always competing navigation groups and full-width search bar. Keep Chat, Projects, Files and Memory as rail links. Assistant opens Directory, Assistant Settings, Automations and Approvals. Keep provider routing, integrations, team and infrastructure in a separate operator panel with owner-only agent management and identity documents. Cognition stays reachable via explicit owner search and its URL only. Keep the installed version at the foot.
+2. Unify active and new chat headers. Keep attachment, model, tools and send/stop in one composer, skill selection conditional, inspector and conversation settings contextual. Keep file cards, approvals, progress and error recovery inline. Keep search, archive, scope and new chat in history. No decorative health, setup or microphone buttons.
+3. Give account and integrations local section navigation, separate from the global rail. Retain all seven personal sections and the role-filtered connections, MCP, skills, HTTP, sandbox and access editors. Keep scoped library, memory and project actions with their records. Preserve validation, loading states, destructive dialogs, login and recovery, approval details and permission gates. Keep deep links and command search. No proposed permanent feature removals.
+4. Check keyboard focus, compact drawers, collapsed access, theme contrast, overflow and role filtering in disposable browser workflows. Compare screenshots before qualification.
