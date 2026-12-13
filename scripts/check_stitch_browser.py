@@ -259,6 +259,7 @@ def exercise(browser, url, token, _):
         if width <= 1100:
             page.get_by_role("button", name="Open navigation").click()
             expect(page.get_by_role("button", name="Assistant", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Assistant", exact=True).click()
             expect(page.get_by_role("link", name="Assistant Settings", exact=True)).to_be_visible()
             expect(page.get_by_role("link", name="Approvals", exact=True)).to_be_visible()
             capture("navigation")
