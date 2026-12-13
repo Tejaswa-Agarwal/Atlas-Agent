@@ -29,7 +29,9 @@ Programmatic clients send a messages array to `POST /v1/chat` with an Authorizat
 
 ## Control console
 
-Sign-in opens Chat. The sidebar and phone navigation drawer combine chat history with Workspace, Assistant and role-appropriate Administration links. Use Ctrl/Cmd+K to find a page. Use **Conversation settings** to manage a saved chat and **Execution details** to inspect a response. Model selection, attachments and Tools are available beside the composer.
+Sign-in opens **Chat**. Use the icon rail for Chat, Projects, Files and Memory. The wrench opens **Assistant**, the monitor opens **Administration** for operators and the gear opens personal **Settings**. On phones open the top-left drawer. Use search or Ctrl/Cmd+K to find a page. The plus beside Recent starts a new chat. Open **Conversation settings** to manage a saved chat and **Execution details** to inspect a response. Model selection, attachments and Tools are beside the composer.
+
+Under **Administration → Team**, use the ellipsis beside **Invite teammate** for **Team options**, including owner email and registration controls. Owners can search for **Cognition** or open `/dashboard/#cognition`. See [dashboard screenshots and navigation](UI_REVIEW.md).
 
 Use **Memory** to manage personal, team, or project notes and exchange Atlas JSON archives of up to 1,000 memories. Imports use the selected scope and current write permissions. Use **Files** for scoped workspace text files with extensions `.txt`, `.md`, `.csv`, and `.json`, up to 16 KiB each.
 
@@ -185,7 +187,7 @@ Provider errors schedule retries and daily resource exhaustion waits for the nex
 
 ### Tune cognitive inference
 
-Open **Assistant → Cognition → Settings** and expand the lightweight, primary or advanced inference limits for the selected agent. Each tier can set an output cap, a thinking mode and reasoning budget, an attempt timeout, and an overall deadline. A blank output cap inherits the managed agent’s output limit. An explicit tier cap applies only to cognition. The enabled provider’s output cap and the agent’s shared daily quota still apply. A blank attempt timeout inherits the routing policy. A tier can shorten that timeout. The overall deadline covers the entire inference, including any retries and fallback.
+Open **Cognition → Settings** via owner search and expand the lightweight, primary or advanced inference limits for the selected agent. Each tier can set an output cap, a thinking mode and reasoning budget, an attempt timeout, and an overall deadline. A blank output cap inherits the managed agent’s output limit. An explicit tier cap applies only to cognition. The enabled provider’s output cap and the agent’s shared daily quota still apply. A blank attempt timeout inherits the routing policy. A tier can shorten that timeout. The overall deadline covers the entire inference, including any retries and fallback.
 
 NVIDIA Nemotron 3.5 Lightning accepts up to 32,768 output tokens and defaults to 16,384 upstream. To use a larger total, set both the provider cap in **Model Providers** and the tier’s output cap, and ensure enough daily tokens remain for a fallback. Lightweight decisions disable thinking by default on supported routes. **Enable where supported** applies a reasoning budget to the pinned NVIDIA and Gemini routes, with room reserved for a final answer. Other routes use their own provider behavior.
 
@@ -193,7 +195,7 @@ Check **Activity timeline** for the route and sanitized outcome of a failed atte
 
 ### Review a cognitive workspace write
 
-Open **Assistant → Cognition → Settings** and enable **Allow workspace proposals for review** for the agent. Authorize or revise a goal with a single workspace filename, such as `release-notes.md`. Atlas accepts flat `.txt`, `.md`, `.csv`, and `.json` names. The agent can prepare a draft when cognitive execution and the existing file proposal grant allow it.
+Open **Cognition → Settings** via owner search and enable **Allow workspace proposals for review** for the agent. Authorize or revise a goal with a single workspace filename, such as `release-notes.md`. Atlas accepts flat `.txt`, `.md`, `.csv`, and `.json` names. The agent can prepare a draft when cognitive execution and the existing file proposal grant allow it.
 
 Open the draft under **Agent workspace → Write proposals**. Compare the original and proposed text, then approve or decline it. Approval writes only to the selected agent’s workspace. If the file changed after drafting, revise the goal and review a fresh draft. Reviews expire after 24 hours. Approved documents are available to the owner for download or removal. Schema 29 adds no configuration variables.
 
