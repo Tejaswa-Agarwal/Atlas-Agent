@@ -33,7 +33,7 @@ Programmatic clients send a messages array to `POST /v1/chat` with an Authorizat
 
 ## Control console
 
-Sign-in opens **Chat**. Use the icon rail for Chat, Projects, Files and Memory. The wrench opens **Assistant**, the monitor opens **Administration** for operators and the gear opens personal **Settings**. On phones open the top-left drawer. Use search or Ctrl/Cmd+K to find a page. The plus beside Recent starts a new chat. Open **Conversation settings** to manage a saved chat and **Execution details** to inspect a response. Model selection, attachments and Tools are beside the composer.
+Sign-in opens **Chat**. Use the icon rail for Chat, Projects and Files. Find **Memory** under **Assistant**. The wrench opens **Assistant**, the monitor opens **Administration** for operators and the gear opens personal **Settings**. On phones open the top-left drawer. Use search or Ctrl/Cmd+K to find a page. The plus beside Recent starts a new chat. Open **Conversation settings** to manage a saved chat and **Execution details** to inspect a response. Model selection and attachments are inside the composer. Open **Chat options** to select a skill, control tool use or run a task in the background. Automatic mode offers authorized tools for attachments, selected skills and common English task phrases. Where this guide says to enable **Tools**, choose **Always offer permitted tools** under **Tool use**. Choose **No tools** to opt out. Protected actions still require approval.
 
 Under **Administration → Team**, use the ellipsis beside **Invite teammate** for **Team options**, including owner email and registration controls. Owners can search for **Cognition** or open `/dashboard/#cognition`. See [dashboard screenshots and navigation](UI_REVIEW.md).
 

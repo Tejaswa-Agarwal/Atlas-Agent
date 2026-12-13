@@ -1,5 +1,11 @@
 # Atlas web console
 
+## Phase 2 content
+
+Use frontend/src/surfaces.css for the shared reading width, headings, labeled fields and compact management rows. Put frequent actions next to the relevant item, secondary changes in disclosures and sensitive actions in explicit review flows. Keep mobile forms in one column. See [paired examples](docs/dashboard/phase-2/README.md) and [contrast checks](UI_REVIEW.md).
+
+## Earlier shell notes
+
 The active console uses ClawUI’s shell, navigation, tokens, login and grouped chat formats. The Atlas adapter keeps Geist for interface text and JetBrains Mono for code. The 258px desktop sidebar collapses to a 78px icon rail and becomes a modal drawer at 1100px or below. Theme modes are System, Light and Dark, with Ember, Slate and Paper palettes. Atlas views use the shell’s semantic surface, border, typography and accent tokens. The existing React views retain their role gates and domain-specific layouts. [Source and licence mapping](THIRD_PARTY_NOTICES.md)
 
 ## Historical Stitch reference

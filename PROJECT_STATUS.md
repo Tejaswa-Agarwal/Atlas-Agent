@@ -1,5 +1,16 @@
 # Atlas project status
 
+## Phase 2 · pending owner review · 2026-12-13
+
+Atlas v0.9.3, schema 57, branch atlas-clawui. [42 visual comparisons](docs/dashboard/phase-2/README.md) at 143eca0 and [design notes](UI_REVIEW.md). The content changes through a0c32fa cover chat, project files, assistant preferences and administration, approvals, providers, extensions, team, operations, access and personal settings. No schema or dependency changes. Protected operations still require server authorization.
+
+- Production build passed with a chunk warning at 572.86 kB, 178.36 kB gzip. Full regression passed 319 tests with two warnings. Nine opt-in live inference tests and one live cognition test skipped.
+- Disposable Chromium runs passed check_stitch_browser.py at 360, 390, 430, 768, 1024, 1440 and 1920px. The 31-surface check passed at 1360 and 390px. Chat, account, workspace and approval browser scripts passed at 1280 and 390px including reconnect, approvals, denial, background controls, account recovery, keyboard navigation and role boundaries.
+- Queue and job checks passed 12 tests each on SQLite 3.37.2 and 3.53.1. Reproduced a stale WAL snapshot and bounded the first queue write retry in 007cb47. No lock in the final sweep. Historical lock cause remains uncertain. The approval fixture logged a cancelled scheduler tick during shutdown after both widths passed. No production concurrency claim.
+- Automatic tools use English task cues, selected skills or attachments. Manual control covers tool mode and skill selection. Individual tool permissions remain in settings. Full accessibility, physical keyboards on phones, live connectors, production hardware and rollout remain unverified. No deployment. Keep Milestone 5 gated on owner review.
+
+## Earlier results
+
 ## Dashboard redesign · 2026-12-13
 
 Atlas v0.9.3 on schema 57. [UI review and captures](UI_REVIEW.md) describes the official reference, new rail and contextual navigation, settings, contextual actions and retained differences. Frontend code through 76a85b8, verification scripts through ac4eb2d. No backend, dependency, migration or autonomy changes. Build and deploy the entire static bundle as documented in README.md. Restore the previous static directory to roll back.

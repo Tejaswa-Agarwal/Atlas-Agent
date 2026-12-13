@@ -1,5 +1,11 @@
 # Atlas web control panel architecture
 
+## Phase 2 dashboard and queue resilience
+
+React keeps existing deep links, role checks and scoped APIs. Chat options use local state. Prompt cues, an attachment or a selected skill can request existing tool discovery. The controller retains policy, approval and execution authority. Project file navigation selects the project scope through the existing library. Shared content styling lives in frontend/src/surfaces.css.
+
+A live reader and a second WAL writer can invalidate a read snapshot before the initial schedule revocation update. SQLite busy timeout cannot refresh that snapshot. Queue.tick waits 50 ms once for SQLITE_BUSY_SNAPSHOT on that idempotent statement. Persisting contention and unrelated errors propagate. No retry surrounds claiming, publishing or delivery. See tests/test_queue_snapshot.py.
+
 ## Schema 57 library operations
 
 GET /v1/library-jobs returns the caller's first active job in the selected scope. Files reconnects through the existing jobs API. After cancellation or failure an explicit retry verifies ownership, scope, current source names and sizes, destination and receipt. The same job ID supports up to three claimed starts through manual retry. Publication and the final job transition share a transaction.

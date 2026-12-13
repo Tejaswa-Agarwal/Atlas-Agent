@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Redesigned chat and management content, reduced default controls, moved Memory under Assistant, grouped tool and skill choices in Chat options and linked project files to their selected scope. Added [paired visual review](docs/dashboard/phase-2/README.md).
+- Added a single bounded retry for a stale SQLite snapshot on the initial schedule permission update. Claims and deliveries are never replayed by this retry.
+
 - Replaced stacked dashboard groups with a narrow rail and one contextual panel. Unified conversation titles and bottom composers, moved personal navigation into the desktop sidebar, consolidated mobile section switching and grouped team actions. Provider editors retain endpoint details. Preserved existing routes and permissions. Fixed mobile scrolling in long file lists.
 
 - Milestone 4 passed offline qualification on schema 57. Production rollout and live model fidelity remain unverified.

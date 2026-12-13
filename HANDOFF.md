@@ -2,6 +2,12 @@
 
 ## Current checkpoint
 
+Atlas v0.9.3 · schema 57 · atlas-clawui. Phase 2 is ready for owner review. Start at docs/dashboard/phase-2/README.md (143eca0) and UI_REVIEW.md. Tests through b3866c1 passed including 319 Python tests and six Chromium scripts. See PROJECT_STATUS.md for live skips and the cancellation logged on fixture teardown. Main was merged into this branch at 88b4e86. No push to main or deployment.
+
+Next collect owner feedback before Milestone 5. Qualify touch keyboards and scheduler contention on staging. Keep autonomy frozen. Build with `npm run build --prefix frontend`, run `python -m pytest -q -rs` and use `python scripts/check_surface_browser.py --screenshots /tmp/atlas-surfaces` with Chromium. Deploy the complete static build and restart the controller for the queue fix. Roll back with the prior application and matching bundle. No migration.
+
+## Previous shell checkpoint
+
 Dashboard redesign on atlas-clawui, application code 76a85b8, browser checks ac4eb2d. See UI_REVIEW.md for the upstream commit, screenshots and navigation map. Lit shell and React portals in frontend/src/clawui/shell.ts and shell.tsx now share one title row. Personal navigation replaces history on wide screens. Mobile uses the drawer and native section pickers. Team policies are under Team options. Avoid clipping file workbench overflow because long mobile selections became unreachable. The protected-write fixture must seed existing files and wait for approval before expecting completion.
 
 Verified npm run build --prefix frontend, python -m pytest -q -rs (317 passed, 10 live skips) and the five browser scripts in PROJECT_STATUS.md. No deployment. Next reproduce the intermittent Queue.tick SQLite lock during concurrent use on disposable data, then qualify the static bundle on staging. Keep autonomy frozen. No migration or new dependencies.
