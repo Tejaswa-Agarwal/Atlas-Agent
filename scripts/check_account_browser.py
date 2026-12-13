@@ -24,8 +24,8 @@ CHANGED = "changed disposable browser password"
 def sign_in(page,url,username,password,*,remember=False):
     page.goto(url+"/dashboard/")
     expect(page.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
-    page.get_by_label("Operator login").fill(username)
-    page.get_by_label("Passphrase").fill(password)
+    page.get_by_label("Username").fill(username)
+    page.get_by_label("Password").fill(password)
     if remember:
         page.get_by_label("Remember me on this device").check()
     page.get_by_role("button",name="Continue").click()
@@ -42,8 +42,8 @@ def exercise(browser,url,token,width):
         username=f"account-fixture-{width}"
         page.goto(url+"/dashboard/#invite="+invite["code"])
         expect(page.get_by_role("heading",name="Accept invitation")).to_be_visible()
-        page.get_by_label("Operator login").fill(username)
-        page.get_by_label("Passphrase").fill(PASSWORD)
+        page.get_by_label("Username").fill(username)
+        page.get_by_label("Password").fill(PASSWORD)
         page.get_by_role("button",name="Continue").click()
         expect(page.get_by_role("heading",name="Start a conversation")).to_be_visible()
         sign_in(second,url,username,PASSWORD,remember=True)
@@ -124,8 +124,8 @@ def exercise(browser,url,token,width):
             assert link
             visitor.goto(link)
             visitor.get_by_label("Display name").fill(f"Open member {width}")
-            visitor.get_by_label("Operator login").fill(f"open-member-{width}")
-            visitor.get_by_label("Passphrase").fill(PASSWORD)
+            visitor.get_by_label("Username").fill(f"open-member-{width}")
+            visitor.get_by_label("Password").fill(PASSWORD)
             visitor.get_by_role("button",name="Create account",exact=True).click()
             expect(visitor.get_by_role("heading",name="Start a conversation")).to_be_visible()
             operator.get_by_label("Team options").click()
@@ -176,8 +176,8 @@ def exercise(browser,url,token,width):
         assert len(recovery_codes)==8
         page.get_by_role("button",name="Sign out",exact=True).click()
         expect(page.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
-        page.get_by_label("Operator login").fill(username+"-new")
-        page.get_by_label("Passphrase").fill(PASSWORD)
+        page.get_by_label("Username").fill(username+"-new")
+        page.get_by_label("Password").fill(PASSWORD)
         page.get_by_role("button",name="Continue").click()
         page.get_by_label("Authenticator or recovery code").fill(recovery_codes[0])
         page.get_by_role("button",name="Continue").click()
@@ -194,8 +194,8 @@ def exercise(browser,url,token,width):
         operator.get_by_label("Action").select_option("reactivate")
         operator.get_by_role("button",name="Apply account action").click()
         expect(operator.get_by_text("member · Suspended",exact=True)).to_have_count(0)
-        page.get_by_label("Operator login").fill(username+"-new")
-        page.get_by_label("Passphrase").fill(PASSWORD)
+        page.get_by_label("Username").fill(username+"-new")
+        page.get_by_label("Password").fill(PASSWORD)
         page.get_by_role("button",name="Continue").click()
         page.get_by_label("Authenticator or recovery code").fill(recovery_codes[1])
         page.get_by_role("button",name="Continue").click()
@@ -213,6 +213,7 @@ def exercise(browser,url,token,width):
 
 
         operator.goto(url+"/dashboard/#account?section=security")
+        operator.get_by_text("Transfer ownership",exact=True).click()
         operator.get_by_label("Recipient username").fill(f"open-member-{width}")
         operator.get_by_label("Deployment token",exact=True).fill(token)
         operator.get_by_label("I understand the access changes").check()

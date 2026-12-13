@@ -121,3 +121,36 @@
  .management .activity-summary dl {grid-template-columns:1fr 1fr}
  .activity-summary table {font-size:11px;overflow-wrap:anywhere}
 }
+
+/* Access and personal settings */
+.login-gate {background:var(--canvas);overflow:auto;align-items:safe center}
+.login-gate .login-gate__card {border:0;border-radius:0;width:min(400px,100%);padding:20px 10px;background:none;box-shadow:none;animation:none}
+.login-gate .login-gate__title {font:570 26px/1.25 var(--font-body);letter-spacing:-.035em;text-align:left}
+.login-gate .login-gate__header {text-align:left;margin-bottom:22px}
+.login-gate .login-gate__header .brand {justify-content:flex-start;margin-bottom:26px}
+.login-gate .login-gate__form {display:grid;gap:13px}
+.login-gate .login-gate__form .primary {height:46px;border-radius:11px}
+.login-gate .access-switch {display:flex;width:100%;color:var(--muted);margin-top:6px}
+.login-gate :is(.button,.account-checkbox) {min-height:44px}
+.login-gate[data-step=login] .field:has(select) {display:flex;align-items:center;justify-content:space-between}
+.login-gate[data-step=login] .field select {width:auto;background:none;border:none}
+.personal-settings-content {max-width:660px}
+.personal-settings-content .policy-panel {padding:16px 0 22px;display:grid;gap:12px}
+.personal-settings-content .policy-panel>h2 {margin:0}
+.personal-settings-content .button {justify-self:start}
+.personal-settings-content .policy-panel form {display:grid;gap:12px}
+.personal-settings-content a.button {margin:0;text-decoration:none}
+.personal-settings-content .danger {color:var(--danger)}
+.personal-settings-content .device-list {padding:0}
+.personal-settings-content .device-list small {display:block;font-size:13px;color:var(--muted)}
+.personal-settings-content .disclosure p {line-height:1.6;margin-bottom:8px}
+.personal-settings-content .segments {display:flex;flex-wrap:wrap;gap:4px;background:var(--quiet);border-radius:12px}
+.personal-settings-content .segments .button {flex:1}
+.personal-settings-content .segments .button[aria-pressed=true] {background:var(--raised);color:var(--ink)}
+@media(min-width:900px) {
+ .personal-settings-content .field:not(:has(textarea)) {display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr);align-items:center;gap:12px}
+ .personal-settings-content form>.button.primary {justify-self:end}
+}
+@media(prefers-reduced-motion:reduce) {
+ .shell,.shell *,.login-gate * {animation:none!important;transition:none!important}
+}

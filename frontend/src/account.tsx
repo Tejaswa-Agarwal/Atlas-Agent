@@ -39,7 +39,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
     <div className={host ? "personal-settings in-panel" : "personal-settings"}>
       {host ? createPortal(navigation,host) : <><SectionPicker label="Personal settings" page="account" active={active}
         items={sections.map(([id,label])=>({id,label}))}/>{navigation}</>}
-      <div className="personal-settings-content" key={active}>
+      <div className="personal-settings-content" data-section={active} key={active}>
         {active==='profile' && <><ResourceStatus resource={profile}/>{profile.value && <ProfileForm
           key={JSON.stringify(profile.value)} api={api} value={profile.value}
           saved={profileSaved} reload={() => {setProfileSaved(true);profile.reload();}}/>}{profile.value && <Avatar api={api} available={profile.value.has_avatar} reload={profile.reload}/>}</>}
@@ -198,9 +198,9 @@ function PrivacySettings({api,user,signedOut}:{api:Api;user:User;signedOut:()=>v
   return <section className="policy-panel">
     <h2>Personal data</h2>
     <p className="muted">Download your private conversations, memories, files and account profile in a ZIP archive.</p>
-    <a className="button" href="/v1/account/export" download>Download personal archive</a>
+    <a className="button primary" href="/v1/account/export" download>Download personal archive</a>
     {user.role!=='owner' && credentials.value?.available && <div className="command-row">
-      <Button onClick={()=>setDeleting(true)}>Delete account</Button>
+      <Button className="danger" onClick={()=>setDeleting(true)}>Delete account</Button>
     </div>}
     {deleting && <Modal title="Delete your account" close={()=>setDeleting(false)}>
       <ActionForm action="Delete account permanently" onSubmit={async form=>{
@@ -221,7 +221,7 @@ function Ownership({api,profile,signedOut,requiresCode}:{api:Api;requiresCode:bo
   if (!offer.value) return <ResourceStatus resource={offer}/>;
   if (!owner && !offer.value.pending) return null;
   return <section className="policy-panel">
-    <h2>Transfer ownership</h2>
+    <details className="disclosure" open={offer.value.pending || undefined}><summary>Transfer ownership</summary><div>
     <p>The recipient gains full control of Atlas. The previous owner becomes a member.
       Both accounts will be signed out, their Discord links removed and their API tokens revoked.
       The original deployment token will stop working. The recipient’s schedules will be disabled for review.</p>
@@ -250,5 +250,6 @@ function Ownership({api,profile,signedOut,requiresCode}:{api:Api;requiresCode:bo
       await api('account/ownership','DELETE',{confirm:true});
       offer.reload();
     }}><></></ActionForm>}
+    </div></details>
   </section>;
 }

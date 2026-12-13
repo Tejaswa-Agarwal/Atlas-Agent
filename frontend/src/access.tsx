@@ -50,13 +50,13 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
     }
     finally { setBusy(false); }
   }
-  return <div className="login-gate">
+  return <div className="login-gate" data-step={mode}>
     <section className="login-gate__card">
       <header className="login-gate__header"><Brand/>
-      <h1 className="login-gate__title">{mode === 'claim' ? 'Sovereign Workspace' : mode === 'accept' ? 'Accept invitation' : mode === 'reset' ? 'Reset password' : mode === 'forgot' ? 'Recover your account' : mode==='verify' ? 'Verify your email' : mode==='signup' || mode==='register' ? 'Create your Atlas account' : 'Sign in to Atlas'}</h1>
-      <p className="login-gate__sub">{mode === 'claim' ? 'Initialize your self-hosted Atlas workspace.' : 'Access your Atlas workspace.'}</p></header>
-      {!['reset','forgot','verify','signup','register'].includes(mode) && <div className="segments">{[['claim', 'Owner Setup'], ['accept', 'Accept Invite'], ['login', 'Operator Login']].map(([key, label]) =>
-        <Button key={key} aria-pressed={mode === key} disabled={setup ? key !== 'claim' : key === 'claim'} onClick={() => {setMode(key); setError('');}}>{label}</Button>)}</div>}
+      <h1 className="login-gate__title">{mode === 'claim' ? 'Set up Atlas' : mode === 'accept' ? 'Accept invitation' : mode === 'reset' ? 'Reset password' : mode === 'forgot' ? 'Recover your account' : mode==='verify' ? 'Verify your email' : mode==='signup' || mode==='register' ? 'Create your Atlas account' : 'Sign in to Atlas'}</h1>
+      {mode === 'claim' && <p className="login-gate__sub">Create the first owner account using your setup code.</p>}
+      {mode === 'accept' && <p className="login-gate__sub">Choose your username and password to join this workspace.</p>}
+      </header>
       {notice && <p role="status">{notice}</p>}
       <form onSubmit={submit} key={mode} className="login-gate__form">
         {mode === 'login' && <Field name="Access method"><select value={token ? 'token' : 'account'} onChange={e => {setToken(e.target.value === 'token');setFactorRequired(false);}}><option value="account">Account</option><option value="token">Bearer token</option></select></Field>}
@@ -69,19 +69,22 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
           <Field name="Confirm new password"><input name="repeat" type="password" required minLength={12} maxLength={256} autoComplete="new-password"/></Field>
         </> : mode === 'login' && token ? <Field name="Bearer token"><input type="password" name="token" required autoComplete="off"/></Field> : <>
           {mode==='register' && <Field name="Display name"><input name="name" required maxLength={100} autoComplete="name"/></Field>}
-          <Field name="Operator login"><input name="login" required autoComplete="username" maxLength={64}/></Field>
-          <Field name="Passphrase"><input name="password" type="password" required minLength={mode === 'login' ? undefined : 12} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}/></Field>
+          <Field name="Username"><input aria-label="Username" name="login" required autoComplete="username" maxLength={64}/></Field>
+          <Field name="Password"><input aria-label="Password" name="password" type="password" required minLength={mode === 'login' ? undefined : 12} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}/></Field>
           {(mode==='claim' || mode==='accept') && <Field name={mode === 'claim' ? 'Owner setup code' : 'Invitation code'}><input type="password" name="code" defaultValue={mode === 'accept' ? invite : ''} required autoComplete="off"/></Field>}
         </>}
         {mode === 'login' && factorRequired && <Field name="Authenticator or recovery code"><input name="factor" required
           maxLength={32} autoFocus autoComplete="one-time-code"/></Field>}
         {mode === 'login' && <label className="account-checkbox"><input name="remember" type="checkbox"/> Remember me on this device</label>}
         <ErrorNotice message={error}/>
-        <Button className="primary" type="submit" disabled={busy}><ShieldCheck size={16}/>{busy ? 'Connecting…' : mode === 'claim' ? 'Initialize Sovereign Workspace' : mode==='reset' ? 'Reset password' : mode==='verify' ? 'Verify email' : mode==='forgot' ? 'Send recovery link' : mode==='signup' ? 'Send registration link' : mode==='register' ? 'Create account' : 'Continue'}</Button>
+        <Button className="primary" type="submit" disabled={busy}><ShieldCheck size={16}/>{busy ? 'Connecting…' : mode === 'claim' ? 'Create workspace' : mode==='reset' ? 'Reset password' : mode==='verify' ? 'Verify email' : mode==='forgot' ? 'Send recovery link' : mode==='signup' ? 'Send registration link' : mode==='register' ? 'Create account' : 'Continue'}</Button>
         {mode==='login' && !token && <Button onClick={()=>{setError('');setMode('forgot');}}>Forgot password?</Button>}
         {mode==='login' && publicRegistration && <Button onClick={()=>{setError('');setMode('signup');}}>Create an account</Button>}
         {(mode==='forgot' || mode==='signup') && <Button onClick={()=>{setMode('login');setNotice('');}}>Back to sign in</Button>}
       </form>
+      {!setup && (mode==='login' || mode==='accept') && <Button className="access-switch" onClick={() => {
+        setMode(mode==='login'?'accept':'login'); setToken(false); setFactorRequired(false); setNotice(''); setError('');
+      }}>{mode==='login'?'Accept an invitation':'Back to sign in'}</Button>}
     </section>
   </div>;
 }
