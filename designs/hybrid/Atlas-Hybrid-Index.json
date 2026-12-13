@@ -1,0 +1,5634 @@
+{
+  "fileKey": "EZVAbWvjWmleBER8VP4Psm",
+  "pageId": "6:668",
+  "baseline": "80f55ab9ff49a6476858c0bc57a171b710d1aaa3",
+  "frames": [
+    {
+      "name": "Files",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "6:670",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-670"
+    },
+    {
+      "name": "Files",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "6:962",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-962"
+    },
+    {
+      "name": "Projects",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "6:1157",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-1157"
+    },
+    {
+      "name": "Projects",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "6:1402",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-1402"
+    },
+    {
+      "name": "Files",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "6:1519",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-1519"
+    },
+    {
+      "name": "Files",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "6:1811",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-1811"
+    },
+    {
+      "name": "Projects",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "6:2006",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-2006"
+    },
+    {
+      "name": "Projects",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "6:2251",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-2251"
+    },
+    {
+      "name": "Settings",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "16:1399",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-1399"
+    },
+    {
+      "name": "Settings",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "16:1663",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-1663"
+    },
+    {
+      "name": "Providers",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "16:1787",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-1787"
+    },
+    {
+      "name": "Providers",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "16:2050",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-2050"
+    },
+    {
+      "name": "Administration",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "16:2176",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-2176"
+    },
+    {
+      "name": "Administration",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "16:2442",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-2442"
+    },
+    {
+      "name": "Chat",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "16:2561",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-2561"
+    },
+    {
+      "name": "Chat",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "16:2763",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-2763"
+    },
+    {
+      "name": "Settings",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "16:2861",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-2861"
+    },
+    {
+      "name": "Settings",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "16:3125",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-3125"
+    },
+    {
+      "name": "Providers",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "16:3249",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-3249"
+    },
+    {
+      "name": "Providers",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "16:3512",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-3512"
+    },
+    {
+      "name": "Administration",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "16:3638",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-3638"
+    },
+    {
+      "name": "Administration",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "16:3904",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-3904"
+    },
+    {
+      "name": "Chat",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "16:4023",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-4023"
+    },
+    {
+      "name": "Chat",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "16:4225",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=16-4225"
+    },
+    {
+      "name": "Prototype / History hidden",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "19:2482",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-2482"
+    },
+    {
+      "name": "Prototype / Menu",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "19:2665",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-2665"
+    },
+    {
+      "name": "Prototype / History hidden",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "19:2704",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-2704"
+    },
+    {
+      "name": "Prototype / Menu",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "19:2887",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-2887"
+    },
+    {
+      "name": "Prototype / Document",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "19:2926",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-2926"
+    },
+    {
+      "name": "Prototype / Review write",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "19:3059",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3059"
+    },
+    {
+      "name": "Prototype / Allowed",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "19:3130",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3130"
+    },
+    {
+      "name": "Prototype / Denied",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "19:3201",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3201"
+    },
+    {
+      "name": "Prototype / Document",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "19:3492",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3492"
+    },
+    {
+      "name": "Prototype / Review write",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "19:3508",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3508"
+    },
+    {
+      "name": "Prototype / Allowed",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "19:3549",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3549"
+    },
+    {
+      "name": "Prototype / Denied",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "19:3590",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3590"
+    },
+    {
+      "name": "Prototype / Document",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "19:3813",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3813"
+    },
+    {
+      "name": "Prototype / Review write",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "19:3946",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-3946"
+    },
+    {
+      "name": "Prototype / Allowed",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "19:4017",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-4017"
+    },
+    {
+      "name": "Prototype / Denied",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "19:4088",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-4088"
+    },
+    {
+      "name": "Prototype / Document",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "19:4379",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-4379"
+    },
+    {
+      "name": "Prototype / Review write",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "19:4395",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-4395"
+    },
+    {
+      "name": "Prototype / Allowed",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "19:4436",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-4436"
+    },
+    {
+      "name": "Prototype / Denied",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "19:4477",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=19-4477"
+    },
+    {
+      "name": "Drawer / Member",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:3396",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3396"
+    },
+    {
+      "name": "Drawer / Search chats",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:3397",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3397"
+    },
+    {
+      "name": "Drawer / Account",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:3398",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3398"
+    },
+    {
+      "name": "Drawer / Automations",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:3399",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3399"
+    },
+    {
+      "name": "Drawer / New chat",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:3400",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3400"
+    },
+    {
+      "name": "Drawer / Member",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:3697",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3697"
+    },
+    {
+      "name": "Drawer / Search chats",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:3698",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3698"
+    },
+    {
+      "name": "Drawer / Account",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:3699",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3699"
+    },
+    {
+      "name": "Drawer / Automations",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:3700",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3700"
+    },
+    {
+      "name": "Drawer / New chat",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:3701",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3701"
+    },
+    {
+      "name": "Drawer active / Projects",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:3998",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-3998"
+    },
+    {
+      "name": "Drawer active / Files",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:4066",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4066"
+    },
+    {
+      "name": "Drawer active / Settings",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:4134",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4134"
+    },
+    {
+      "name": "Drawer active / Administration",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:4202",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4202"
+    },
+    {
+      "name": "Drawer active / Providers",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:4270",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4270"
+    },
+    {
+      "name": "Drawer active / New chat",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "25:4338",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4338"
+    },
+    {
+      "name": "Drawer active / Projects",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:4406",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4406"
+    },
+    {
+      "name": "Drawer active / Files",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:4474",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4474"
+    },
+    {
+      "name": "Drawer active / Settings",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:4542",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4542"
+    },
+    {
+      "name": "Drawer active / Administration",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:4610",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4610"
+    },
+    {
+      "name": "Drawer active / Providers",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:4678",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4678"
+    },
+    {
+      "name": "Drawer active / New chat",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "25:4746",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=25-4746"
+    },
+    {
+      "name": "Sign in",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:3602",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3602"
+    },
+    {
+      "name": "Sign in",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:3638",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3638"
+    },
+    {
+      "name": "Sign in",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:3673",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3673"
+    },
+    {
+      "name": "Sign in",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:3709",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3709"
+    },
+    {
+      "name": "Register",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:3744",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3744"
+    },
+    {
+      "name": "Register",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:3772",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3772"
+    },
+    {
+      "name": "Register",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:3799",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3799"
+    },
+    {
+      "name": "Register",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:3827",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3827"
+    },
+    {
+      "name": "Owner setup",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:3854",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3854"
+    },
+    {
+      "name": "Owner setup",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:3880",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3880"
+    },
+    {
+      "name": "Owner setup",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:3905",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3905"
+    },
+    {
+      "name": "Owner setup",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:3931",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3931"
+    },
+    {
+      "name": "Invitation",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:3956",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3956"
+    },
+    {
+      "name": "Invitation",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:3983",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-3983"
+    },
+    {
+      "name": "Invitation",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4009",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4009"
+    },
+    {
+      "name": "Invitation",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4036",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4036"
+    },
+    {
+      "name": "Forgot password",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4062",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4062"
+    },
+    {
+      "name": "Forgot password",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4081",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4081"
+    },
+    {
+      "name": "Forgot password",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4099",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4099"
+    },
+    {
+      "name": "Forgot password",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4118",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4118"
+    },
+    {
+      "name": "Reset link sent",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4136",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4136"
+    },
+    {
+      "name": "Reset link sent",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4158",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4158"
+    },
+    {
+      "name": "Reset link sent",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4179",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4179"
+    },
+    {
+      "name": "Reset link sent",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4201",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4201"
+    },
+    {
+      "name": "Reset password",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4222",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4222"
+    },
+    {
+      "name": "Reset password",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4244",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4244"
+    },
+    {
+      "name": "Reset password",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4265",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4265"
+    },
+    {
+      "name": "Reset password",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4287",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4287"
+    },
+    {
+      "name": "Verify email",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4308",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4308"
+    },
+    {
+      "name": "Verify email",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4331",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4331"
+    },
+    {
+      "name": "Verify email",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4353",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4353"
+    },
+    {
+      "name": "Verify email",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4376",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4376"
+    },
+    {
+      "name": "Two-factor challenge",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4398",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4398"
+    },
+    {
+      "name": "Two-factor challenge",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4417",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4417"
+    },
+    {
+      "name": "Two-factor challenge",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4435",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4435"
+    },
+    {
+      "name": "Two-factor challenge",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4454",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4454"
+    },
+    {
+      "name": "Recovery code",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4472",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4472"
+    },
+    {
+      "name": "Recovery code",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4491",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4491"
+    },
+    {
+      "name": "Recovery code",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4509",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4509"
+    },
+    {
+      "name": "Recovery code",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4528",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4528"
+    },
+    {
+      "name": "Token access",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4546",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4546"
+    },
+    {
+      "name": "Token access",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4567",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4567"
+    },
+    {
+      "name": "Token access",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4587",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4587"
+    },
+    {
+      "name": "Token access",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4608",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4608"
+    },
+    {
+      "name": "Conversation history",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4628",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4628"
+    },
+    {
+      "name": "Conversation history",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4693",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4693"
+    },
+    {
+      "name": "Conversation history",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4731",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4731"
+    },
+    {
+      "name": "Conversation history",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4796",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4796"
+    },
+    {
+      "name": "Archive",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4834",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4834"
+    },
+    {
+      "name": "Archive",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:4887",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4887"
+    },
+    {
+      "name": "Archive",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4915",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4915"
+    },
+    {
+      "name": "Archive",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:4968",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4968"
+    },
+    {
+      "name": "Choose assistant",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:4996",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-4996"
+    },
+    {
+      "name": "Choose assistant",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:5054",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5054"
+    },
+    {
+      "name": "Choose assistant",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5087",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5087"
+    },
+    {
+      "name": "Choose assistant",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:5145",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5145"
+    },
+    {
+      "name": "Assistant details",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5178",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5178"
+    },
+    {
+      "name": "Assistant details",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:5234",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5234"
+    },
+    {
+      "name": "Assistant details",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5263",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5263"
+    },
+    {
+      "name": "Assistant details",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:5319",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5319"
+    },
+    {
+      "name": "Choose model",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5348",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5348"
+    },
+    {
+      "name": "Choose model",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:5410",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5410"
+    },
+    {
+      "name": "Choose model",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5447",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5447"
+    },
+    {
+      "name": "Choose model",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:5509",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5509"
+    },
+    {
+      "name": "Custom model",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5546",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5546"
+    },
+    {
+      "name": "Custom model",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:5595",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5595"
+    },
+    {
+      "name": "Custom model",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5617",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5617"
+    },
+    {
+      "name": "Custom model",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:5666",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5666"
+    },
+    {
+      "name": "Tool preferences",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5688",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5688"
+    },
+    {
+      "name": "Tool preferences",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:5748",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5748"
+    },
+    {
+      "name": "Tool preferences",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5783",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5783"
+    },
+    {
+      "name": "Tool preferences",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:5843",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5843"
+    },
+    {
+      "name": "Choose skill",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5878",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5878"
+    },
+    {
+      "name": "Choose skill",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:5931",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5931"
+    },
+    {
+      "name": "Choose skill",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:5959",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-5959"
+    },
+    {
+      "name": "Choose skill",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:6012",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6012"
+    },
+    {
+      "name": "Attachments",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6040",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6040"
+    },
+    {
+      "name": "Attachments",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:6104",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6104"
+    },
+    {
+      "name": "Attachments",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6141",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6141"
+    },
+    {
+      "name": "Attachments",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:6205",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6205"
+    },
+    {
+      "name": "Conversation settings",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6242",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6242"
+    },
+    {
+      "name": "Conversation settings",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:6311",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6311"
+    },
+    {
+      "name": "Conversation settings",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6355",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6355"
+    },
+    {
+      "name": "Conversation settings",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:6424",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6424"
+    },
+    {
+      "name": "Delete conversation",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6468",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6468"
+    },
+    {
+      "name": "Delete conversation",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:6525",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6525"
+    },
+    {
+      "name": "Delete conversation",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6555",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6555"
+    },
+    {
+      "name": "Delete conversation",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:6612",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6612"
+    },
+    {
+      "name": "Pending actions",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6642",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6642"
+    },
+    {
+      "name": "Pending actions",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:6698",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6698"
+    },
+    {
+      "name": "Pending actions",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6729",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6729"
+    },
+    {
+      "name": "Pending actions",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:6785",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6785"
+    },
+    {
+      "name": "Run details",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6816",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6816"
+    },
+    {
+      "name": "Run details",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:6881",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6881"
+    },
+    {
+      "name": "Run details",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:6921",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6921"
+    },
+    {
+      "name": "Run details",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:6986",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-6986"
+    },
+    {
+      "name": "New chat",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:7780",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-7780"
+    },
+    {
+      "name": "New chat",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:7850",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-7850"
+    },
+    {
+      "name": "New chat",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:7901",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-7901"
+    },
+    {
+      "name": "New chat",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:7971",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-7971"
+    },
+    {
+      "name": "Draft with file",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:8022",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8022"
+    },
+    {
+      "name": "Draft with file",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:8094",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8094"
+    },
+    {
+      "name": "Draft with file",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:8147",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8147"
+    },
+    {
+      "name": "Draft with file",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:8219",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8219"
+    },
+    {
+      "name": "Streaming",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:8272",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8272"
+    },
+    {
+      "name": "Streaming",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:8347",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8347"
+    },
+    {
+      "name": "Streaming",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:8403",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8403"
+    },
+    {
+      "name": "Streaming",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:8478",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8478"
+    },
+    {
+      "name": "Stopped",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:8534",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8534"
+    },
+    {
+      "name": "Stopped",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:8609",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8609"
+    },
+    {
+      "name": "Stopped",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:8665",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8665"
+    },
+    {
+      "name": "Stopped",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:8740",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8740"
+    },
+    {
+      "name": "Background task",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:8796",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8796"
+    },
+    {
+      "name": "Background task",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:8871",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8871"
+    },
+    {
+      "name": "Background task",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:8927",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-8927"
+    },
+    {
+      "name": "Background task",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:9002",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9002"
+    },
+    {
+      "name": "Response error",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:9058",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9058"
+    },
+    {
+      "name": "Response error",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:9132",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9132"
+    },
+    {
+      "name": "Response error",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:9187",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9187"
+    },
+    {
+      "name": "Response error",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:9261",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9261"
+    },
+    {
+      "name": "Project workspace",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:9664",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9664"
+    },
+    {
+      "name": "Project workspace",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:9730",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9730"
+    },
+    {
+      "name": "Project workspace",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:9769",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9769"
+    },
+    {
+      "name": "Project workspace",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:9835",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9835"
+    },
+    {
+      "name": "Create project",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:9874",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9874"
+    },
+    {
+      "name": "Create project",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:9927",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9927"
+    },
+    {
+      "name": "Create project",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:9953",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-9953"
+    },
+    {
+      "name": "Create project",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:10006",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10006"
+    },
+    {
+      "name": "Project access",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10032",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10032"
+    },
+    {
+      "name": "Project access",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:10089",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10089"
+    },
+    {
+      "name": "Project access",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10121",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10121"
+    },
+    {
+      "name": "Project access",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:10178",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10178"
+    },
+    {
+      "name": "Project member",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10210",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10210"
+    },
+    {
+      "name": "Project member",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:10264",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10264"
+    },
+    {
+      "name": "Project member",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10293",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10293"
+    },
+    {
+      "name": "Project member",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:10347",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10347"
+    },
+    {
+      "name": "Upload files",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10376",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10376"
+    },
+    {
+      "name": "Upload files",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:10437",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10437"
+    },
+    {
+      "name": "Upload files",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10468",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10468"
+    },
+    {
+      "name": "Upload files",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:10529",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10529"
+    },
+    {
+      "name": "Upload progress",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10560",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10560"
+    },
+    {
+      "name": "Upload progress",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:10621",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10621"
+    },
+    {
+      "name": "Upload progress",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10652",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10652"
+    },
+    {
+      "name": "Upload progress",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:10713",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10713"
+    },
+    {
+      "name": "Upload failed",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10744",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10744"
+    },
+    {
+      "name": "Upload failed",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:10800",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10800"
+    },
+    {
+      "name": "Upload failed",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10826",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10826"
+    },
+    {
+      "name": "Upload failed",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:10882",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10882"
+    },
+    {
+      "name": "New folder",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10908",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10908"
+    },
+    {
+      "name": "New folder",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:10959",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10959"
+    },
+    {
+      "name": "New folder",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:10982",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-10982"
+    },
+    {
+      "name": "New folder",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:11033",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11033"
+    },
+    {
+      "name": "File details",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:11056",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11056"
+    },
+    {
+      "name": "File details",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:11126",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11126"
+    },
+    {
+      "name": "File details",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:11166",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11166"
+    },
+    {
+      "name": "File details",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:11236",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11236"
+    },
+    {
+      "name": "Rename file",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:11276",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11276"
+    },
+    {
+      "name": "Rename file",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:11327",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11327"
+    },
+    {
+      "name": "Rename file",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:11350",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11350"
+    },
+    {
+      "name": "Rename file",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:11401",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11401"
+    },
+    {
+      "name": "Delete file",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:11424",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11424"
+    },
+    {
+      "name": "Delete file",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:11477",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11477"
+    },
+    {
+      "name": "Delete file",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:11500",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11500"
+    },
+    {
+      "name": "Delete file",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:11553",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11553"
+    },
+    {
+      "name": "File operations",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:11950",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-11950"
+    },
+    {
+      "name": "File operations",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:12020",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12020"
+    },
+    {
+      "name": "File operations",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12062",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12062"
+    },
+    {
+      "name": "File operations",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:12132",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12132"
+    },
+    {
+      "name": "Media tools",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12174",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12174"
+    },
+    {
+      "name": "Media tools",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:12239",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12239"
+    },
+    {
+      "name": "Media tools",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12274",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12274"
+    },
+    {
+      "name": "Media tools",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:12339",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12339"
+    },
+    {
+      "name": "Text editor",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12374",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12374"
+    },
+    {
+      "name": "Text editor",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:12432",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12432"
+    },
+    {
+      "name": "Text editor",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12462",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12462"
+    },
+    {
+      "name": "Text editor",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:12520",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12520"
+    },
+    {
+      "name": "File job",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12550",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12550"
+    },
+    {
+      "name": "File job",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:12613",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12613"
+    },
+    {
+      "name": "File job",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12648",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12648"
+    },
+    {
+      "name": "File job",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:12711",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12711"
+    },
+    {
+      "name": "Automations",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12746",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12746"
+    },
+    {
+      "name": "Automations",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:12812",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12812"
+    },
+    {
+      "name": "Automations",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12851",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12851"
+    },
+    {
+      "name": "Automations",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:12917",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12917"
+    },
+    {
+      "name": "Create schedule",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:12956",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-12956"
+    },
+    {
+      "name": "Create schedule",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:13017",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13017"
+    },
+    {
+      "name": "Create schedule",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13051",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13051"
+    },
+    {
+      "name": "Create schedule",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:13112",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13112"
+    },
+    {
+      "name": "Schedule details",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13146",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13146"
+    },
+    {
+      "name": "Schedule details",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:13209",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13209"
+    },
+    {
+      "name": "Schedule details",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13247",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13247"
+    },
+    {
+      "name": "Schedule details",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:13310",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13310"
+    },
+    {
+      "name": "Queue task",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13348",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13348"
+    },
+    {
+      "name": "Queue task",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:13403",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13403"
+    },
+    {
+      "name": "Queue task",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13431",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13431"
+    },
+    {
+      "name": "Queue task",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:13486",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13486"
+    },
+    {
+      "name": "Job details",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13514",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13514"
+    },
+    {
+      "name": "Job details",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:13576",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13576"
+    },
+    {
+      "name": "Job details",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13611",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13611"
+    },
+    {
+      "name": "Job details",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:13673",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13673"
+    },
+    {
+      "name": "Job history",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13708",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13708"
+    },
+    {
+      "name": "Job history",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:13767",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13767"
+    },
+    {
+      "name": "Job history",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:13801",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13801"
+    },
+    {
+      "name": "Job history",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:13860",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-13860"
+    },
+    {
+      "name": "Profile",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:14378",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14378"
+    },
+    {
+      "name": "Profile",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:14474",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14474"
+    },
+    {
+      "name": "Profile",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:14510",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14510"
+    },
+    {
+      "name": "Profile",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:14606",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14606"
+    },
+    {
+      "name": "Account",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:14642",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14642"
+    },
+    {
+      "name": "Account",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:14739",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14739"
+    },
+    {
+      "name": "Account",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:14776",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14776"
+    },
+    {
+      "name": "Account",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:14873",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14873"
+    },
+    {
+      "name": "Assistant preferences",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:14910",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-14910"
+    },
+    {
+      "name": "Assistant preferences",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:15011",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15011"
+    },
+    {
+      "name": "Assistant preferences",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:15052",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15052"
+    },
+    {
+      "name": "Assistant preferences",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:15153",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15153"
+    },
+    {
+      "name": "Memory",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:15194",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15194"
+    },
+    {
+      "name": "Memory",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:15293",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15293"
+    },
+    {
+      "name": "Memory",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:15330",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15330"
+    },
+    {
+      "name": "Memory",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:15429",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15429"
+    },
+    {
+      "name": "Edit memory",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:15466",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15466"
+    },
+    {
+      "name": "Edit memory",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:15553",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15553"
+    },
+    {
+      "name": "Edit memory",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:15580",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15580"
+    },
+    {
+      "name": "Edit memory",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:15667",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15667"
+    },
+    {
+      "name": "Delete memory",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:15694",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15694"
+    },
+    {
+      "name": "Delete memory",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:15777",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15777"
+    },
+    {
+      "name": "Delete memory",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:15800",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15800"
+    },
+    {
+      "name": "Delete memory",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:15883",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15883"
+    },
+    {
+      "name": "Memory transfer",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:15906",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15906"
+    },
+    {
+      "name": "Memory transfer",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:15998",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-15998"
+    },
+    {
+      "name": "Memory transfer",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16028",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16028"
+    },
+    {
+      "name": "Memory transfer",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:16120",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16120"
+    },
+    {
+      "name": "Team knowledge",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16150",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16150"
+    },
+    {
+      "name": "Team knowledge",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:16235",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16235"
+    },
+    {
+      "name": "Team knowledge",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16260",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16260"
+    },
+    {
+      "name": "Team knowledge",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:16345",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16345"
+    },
+    {
+      "name": "Security",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16370",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16370"
+    },
+    {
+      "name": "Security",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:16471",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16471"
+    },
+    {
+      "name": "Security",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16512",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16512"
+    },
+    {
+      "name": "Security",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:16613",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16613"
+    },
+    {
+      "name": "Change password",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16654",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16654"
+    },
+    {
+      "name": "Change password",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:16740",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16740"
+    },
+    {
+      "name": "Change password",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16766",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16766"
+    },
+    {
+      "name": "Change password",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:16852",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16852"
+    },
+    {
+      "name": "Enable 2FA",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16878",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16878"
+    },
+    {
+      "name": "Enable 2FA",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:16967",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16967"
+    },
+    {
+      "name": "Enable 2FA",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:16994",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-16994"
+    },
+    {
+      "name": "Enable 2FA",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:17083",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17083"
+    },
+    {
+      "name": "Recovery codes",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:17484",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17484"
+    },
+    {
+      "name": "Recovery codes",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:17573",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17573"
+    },
+    {
+      "name": "Recovery codes",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:17602",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17602"
+    },
+    {
+      "name": "Recovery codes",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:17691",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17691"
+    },
+    {
+      "name": "Devices",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:17720",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17720"
+    },
+    {
+      "name": "Devices",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:17808",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17808"
+    },
+    {
+      "name": "Devices",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:17836",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17836"
+    },
+    {
+      "name": "Devices",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:17924",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17924"
+    },
+    {
+      "name": "Session details",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:17952",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-17952"
+    },
+    {
+      "name": "Session details",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:18037",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18037"
+    },
+    {
+      "name": "Session details",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18062",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18062"
+    },
+    {
+      "name": "Session details",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:18147",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18147"
+    },
+    {
+      "name": "End sessions",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18172",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18172"
+    },
+    {
+      "name": "End sessions",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:18257",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18257"
+    },
+    {
+      "name": "End sessions",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18280",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18280"
+    },
+    {
+      "name": "End sessions",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:18365",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18365"
+    },
+    {
+      "name": "Saved approvals",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18388",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18388"
+    },
+    {
+      "name": "Saved approvals",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:18476",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18476"
+    },
+    {
+      "name": "Saved approvals",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18504",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18504"
+    },
+    {
+      "name": "Saved approvals",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:18592",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18592"
+    },
+    {
+      "name": "Connections",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18620",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18620"
+    },
+    {
+      "name": "Connections",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:18706",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18706"
+    },
+    {
+      "name": "Connections",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18732",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18732"
+    },
+    {
+      "name": "Connections",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:18818",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18818"
+    },
+    {
+      "name": "Link Discord",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18844",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18844"
+    },
+    {
+      "name": "Link Discord",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:18932",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18932"
+    },
+    {
+      "name": "Link Discord",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:18960",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-18960"
+    },
+    {
+      "name": "Link Discord",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:19048",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19048"
+    },
+    {
+      "name": "Privacy and data",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:19076",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19076"
+    },
+    {
+      "name": "Privacy and data",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:19170",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19170"
+    },
+    {
+      "name": "Privacy and data",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:19204",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19204"
+    },
+    {
+      "name": "Privacy and data",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:19298",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19298"
+    },
+    {
+      "name": "Data export",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:19332",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19332"
+    },
+    {
+      "name": "Data export",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:19414",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19414"
+    },
+    {
+      "name": "Data export",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:19436",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19436"
+    },
+    {
+      "name": "Data export",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:19518",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19518"
+    },
+    {
+      "name": "Transfer ownership",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:19540",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19540"
+    },
+    {
+      "name": "Transfer ownership",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:19625",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19625"
+    },
+    {
+      "name": "Transfer ownership",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:19650",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19650"
+    },
+    {
+      "name": "Transfer ownership",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:19735",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19735"
+    },
+    {
+      "name": "Delete account",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:19760",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19760"
+    },
+    {
+      "name": "Delete account",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:19847",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19847"
+    },
+    {
+      "name": "Delete account",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:19874",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19874"
+    },
+    {
+      "name": "Delete account",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:19961",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-19961"
+    },
+    {
+      "name": "Assistants",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:20362",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20362"
+    },
+    {
+      "name": "Assistants",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:20449",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20449"
+    },
+    {
+      "name": "Assistants",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:20485",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20485"
+    },
+    {
+      "name": "Assistants",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:20572",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20572"
+    },
+    {
+      "name": "Create assistant",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:20608",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20608"
+    },
+    {
+      "name": "Create assistant",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:20688",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20688"
+    },
+    {
+      "name": "Create assistant",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:20717",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20717"
+    },
+    {
+      "name": "Create assistant",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:20797",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20797"
+    },
+    {
+      "name": "Manage assistant",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:20826",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20826"
+    },
+    {
+      "name": "Manage assistant",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:20920",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20920"
+    },
+    {
+      "name": "Manage assistant",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:20965",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-20965"
+    },
+    {
+      "name": "Manage assistant",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:21059",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21059"
+    },
+    {
+      "name": "Publish assistant",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:21104",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21104"
+    },
+    {
+      "name": "Publish assistant",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:21187",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21187"
+    },
+    {
+      "name": "Publish assistant",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:21221",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21221"
+    },
+    {
+      "name": "Publish assistant",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:21304",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21304"
+    },
+    {
+      "name": "Assistant lifecycle",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:21338",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21338"
+    },
+    {
+      "name": "Assistant lifecycle",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:21418",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21418"
+    },
+    {
+      "name": "Assistant lifecycle",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:21449",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21449"
+    },
+    {
+      "name": "Assistant lifecycle",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:21529",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21529"
+    },
+    {
+      "name": "Remove assistant",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:21560",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21560"
+    },
+    {
+      "name": "Remove assistant",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:21638",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21638"
+    },
+    {
+      "name": "Remove assistant",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:21665",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21665"
+    },
+    {
+      "name": "Remove assistant",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:21743",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21743"
+    },
+    {
+      "name": "Identity documents",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:21770",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21770"
+    },
+    {
+      "name": "Identity documents",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:21854",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21854"
+    },
+    {
+      "name": "Identity documents",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:21889",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21889"
+    },
+    {
+      "name": "Identity documents",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:21973",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-21973"
+    },
+    {
+      "name": "Identity editor",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22008",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22008"
+    },
+    {
+      "name": "Identity editor",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:22085",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22085"
+    },
+    {
+      "name": "Identity editor",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22113",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22113"
+    },
+    {
+      "name": "Identity editor",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:22190",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22190"
+    },
+    {
+      "name": "Installation defaults",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22218",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22218"
+    },
+    {
+      "name": "Installation defaults",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:22301",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22301"
+    },
+    {
+      "name": "Installation defaults",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22335",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22335"
+    },
+    {
+      "name": "Installation defaults",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:22418",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22418"
+    },
+    {
+      "name": "Execution limits",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22452",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22452"
+    },
+    {
+      "name": "Execution limits",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:22534",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22534"
+    },
+    {
+      "name": "Execution limits",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22567",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22567"
+    },
+    {
+      "name": "Execution limits",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:22649",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22649"
+    },
+    {
+      "name": "Provider settings",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22682",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22682"
+    },
+    {
+      "name": "Provider settings",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:22768",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22768"
+    },
+    {
+      "name": "Provider settings",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22805",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22805"
+    },
+    {
+      "name": "Provider settings",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:22891",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22891"
+    },
+    {
+      "name": "Connection result",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:22928",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-22928"
+    },
+    {
+      "name": "Connection result",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:23008",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23008"
+    },
+    {
+      "name": "Connection result",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:23039",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23039"
+    },
+    {
+      "name": "Connection result",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:23119",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23119"
+    },
+    {
+      "name": "Remove provider",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:23150",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23150"
+    },
+    {
+      "name": "Remove provider",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:23228",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23228"
+    },
+    {
+      "name": "Remove provider",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:23255",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23255"
+    },
+    {
+      "name": "Remove provider",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:23333",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23333"
+    },
+    {
+      "name": "Routing",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:23802",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23802"
+    },
+    {
+      "name": "Routing",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:23887",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23887"
+    },
+    {
+      "name": "Routing",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:23923",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-23923"
+    },
+    {
+      "name": "Routing",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:24008",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24008"
+    },
+    {
+      "name": "Reordered routes",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24044",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24044"
+    },
+    {
+      "name": "Reordered routes",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:24125",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24125"
+    },
+    {
+      "name": "Reordered routes",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24155",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24155"
+    },
+    {
+      "name": "Reordered routes",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:24236",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24236"
+    },
+    {
+      "name": "Model sampling",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24266",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24266"
+    },
+    {
+      "name": "Model sampling",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:24345",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24345"
+    },
+    {
+      "name": "Model sampling",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24375",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24375"
+    },
+    {
+      "name": "Model sampling",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:24454",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24454"
+    },
+    {
+      "name": "Rate limits",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24484",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24484"
+    },
+    {
+      "name": "Rate limits",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:24566",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24566"
+    },
+    {
+      "name": "Rate limits",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24599",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24599"
+    },
+    {
+      "name": "Rate limits",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:24681",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24681"
+    },
+    {
+      "name": "Model capabilities",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24714",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24714"
+    },
+    {
+      "name": "Model capabilities",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:24793",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24793"
+    },
+    {
+      "name": "Model capabilities",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24823",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24823"
+    },
+    {
+      "name": "Model capabilities",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:24902",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24902"
+    },
+    {
+      "name": "Integrations",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:24932",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-24932"
+    },
+    {
+      "name": "Integrations",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:25024",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25024"
+    },
+    {
+      "name": "Integrations",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:25065",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25065"
+    },
+    {
+      "name": "Integrations",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:25157",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25157"
+    },
+    {
+      "name": "Discord setup",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:25198",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25198"
+    },
+    {
+      "name": "Discord setup",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:25278",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25278"
+    },
+    {
+      "name": "Discord setup",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:25309",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25309"
+    },
+    {
+      "name": "Discord setup",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:25389",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25389"
+    },
+    {
+      "name": "Tools and access",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:25420",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25420"
+    },
+    {
+      "name": "Tools and access",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:25510",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25510"
+    },
+    {
+      "name": "Tools and access",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:25551",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25551"
+    },
+    {
+      "name": "Tools and access",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:25641",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25641"
+    },
+    {
+      "name": "MCP servers",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:25682",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25682"
+    },
+    {
+      "name": "MCP servers",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:25766",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25766"
+    },
+    {
+      "name": "MCP servers",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:25799",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25799"
+    },
+    {
+      "name": "MCP servers",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:25883",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25883"
+    },
+    {
+      "name": "MCP configuration",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:25916",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-25916"
+    },
+    {
+      "name": "MCP configuration",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:26003",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26003"
+    },
+    {
+      "name": "MCP configuration",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:26039",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26039"
+    },
+    {
+      "name": "MCP configuration",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:26126",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26126"
+    },
+    {
+      "name": "Discovered tools",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:26162",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26162"
+    },
+    {
+      "name": "Discovered tools",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:26242",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26242"
+    },
+    {
+      "name": "Discovered tools",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:26273",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26273"
+    },
+    {
+      "name": "Discovered tools",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:26353",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26353"
+    },
+    {
+      "name": "Tool grant",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:26384",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26384"
+    },
+    {
+      "name": "Tool grant",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:26467",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26467"
+    },
+    {
+      "name": "Tool grant",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:26501",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26501"
+    },
+    {
+      "name": "Tool grant",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:26584",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-26584"
+    },
+    {
+      "name": "Revoke connection",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27026",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27026"
+    },
+    {
+      "name": "Revoke connection",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:27104",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27104"
+    },
+    {
+      "name": "Revoke connection",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27133",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27133"
+    },
+    {
+      "name": "Revoke connection",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:27211",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27211"
+    },
+    {
+      "name": "Skills",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27240",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27240"
+    },
+    {
+      "name": "Skills",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:27323",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27323"
+    },
+    {
+      "name": "Skills",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27355",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27355"
+    },
+    {
+      "name": "Skills",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:27438",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27438"
+    },
+    {
+      "name": "Import skill",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27470",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27470"
+    },
+    {
+      "name": "Import skill",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:27550",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27550"
+    },
+    {
+      "name": "Import skill",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27579",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27579"
+    },
+    {
+      "name": "Import skill",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:27659",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27659"
+    },
+    {
+      "name": "Skill details",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27688",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27688"
+    },
+    {
+      "name": "Skill details",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:27777",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27777"
+    },
+    {
+      "name": "Skill details",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27815",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27815"
+    },
+    {
+      "name": "Skill details",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:27904",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27904"
+    },
+    {
+      "name": "Skill instructions",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:27942",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-27942"
+    },
+    {
+      "name": "Skill instructions",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:28020",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28020"
+    },
+    {
+      "name": "Skill instructions",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28049",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28049"
+    },
+    {
+      "name": "Skill instructions",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:28127",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28127"
+    },
+    {
+      "name": "Skill versions",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28156",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28156"
+    },
+    {
+      "name": "Skill versions",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:28232",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28232"
+    },
+    {
+      "name": "Skill versions",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28259",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28259"
+    },
+    {
+      "name": "Skill versions",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:28335",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28335"
+    },
+    {
+      "name": "HTTP tools",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28362",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28362"
+    },
+    {
+      "name": "HTTP tools",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:28442",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28442"
+    },
+    {
+      "name": "HTTP tools",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28471",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28471"
+    },
+    {
+      "name": "HTTP tools",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:28551",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28551"
+    },
+    {
+      "name": "HTTP configuration",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28580",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28580"
+    },
+    {
+      "name": "HTTP configuration",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:28666",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28666"
+    },
+    {
+      "name": "HTTP configuration",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28703",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28703"
+    },
+    {
+      "name": "HTTP configuration",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:28789",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28789"
+    },
+    {
+      "name": "Sandbox",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28826",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28826"
+    },
+    {
+      "name": "Sandbox",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:28911",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28911"
+    },
+    {
+      "name": "Sandbox",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:28947",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-28947"
+    },
+    {
+      "name": "Sandbox",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:29032",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29032"
+    },
+    {
+      "name": "Isolation result",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:29068",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29068"
+    },
+    {
+      "name": "Isolation result",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:29147",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29147"
+    },
+    {
+      "name": "Isolation result",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:29177",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29177"
+    },
+    {
+      "name": "Isolation result",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:29256",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29256"
+    },
+    {
+      "name": "Executable profile",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:29286",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29286"
+    },
+    {
+      "name": "Executable profile",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:29367",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29367"
+    },
+    {
+      "name": "Executable profile",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:29397",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29397"
+    },
+    {
+      "name": "Executable profile",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:29478",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29478"
+    },
+    {
+      "name": "Capability access",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:29508",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29508"
+    },
+    {
+      "name": "Capability access",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:29596",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29596"
+    },
+    {
+      "name": "Capability access",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:29633",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29633"
+    },
+    {
+      "name": "Capability access",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:29721",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29721"
+    },
+    {
+      "name": "Input schema",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:29758",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29758"
+    },
+    {
+      "name": "Input schema",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:29835",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29835"
+    },
+    {
+      "name": "Input schema",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:29863",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29863"
+    },
+    {
+      "name": "Input schema",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:29940",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-29940"
+    },
+    {
+      "name": "Team",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:30410",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30410"
+    },
+    {
+      "name": "Team",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:30503",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30503"
+    },
+    {
+      "name": "Team",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:30545",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30545"
+    },
+    {
+      "name": "Team",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:30638",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30638"
+    },
+    {
+      "name": "Member details",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:30680",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30680"
+    },
+    {
+      "name": "Member details",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:30764",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30764"
+    },
+    {
+      "name": "Member details",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:30799",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30799"
+    },
+    {
+      "name": "Member details",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:30883",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30883"
+    },
+    {
+      "name": "Change role",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:30918",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30918"
+    },
+    {
+      "name": "Change role",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:30994",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-30994"
+    },
+    {
+      "name": "Change role",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31019",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31019"
+    },
+    {
+      "name": "Change role",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:31095",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31095"
+    },
+    {
+      "name": "Suspend account",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31120",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31120"
+    },
+    {
+      "name": "Suspend account",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:31194",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31194"
+    },
+    {
+      "name": "Suspend account",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31217",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31217"
+    },
+    {
+      "name": "Suspend account",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:31291",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31291"
+    },
+    {
+      "name": "Invitations",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31314",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31314"
+    },
+    {
+      "name": "Invitations",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:31396",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31396"
+    },
+    {
+      "name": "Invitations",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31427",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31427"
+    },
+    {
+      "name": "Invitations",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:31509",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31509"
+    },
+    {
+      "name": "Invite teammate",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31540",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31540"
+    },
+    {
+      "name": "Invite teammate",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:31616",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31616"
+    },
+    {
+      "name": "Invite teammate",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31641",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31641"
+    },
+    {
+      "name": "Invite teammate",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:31717",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31717"
+    },
+    {
+      "name": "Invitation created",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31742",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31742"
+    },
+    {
+      "name": "Invitation created",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:31820",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31820"
+    },
+    {
+      "name": "Invitation created",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31847",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31847"
+    },
+    {
+      "name": "Invitation created",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:31925",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31925"
+    },
+    {
+      "name": "Team policies",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:31952",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-31952"
+    },
+    {
+      "name": "Team policies",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:32032",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32032"
+    },
+    {
+      "name": "Team policies",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:32063",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32063"
+    },
+    {
+      "name": "Team policies",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:32143",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32143"
+    },
+    {
+      "name": "Bearer member",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:32174",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32174"
+    },
+    {
+      "name": "Bearer member",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:32248",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32248"
+    },
+    {
+      "name": "Bearer member",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:32273",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32273"
+    },
+    {
+      "name": "Bearer member",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:32347",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32347"
+    },
+    {
+      "name": "Email configuration",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:32372",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32372"
+    },
+    {
+      "name": "Email configuration",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:32457",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32457"
+    },
+    {
+      "name": "Email configuration",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:32493",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32493"
+    },
+    {
+      "name": "Email configuration",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:32578",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32578"
+    },
+    {
+      "name": "System",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:32614",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32614"
+    },
+    {
+      "name": "System",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:32707",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32707"
+    },
+    {
+      "name": "System",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:32749",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32749"
+    },
+    {
+      "name": "System",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:32842",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-32842"
+    },
+    {
+      "name": "Diagnostics",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:33258",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33258"
+    },
+    {
+      "name": "Diagnostics",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:33344",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33344"
+    },
+    {
+      "name": "Diagnostics",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:33381",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33381"
+    },
+    {
+      "name": "Diagnostics",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:33467",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33467"
+    },
+    {
+      "name": "Request activity",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:33504",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33504"
+    },
+    {
+      "name": "Request activity",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:33590",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33590"
+    },
+    {
+      "name": "Request activity",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:33627",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33627"
+    },
+    {
+      "name": "Request activity",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:33713",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33713"
+    },
+    {
+      "name": "Logs",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:33750",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33750"
+    },
+    {
+      "name": "Logs",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:33835",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33835"
+    },
+    {
+      "name": "Logs",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:33871",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33871"
+    },
+    {
+      "name": "Logs",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:33956",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33956"
+    },
+    {
+      "name": "Execution history",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:33992",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-33992"
+    },
+    {
+      "name": "Execution history",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:34077",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34077"
+    },
+    {
+      "name": "Execution history",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34113",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34113"
+    },
+    {
+      "name": "Execution history",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:34198",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34198"
+    },
+    {
+      "name": "Restore defaults",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34234",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34234"
+    },
+    {
+      "name": "Restore defaults",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:34306",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34306"
+    },
+    {
+      "name": "Restore defaults",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34329",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34329"
+    },
+    {
+      "name": "Restore defaults",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:34401",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34401"
+    },
+    {
+      "name": "Confirm deletion",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34424",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34424"
+    },
+    {
+      "name": "Confirm deletion",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:34515",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34515"
+    },
+    {
+      "name": "Confirm deletion",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34544",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34544"
+    },
+    {
+      "name": "Confirm deletion",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:34635",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34635"
+    },
+    {
+      "name": "Ownership request",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34664",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34664"
+    },
+    {
+      "name": "Ownership request",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:34753",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34753"
+    },
+    {
+      "name": "Ownership request",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34782",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34782"
+    },
+    {
+      "name": "Ownership request",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:34871",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34871"
+    },
+    {
+      "name": "Empty history",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34900",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34900"
+    },
+    {
+      "name": "Empty history",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:34953",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34953"
+    },
+    {
+      "name": "Empty history",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:34979",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-34979"
+    },
+    {
+      "name": "Empty history",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:35032",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35032"
+    },
+    {
+      "name": "Empty files",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:35058",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35058"
+    },
+    {
+      "name": "Empty files",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:35113",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35113"
+    },
+    {
+      "name": "Empty files",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:35138",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35138"
+    },
+    {
+      "name": "Empty files",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:35193",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35193"
+    },
+    {
+      "name": "Loading files",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:35218",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35218"
+    },
+    {
+      "name": "Loading files",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:35270",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35270"
+    },
+    {
+      "name": "Loading files",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:35294",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35294"
+    },
+    {
+      "name": "Loading files",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:35346",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35346"
+    },
+    {
+      "name": "Access denied",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "30:35370",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35370"
+    },
+    {
+      "name": "Access denied",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "30:35438",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35438"
+    },
+    {
+      "name": "Access denied",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "30:35457",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35457"
+    },
+    {
+      "name": "Access denied",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "30:35525",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=30-35525"
+    },
+    {
+      "name": "Drawer active / Automations",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "31:11627",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=31-11627"
+    },
+    {
+      "name": "Drawer active / Automations",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "31:11738",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=31-11738"
+    },
+    {
+      "name": "Review",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "31:11846",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=31-11846"
+    },
+    {
+      "name": "Review",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "31:11968",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=31-11968"
+    },
+    {
+      "name": "Review",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "31:12089",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=31-12089"
+    },
+    {
+      "name": "Review",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "31:12211",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=31-12211"
+    },
+    {
+      "name": "Other options",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "38:11412",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-11412"
+    },
+    {
+      "name": "Invitation code",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "38:11414",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-11414"
+    },
+    {
+      "name": "Verification sent",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "38:11416",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-11416"
+    },
+    {
+      "name": "Sign in closed",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "38:11418",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-11418"
+    },
+    {
+      "name": "Other options",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "38:11719",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-11719"
+    },
+    {
+      "name": "Invitation code",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "38:11721",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-11721"
+    },
+    {
+      "name": "Verification sent",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "38:11723",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-11723"
+    },
+    {
+      "name": "Sign in closed",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "38:11725",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-11725"
+    },
+    {
+      "name": "Other options",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "38:12026",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12026"
+    },
+    {
+      "name": "Invitation code",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "38:12028",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12028"
+    },
+    {
+      "name": "Verification sent",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "38:12030",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12030"
+    },
+    {
+      "name": "Sign in closed",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "38:12032",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12032"
+    },
+    {
+      "name": "Other options",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "38:12333",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12333"
+    },
+    {
+      "name": "Invitation code",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "38:12335",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12335"
+    },
+    {
+      "name": "Verification sent",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "38:12337",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12337"
+    },
+    {
+      "name": "Sign in closed",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "38:12339",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12339"
+    },
+    {
+      "name": "Auth email / Reset",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "38:12640",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12640"
+    },
+    {
+      "name": "Auth email / Verification",
+      "theme": "Light",
+      "width": 1440,
+      "height": 920,
+      "id": "38:12652",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12652"
+    },
+    {
+      "name": "Auth email / Reset",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "38:12665",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12665"
+    },
+    {
+      "name": "Auth email / Verification",
+      "theme": "Light",
+      "width": 390,
+      "height": 844,
+      "id": "38:12677",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12677"
+    },
+    {
+      "name": "Auth email / Reset",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "38:12690",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12690"
+    },
+    {
+      "name": "Auth email / Verification",
+      "theme": "Dark",
+      "width": 1440,
+      "height": 920,
+      "id": "38:12702",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12702"
+    },
+    {
+      "name": "Auth email / Reset",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "38:12715",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12715"
+    },
+    {
+      "name": "Auth email / Verification",
+      "theme": "Dark",
+      "width": 390,
+      "height": 844,
+      "id": "38:12727",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=38-12727"
+    }
+  ],
+  "colors": [
+    {
+      "name": "Surface",
+      "light": "#FFFFFF",
+      "dark": "#161719"
+    },
+    {
+      "name": "Quiet",
+      "light": "#F6F7F9",
+      "dark": "#202226"
+    },
+    {
+      "name": "Text",
+      "light": "#202127",
+      "dark": "#F5F6FA"
+    },
+    {
+      "name": "Secondary",
+      "light": "#59616D",
+      "dark": "#B3B9C2"
+    },
+    {
+      "name": "Line",
+      "light": "#DFE3E8",
+      "dark": "#393D44"
+    },
+    {
+      "name": "Accent",
+      "light": "#A73831",
+      "dark": "#FF9D92"
+    },
+    {
+      "name": "Tint",
+      "light": "#FFEAE7",
+      "dark": "#432E2F"
+    },
+    {
+      "name": "Success",
+      "light": "#14694F",
+      "dark": "#83D9B9"
+    },
+    {
+      "name": "Mint",
+      "light": "#E5F5ED",
+      "dark": "#1A382E"
+    },
+    {
+      "name": "Warning",
+      "light": "#884903",
+      "dark": "#FFC983"
+    },
+    {
+      "name": "Warm",
+      "light": "#FFF2DB",
+      "dark": "#402F20"
+    }
+  ],
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    40,
+    44,
+    46,
+    48,
+    64
+  ],
+  "typography": [
+    [
+      "Atlas/Display",
+      32,
+      "SemiBold",
+      44
+    ],
+    [
+      "Atlas/Title",
+      23,
+      "SemiBold",
+      32
+    ],
+    [
+      "Atlas/Heading",
+      19,
+      "SemiBold",
+      26
+    ],
+    [
+      "Atlas/Label",
+      16,
+      "SemiBold",
+      22
+    ],
+    [
+      "Atlas/Body",
+      16,
+      "Regular",
+      22
+    ],
+    [
+      "Atlas/Detail",
+      14,
+      "Regular",
+      20
+    ],
+    [
+      "Atlas/Caption",
+      13,
+      "SemiBold",
+      18
+    ]
+  ],
+  "components": [
+    {
+      "s": "State=Primary",
+      "id": "29:3654",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Button",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3654"
+    },
+    {
+      "s": "State=Secondary",
+      "id": "29:3656",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Button",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3656"
+    },
+    {
+      "s": "State=Destructive",
+      "id": "29:3658",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Button",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3658"
+    },
+    {
+      "s": "State=Disabled",
+      "id": "29:3660",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Button",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3660"
+    },
+    {
+      "s": "State=Input",
+      "id": "29:3664",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Field",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3664"
+    },
+    {
+      "s": "State=Select",
+      "id": "29:3666",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Field",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3666"
+    },
+    {
+      "s": "State=Error",
+      "id": "29:3668",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Field",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3668"
+    },
+    {
+      "s": "State=Ready",
+      "id": "29:3672",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Status",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3672"
+    },
+    {
+      "s": "State=Pending",
+      "id": "29:3674",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Status",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3674"
+    },
+    {
+      "s": "State=Failed",
+      "id": "29:3676",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Status",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3676"
+    },
+    {
+      "s": "State=Default",
+      "id": "29:3680",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Row",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3680"
+    },
+    {
+      "s": "State=Selected",
+      "id": "29:3682",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Row",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3682"
+    },
+    {
+      "s": "State=Menu",
+      "id": "29:3684",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Row",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3684"
+    },
+    {
+      "s": "State=Loading",
+      "id": "29:3688",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Feedback",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3688"
+    },
+    {
+      "s": "State=Empty",
+      "id": "29:3690",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Feedback",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3690"
+    },
+    {
+      "s": "State=Error",
+      "id": "29:3692",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Feedback",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3692"
+    },
+    {
+      "s": "State=Notice",
+      "id": "29:3694",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Feedback",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3694"
+    },
+    {
+      "s": "State=Message",
+      "id": "29:3698",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Content",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3698"
+    },
+    {
+      "s": "State=Approval",
+      "id": "29:3700",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Content",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3700"
+    },
+    {
+      "s": "State=Artifact",
+      "id": "29:3702",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Content",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3702"
+    },
+    {
+      "s": "State=Preview",
+      "id": "29:3704",
+      "width": 300,
+      "height": 46,
+      "radius": 10,
+      "group": "Atlas/Content",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=29-3704"
+    },
+    {
+      "s": "Pattern/Dialog",
+      "id": "33:11467",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11467"
+    },
+    {
+      "s": "Pattern/Approval",
+      "id": "33:11475",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11475"
+    },
+    {
+      "s": "Pattern/Artifact",
+      "id": "33:11483",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11483"
+    },
+    {
+      "s": "Pattern/Job progress",
+      "id": "33:11491",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11491"
+    },
+    {
+      "s": "Pattern/Notification",
+      "id": "33:11499",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11499"
+    },
+    {
+      "s": "Pattern/Empty state",
+      "id": "33:11507",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11507"
+    },
+    {
+      "s": "Pattern/File preview",
+      "id": "33:11515",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11515"
+    },
+    {
+      "s": "Pattern/Message",
+      "id": "33:11523",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11523"
+    },
+    {
+      "s": "Pattern/Recovery",
+      "id": "33:11531",
+      "width": 470,
+      "height": 162,
+      "radius": 16,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11531"
+    },
+    {
+      "s": "Icon button/square-pen",
+      "id": "33:11540",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11540"
+    },
+    {
+      "s": "Icon button/search",
+      "id": "33:11544",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11544"
+    },
+    {
+      "s": "Icon button/folder",
+      "id": "33:11548",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11548"
+    },
+    {
+      "s": "Icon button/files",
+      "id": "33:11551",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11551"
+    },
+    {
+      "s": "Icon button/clock",
+      "id": "33:11556",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11556"
+    },
+    {
+      "s": "Icon button/shield",
+      "id": "33:11560",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11560"
+    },
+    {
+      "s": "Icon button/settings",
+      "id": "33:11563",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11563"
+    },
+    {
+      "s": "Icon button/ellipsis",
+      "id": "33:11567",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11567"
+    },
+    {
+      "s": "Icon button/chevron-right",
+      "id": "33:11572",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11572"
+    },
+    {
+      "s": "Icon button/message-square",
+      "id": "33:11575",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11575"
+    },
+    {
+      "s": "Icon button/x",
+      "id": "33:11578",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11578"
+    },
+    {
+      "s": "Icon button/user-round",
+      "id": "33:11582",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11582"
+    },
+    {
+      "s": "Icon button/Atlas",
+      "id": "33:11586",
+      "width": 46,
+      "height": 46,
+      "radius": 10,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11586"
+    },
+    {
+      "s": "List/Table header",
+      "id": "33:11590",
+      "width": 1500,
+      "height": 62,
+      "radius": 0,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11590"
+    },
+    {
+      "s": "List/Table row",
+      "id": "33:11595",
+      "width": 1500,
+      "height": 62,
+      "radius": 0,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11595"
+    },
+    {
+      "s": "List/Menu row",
+      "id": "33:11600",
+      "width": 1500,
+      "height": 62,
+      "radius": 0,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11600"
+    },
+    {
+      "s": "List/Selected row",
+      "id": "33:11605",
+      "width": 1500,
+      "height": 62,
+      "radius": 0,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11605"
+    },
+    {
+      "s": "List/Loading row",
+      "id": "33:11610",
+      "width": 1500,
+      "height": 62,
+      "radius": 0,
+      "group": "Patterns • dialogs, rows and activity",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=33-11610"
+    },
+    {
+      "s": "State=Masked",
+      "id": "37:11414",
+      "width": 342,
+      "height": 46,
+      "radius": 9,
+      "group": "Auth / Password phone",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=37-11414"
+    },
+    {
+      "s": "State=Visible",
+      "id": "37:11420",
+      "width": 342,
+      "height": 46,
+      "radius": 9,
+      "group": "Auth / Password phone",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=37-11420"
+    },
+    {
+      "s": "State=Masked",
+      "id": "37:11431",
+      "width": 360,
+      "height": 46,
+      "radius": 9,
+      "group": "Auth / Password desktop",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=37-11431"
+    },
+    {
+      "s": "State=Visible",
+      "id": "37:11437",
+      "width": 360,
+      "height": 46,
+      "radius": 9,
+      "group": "Auth / Password desktop",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=37-11437"
+    },
+    {
+      "s": "State=Unchecked",
+      "id": "37:11448",
+      "width": 150,
+      "height": 46,
+      "radius": 9,
+      "group": "Auth / Remember me",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=37-11448"
+    },
+    {
+      "s": "State=Checked",
+      "id": "37:11451",
+      "width": 150,
+      "height": 46,
+      "radius": 9,
+      "group": "Auth / Remember me",
+      "url": "https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=37-11451"
+    }
+  ]
+}
