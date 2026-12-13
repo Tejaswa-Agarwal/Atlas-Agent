@@ -1,19 +1,10 @@
+import {createContext, useContext} from 'react';
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {render} from 'lit';
 import {renderShell, type NavigationGroup} from './clawui/shell';
 
 const compactViewport = '(max-width: 1100px)';
-
-function savedGroups(): Record<string, boolean> {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem('atlas.navigation.groups') || '{}');
-    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
-      return {Administration: true, ...Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'boolean'))};
-    }
-  } catch { /* Start with expanded groups for an invalid local preference. */ }
-  return {Administration: true};
-}
 
 export function Shell({active, title, groups, version, navigate, search, history, children}: {
   active: string; title: string; groups: NavigationGroup[]; version?: string;
@@ -27,7 +18,11 @@ export function Shell({active, title, groups, version, navigate, search, history
   const [compact, setCompact] = useState(() => matchMedia(compactViewport).matches);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('atlas.navigation.collapsed') === 'true');
   const [drawer, setDrawer] = useState(false);
-  const [groupCollapsed, setGroupCollapsed] = useState(savedGroups);
+  const section = groups.find(group => group.items.some(item => item.id === active))?.label ?? '';
+  const [panel, setPanel] = useState(section);
+  const [header, setHeader] = useState<Element>();
+  const panelRef = useCallback((element?: Element) => setHeader(element), []);
+  useLayoutEffect(() => setPanel(section), [section, active]);
   const open = compact && drawer;
 
   useEffect(() => {
@@ -46,20 +41,27 @@ export function Shell({active, title, groups, version, navigate, search, history
   }
 
   function openPage(page: string) {
-    setDrawer(false); navigate(page);
+    setDrawer(false);
+    if (page.split('?')[0] === 'chat') {
+      setPanel('');
+      if (compact && page === 'chat' && active === 'chat' && panel && panel !== 'Workspace') return;
+    }
+    navigate(page);
     if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());
   }
 
   useLayoutEffect(() => {
     if (!host.current) return;
     render(renderShell({
-      active, title, groups, groupCollapsed, collapsed: !compact && collapsed, compact, drawer, version,
+      active, title, groups, panel, panelRef, collapsed: !compact && collapsed, compact, drawer, version,
       navigate: openPage,
-      toggleGroup: label => setGroupCollapsed(previous => {
-        const next = {...previous, [label]: !previous[label]};
-        localStorage.setItem('atlas.navigation.groups', JSON.stringify(next));
-        return next;
-      }),
+      toggleGroup: label => {
+        setPanel(previous => previous === label && !collapsed ? '' : label);
+        if (collapsed) {
+          setCollapsed(false);
+          localStorage.setItem('atlas.navigation.collapsed', 'false');
+        }
+      },
       toggleNav: () => {
         if (open) closeDrawer();
         else if (compact) setDrawer(true);
@@ -68,7 +70,7 @@ export function Shell({active, title, groups, version, navigate, search, history
           setCollapsed(!collapsed);
         }
       },
-      closeDrawer, search, contentRef, historyRef,
+      closeDrawer, search: () => {setDrawer(false);search();}, contentRef, historyRef,
     }), host.current);
   });
 
@@ -93,5 +95,11 @@ export function Shell({active, title, groups, version, navigate, search, history
     return () => document.removeEventListener('keydown', trap);
   }, [open]);
 
-  return <><div className="atlas-shell-host" ref={host}/>{historyHost && createPortal(history(openPage), historyHost)}{content && createPortal(children, content)}</>;
+  return <><div className="atlas-shell-host" ref={host}/>{historyHost && createPortal(history(openPage), historyHost)}{content && createPortal(<TitleHost.Provider value={header}>{children}</TitleHost.Provider>, content)}</>;
+}
+
+const TitleHost = createContext<Element | undefined>(undefined);
+export function SurfaceTitle({children}: {children: ReactNode}) {
+  const host = useContext(TitleHost);
+  return host ? createPortal(children, host) : null;
 }

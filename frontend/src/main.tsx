@@ -102,7 +102,7 @@ function App() {
   const matches = findDestinations(visiblePages,command,user.role);
   const label = visiblePages.find(item => item.id === screen)?.label ?? 'Workspace';
   const groups = [...new Set(visiblePages.map(item => item.group))].map(group => ({
-    label:group, items:visiblePages.filter(item => item.group === group),
+    label:group, items:visiblePages.filter(item => item.group === group && !['account','cognition'].includes(item.id)),
   }));
   return <>
     <Shell active={screen ?? ''} title={label} groups={groups} version={session.version}

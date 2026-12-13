@@ -7,9 +7,9 @@ export type NavigationItem = {id: string; label: string; icon: keyof typeof icon
 export type NavigationGroup = {label: string; items: NavigationItem[]};
 
 type ShellState = {
-  active: string; title: string; groups: NavigationGroup[]; groupCollapsed: Record<string, boolean>;
+  active: string; title: string; groups: NavigationGroup[]; panel: string;
   collapsed: boolean; compact: boolean; drawer: boolean; version?: string;
-  navigate: (page: string) => void; toggleGroup: (label: string) => void; toggleNav: () => void;
+  navigate: (page: string) => void; panelRef: (element?: Element) => void; toggleGroup: (label: string) => void; toggleNav: () => void;
   closeDrawer: () => void; search: () => void;
   contentRef: (element?: Element) => void;
   historyRef: (element?: Element) => void;
@@ -25,7 +25,7 @@ function renderTab(item: NavigationItem, state: ShellState) {
         state.navigate(item.id);
       }}>
       <span class="nav-item__icon" aria-hidden="true">${icons[item.icon]}</span>
-      ${!state.collapsed ? html`<span class="nav-item__text">${item.label}</span>` : nothing}
+      <span class="nav-item__text">${item.label}</span>
     </a>
   `;
 }
@@ -33,6 +33,17 @@ function renderTab(item: NavigationItem, state: ShellState) {
 export function renderShell(state: ShellState) {
   const drawer = state.compact && state.drawer;
   const chat = state.active === 'chat';
+  const workspace = state.groups.find(group => group.label === 'Workspace');
+  const sections = state.groups.filter(group => group !== workspace);
+  const panel = sections.find(group => group.label === state.panel);
+  const toggle = html`<button type="button" class="nav-collapse-toggle" aria-controls="atlas-nav"
+    aria-label=${drawer ? 'Close navigation' : state.collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+    title=${drawer ? 'Close navigation' : state.collapsed ? 'Expand sidebar' : 'Collapse sidebar'} @click=${state.toggleNav}>
+    <span class="nav-collapse-toggle__icon" aria-hidden="true">${state.collapsed ? icons.panelLeftOpen : icons.panelLeftClose}</span>
+  </button>`;
+  const search = html`<button type="button" aria-label="Open command palette" title="Search pages (Ctrl K)" @click=${state.search}>${icons.search}</button>`;
+  const account = html`<button type="button" aria-label="Account settings" title="Account settings" aria-pressed=${state.active === 'account'}
+    @click=${() => state.navigate('account')}>${icons.settings}</button>`;
   return html`
     <div class="shell ${chat ? 'shell--chat' : ''} ${state.collapsed ? 'shell--nav-collapsed' : ''} ${drawer ? 'shell--nav-drawer-open' : ''}">
       <button type="button" class="shell-nav-backdrop" aria-label="Dismiss navigation" tabindex="-1"
@@ -43,61 +54,38 @@ export function renderShell(state: ShellState) {
             aria-expanded=${drawer} @click=${state.toggleNav}>
             <span class="nav-collapse-toggle__icon" aria-hidden="true">${icons.menu}</span>
           </button>
-          <div class="topnav-shell__content">
-            <div class="dashboard-header"><div class="atlas-breadcrumb"><strong>${state.title}</strong></div></div>
-          </div>
-          <div class="topnav-shell__actions">
-            <button type="button" class="topbar-search" aria-label="Open command palette" @click=${state.search}>
-              <span class="atlas-search-icon" aria-hidden="true">${icons.search}</span>
-              <span class="topbar-search__label">Search workspace</span><kbd class="topbar-search__kbd">⌘K</kbd>
-            </button>
-            <button type="button" class="atlas-account" aria-label="Account settings" @click=${() => state.navigate('account')}>${icons.settings}</button>
-          </div>
+          <div class="surface-title" ${ref(state.panelRef)}></div>
+          ${!chat && state.compact ? html`<strong class="mobile-title">${state.title}</strong>` : nothing}
+          ${state.compact && !drawer ? html`<div class="mobile-utilities">${search}${account}</div>` : nothing}
         </div>
       </header>
       <div class="shell-nav" id="atlas-nav" ?inert=${state.compact && !drawer}>
         <aside class="sidebar ${state.collapsed ? 'sidebar--collapsed' : ''}" role=${drawer ? 'dialog' : 'complementary'}
           aria-label="Navigation" aria-modal=${drawer ? 'true' : nothing}>
-          <div class="sidebar-shell">
+          <nav class="atlas-rail" aria-label="Workspace">
+            <span class="atlas-brand-mark" title="Atlas" aria-label="Atlas">${icons.terminal}</span>
+            ${workspace?.items.map(item => renderTab(item,state))}
+            ${sections.map(group => html`<button aria-label=${group.label} title=${group.label}
+              aria-expanded=${!state.collapsed && group === panel} aria-controls="atlas-context"
+              @click=${() => state.toggleGroup(group.label)}>
+              ${group.label === 'Assistant' ? icons.wrench : icons.monitor}
+            </button>`)}
+            <div class="rail-space"></div>
+            ${search}${account}
+            ${state.collapsed ? toggle : nothing}
+          </nav>
+          <div class="sidebar-shell" id="atlas-context" ?hidden=${state.collapsed}>
             <div class="sidebar-shell__header">
-              <div class="sidebar-brand">
-                ${state.collapsed ? nothing : html`
-                  <span class="sidebar-brand__logo atlas-brand-mark" aria-hidden="true">${icons.terminal}</span>
-                  <span class="sidebar-brand__copy"><span class="sidebar-brand__title">Atlas</span></span>`}
-              </div>
-              <button type="button" class="nav-collapse-toggle" aria-controls="atlas-nav"
-                aria-label=${drawer ? 'Close navigation' : state.collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                title=${state.collapsed ? 'Expand sidebar' : 'Collapse sidebar'} @click=${state.toggleNav}>
-                <span class="nav-collapse-toggle__icon" aria-hidden="true">${state.collapsed ? icons.panelLeftOpen : icons.panelLeftClose}</span>
-              </button>
+              <strong>${panel?.label ?? 'Chats'}</strong>
+              ${!state.collapsed ? toggle : nothing}
             </div>
             <div class="sidebar-shell__body">
-              ${state.collapsed ? nothing : html`<div class="sidebar-history" ${ref(state.historyRef)}></div>`}
-              <nav class="sidebar-nav" aria-label="Workspace">
-                ${state.groups.map(group => {
-                  const show = state.collapsed || group.items.some(item => item.id === state.active) || !state.groupCollapsed[group.label];
-                  const containsActive = group.items.some(item => item.id === state.active);
-                  return html`
-                    <section class="nav-section ${show ? '' : 'nav-section--collapsed'}">
-                      ${state.collapsed ? nothing : html`
-                        <button type="button" class="nav-section__label" aria-expanded=${show} ?disabled=${containsActive}
-                          @click=${() => state.toggleGroup(group.label)}>
-                          <span class="nav-section__label-text">${group.label}</span>
-                          <span class="nav-section__chevron" aria-hidden="true">${icons.chevronDown}</span>
-                        </button>`}
-                      <div class="nav-section__items" ?hidden=${!show}>${group.items.map(item => renderTab(item, state))}</div>
-                    </section>
-                  `;
-                })}
-              </nav>
+              <div class="sidebar-history" ?hidden=${!!panel} ${ref(state.historyRef)}></div>
+              ${panel ? html`<nav class="context-links" aria-label=${panel.label}>
+                ${panel.items.map(item => renderTab(item,state))}
+              </nav>` : nothing}
             </div>
-            ${state.version ? html`<div class="sidebar-shell__footer">
-              <div class="sidebar-utility-group">
-                <div class="sidebar-version" title=${'Atlas version ' + state.version}>
-                  <span class="sidebar-version__label">v${state.version}</span>
-                </div>
-              </div>
-            </div>` : nothing}
+            ${state.version ? html`<div class="sidebar-shell__footer">v${state.version}</div>` : nothing}
           </div>
         </aside>
       </div>

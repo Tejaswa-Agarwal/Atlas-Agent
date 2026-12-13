@@ -1,3 +1,4 @@
+import {SurfaceTitle} from './shell';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Ellipsis, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
@@ -398,7 +399,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   </form>;
 
   return <div className="chat">
-    {(savedChat || project) && <div className="session-bar chat-header">
+    <SurfaceTitle><div className="session-bar chat-header">
       <div className="session-identification">
         {turns.length || active ? <h1 className="session-name">{title}</h1> : <span className="session-name">{title}</span>}
         {detail?.archived && <span className="session-archive">Archived</span>}
@@ -407,7 +408,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       {((detail?.creator===user.id && user.role!=='viewer') || (earlierHistory && !project && writable)) &&
         <IconButton label={detail ? "Conversation settings" : "Clear history"} disabled={!detail && active} onClick={() => setDialog(detail ? 'settings' : 'clear')}><Settings2 size={16}/></IconButton>}
       {savedChat && <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton>}</div>
-    </div>}
+    </div></SurfaceTitle>
     <div className={inspector ? 'chat-body with-inspector' : 'chat-body'}>
       <section className="chat-center">
         <ErrorNotice message={error}/>
