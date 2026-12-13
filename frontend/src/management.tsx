@@ -1,3 +1,4 @@
+import {Disclosure} from './components';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server, Users } from 'lucide-react';
@@ -478,7 +479,8 @@ function ProviderRateLimits({api}: {api: Api}) {
       <Button onClick={observations.reload}>Refresh rate limits</Button></div>
     <ResourceStatus resource={observations}/>
     {observations.value?.length === 0 && <p className="muted">Enable a provider to view observations.</p>}
-    {observations.value?.map(observation => <div className="note-row" key={observation.name}>
+    {observations.value?.every(row=>row.observed_at===null && !row.cooldown_seconds) && !!observations.value.length && <p className="muted">No rate limits reported.</p>}
+    {observations.value?.filter(row=>row.observed_at!==null || row.cooldown_seconds).map(observation => <div className="note-row" key={observation.name}>
       <div><strong>{providerName(observation.name)}</strong>
         {observation.observed_at === null ? <p className="muted">No rate limit observed</p> :
           <p className="muted">Rate limited on {observation.limited_model} · {new Date(observation.observed_at * 1000).toLocaleString()}</p>}
@@ -592,7 +594,7 @@ export function Providers({api}: Props) {
     {providers.value && <OpenRouterQuota api={api} key={'quota-' + limitRevision}
       hasKey={providers.value.some(provider => provider.name === 'openrouter' && provider.has_key)}/>}
     <ProviderRateLimits api={api} key={limitRevision}/>
-    <h2>Fallback order</h2>
+    <Disclosure title="Routing and sampling"><h2>Fallback order</h2>
     {overview.value && order.length>0 ? <ActionForm action="Save routing" onSubmit={async data => {
       await api('admin/routing','PUT',{confirm:true,
         providers:order.map(route => ({name:route.name,max_tokens:Number(data.get('limit-'+route.name))})),
@@ -619,6 +621,7 @@ export function Providers({api}: Props) {
       </div>
       {!overview.value.providers.some(route => route.sampling_supported) && <p className="muted">Enable a supported route to tune sampling.</p>}
     </section>}
+    </Disclosure>
     {sampling && <Modal title={'Tune '+providerName(sampling.name)} close={() => setSampling(undefined)}>
       <ActionForm action="Save sampling" onSubmit={async data => {
         const number = (key: string) => data.get(key) === '' ? null : Number(data.get(key));

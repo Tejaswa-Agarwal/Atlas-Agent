@@ -359,6 +359,8 @@ def exercise(browser, url, token, _):
                 expect(editor.get_by_text(f"Provider responded using {model}")).to_be_visible()
                 capture(f"{name.lower()}-provider")
                 editor.get_by_role("button", name="Close", exact=True).click()
+                if not page.get_by_role("button", name=f"Tune {name}").is_visible():
+                    page.get_by_text("Routing and sampling", exact=True).click()
                 page.get_by_role("button", name=f"Tune {name}").click()
                 tuning = page.get_by_role("dialog", name=f"Tune {name}")
                 tuning.get_by_label("Temperature").fill("0.6")
@@ -366,6 +368,8 @@ def exercise(browser, url, token, _):
                 tuning.get_by_role("button", name="Save sampling").click()
                 expect(tuning).to_have_count(0)
                 page.reload()
+                if not page.get_by_role("button", name=f"Tune {name}").is_visible():
+                    page.get_by_text("Routing and sampling", exact=True).click()
                 page.get_by_role("button", name=f"Tune {name}").click()
                 expect(tuning.get_by_label("Temperature")).to_have_value("0.6")
                 expect(tuning.get_by_label("Top-p")).to_have_value("0.85")
@@ -541,10 +545,14 @@ def exercise(browser, url, token, _):
                     page.get_by_role("textbox", name="Assistant purpose", exact=True).fill("Help review draft documents.")
                 page.get_by_label("Reply style").select_option("concise")
                 directive = f"Use examples for viewport {width}."
+                page.get_by_text("Advanced instructions",exact=True).click()
+                page.get_by_text("Effective settings",exact=True).click()
                 page.get_by_label("System directives").fill(directive)
                 page.get_by_role("button", name="Save preferences").click()
                 expect(page.locator("aside .agent-values")).to_contain_text(directive)
                 page.reload()
+                page.get_by_text("Advanced instructions",exact=True).click()
+                page.get_by_text("Effective settings",exact=True).click()
                 expect(page.get_by_label("System directives")).to_have_value(directive)
                 expect(page.locator("aside .agent-values")).to_contain_text("Personal")
                 if width in (390, 1440):

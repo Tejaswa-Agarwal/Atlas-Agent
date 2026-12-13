@@ -1,3 +1,4 @@
+import {Disclosure} from './components';
 import {useState} from 'react';
 import {type Api, type User, query} from './api';
 import {Button, Field, Modal} from './components';
@@ -30,8 +31,9 @@ export function AgentDirectory({api, user, open}: {api: Api; user: User; open: (
       {directory.value?.agents.map(agent => <article className="note-row" key={agent.id}>
         <div><strong><span aria-hidden="true">{agent.avatar}</span> {agent.name}</strong>
           <p>{agent.description || agent.purpose}</p>
-          <small className="muted">{agent.paused ? 'Paused' : agent.available === false ? 'Route unavailable' : 'Available'} · {agent.mode === 'scheduled' ? 'Owner-scheduled' : 'On demand'}
-            {' · ' + agent.capabilities.join(', ')}{directory.value?.default === agent.id ? ' · Default' : ''}</small>
+          <small className="muted">{agent.paused ? 'Paused' : agent.available === false ? 'Route unavailable' : 'Available'}{directory.value?.default === agent.id ? ' · Default' : ''}</small>
+          <details><summary>Capabilities</summary>{agent.mode === 'scheduled' ? 'Owner-scheduled' : 'On demand'}
+            {agent.capabilities.length > 0 && ' · ' + agent.capabilities.join(', ')}</details>
         </div>
         <div className="command-row">
         {agent.id !== 'atlas' && <Button onClick={() => setMemoryAgent(agent)}>Private memory</Button>}
@@ -162,7 +164,7 @@ export function ManageAgents({api}: {api: Api}) {
           <option value="">Original Atlas assistant</option>
           {resource.value.agents.map(agent => <option value={agent.id} key={agent.id}>{agent.name}</option>)}
         </select></Field>
-        <Button onClick={resource.reload}>Refresh activity</Button>
+        {item && <Button onClick={resource.reload}>Refresh activity</Button>}
       </div>
       {item ? <div className="agent-layout">
         <section className="policy-panel">
@@ -173,17 +175,17 @@ export function ManageAgents({api}: {api: Api}) {
           <div className="command-row mt-3">
             <Button onClick={() => setDialog({type:'edit', item})}>Edit agent</Button>
             <Button onClick={() => setDialog({type:'publish', item})}>Visibility and publishing</Button>
-            <Button onClick={() => setDialog({type:'delete', item})}>Delete agent</Button>
+            {mutation(base + '/' + item.id + '/state', item.paused ? 'Resume agent' : 'Pause and stop runs',
+              {action: item.paused ? 'resume' : 'pause'})}
           </div>
-          <div className="command-row mt-3">
+          <Disclosure title="Lifecycle and defaults"><div className="command-row">
+            <Button onClick={() => setDialog({type:'delete', item})}>Delete agent</Button>
             {mutation(base + '/' + item.id + '/duplicate', 'Duplicate privately', {}, 'POST')}
             {mutation(base + '/' + item.id + '/state', item.archived ? 'Restore agent' : 'Archive agent',
               {action: item.archived ? 'restore' : 'archive'})}
-            {mutation(base + '/' + item.id + '/state', item.paused ? 'Resume agent' : 'Pause and stop runs',
-              {action: item.paused ? 'resume' : 'pause'})}
             {!item.archived && !item.paused && item.published && item.visibility === 'public' && resource.value.default !== item.id &&
               mutation(base + '/' + item.id + '/default', 'Set as default')}
-          </div>
+          </div></Disclosure>
         </section>
         <section className="policy-panel">
           <h2>Activity</h2>
@@ -195,7 +197,7 @@ export function ManageAgents({api}: {api: Api}) {
           </dl>
         </section>
         <section className="policy-panel">
-          <h2>Scheduled runs</h2>
+          <Disclosure title="Scheduled runs">
           <p className="muted">Runs send the schedule prompt and shared agent documents to the configured model. Results are visible to the owner in Jobs. Schedules have no tools or access to conversations.</p>
           {item.schedule?.enabled
             ? <p>{item.paused ? 'Schedule paused' : 'Next run ' + new Date(item.schedule.next_run * 1000).toLocaleString()}</p> : null}
@@ -213,10 +215,10 @@ export function ManageAgents({api}: {api: Api}) {
           {item.jobs.map(job => <div className="note-row" key={job.id}>
             <span>{new Date(job.run_at * 1000).toLocaleString()}</span><span>{job.status}</span>
           </div>)}
-        </section>
+        </Disclosure></section>
         <AgentCapabilities key={item.id} api={api} item={item}/>
         <section className="policy-panel">
-          <h2>Restricted access</h2>
+          <Disclosure title="Restricted access">
           <ActionForm action="Grant access" onSubmit={async data => {
             await api(base + '/' + item.id + '/access/' + encodeURIComponent(String(data.get('uid')).trim()), 'PUT',
               {enabled: true, confirm: true});
@@ -225,7 +227,7 @@ export function ManageAgents({api}: {api: Api}) {
           {item.users.map(user => <div className="note-row" key={user.id}><span>{user.name}</span>
             {mutation(base + '/' + item.id + '/access/' + user.id, 'Revoke ' + user.name, {enabled:false})}
           </div>)}
-        </section>
+        </Disclosure></section>
       </div> : <section className="policy-panel">
         <h2>Original Atlas assistant</h2>
         <p className="muted">{resource.value.default === 'atlas' ? 'Platform default' : 'Available to existing users'}</p>

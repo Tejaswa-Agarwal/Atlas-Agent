@@ -62,6 +62,7 @@ function DocumentDialog({api, selection, close, finish}: {
 
 export function AgentDocuments({api}: {api: Api}) {
   const list = useResource<DocumentInfo[]>(api, 'agent-documents');
+  const [filter,setFilter] = useState('');
   const [selection, select] = useState<string>();
   const [notice, setNotice] = useState('');
   function open(name: string) {setNotice('');select(name);}
@@ -71,9 +72,10 @@ export function AgentDocuments({api}: {api: Api}) {
     <p className="muted">Active files are sent to inference providers in scoped chats and jobs. Keep private or secret information out of them.</p>
     <ResourceStatus resource={list}/>
     {notice && <p role="status">{notice}</p>}
+    <input type="search" aria-label="Find document" placeholder="Find a document…" value={filter} onChange={e=>setFilter(e.target.value)}/>
     <div className="data-panel">
-      {list.value?.map(item => <div className="note-row" key={item.name}>
-        <div><strong className="mono">{item.name}</strong><p className="muted">
+      {list.value?.filter(item=>item.name.toLowerCase().includes(filter.trim().toLowerCase())).map(item => <div className="note-row" key={item.name}>
+        <div><strong >{item.name}</strong> <p className="state-label">
           {item.required ? 'Required' : item.active ? 'Active in agent context' : 'Stored'}
         </p></div>
         <Button aria-label={'Open ' + item.name} onClick={() => open(item.name)}>Open</Button>

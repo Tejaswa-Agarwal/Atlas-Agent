@@ -44,3 +44,5 @@ Compared 62 fresh baseline views on 8866cde and the previous seven-width run wit
 - Add contextual chat options, intent-based tool requests and responsive conversation surfaces. Verification pending.
 
 - Restructure projects, scoped files, memory, approvals and scheduled task lists. Verification pending.
+
+- Simplify assistant preferences, identity documents, agent lifecycle and routing. Verification pending.

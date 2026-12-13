@@ -1,3 +1,4 @@
+import {Disclosure} from './components';
 import {useEffect, useState} from 'react';
 import {Button, ErrorNotice, Field} from './components';
 import {ActionForm, ResourceStatus, Screen, useResource} from './management';
@@ -146,12 +147,12 @@ function PreferenceEditor({api, settingsQuery, scope, section, approvals}: {
             <option value="">Inherit style</option>
             {Object.entries(tones).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select></Field>
-          <Field name="System directives"><textarea name="instructions" rows={5} maxLength={2000}
-            placeholder="Write persona guidance in Markdown or leave blank to inherit" defaultValue={value.overrides.instructions ?? ''}/></Field>
+          <Disclosure title="Advanced instructions"><Field name="System directives"><textarea name="instructions" rows={5} maxLength={2000}
+            placeholder="Write persona guidance in Markdown or leave blank to inherit" defaultValue={value.overrides.instructions ?? ''}/></Field></Disclosure>
         </ActionForm> : <p className="muted">You have read-only access to these preferences.</p>}
         {notice && <p role="status">{notice}</p>}
       </section>
-      <aside className="policy-panel"><h2>Effective settings</h2>
+      <aside className="policy-panel"><Disclosure title="Effective settings">
         <dl className="agent-values">
           <dt>Assistant name <small>{sources[effective.name.source]}</small></dt>
           <dd>{effective.name.value || 'Atlas'}</dd>
@@ -166,7 +167,7 @@ function PreferenceEditor({api, settingsQuery, scope, section, approvals}: {
           {['IDENTITY.md', 'SOUL.md'].map(name => <a key={name}
             href={'/v1/agent-settings/documents/' + name + settingsQuery}>Download {name}</a>)}
         </div>
-      </aside>
+      </Disclosure></aside>
     </div> : <>
       <div className="agent-layout">
         <ExecutionLimits api={api} settingsQuery={settingsQuery} limits={value.limits} editable={value.can_edit} reload={settings.reload}/>

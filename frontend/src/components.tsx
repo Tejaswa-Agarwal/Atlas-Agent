@@ -67,3 +67,7 @@ export function EmptyState({title,hint}: {title:string;hint:string}) {
     <strong>{title}</strong><span>{hint}</span>
   </div>;
 }
+
+export function Disclosure({title,children}: {title:string;children:ReactNode}) {
+  return <details className="disclosure"><summary>{title}</summary><div>{children}</div></details>;
+}

@@ -59,3 +59,30 @@
  .management .command-row>.field {flex-basis:126px}
  .modal {max-height:91dvh;padding:16px}
 }
+.management details>summary {cursor:pointer;padding:10px 0;color:var(--text);font-weight:520}
+.management details>summary::marker {color:var(--muted)}
+.management details.disclosure {border-block-start:1px solid var(--line)}
+.disclosure>div {padding:10px 0;display:grid;gap:14px}
+[data-screen=agent-directory] article {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+[data-screen=agent-directory] article strong {font-size:17px}
+[data-screen=agent-directory] article details summary {font-size:13px;font-weight:450;color:var(--muted)}
+[data-screen=agent-documents] .note-row>div {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+[data-screen=agent-documents] .note-row strong {overflow-wrap:anywhere}
+:is([data-screen=agents],[data-screen=manage-agents]) .management {max-width:none}
+[data-screen=agents] .agent-layout:has(aside),[data-screen=manage-agents] .agent-layout {display:flex;flex-direction:column;gap:0}
+.management .agent-layout>.policy-panel {width:100%;min-width:0}
+.management .agent-layout .policy-panel:has(>.disclosure:only-child) {padding:0;border:0}
+.management .agent-layout .agent-values {display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:10px}
+.management .agent-values dd {overflow-wrap:anywhere}
+.management .agent-values small {font:12px var(--font-body)}
+.management .policy-panel {border-bottom:1px solid var(--line)}
+.management .policy-panel:last-child {border-bottom:none}
+.management .policy-panel>h2 {margin-bottom:8px}
+[data-screen=providers] .management {gap:10px}
+[data-screen=providers] .management>.policy-panel {padding-block:10px}
+[data-screen=providers] .management .command-row:has(>h2) {justify-content:space-between}
+.management .provider-summary .button {background:var(--quiet)}
+@media(max-width:600px){
+ [data-screen=agent-directory] article {grid-template-columns:1fr}
+ .management .agent-layout .agent-values {grid-template-columns:1fr}
+}
