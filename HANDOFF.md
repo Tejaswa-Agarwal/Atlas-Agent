@@ -1,5 +1,7 @@
 # Atlas handoff for Codex Cloud
 
+Hybrid Stage 0 on atlas-hybrid-ui · v0.9.3 schema 57. Branch base 76d510a has the same application as 80f55ab. See [coverage map and capture command](designs/hybrid/PARITY.md) at e0530c4. Next verify read-only Figma access to EZVAbWvjWmleBER8VP4Psm page 6:668 and inspect Stage 1 frames. Cloud CONNECT returned 403 and the confirmed plugin installation did not complete. No UI edits until references are available. Keep production, main, Milestone 5 and autonomy untouched.
+
 ## Current checkpoint
 
 Atlas v0.9.3 · schema 57 · atlas-clawui. Phase 2 is ready for owner review. Start at docs/dashboard/phase-2/README.md (143eca0) and UI_REVIEW.md. Tests through b3866c1 passed including 319 Python tests and six Chromium scripts. See PROJECT_STATUS.md for live skips and the cancellation logged on fixture teardown. Main was merged into this branch at 88b4e86. No push to main or deployment.

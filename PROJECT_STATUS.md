@@ -1,5 +1,7 @@
 # Atlas project status
 
+Hybrid Stage 0 · [reference checklist](designs/hybrid/PARITY.md). The approved handoff is on atlas-hybrid-ui. Baseline build passed with the existing 572.86 kB main chunk warning (178.36 kB gzip). Chromium baseline checks passed on 31 surfaces in each of four viewport and theme combinations. All 124 PNG dimensions were verified. Visual implementation and qualification are blocked pending Figma read access. No application or schema change.
+
 ## Phase 2 · pending owner review · 2026-12-13
 
 Atlas v0.9.3, schema 57, branch atlas-clawui. [42 visual comparisons](docs/dashboard/phase-2/README.md) at 143eca0 and [design notes](UI_REVIEW.md). The content changes through a0c32fa cover chat, project files, assistant preferences and administration, approvals, providers, extensions, team, operations, access and personal settings. No schema or dependency changes. Protected operations still require server authorization.

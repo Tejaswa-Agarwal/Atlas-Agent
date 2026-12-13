@@ -1,5 +1,7 @@
 # Atlas development roadmap
 
+Current priority on atlas-hybrid-ui is the [Hybrid redesign](designs/hybrid/PARITY.md). Verify the design source first. Follow the eight handoff stages and stop for review before release. Milestone 5 and autonomous development remain paused.
+
 Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI assistant. Keep one controller process, SQLite WAL, static web assets and an approximately 1 GB RAM deployment target. Run expensive optional workloads on isolated workers as needed. Develop one usable slice at a time, starting with long-running execution. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current baseline and verification.
 
 ## Milestone 4 offline gate passed

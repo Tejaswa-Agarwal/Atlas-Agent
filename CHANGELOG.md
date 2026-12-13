@@ -1,5 +1,7 @@
 # Atlas changelog
 
+Hybrid preparation on atlas-hybrid-ui adds a 1440 × 920 and 390 × 844 light and dark baseline mode to the disposable browser checks. No user-facing changes.
+
 ## Unreleased
 
 - Redesigned chat and management content, reduced default controls, moved Memory under Assistant, grouped tool and skill choices in Chat options and linked project files to their selected scope. Added [paired visual review](docs/dashboard/phase-2/README.md).
