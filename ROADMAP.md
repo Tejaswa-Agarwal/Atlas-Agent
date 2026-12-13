@@ -4,6 +4,8 @@ Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI 
 
 ## Milestone 4 offline gate passed
 
+The requested dashboard restructuring passed offline browser qualification. See [UI review](UI_REVIEW.md). Before production rollout investigate the isolated scheduler lock observed during UI testing, check mobile touch behavior on physical devices and verify the static build on the target VPS. The document production gate and autonomy freeze are unchanged.
+
 The document and file workflows passed the [seven offline checks](DOCUMENT_AUDIT.md) within the documented format, resource and isolation limits. See [project status](PROJECT_STATUS.md#milestone-4-verification) for test totals and exclusions. Atlas remains v0.9.3 on schema 57.
 
 Before production rollout, qualify representative concurrent workloads on a 1 GB host and verify live model behavior with explicit opt-in. Milestone 5 has not started. Autonomous development remains frozen.

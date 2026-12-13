@@ -1,5 +1,13 @@
 # Atlas project status
 
+## Dashboard redesign · 2026-12-13
+
+Atlas v0.9.3 on schema 57. [UI review and captures](UI_REVIEW.md) describes the official reference, new rail and contextual navigation, settings, contextual actions and retained differences. Frontend code through 76a85b8, verification scripts through ac4eb2d. No backend, dependency, migration or autonomy changes. Build and deploy the entire static bundle as documented in README.md. Restore the previous static directory to roll back.
+
+- TypeScript and Vite production build passed with a main chunk warning (570.46 kB, 177.52 kB gzip). Full regression with optional PDF and office dependencies passed 317 tests with two dependency warnings. Nine opt-in provider tests and one live cognition test skipped.
+- Chromium with disposable controllers and deterministic providers passed scripts/check_stitch_browser.py at 360, 390, 430, 768, 1024, 1440 and 1920 px, including setup and role-specific views. Captured 173 screenshots locally. scripts/check_workspace_browser.py, scripts/check_account_browser.py, scripts/check_chat_browser.py and scripts/check_stitch_approvals.py passed at 1280 and 390 px. Covered keyboard and role filtering, integrations, account recovery and transfer, files, history, SSE reconnect, background work, protected approvals and denial across accounts.
+- During the final seven-width sweep one scheduler tick reported SQLite database locked at app/workers/queue.py line 69. The sweep completed without a failed assertion. Cause and production impact remain unverified. Investigate separately under concurrent writes. Browser emulation does not establish hardware touch behavior, VPS resource qualification or live provider performance. No production deployment.
+
 **ClawUI frontend cutover.** Atlas v0.9.3 uses the adapted ClawUI navigation, palettes, access layout and chat presentation with Atlas’s API-backed React screens. Build the browser assets before deploying. Existing dashboard links remain valid through aliases and redirects. The cutover uses the existing SQLite schema, browser sessions, provider configuration, history and project permissions. [Architecture](ARCHITECTURE.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
 Atlas v0.9.3 uses SQLite schema 57. The active goal is a stable, lightweight, multi-user AI assistant on an approximately 1 GB RAM deployment. The [v1.0 roadmap](ROADMAP.md#development-order-for-v10) defines the twelve priorities in delivery order.
