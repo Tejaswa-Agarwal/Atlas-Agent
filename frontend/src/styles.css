@@ -468,3 +468,16 @@ summary {color:var(--muted);margin-top:6px}
   .shell .topbar-nav-toggle {border-radius:50%;background:var(--rail)}
   .chat .chat-compose textarea {font-size:16px}
 }
+.chat-history__heading h2 {margin-right:auto}
+.chat-history .chat-history__heading h2 {margin-inline-start:8px}
+.shell-nav[inert] {visibility:hidden}
+@media(max-width:1100px) {
+  .shell--chat .topbar:not(:has(.session-bar button)) .mobile-utilities {display:flex;background:var(--rail);border-radius:25px}
+  .chat-history__heading .button {width:44px;height:44px}
+}
+@media(max-width:480px) {
+  .composer-actions .tool-toggle span {display:none}
+  .composer-actions .tool-toggle {padding:0;justify-content:center;min-width:40px}
+  .composer-actions.chat-compose__actions {gap:1px}
+  .composer-actions select {flex:1;padding:0}
+}

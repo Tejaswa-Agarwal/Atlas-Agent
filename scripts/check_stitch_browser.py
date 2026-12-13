@@ -234,8 +234,6 @@ def exercise(browser, url, token, _):
             expect(history.get_by_role("link", name="Paging fixture 00")).to_be_visible()
             search.fill("Paging fixture 50")
             expect(history.get_by_role("link", name="Paging fixture 50")).to_be_visible()
-        if width <= 1100:
-            page.keyboard.press("Escape")
         page.get_by_role("button", name="Account settings").click()
         if width in (390, 1440):
             page.get_by_role("link", name="Connected accounts", exact=True).click()

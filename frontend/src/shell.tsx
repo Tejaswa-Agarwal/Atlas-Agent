@@ -41,10 +41,18 @@ export function Shell({active, title, groups, version, navigate, search, history
   }
 
   function openPage(page: string) {
+    if (page === 'chat' && active === 'chat') {
+      setPanel('');
+      if (collapsed && !compact) {
+        setCollapsed(false);
+        localStorage.setItem('atlas.navigation.collapsed', 'false');
+      }
+      return;
+    }
     setDrawer(false);
     if (page.split('?')[0] === 'chat') {
       setPanel('');
-      if (compact && page === 'chat' && active === 'chat' && panel && panel !== 'Workspace') return;
+
     }
     navigate(page);
     if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());

@@ -33,8 +33,8 @@ export function ChatHistory({api, project, thread, earlier, revision, writable, 
       }}>{name}</a>;
   }
   return <section className="chat-history" aria-label="Chat history">
-    {writable && <button type="button" className="new-chat" onClick={() => open(route())}><Plus size={17}/>New chat</button>}
-    <div className="chat-history__heading"><h2>{archived ? 'Archived chats' : scopeProject ? 'Project chats' : 'Chats'}</h2>
+    <div className="chat-history__heading"><h2>{archived ? 'Archived chats' : scopeProject ? 'Project chats' : 'Recent'}</h2>
+      {writable && <IconButton label="New chat" onClick={() => open(route())}><Plus size={17}/></IconButton>}
       <IconButton label="Archived chats" aria-pressed={archived} onClick={() => {setArchived(!archived); setOffset(0);}}><Archive size={15}/></IconButton>
     </div>
     {!!projects.value?.length && <select className="chat-history__scope" aria-label="Chat history scope" value={scopeProject}

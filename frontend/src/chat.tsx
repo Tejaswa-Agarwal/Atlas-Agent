@@ -353,12 +353,12 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     <div className="composer-actions chat-compose__actions">
       <IconButton label="Attachments" disabled={loading || sending || (!project && !savedChat && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
       {(!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools')) &&
-        <Button className="tool-toggle" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/>Tools</Button>}
+        <Button className="tool-toggle" aria-label="Tools" title="Tools" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/><span>Tools</span></Button>}
       {!earlierHistory && <IconButton label="Run in background" title="Run the next request in the background" aria-pressed={background}
         disabled={active || sending} onClick={() => setBackground(!background)}><Clock3 size={16}/></IconButton>}
       {routes ? <select aria-label="Inference route" title={canSaveRoute ? 'Conversation route' : 'Route for your messages in this chat'}
         disabled={routeBusy} value={JSON.stringify(selectedRoute)} onChange={event => routeChange(event.target.value)}>
-        <option value={'["",""]'}>{routes.managed ? 'Agent default route' : 'Automatic route'}</option>
+        <option value={'["",""]'}>{routes.managed ? 'Default' : 'Auto'}</option>
         {extraRoutes.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>{pair?.[1]}</option>)}
         {routes.choices.map(pair => <option key={JSON.stringify(pair)} value={JSON.stringify(pair)}>
           {routes.choices.some(other => other[0] !== pair[0] && other[1] === pair[1]) ? pair[1] + ' · ' + pair[0] : pair[1]}
