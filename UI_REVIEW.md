@@ -54,3 +54,5 @@ Compared 62 fresh baseline views on 8866cde and the previous seven-width run wit
 - Reproduced SQLite error 517 with a live WAL reader and concurrent user insert. Both queue regression cases passed. Original historical exception code unknown.
 
 - Verify project navigation and default selection, polish previews and mobile controls. Verification pending.
+
+- Add disposable per-surface capture and overflow and accessible button checks. Verification pending.

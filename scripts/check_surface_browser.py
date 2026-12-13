@@ -1,0 +1,71 @@
+"""Capture only disposable Atlas pages and check layout and accessible names."""
+import argparse
+from pathlib import Path
+
+from playwright.sync_api import expect
+
+import check_chat_browser as fixture
+
+
+ROUTES = (
+    "chat projects files memory agent-directory agents manage-agents agent-documents "
+    "automations tools providers integrations team infrastructure account"
+).split() + [
+    "account?section=" + section for section in ("account", "security", "sessions", "preferences", "privacy", "connected")
+] + [
+    "integrations?section=" + section for section in ("mcp", "skills", "http", "sandbox", "capabilities")
+]
+
+
+def exercise(browser, url, token, width):
+    page = browser.new_page(viewport={"width": width, "height": 850}, reduced_motion="reduce",
+                            color_scheme="light" if width > 800 else "dark")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def capture(name):
+        page.evaluate("document.fonts.ready")
+        expect(page.locator(".loading-line").first).not_to_be_visible()
+        # Allow the drawer transition and nested lazy panels to settle.
+        page.wait_for_timeout(350)
+        if destination:
+            page.screenshot(path=destination / f"{name}-{width}.png")
+        overflow = page.evaluate("""() => Array.from(document.querySelectorAll('html,.management,.view,.login-gate,.modal[open],.chat-center,.chat-compose'))
+            .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el=>el.className || el.tagName)""")
+        if overflow:
+            errors.append((name, "overflow", overflow))
+        unnamed = page.get_by_role("button", name="", exact=True).count()
+        if unnamed:
+            errors.append((name, "unnamed buttons", unnamed))
+
+    for mode in ("register", "reset", "invite", ""):
+        page.goto("about:blank")
+        page.goto(url + "/dashboard/" + ("#" + mode + "=fixture" if mode else ""))
+        page.locator("form").first.wait_for()
+        capture(mode or "login")
+    page.get_by_text("Forgot password?", exact=True).click()
+    capture("forgot")
+    page.reload()
+    page.get_by_label("Access method").select_option("token")
+    page.get_by_label("Bearer token", exact=True).fill(token)
+    page.get_by_role("button", name="Continue").click()
+    expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    for route in ROUTES:
+        page.evaluate("route => location.hash = route", route)
+        page.locator('[data-screen="' + route.split("?")[0] + '"] h1').first.wait_for()
+        capture(route.replace("?section=", "-"))
+    page.close()
+    print(width, errors or "surface checks passed", flush=True)
+    failures.extend(errors)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--screenshots", type=Path)
+    destination = parser.parse_args().screenshots
+    if destination:
+        destination.mkdir(exist_ok=True, parents=True)
+    failures = []
+    fixture.exercise = exercise
+    fixture.browser_check((1360, 390))
+    assert not failures, failures
