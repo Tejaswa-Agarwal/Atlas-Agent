@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 import logging
 import math
+import sqlite3
 import time
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -65,11 +66,22 @@ class Queue:
                     await asyncio.gather(task, return_exceptions=True)
 
     async def tick(self):
-        now = int(time.time())
-        await self.db.execute("""UPDATE job_schedules SET enabled=0 WHERE enabled=1 AND
+        # A shared WAL reader may briefly pin an old snapshot across another
+        # connection's commit. busy_timeout cannot resolve SQLITE_BUSY_SNAPSHOT.
+        # Retry only this idempotent first statement, never a claim or delivery.
+        revoke = """UPDATE job_schedules SET enabled=0 WHERE enabled=1 AND
             (EXISTS(SELECT 1 FROM users WHERE id=owner_id AND (role='viewer' OR suspended_at IS NOT NULL)) OR
             (project_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_members m WHERE
-            m.user_id=owner_id AND m.project_id=job_schedules.project_id)))""")
+            m.user_id=owner_id AND m.project_id=job_schedules.project_id)))"""
+        try:
+            await self.db.execute(revoke)
+        except sqlite3.OperationalError as exc:
+            if getattr(exc, "sqlite_errorcode", None) != sqlite3.SQLITE_BUSY_SNAPSHOT:
+                raise
+            logging.getLogger(__name__).warning("Queue snapshot changed before scheduling, retrying once")
+            await asyncio.sleep(0.05)
+            await self.db.execute(revoke)
+        now = int(time.time())
         await self.db.execute("""UPDATE jobs SET status='queued', progress='Resuming after review'
             WHERE status='waiting_approval' AND EXISTS(SELECT 1 FROM write_proposals p WHERE
             p.id=waiting_for AND (p.status!='pending' OR p.expires<=?))""",(now,))
