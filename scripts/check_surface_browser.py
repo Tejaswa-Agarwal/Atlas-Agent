@@ -47,8 +47,16 @@ def check_palette(page):
 
 
 def exercise(browser, url, token, width):
-    page = browser.new_page(viewport={"width": width, "height": 850}, reduced_motion="reduce",
-                            color_scheme="light" if width > 800 else "dark")
+    if hybrid:
+        for theme in ("light", "dark"):
+            check_view(browser, url, token, width, 920 if width == 1440 else 844, theme)
+    else:
+        check_view(browser, url, token, width, 850, "light" if width > 800 else "dark")
+
+
+def check_view(browser, url, token, width, height, theme):
+    page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce",
+                            color_scheme=theme)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
 
@@ -58,7 +66,9 @@ def exercise(browser, url, token, width):
         # Allow the drawer transition and nested lazy panels to settle.
         page.wait_for_timeout(350)
         if destination:
-            page.screenshot(path=destination / f"{name}-{width}.png")
+            folder = destination / theme if hybrid else destination
+            folder.mkdir(exist_ok=True, parents=True)
+            page.screenshot(path=folder / f"{name}-{width}.png")
         overflow = page.evaluate("""() => Array.from(document.querySelectorAll('html,.management,.view,.login-gate,.modal[open],.chat-center,.chat-compose'))
             .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el=>el.className || el.tagName)""")
         if overflow:
@@ -85,17 +95,20 @@ def exercise(browser, url, token, width):
         page.locator('[data-screen="' + route.split("?")[0] + '"] h1').first.wait_for()
         capture(route.replace("?section=", "-"))
     page.close()
-    print(width, errors or "surface checks passed", flush=True)
+    print(width, theme, errors or "surface checks passed", flush=True)
     failures.extend(errors)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots", type=Path)
-    destination = parser.parse_args().screenshots
+    parser.add_argument("--hybrid", action="store_true", help="Capture both themes at the Hybrid reference sizes")
+    args = parser.parse_args()
+    hybrid = args.hybrid
+    destination = args.screenshots
     if destination:
         destination.mkdir(exist_ok=True, parents=True)
     failures = []
     fixture.exercise = exercise
-    fixture.browser_check((1360, 390))
+    fixture.browser_check((1440, 390) if hybrid else (1360, 390))
     assert not failures, failures
