@@ -1,7 +1,7 @@
 import {SurfaceTitle} from './shell';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, RefreshCw, ArrowDown, ArrowUp, Ellipsis, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { Pencil, RefreshCw, ArrowDown, ArrowUp, Ellipsis, Download, FileText, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -59,7 +59,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const [canStop, setCanStop] = useState(false);
   const [draft, setDraft] = useState('');
   const [source, setSource] = useState<number>();
-  const [tools, setTools] = useState(false);
+  const [toolMode, setToolMode] = useState<'auto'|'on'|'off'>('auto');
   const [skill, setSkill] = useState('');
   const [background, setBackground] = useState(false);
   const [task, setTask] = useState<Task>();
@@ -75,7 +75,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [attachmentNotice, setAttachmentNotice] = useState('');
-  const [dialog, setDialog] = useState<'settings' | 'clear' | 'delete' | 'attachments' | 'model' | 'catalog'>();
+  const [dialog, setDialog] = useState<'settings' | 'clear' | 'delete' | 'attachments' | 'model' | 'catalog' | 'options'>();
   const [inspector, setInspector] = useState(false);
   const [older, setOlder] = useState(true);
   const [showLatest, setShowLatest] = useState(false);
@@ -98,9 +98,10 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const landingAgent = !project && !savedChat && !turns.length
     ? directory.value?.agents.find(agent => agent.id === platformAgent && agent.id !== 'atlas') : undefined;
   const skillAgent = detail?.agent ?? landingAgent;
-  const canChooseSkill = tools && !(thread && !detail);
+  const permitted = !skillAgent || skillAgent.capabilities.includes('tools');
+  const canChooseSkill = permitted && toolMode !== 'off' && !(thread && !detail);
   const skills = useResource<{id: string; description: string}[]>(api,
-    canChooseSkill ? 'skills' + query({project_id: project, agent_id: skillAgent?.id ?? ''}) : '');
+    canChooseSkill && (dialog==='options' || skill) ? 'skills' + query({project_id: project, agent_id: skillAgent?.id ?? ''}) : '');
   const effectiveSkill = canChooseSkill && skills.value?.some(item => item.id === skill) ? skill : '';
   const assistantName = detail?.agent?.name ?? landingAgent?.name ?? identity.value?.name ?? 'Atlas';
   const capabilities = useResource<{image_resize: boolean; upload_limit_bytes: number}>(api, 'conversations/attachment-capabilities');
@@ -278,7 +279,8 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       const started = await api<{id: string; background?: boolean}>('runs','POST',{
         prompt: prompt.trim(), project_id: project || null, conversation_id: target || null,
         ...(effectiveSkill ? {skill_id: effectiveSkill} : {}),
-        use_tools: tools, wait_for_approval: true, execution: earlierHistory ? 'interactive' : background ? 'background' : 'auto',
+        use_tools: permitted && toolMode !== 'off' && (toolMode === 'on' || Boolean(effectiveSkill || fileId) ||
+          /\b(search|research|look up|browse|read|fetch|calculate|compute|analy[sz]e|convert|generate|create|save|export|index|edit|update|summari[sz]e|workspace|spreadsheet|document|pdf|file|chart|csv|download)\b/i.test(prompt)), wait_for_approval: true, execution: earlierHistory ? 'interactive' : background ? 'background' : 'auto',
         file_id: fileId || null, source_turn: target === thread ? sourceTurn ?? null : null,
         ...(localRoute ? {route: {provider: localRoute[0], model: localRoute[1]}} : {}),
       });
@@ -352,10 +354,8 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/></div>
     <div className="composer-actions chat-compose__actions">
       <IconButton label="Attachments" disabled={loading || sending || (!project && !savedChat && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
-      {(!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools')) &&
-        <Button className="tool-toggle" aria-label="Tools" title="Tools" aria-pressed={tools} onClick={() => setTools(!tools)}><Workflow size={15}/><span>Tools</span></Button>}
-      {!earlierHistory && <IconButton label="Run in background" title="Run the next request in the background" aria-pressed={background}
-        disabled={active || sending} onClick={() => setBackground(!background)}><Clock3 size={16}/></IconButton>}
+      {(permitted || !earlierHistory) && <Button className="tool-toggle" aria-label="Chat options" title="Chat options" aria-haspopup="dialog"
+        onClick={() => setDialog('options')}><Workflow size={16}/><span>{background ? 'Background' : effectiveSkill || (toolMode==='off' ? 'Tools off' : 'Options')}</span></Button>}
       {routes ? <select aria-label="Inference route" title={canSaveRoute ? 'Conversation route' : 'Route for your messages in this chat'}
         disabled={routeBusy} value={JSON.stringify(selectedRoute)} onChange={event => routeChange(event.target.value)}>
         <option value={'["",""]'}>{routes.managed ? 'Default' : 'Auto'}</option>
@@ -372,20 +372,13 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
         onClick={() => api('runs/' + run.id,'DELETE').catch(failure => setError(errorText(failure)))}><Square size={14}/></IconButton>
         : <IconButton label="Send message" type="submit" className="primary ml-auto chat-send-btn" disabled={sending || loading || savingRoute || !draft.trim() || oversizedImage || detail?.agent?.paused || (!project && !savedChat && !directory.value && !directory.error)}><ArrowUp size={17}/></IconButton>}
     </div>
-    {canChooseSkill && Boolean(skills.value?.length) && <label className="chat-skill muted">
-      <span>Skill</span>
-      <select aria-label="Select a skill" value={effectiveSkill} onChange={event => setSkill(event.target.value)} disabled={active || sending}>
-        <option value="">Match automatically</option>
-        {skills.value?.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
-      </select>
-    </label>}
     {oversizedImage && <p className="muted" role="status">Save this image for download. Model analysis accepts images up to 1 MiB.</p>}
     {imageAttached && largeAttachment && canResizeImages &&
       <p className="muted" role="status">Atlas prepares a smaller image for the model and keeps the original.</p>}
     {attachmentName && /\.(docx|xlsx|pptx|zip|pdf)$/i.test(attachmentName) &&
       <p className="muted" role="status">{(detail?.agent ?? landingAgent) && !(detail?.agent ?? landingAgent)?.capabilities.includes('tools') ? 'This agent stores the original for download.' :
-        'The original is retained. Enable Tools and ask Atlas to index and read the document.'}</p>}
-    {!imageAttached && largeAttachment && attachmentName && !/\.(docx|xlsx|pptx|zip|pdf)$/i.test(attachmentName) && <p className="muted" role="status">The initial model input includes the first 64 KiB. Enable Tools to search or read more from a text file.</p>}
+        'The original is retained. Ask Atlas to index and read the document.'}</p>}
+    {!imageAttached && largeAttachment && attachmentName && !/\.(docx|xlsx|pptx|zip|pdf)$/i.test(attachmentName) && <p className="muted" role="status">The initial model input includes the first 64 KiB. Ask Atlas to search or read more from the file.</p>}
     {percent!==undefined && <div className="command-row">
       <span className="muted" role="status">{percent===100?'Saving attachment…':'Uploading attachment · '+percent+'%'}</span>
       {percent<100 && <Button type="button" onClick={()=>transfer.current?.abort()}>Cancel upload</Button>}
@@ -430,7 +423,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
                         (!detail?.agent || detail.agent.capabilities.includes('tools')) ? attachment=>{
                           setFiles(previous=>[...previous.filter(value=>value.id!==attachment.id),attachment]);
                           setStored(attachment.id);
-                          setTools(true);
+                          setToolMode('on');
                           setDraft(previous=>previous || 'Revise the attached file and return a new version. Changes: ');
                           input.current?.focus();
                         } : undefined}/>)}
@@ -452,7 +445,11 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
               <ArrowDown size={15} aria-hidden="true"/>Jump to latest
             </Button></div>}
             <div className="pinned-composer">{composer}</div>
-          </> : <div className="empty-chat"><h1>{writable ? 'Start a conversation' : 'No messages yet'}</h1>
+          </> : <div className="empty-chat"><div className="welcome"><h1>{writable ? 'Start a conversation' : 'No messages yet'}</h1>
+            {writable && !draft && !file && !stored && <div className="suggestions">
+              {['Draft a message','Compare ideas','Plan a project'].map(text =>
+                <Button key={text} onClick={() => {setDraft(text + ': ');input.current?.focus();}}>{text}</Button>)}
+            </div>}</div>
             {composer}
           </div>}
         {run && !active && run.status !== 'completed' && <div className="run-notice">
@@ -466,6 +463,25 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
         {run ? <><p className="mono muted">{run.status}</p>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}{events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:run.id,...approvalScope})}>Review workspace approvals</a>}{!active && <RunDetails api={api} id={run.id} scope={approvalScope}/>}</>
           : <p className="muted">Run activity will appear here.</p>}<JobActivity api={api}/></aside>}
     </div>
+    {dialog==='options' && <Modal title="Chat options" close={() => setDialog(undefined)}>
+      <div className="stack">
+        {permitted && <Field name="Tool use"><select value={toolMode} disabled={active || sending}
+          onChange={e => {setToolMode(e.target.value as typeof toolMode); setSkill('');}}>
+          <option value="auto">Automatic</option><option value="on">Always offer permitted tools</option><option value="off">No tools</option>
+        </select></Field>}
+        <ErrorNotice message={skills.error}/>
+    {canChooseSkill && Boolean(skills.value?.length) && <label className="chat-skill muted">
+      <span>Skill</span>
+      <select aria-label="Select a skill" value={effectiveSkill} onChange={event => setSkill(event.target.value)} disabled={active || sending}>
+        <option value="">Match automatically</option>
+        {skills.value?.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
+      </select>
+    </label>}
+        {!earlierHistory && <label className="account-checkbox"><input type="checkbox" checked={background}
+          disabled={active || sending} onChange={event => setBackground(event.target.checked)}/> Run in background</label>}
+        <Button className="primary" onClick={() => setDialog(undefined)}>Done</Button>
+      </div>
+    </Modal>}
     {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
       <div className="stack">
         <p className="muted">Upload a document, ZIP archive, PNG or JPEG up to {displayLimit}. Use Save to chat to store the original.</p>
@@ -478,7 +494,6 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
             return;
           }
           setError('');setAttachmentNotice('');setFile(upload);setStored('');
-          if (!isImage(upload.name) && (!(detail?.agent ?? landingAgent) || (detail?.agent ?? landingAgent)?.capabilities.includes('tools'))) setTools(true);
           setDialog(undefined);
         }}/></Field>
         {!files.length && <p className="muted">No saved attachments in this conversation.</p>}
@@ -694,7 +709,7 @@ function Artifact({run,item,api,writable,project,revise}:{
     return ()=>controller.abort();
   },[open,readable,href,item.size]);
   return <div className="chat-artifact">
-    <FileText size={22} aria-hidden="true"/>
+    <span className="file-glyph"><FileText size={21} aria-hidden="true"/></span>
     <span>{item.name}<small>{format} · {item.size.toLocaleString()} bytes{item.version>1 && ' · v'+item.version}</small></span>
     {writable && <IconButton label={'File actions for '+item.name} onClick={()=>setActions(true)}><Ellipsis size={18}/></IconButton>}
     {actions && <Modal title={item.name} close={()=>setActions(false)}>

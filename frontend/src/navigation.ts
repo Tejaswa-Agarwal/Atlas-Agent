@@ -9,7 +9,7 @@ const destinations = [
   {id:'chat', label:'Chat', group:'Workspace', icon:'messageSquare', Icon:MessageSquare, description:'Start or reopen a conversation', keywords:'messages history conversation'},
   {id:'projects', label:'Projects', group:'Workspace', icon:'folder', Icon:Folder, description:'Shared work and conversations', keywords:'shared workspace'},
   {id:'files', label:'Files', group:'Workspace', icon:'fileText', Icon:FolderOpen, description:'Browse workspace files', keywords:'documents uploads artifacts'},
-  {id:'memory', label:'Memory', group:'Workspace', icon:'brain', Icon:Brain, description:'Review saved context', keywords:'notes knowledge'},
+  {id:'memory', label:'Memory', group:'Assistant', icon:'brain', Icon:Brain, description:'Review saved context', keywords:'notes knowledge'},
   {id:'agent-directory', label:'Agent Directory', group:'Assistant', icon:'terminal', Icon:Bot, description:'Choose an available assistant', keywords:'bots agents'},
   {id:'agents', label:'Assistant Settings', group:'Assistant', icon:'settings', Icon:Bot, description:'Configure assistant behavior', keywords:'identity personality execution limits'},
   {id:'automations', label:'Automations', group:'Assistant', icon:'zap', Icon:Network, description:'Manage jobs and schedules', keywords:'cron tasks background queue'},

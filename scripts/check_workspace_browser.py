@@ -48,9 +48,6 @@ def verify_web_fetch(page):
         expected = "Blocked by installation" if restricted else "Available when tools are enabled"
         expect(restriction.locator("xpath=..")).to_contain_text(expected)
         page.evaluate("location.hash = 'chat'")
-        tools = page.get_by_role("button",name="Tools",exact=True)
-        if tools.get_attribute("aria-pressed")=="false":
-            tools.click()
         page.get_by_label("Message", exact=True).fill("Read the browser fixture page")
         page.get_by_role("button",name="Send message").click()
         reply = "Webpage access is disabled." if restricted else "The public guide was read."

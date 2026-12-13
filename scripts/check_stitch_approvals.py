@@ -75,7 +75,6 @@ def exercise(browser, url, token, width):
 
     for approve in (True, False):
         prompt = "Update the sample file" if approve else "Update the second file"
-        page.get_by_role("button", name="Tools", exact=True).click()
         page.get_by_role("textbox", name="Message", exact=True).fill(prompt)
         page.get_by_role("button", name="Send message").click()
         expect(page.get_by_text(prompt, exact=True).last).to_be_visible()

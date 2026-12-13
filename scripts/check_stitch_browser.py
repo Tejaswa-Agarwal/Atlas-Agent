@@ -79,7 +79,6 @@ def exercise(browser, url, token, _):
             expect(page.locator(".session-name")).to_have_text(f"Review these numbers {width}")
             expect(page.get_by_role("link", name="Download attachment")).to_be_visible()
             expect(page.get_by_text("count,17", exact=False).last).to_be_visible()
-            page.get_by_role("button", name="Tools", exact=True).click()
             page.get_by_label("Message", exact=True).fill("Create the fixture Word document")
             page.get_by_role("button", name="Send message").click()
             link = page.get_by_role("link", name="Download report.docx")
@@ -121,9 +120,6 @@ def exercise(browser, url, token, _):
                     "name": "browser-documents.zip", "mimeType": "application/zip", "buffer": bundle.getvalue(),
                 })
                 expect(page.get_by_text("The original is retained.", exact=False)).to_be_visible()
-                toggle = page.get_by_role("button", name="Tools", exact=True)
-                if toggle.get_attribute("aria-pressed") != "true":
-                    toggle.click()
                 page.get_by_label("Message", exact=True).fill("Index the browser archive")
                 page.get_by_role("button", name="Send message").click()
                 expect(page.get_by_text("Archive text indexed.", exact=False)).to_be_visible()
@@ -762,7 +758,6 @@ def exercise(browser, url, token, _):
             page.get_by_label("Message", exact=True).fill("Who are you?")
             page.get_by_role("button", name="Send message").click()
             expect(page.locator(".assistant-message .markdown")).to_contain_text(title)
-            page.get_by_role("button", name="Tools", exact=True).click()
             page.get_by_label("Message", exact=True).fill("Search the web for the fixture sundial exhibit")
             page.get_by_role("button", name="Send message").click()
             expect(page.locator(".assistant-message .markdown").last).to_contain_text("Museum sundial exhibit")
