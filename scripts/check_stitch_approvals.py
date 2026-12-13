@@ -25,7 +25,7 @@ def serve(fd):
             replace = last["content"] == "Update the sample file"
             args = {"name": "sample.txt" if replace else "declined.txt",
                     "content": "Revised workspace text." if replace else "Discard this change.",
-                    "replace_existing": replace}
+                    "replace_existing": True}
             delta = {"tool_calls": [{"index": 0, "id": "test-write",
                                     "function": {"name": "file_write", "arguments": json.dumps(args)}}]}
             finish = "tool_calls"
@@ -50,6 +50,12 @@ def exercise(browser, url, token, width):
         "original": existing.json()["content"] if existing.ok else None,
     })
     assert seed.ok
+    denied_path = url + "/v1/workspace/declined.txt"
+    before = page.request.get(denied_path, headers=owner_auth)
+    assert page.request.put(denied_path, headers=owner_auth, data={
+        "content": "Keep this text.", "confirm": True,
+        "original": before.json()["content"] if before.ok else None,
+    }).ok
     outsider = page.request.post(url + "/v1/users", headers=owner_auth,
                                  data={"name": f"Other member {width}", "role": "member", "confirm": True})
     assert outsider.ok
@@ -68,19 +74,20 @@ def exercise(browser, url, token, width):
     expect(page.locator(".session-name")).to_have_text(f"Approval verification {width}")
 
     for approve in (True, False):
-        prompt = "Update the sample file" if approve else "Propose a second file"
+        prompt = "Update the sample file" if approve else "Update the second file"
         page.get_by_role("button", name="Tools", exact=True).click()
         page.get_by_role("textbox", name="Message", exact=True).fill(prompt)
         page.get_by_role("button", name="Send message").click()
         expect(page.get_by_text(prompt, exact=True).last).to_be_visible()
-        expect(page.get_by_text("Workspace change proposed.", exact=True)).to_have_count(1 if approve else 2)
-        expect(page.get_by_role("button", name="Stop generation")).to_have_count(0)
-        page.get_by_text("Execution details", exact=True).last.click()
-        page.get_by_role("link", name="Review workspace approvals").last.click()
+        expect(page.get_by_role("region", name="Task approval")).to_be_visible()
+        if width <= 1100:
+            page.get_by_role("button", name="Open navigation").click()
+        page.get_by_role("button", name="Assistant", exact=True).click()
+        page.get_by_role("link", name="Approvals", exact=True).click()
         page.reload()
         name = "sample.txt" if approve else "declined.txt"
         page.get_by_role("button", name=name, exact=False).click()
-        expect(page.get_by_text("Original workspace text." if approve else "New file", exact=True)).to_be_visible()
+        expect(page.get_by_text("Original workspace text." if approve else "Keep this text.", exact=True)).to_be_visible()
         expect(page.get_by_text("Revised workspace text." if approve else "Discard this change.", exact=True)).to_be_visible()
         if screenshots and approve:
             page.screenshot(path=screenshots / f"approval-{width}.png")
@@ -97,12 +104,17 @@ def exercise(browser, url, token, width):
         if approve:
             assert file.ok and file.json()["content"] == "Revised workspace text."
         else:
-            assert file.status == 404
-        page.get_by_role("link", name="Back to conversation").click()
+            assert file.ok and file.json()["content"] == "Keep this text."
+        page.evaluate("(route) => location.hash = route", chat_route)
         expect(page.locator(".session-name")).to_have_text(f"Approval verification {width}")
 
+        expect(page.get_by_role("region", name="Task approval")).to_have_count(0)
+        expect(page.get_by_role("button", name="Stop generation")).to_have_count(0)
+
+    if width <= 1100:
+        page.get_by_role("button", name="Open navigation").click()
     page.get_by_role("button", name="Account settings").click()
-    expect(page.get_by_role("heading", name="CLI & Personal Access Tokens")).to_be_visible()
+    expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
     if screenshots:
         page.screenshot(path=screenshots / f"account-{width}.png")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
