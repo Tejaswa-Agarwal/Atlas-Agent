@@ -236,23 +236,16 @@ summary {color:var(--muted);margin-top:6px}
 }
 .shell .sidebar {background:var(--rail)}
 .shell .sidebar-shell__header {padding-bottom:12px}
-.shell .sidebar-brand__title {font-size:18px;letter-spacing:-.03em}
-.shell .sidebar-brand__logo {width:23px;height:23px;box-shadow:none;background:none;color:var(--accent)}
 .shell .nav-section {margin-bottom:12px}
 .shell .nav-item {color:var(--text);font-weight:470;border-radius:6px;border-color:transparent}
 .shell .nav-item--active {background:var(--hover);color:var(--ink);box-shadow:none}
 .shell .nav-item--active .nav-item__icon {color:var(--ink)}
-.shell .sidebar-version {justify-content:flex-start;background:none;border:0;padding-inline:9px;gap:8px;min-height:32px}
-.shell .sidebar-version__label {text-transform:none;letter-spacing:0;font-weight:450;font-size:12px;overflow-wrap:anywhere}
-.shell .sidebar--collapsed .sidebar-version {justify-content:center;width:auto;max-width:100%;padding-inline:4px}
-.shell .nav-collapse-toggle,.shell .topbar-nav-toggle,.shell .atlas-account,.shell .topbar-search {
+.shell .nav-collapse-toggle,.shell .topbar-nav-toggle {
   background:none;box-shadow:none;border-color:transparent;color:var(--muted);border-radius:6px;
 }
-.shell :is(.nav-collapse-toggle,.topbar-nav-toggle,.atlas-account,.topbar-search):hover {background:var(--hover);color:var(--ink)}
-.atlas-breadcrumb strong {color:var(--ink);font-size:13px;font-weight:580}
-.atlas-account,.atlas-search-icon,.atlas-brand-mark {display:inline-grid;place-items:center;flex:none}
-.atlas-account {width:38px;height:38px;border:1px solid transparent}
-:is(.atlas-account,.atlas-search-icon,.atlas-brand-mark) svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.shell :is(.nav-collapse-toggle,.topbar-nav-toggle):hover {background:var(--hover);color:var(--ink)}
+.atlas-brand-mark {display:inline-grid;place-items:center;flex:none}
+:is(.atlas-brand-mark) svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .login-gate .brand {justify-content:center;margin-bottom:16px}
 .login-gate .error {text-align:start}
 
@@ -326,11 +319,7 @@ summary {color:var(--muted);margin-top:6px}
 @media (max-width:768px) {
   .topbar {padding:0 10px}
   .topnav-shell {flex-wrap:nowrap;gap:8px}
-  .topnav-shell__content {display:block;width:auto}
-  .topnav-shell__actions {flex:0 0 auto;align-items:center;gap:4px}
-  .topbar-search {padding:0;width:44px;height:44px;justify-content:center}
-  .atlas-account,.shell .topbar-nav-toggle {width:44px;height:44px}
-  .topbar-search__label,.topbar-search__kbd {display:none}
+  .shell .topbar-nav-toggle {width:44px;height:44px}
   .login-gate {padding:16px}
   .login-gate__card {padding:18px}
   .chat-header.session-bar {padding:2px 8px 2px 14px}
@@ -493,7 +482,7 @@ summary {color:var(--muted);margin-top:6px}
 }
 .provider-summary .mono {font-family:var(--font-body);font-size:13px;overflow-wrap:anywhere}
 .provider-summary .button {background:var(--rail);border-radius:9px}
-.management :is(.file-workbench,.split-view) {border-radius:12px;overflow:clip}
+.management :is(.file-workbench,.split-view) {border-radius:12px;flex-shrink:0}
 .management .field>span {text-transform:none;letter-spacing:normal;font:500 13px var(--font-body)}
 .management :is(input,select,textarea):not([type=checkbox],[type=radio]) {border-radius:9px}
 .management form > .button.primary {justify-self:start;align-self:start}
