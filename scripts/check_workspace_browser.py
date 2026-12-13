@@ -63,6 +63,37 @@ def verify_web_fetch(page):
     restriction.uncheck()
     expect(restriction.locator("xpath=..")).to_contain_text("Available when tools are enabled")
 
+def verify_rail(page, width):
+    compact = width <= 1100
+    if compact:
+        page.get_by_role("button", name="Open navigation").click()
+    else:
+        page.get_by_role("button", name="Collapse sidebar").click()
+    rail = page.get_by_role("navigation", name="Workspace", exact=True)
+    rail.get_by_role("button", name="Administration").click()
+    expect(page.get_by_role("link", name="Cognition")).to_have_count(0)
+    page.get_by_role("link", name="Team", exact=True).click()
+    options = page.get_by_label("Team options")
+    options.focus()
+    options.press("Enter")
+    action = page.get_by_role("button", name="Registration policy")
+    expect(action).to_be_visible()
+    action.press("Escape")
+    expect(action).to_be_hidden()
+    expect(options).to_be_focused()
+    if compact:
+        page.get_by_role("button", name="Open navigation").click()
+    rail.get_by_role("link", name="Chat", exact=True).click()
+    expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    if compact:
+        page.get_by_role("button", name="Open navigation").click()
+    rail.get_by_role("button", name="Assistant", exact=True).click()
+    expect(page.get_by_role("link", name="Approvals")).to_be_visible()
+    rail.get_by_role("link", name="Chat", exact=True).click()
+    page.get_by_role("button", name="New chat", exact=True).click()
+    expect(page.get_by_label("Message", exact=True)).to_be_visible()
+
+
 def exercise(browser, url, token, width):
     page = browser.new_page(viewport={"width":width,"height":850})
     errors = []
@@ -71,8 +102,12 @@ def exercise(browser, url, token, width):
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
         sign_in(page,url,token)
+        verify_rail(page, width)
         page.get_by_role("button", name="Open command palette").click()
         search = page.get_by_label("Find a page")
+        expect(page.get_by_role("option", name="Cognition")).to_have_count(0)
+        search.fill("Cognition")
+        expect(page.get_by_role("option", name="Cognition")).to_be_visible()
         search.fill("no such destination")
         expect(page.get_by_text("No matching pages.")).to_be_visible()
         search.fill("MCP")
