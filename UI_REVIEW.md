@@ -1,5 +1,9 @@
 # Control UI review
 
+[Phase 2 visual review with 42 desktop and phone comparisons](docs/dashboard/phase-2/README.md) · [Qualification](PROJECT_STATUS.md)
+
+## Earlier shell review
+
 Compared official openclaw/openclaw 419b3d6274373d38f1ff3d03949f890d464c3d46 (ui/src/app-navigation.ts, styles/sidebar-rail.css, styles/app-sidebar.css, styles/chat, styles/config.css, styles/command-palette.css, pages/chat and e2e/mobile-sidebar-sections.e2e.test.ts) against Atlas. Ran the published 2026.12.10 Control UI in Chromium at 1360×850 and 390×810 with local gateway responses. The reference has a 52px rail, adjacent session panel, quiet title row and a bottom composer even with no messages. Mobile keeps one title and a drawer. No upstream runtime or assets needed.
 
 ## Disposition by surface
@@ -41,18 +45,6 @@ No changes to route authorization, persistence or capability availability. The r
 
 Compared 62 fresh baseline views on 8866cde and the previous seven-width run with OpenClaw e6aea45 source under ui/src/pages and published 2026.12.10 running with a disposable gateway fixture. Projects, sessions, channels, skills and logs showed the list hierarchy. Some nested settings views remained at skeletons and the automation inventory rejected the fixture. Used their SettingsSection, SettingsDisclosure and SettingsStatus source as design guidance only.
 
-- Add contextual chat options, intent-based tool requests and responsive conversation surfaces. Verification pending.
+The comparison pairs cover 31 fresh surfaces and 11 workflow states. Chat retains the searchable modal, history drawer and opt-in inspector. Those already separated occasional actions, so changes there focus on entry points, spacing and reading flow. Assistant and provider forms use disclosures. Project files carry the selected scope. Extensions share connection rows and expose setup when relevant. Personal forms use one section at a time. Review the before and after images at full size before approving release.
 
-- Restructure projects, scoped files, memory, approvals and scheduled task lists. Verification pending.
-
-- Simplify assistant preferences, identity documents, agent lifecycle and routing. Verification pending.
-
-- Consolidate extension setup, skill search, team rows and runtime diagnostics. Verification pending.
-
-- Streamline access, setup, account security, sessions and privacy. Verification pending.
-
-- Reproduced SQLite error 517 with a live WAL reader and concurrent user insert. Both queue regression cases passed. Original historical exception code unknown.
-
-- Verify project navigation and default selection, polish previews and mobile controls. Verification pending.
-
-- Add disposable per-surface capture and overflow and accessible button checks. Verification pending.
+The running reference used Chromium with fixture responses. Source review included ui/src/pages/{projects,sessions,skills,channels,logs,cron,profile,agents,model-providers,approvals,config}. No new upstream code or assets were imported. Atlas keeps its own inline approvals, role filters, personal settings and file workflows. The reference does not have an equivalent for every Atlas screen. No permanent feature removals proposed.
