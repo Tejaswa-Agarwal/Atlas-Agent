@@ -48,3 +48,7 @@ Compared 62 fresh baseline views on 8866cde and the previous seven-width run wit
 The comparison pairs cover 31 fresh surfaces and 11 workflow states. Chat retains the searchable modal, history drawer and opt-in inspector. Those already separated occasional actions, so changes there focus on entry points, spacing and reading flow. Assistant and provider forms use disclosures. Project files carry the selected scope. Extensions share connection rows and expose setup when relevant. Personal forms use one section at a time. Review the before and after images at full size before approving release.
 
 The running reference used Chromium with fixture responses. Source review included ui/src/pages/{projects,sessions,skills,channels,logs,cron,profile,agents,model-providers,approvals,config}. No new upstream code or assets were imported. Atlas keeps its own inline approvals, role filters, personal settings and file workflows. The reference does not have an equivalent for every Atlas screen. No permanent feature removals proposed.
+
+## Phase 2 accessibility checks
+
+Run `python scripts/check_surface_browser.py --screenshots /tmp/atlas-surfaces` after building. The smoke test checks viewport overflow, unnamed buttons and four computed token pairs. Light and dark ratios respectively were 11.84 and 13.09 for body text, 16.52 and 16.82 for headings, 5.45 and 7.61 for muted text and 6.64 and 8.32 for text on the accent. Keyboard selection and navigation were tested separately. This does not certify every state, alternate palette, touch keyboard or screen reader.

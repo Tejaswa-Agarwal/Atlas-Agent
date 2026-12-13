@@ -17,6 +17,35 @@ ROUTES = (
 ]
 
 
+def check_palette(page):
+    """Check base text pairs in the rendered theme, excluding overlays and images."""
+    colors = page.evaluate("""() => {
+        const node = document.body.appendChild(document.createElement('span'));
+        try {
+            return Object.fromEntries(['text','ink','muted','canvas','accent','on-accent'].map(key => {
+                node.style.color = 'var(--' + key + ')';
+                return [key, getComputedStyle(node).color.match(/[0-9]+/g).map(Number)];
+            }));
+        } finally { node.remove(); }
+    }""")
+
+    def luminance(key):
+        def linear(channel):
+            value = channel / 255
+            return value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4
+
+        red, green, blue = map(linear, colors[key])
+        return .2126 * red + .7152 * green + .0722 * blue
+
+    ratios = {}
+    for key in ("text", "ink", "muted", "on-accent"):
+        low, high = sorted((luminance(key), luminance("accent" if key == "on-accent" else "canvas")))
+        ratio = (high + .05) / (low + .05)
+        assert ratio >= 4.5, (key, ratio, colors)
+        ratios[key] = round(ratio, 2)
+    print("Theme contrast", ratios, flush=True)
+
+
 def exercise(browser, url, token, width):
     page = browser.new_page(viewport={"width": width, "height": 850}, reduced_motion="reduce",
                             color_scheme="light" if width > 800 else "dark")
@@ -50,6 +79,7 @@ def exercise(browser, url, token, width):
     page.get_by_label("Bearer token", exact=True).fill(token)
     page.get_by_role("button", name="Continue").click()
     expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    check_palette(page)
     for route in ROUTES:
         page.evaluate("route => location.hash = route", route)
         page.locator('[data-screen="' + route.split("?")[0] + '"] h1').first.wait_for()
