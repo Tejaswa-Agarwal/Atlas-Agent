@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { SectionPicker, Button, ErrorNotice, Field, Modal } from './components';
+import { ActionMenu, SectionPicker, Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
 import { visibleIntegrationSections } from './navigation';
@@ -315,8 +315,16 @@ export function Team({api,user}: Props) {
   const [revokeDiscord, setRevokeDiscord] = useState<Member>();
   const roles=user.role==='owner' ? ['member','viewer','admin'] : ['member','viewer'];
   return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
-    action={<div className="command-row">{user.role==='owner' && <><Button onClick={()=>setShowMail(true)}>Account email</Button><Button onClick={()=>setShowRegistration(true)}>Registration policy</Button></>}<Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
-      <Button className="primary" onClick={() => {setInvitation('');setInvitationDelivery('');setMode('invite');}}>Invite teammate</Button></div>}>
+    action={<div className="command-row">
+      <Button className="primary" onClick={() => {setInvitation('');setInvitationDelivery('');setMode('invite');}}>Invite teammate</Button>
+      <ActionMenu label="Team options">
+        {user.role==='owner' && <>
+          <Button onClick={()=>setShowMail(true)}>Account email</Button>
+          <Button onClick={()=>setShowRegistration(true)}>Registration policy</Button>
+        </>}
+        <Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
+      </ActionMenu>
+    </div>}>
     <div className="command-row">
       <Field name="Search users"><input type="search" value={search} maxLength={100}
         onChange={event=>{setSearch(event.target.value);setOffset(0);}}/></Field>

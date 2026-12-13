@@ -724,6 +724,7 @@ def exercise(browser, url, token, _):
             access.get_by_role("button", name="Close", exact=True).click()
             guest.close()
             page.evaluate("location.hash = 'team'")
+            page.get_by_label("Team options").click()
             page.get_by_role("button", name="Add bearer member").click()
             page.get_by_label("Name", exact=True).fill("Bearer verification member")
             page.get_by_role("button", name="Create bearer member").click()

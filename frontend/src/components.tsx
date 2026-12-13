@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react';
-import { SquareTerminal, X } from 'lucide-react';
+import { Ellipsis, SquareTerminal, X } from 'lucide-react';
 
 export function Brand() {
   return <span className="brand"><span><SquareTerminal size={15}/></span>Atlas</span>;
@@ -31,4 +31,33 @@ export function SectionPicker({label, page, active, items}: {
     onChange={event => {location.hash = page + '?section=' + encodeURIComponent(event.target.value);}}>
     {items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
   </select>;
+}
+
+export function ActionMenu({label, children}: {label: string; children: ReactNode}) {
+  const root = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function outside(event: PointerEvent) {
+      if (root.current?.open && !root.current.contains(event.target as Node)) root.current.open = false;
+    }
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, []);
+  return <details className="action-menu" ref={root}
+    onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+    }}
+    onKeyDown={event => {
+      if (event.key === 'Escape' && event.currentTarget.open) {
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector('summary')?.focus();
+      }
+    }}>
+    <summary title={label} aria-label={label}><Ellipsis size={19}/></summary>
+    <div onClick={() => {
+      if (root.current) {
+        root.current.open = false;
+        root.current.querySelector('summary')?.focus();
+      }
+    }}>{children}</div>
+  </details>;
 }

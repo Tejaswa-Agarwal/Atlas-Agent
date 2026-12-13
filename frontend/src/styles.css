@@ -506,3 +506,22 @@ summary {color:var(--muted);margin-top:6px}
   .management .screen-heading {flex-direction:row;align-items:center;flex-wrap:wrap}
   .management .screen-heading h1 {font-size:19px}
 }
+.action-menu {position:relative}
+.action-menu summary {display:grid;place-items:center;width:40px;height:40px;border-radius:10px;cursor:pointer}
+.action-menu summary::-webkit-details-marker {display:none}
+.action-menu[open] summary,.action-menu summary:hover {background:var(--hover)}
+.action-menu>div {
+  position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:5;display:grid;min-width:190px;
+  padding:5px;border:1px solid var(--line);border-radius:13px;background:var(--raised);box-shadow:0 6px 22px #0002
+}
+.action-menu .button {justify-content:flex-start;border-radius:8px}
+.action-menu .button:hover {background:var(--hover)}
+.modal {border-radius:18px;box-shadow:0 10px 40px #0002;padding:20px;background:var(--raised)}
+.modal header h2 {font-size:17px;font-weight:600}
+.feed .message-actions .icon-button {width:32px;height:32px}
+@media(hover:hover) and (pointer:fine) {
+  .chat-group.user:not(:hover,:focus-within) .message-actions {opacity:0}
+}
+@media(max-width:760px) {
+  .feed .message-actions .icon-button,.action-menu summary {width:44px;height:44px}
+}

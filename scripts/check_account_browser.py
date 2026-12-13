@@ -89,6 +89,7 @@ def exercise(browser,url,token,width):
         operator.get_by_role("button",name="Continue").click()
         expect(operator.get_by_role("heading",name="Start a conversation")).to_be_visible()
         operator.evaluate("location.hash='team'")
+        operator.get_by_label("Team options").click()
         operator.get_by_role("button",name="Account email",exact=True).click()
         relay=operator.get_by_role("dialog",name="Account email")
         relay.get_by_label("Sender address").fill("atlas@example.test")
@@ -103,6 +104,7 @@ def exercise(browser,url,token,width):
         try:
             visitor.goto(url+"/dashboard/")
             expect(visitor.get_by_role("button",name="Create an account")).to_have_count(0)
+            operator.get_by_label("Team options").click()
             operator.get_by_role("button",name="Registration policy").click()
             policy=operator.get_by_role("dialog",name="Registration policy")
             policy.get_by_label("Allow verified public registration").check()
@@ -126,6 +128,7 @@ def exercise(browser,url,token,width):
             visitor.get_by_label("Passphrase").fill(PASSWORD)
             visitor.get_by_role("button",name="Create account",exact=True).click()
             expect(visitor.get_by_role("heading",name="Start a conversation")).to_be_visible()
+            operator.get_by_label("Team options").click()
             operator.get_by_role("button",name="Registration policy").click()
             policy.get_by_label("Allow verified public registration").uncheck()
             policy.get_by_role("button",name="Save registration policy").click()

@@ -105,7 +105,14 @@ export function Shell({active, title, groups, version, navigate, search, history
   }, [open]);
 
   const settingsHost = !compact && !collapsed && active === 'account' && !['Assistant','Administration'].includes(panel) ? historyHost : undefined;
-  return <><div className="atlas-shell-host"  ref={host}/>{historyHost && !settingsHost && createPortal(history(openPage), historyHost)}{content && createPortal(<TitleHost.Provider value={header}><SettingsHost.Provider value={settingsHost}>{children}</SettingsHost.Provider></TitleHost.Provider>, content)}</>;
+  return <>
+    <div className="atlas-shell-host" ref={host}/>
+    {historyHost && !settingsHost && createPortal(history(openPage), historyHost)}
+    {content && createPortal(
+      <TitleHost.Provider value={header}>
+        <SettingsHost.Provider value={settingsHost}>{children}</SettingsHost.Provider>
+      </TitleHost.Provider>, content)}
+  </>;
 }
 
 const TitleHost = createContext<Element | undefined>(undefined);

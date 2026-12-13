@@ -48,7 +48,7 @@ export function findDestinations(pages: ReturnType<typeof availableDestinations>
     ? visibleIntegrationSections(role).map(section => ({
         ...section, id:'integrations-' + section.id, target:'integrations?section=' + section.id,
       })) : [];
-  return [...pages.map(page => ({...page,target:page.id})),...sections].filter(page => {
+  return [...pages.filter(page => term || page.id !== 'cognition').map(page => ({...page,target:page.id})),...sections].filter(page => {
     const text = (page.label + ' ' + page.description + ' ' + page.keywords).toLowerCase();
     return words.every(word => text.includes(word));
   }).sort((a,b) => rank(a.label) - rank(b.label));

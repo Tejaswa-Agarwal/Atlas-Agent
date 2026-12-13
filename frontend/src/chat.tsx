@@ -1,7 +1,7 @@
 import {SurfaceTitle} from './shell';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Ellipsis, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { Pencil, RefreshCw, ArrowDown, ArrowUp, Ellipsis, Download, FileText, Clock3, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -420,8 +420,8 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
               {turns.flatMap(turn => [
                 <div className="chat-group user" key={turn.id + 'user'}><div className="chat-group-messages"><div className="chat-bubble user-message">{turn.prompt}
                   {turn.file_id && <a href={'/v1/conversations/' + thread + '/files/' + turn.file_id + managementQuery}>Download attachment</a>}
-                </div>{writable && turn.author === user.id && <div className="message-actions"><Button onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}>Edit and resend</Button>
-                    <Button disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}>Regenerate</Button></div>}
+                </div>{writable && turn.author === user.id && <div className="message-actions"><IconButton label="Edit and resend" onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}><Pencil size={15}/></IconButton>
+                    <IconButton label="Regenerate" disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}><RefreshCw size={15}/></IconButton></div>}
                 </div></div>,
                 <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
                   {turn.run_id && turn.artifacts?.map(item =>
