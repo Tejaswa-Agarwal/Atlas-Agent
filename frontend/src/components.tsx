@@ -23,3 +23,12 @@ export function Modal({title, children, close}: {title: string; children: ReactN
     <header><h2>{title}</h2><IconButton label="Close" onClick={close}><X size={16}/></IconButton></header>{children}
   </dialog>;
 }
+
+export function SectionPicker({label, page, active, items}: {
+  label: string; page: string; active: string; items: {id:string;label:string}[];
+}) {
+  return <select className="section-picker" aria-label={label} value={active}
+    onChange={event => {location.hash = page + '?section=' + encodeURIComponent(event.target.value);}}>
+    {items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+  </select>;
+}

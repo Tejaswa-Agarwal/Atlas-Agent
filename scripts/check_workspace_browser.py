@@ -80,22 +80,36 @@ def exercise(browser, url, token, width):
         search.press("Enter")
         expect(page.get_by_role("heading", name="Integrations & Connectors")).to_be_visible()
         navigation = page.get_by_role("navigation", name="Integration sections")
-        expect(navigation.get_by_role("link", name="MCP servers")).to_have_attribute("aria-current","page")
+        picker = page.get_by_role("combobox", name="Integration sections")
+
+        def check_section(label, key):
+            if width <= 760:
+                expect(picker).to_have_value(key)
+            else:
+                expect(navigation.get_by_role("link", name=label)).to_have_attribute("aria-current","page")
+
+        def switch_section(label):
+            if width <= 760:
+                picker.select_option(label=label)
+            else:
+                navigation.get_by_role("link", name=label).click()
+
+        check_section("MCP servers", "mcp")
         expect(page.get_by_role("heading", name="MCP connections")).to_be_visible()
         assert "/v1/integrations/discord" not in paths and "/v1/skills/manage" not in paths
         page.reload()
-        expect(navigation.get_by_role("link", name="MCP servers")).to_have_attribute("aria-current","page")
-        navigation.get_by_role("link", name="Connections").click()
+        check_section("MCP servers", "mcp")
+        switch_section("Connections")
         expect(page.get_by_role("heading", name="Discord")).to_be_visible()
         assert "/v1/integrations/discord" in paths
         searxng = page.get_by_role("region", name="SearXNG")
         searxng.get_by_role("button", name="Test SearXNG connection").click()
         expect(searxng.get_by_text("SearXNG fallback succeeded. Primary search: SearXNG rate limit reached.", exact=False)).to_be_visible()
-        navigation.get_by_role("link", name="Skills").click()
+        switch_section("Skills")
         expect(page.get_by_role("heading", name="Assistant skills")).to_be_visible()
         expect(page.get_by_role("button",name="Import skill ZIP")).to_be_visible()
         page.go_back()
-        expect(navigation.get_by_role("link", name="Connections")).to_have_attribute("aria-current","page")
+        check_section("Connections", "connections")
         page.keyboard.press("Control+k")
         search.fill("settings")
         expect(page.get_by_role("option", name="Settings Change appearance or sign out")).to_have_attribute("aria-selected","true")

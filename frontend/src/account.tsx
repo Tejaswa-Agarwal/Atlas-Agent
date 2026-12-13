@@ -1,7 +1,9 @@
-import {useState, type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
+import {SettingsHost} from './shell';
+import {useContext, useState, type ReactNode} from 'react';
 import {KeyRound, Laptop, Link2, Mail, Shield, Settings2, UserRound} from 'lucide-react';
 import {query, errorText, type Api, type User} from './api';
-import {Button, ErrorNotice, Field, Modal} from './components';
+import {SectionPicker, Button, ErrorNotice, Field, Modal} from './components';
 import {ActionForm, ResourceStatus, Screen, useResource, type Resource} from './management';
 import {DiscordAccountLink} from './operations';
 
@@ -27,13 +29,16 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
     try {await api('browser/logout','POST');signedOut();}
     catch (failure) {setError(errorText(failure));}
   }
-  return <Screen title="Account Settings" action={<Button onClick={() => void logout()}>Sign out</Button>}>
-    <ErrorNotice message={error}/>
-    <div className="personal-settings">
-      <nav className="personal-settings-nav" aria-label="Personal settings">
+  const host = useContext(SettingsHost);
+  const navigation = <nav className="personal-settings-nav" aria-label="Personal settings">
         {sections.map(([id,label,Icon])=><a key={id} href={'#account'+query({section:id})}
           aria-current={active===id ? 'page' : undefined}><Icon size={17} aria-hidden="true"/>{label}</a>)}
-      </nav>
+      </nav>;
+  return <Screen title="Account Settings"  action={<Button onClick={() => void logout()}>Sign out</Button>}>
+    <ErrorNotice message={error}/>
+    <div className={host ? "personal-settings in-panel" : "personal-settings"}>
+      {host ? createPortal(navigation,host) : <><SectionPicker label="Personal settings" page="account" active={active}
+        items={sections.map(([id,label])=>({id,label}))}/>{navigation}</>}
       <div className="personal-settings-content" key={active}>
         {active==='profile' && <><ResourceStatus resource={profile}/>{profile.value && <ProfileForm
           key={JSON.stringify(profile.value)} api={api} value={profile.value}

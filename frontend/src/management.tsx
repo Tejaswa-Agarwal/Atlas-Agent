@@ -582,15 +582,15 @@ export function Providers({api}: Props) {
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
     <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
     <div className="data-panel">
-      {providers.value?.map(provider => <div className="provider-row" key={provider.name}><Server size={18}/>
-        <div><strong>{providerName(provider.name)}</strong><p className="mono muted">{provider.base_url}</p></div>
+      {providers.value?.map(provider => <div className="provider-row provider-summary" key={provider.name}><Server size={18}/>
+        <div><strong>{providerName(provider.name)}</strong></div>
         <span className="mono">{provider.model}</span><span className="mono muted">{provider.enabled ? 'Enabled' : 'Disabled'}</span>
         <Button onClick={() => openEditor(provider)}>Configure</Button></div>)}
     </div>
     {providers.value && <OpenRouterQuota api={api} key={'quota-' + limitRevision}
       hasKey={providers.value.some(provider => provider.name === 'openrouter' && provider.has_key)}/>}
     <ProviderRateLimits api={api} key={limitRevision}/>
-    <h2>Execution Cascade Sequence</h2>
+    <h2>Fallback order</h2>
     {overview.value && order.length>0 ? <ActionForm action="Save routing" onSubmit={async data => {
       await api('admin/routing','PUT',{confirm:true,
         providers:order.map(route => ({name:route.name,max_tokens:Number(data.get('limit-'+route.name))})),

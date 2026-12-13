@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Button, ErrorNotice, Field, Modal } from './components';
+import { SectionPicker, Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
 import { visibleIntegrationSections } from './navigation';
@@ -603,6 +603,7 @@ export function Integrations({api,user,section}: Props & {section: string}) {
   const current = sections.find(item => item.id === section) ?? sections[0];
   const Panel = integrationPanels[current.id as keyof typeof integrationPanels];
   return <Screen title="Integrations & Connectors">
+    {sections.length > 1 && <SectionPicker label="Integration sections" page="integrations" active={current.id} items={sections}/>}
     {sections.length > 1 && <nav className="integration-navigation" aria-label="Integration sections">
       {sections.map(({id,label,Icon}) => <a key={id} href={'#integrations'+query({section:id})}
         aria-current={current.id === id ? 'page' : undefined}>

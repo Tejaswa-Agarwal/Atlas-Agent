@@ -76,7 +76,7 @@ export function renderShell(state: ShellState) {
           </nav>
           <div class="sidebar-shell" id="atlas-context" ?hidden=${state.collapsed}>
             <div class="sidebar-shell__header">
-              <strong>${panel?.label ?? 'Chats'}</strong>
+              <strong>${panel?.label ?? (state.active === 'account' && !state.compact ? 'Settings' : 'Chats')}</strong>
               ${!state.collapsed ? toggle : nothing}
             </div>
             <div class="sidebar-shell__body">

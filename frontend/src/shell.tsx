@@ -41,6 +41,13 @@ export function Shell({active, title, groups, version, navigate, search, history
   }
 
   function openPage(page: string) {
+    setDrawer(false);
+    if (page.split('?')[0] === 'chat') setPanel('');
+    navigate(page);
+    if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());
+  }
+
+  function railPage(page: string) {
     if (page === 'chat' && active === 'chat') {
       setPanel('');
       if (collapsed && !compact) {
@@ -49,20 +56,14 @@ export function Shell({active, title, groups, version, navigate, search, history
       }
       return;
     }
-    setDrawer(false);
-    if (page.split('?')[0] === 'chat') {
-      setPanel('');
-
-    }
-    navigate(page);
-    if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());
+    openPage(page);
   }
 
   useLayoutEffect(() => {
     if (!host.current) return;
     render(renderShell({
       active, title, groups, panel, panelRef, collapsed: !compact && collapsed, compact, drawer, version,
-      navigate: openPage,
+      navigate: railPage,
       toggleGroup: label => {
         setPanel(previous => previous === label && !collapsed ? '' : label);
         if (collapsed) {
@@ -103,7 +104,8 @@ export function Shell({active, title, groups, version, navigate, search, history
     return () => document.removeEventListener('keydown', trap);
   }, [open]);
 
-  return <><div className="atlas-shell-host" ref={host}/>{historyHost && createPortal(history(openPage), historyHost)}{content && createPortal(<TitleHost.Provider value={header}>{children}</TitleHost.Provider>, content)}</>;
+  const settingsHost = !compact && !collapsed && active === 'account' && !['Assistant','Administration'].includes(panel) ? historyHost : undefined;
+  return <><div className="atlas-shell-host"  ref={host}/>{historyHost && !settingsHost && createPortal(history(openPage), historyHost)}{content && createPortal(<TitleHost.Provider value={header}><SettingsHost.Provider value={settingsHost}>{children}</SettingsHost.Provider></TitleHost.Provider>, content)}</>;
 }
 
 const TitleHost = createContext<Element | undefined>(undefined);
@@ -111,3 +113,5 @@ export function SurfaceTitle({children}: {children: ReactNode}) {
   const host = useContext(TitleHost);
   return host ? createPortal(children, host) : null;
 }
+
+export const SettingsHost = createContext<Element | undefined>(undefined);

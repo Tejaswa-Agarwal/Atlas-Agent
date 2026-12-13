@@ -481,3 +481,28 @@ summary {color:var(--muted);margin-top:6px}
   .composer-actions.chat-compose__actions {gap:1px}
   .composer-actions select {flex:1;padding:0}
 }
+.shell .atlas-rail .nav-item {display:flex;justify-content:center;gap:0}
+.shell .atlas-rail .nav-item__icon {display:grid;place-items:center;margin:0}
+.shell .sidebar:not(.sidebar--collapsed) {background:color-mix(in srgb,var(--canvas),var(--rail) 50%)}
+.personal-settings.in-panel {display:block;max-width:720px}
+.sidebar-history .personal-settings-nav a {font-size:14px;min-height:38px;padding:7px 10px}
+.section-picker {display:none}
+.management .provider-summary {
+  display:grid;grid-template-columns:20px minmax(110px,1fr) minmax(0,2fr) 72px auto;
+  background:var(--canvas);gap:12px;align-items:center;padding:10px 4px
+}
+.provider-summary .mono {font-family:var(--font-body);font-size:13px;overflow-wrap:anywhere}
+.provider-summary .button {background:var(--rail);border-radius:9px}
+.management :is(.file-workbench,.split-view) {border-radius:12px;overflow:clip}
+.management .field>span {text-transform:none;letter-spacing:normal;font:500 13px var(--font-body)}
+.management :is(input,select,textarea):not([type=checkbox],[type=radio]) {border-radius:9px}
+.management form > .button.primary {justify-self:start;align-self:start}
+@media(max-width:760px){
+  .personal-settings .personal-settings-nav,.management .integration-navigation {display:none}
+  .management .section-picker {display:block;min-height:44px;width:100%;font-size:16px}
+  .management .provider-summary {grid-template-columns:20px minmax(0,1fr) auto;gap:5px 10px}
+  .provider-summary .mono {grid-column:2}
+  .provider-summary .button {grid-column:3;grid-row:1/4}
+  .management .screen-heading {flex-direction:row;align-items:center;flex-wrap:wrap}
+  .management .screen-heading h1 {font-size:19px}
+}

@@ -58,17 +58,17 @@ def exercise(browser,url,token,width):
         Image.new("RGB",(2,2),"green").save(photo,format="PNG")
         page.get_by_label("Upload profile picture").set_input_files({"name":"avatar.png","mimeType":"image/png","buffer":photo.getvalue()})
         expect(page.get_by_role("img",name="Your profile picture")).to_be_visible()
-        page.get_by_role("link",name="Privacy and data").click()
+        fixture.personal_section(page, "Privacy and data")
         with page.expect_download() as download:
             page.get_by_role("link",name="Download personal archive").click()
         with ZipFile(download.value.path()) as archive:
             assert b"Updated fixture profile" in archive.read("profile.jsonl")
             assert archive.read("avatar.png").startswith(b"\x89PNG")
-        page.get_by_role("link",name="Profile",exact=True).click()
+        fixture.personal_section(page, "Profile")
         page.get_by_role("button",name="Remove profile picture").click()
         expect(page.get_by_role("img",name="Your profile picture")).to_have_count(0)
 
-        page.get_by_role("link",name="Sessions and devices").click()
+        fixture.personal_section(page, "Sessions and devices")
         expect(page.locator(".device-list li")).to_have_count(2)
         page.get_by_role("button",name="Sign out Chrome on Linux").click()
         page.get_by_role("button",name="Confirm sign out").click()
@@ -76,7 +76,7 @@ def exercise(browser,url,token,width):
         second.reload()
         expect(second.get_by_role("heading",name="Sign in to Atlas")).to_be_visible()
 
-        page.get_by_role("link",name="Security").click()
+        fixture.personal_section(page, "Security")
         page.get_by_label("Current password").fill(PASSWORD)
         page.get_by_label("New password",exact=True).fill(CHANGED)
         page.get_by_label("Confirm new password").fill(CHANGED)
@@ -134,7 +134,7 @@ def exercise(browser,url,token,width):
 
 
         second.get_by_role("button",name="Account settings").click()
-        second.get_by_role("link",name="Account",exact=True).click()
+        fixture.personal_section(second, "Account")
         email=f"fixture-{width}@example.test"
         second.get_by_label("New email address").fill(email)
         second.get_by_label("Current password").fill(CHANGED)
@@ -161,7 +161,7 @@ def exercise(browser,url,token,width):
         expect(page.get_by_text("Password reset. Sign in with your new password.")).to_be_visible()
         sign_in(page,url,username+"-new",PASSWORD)
         page.get_by_role("button",name="Account settings").click()
-        page.get_by_role("link",name="Security").click()
+        fixture.personal_section(page, "Security")
         page.get_by_label("Password for two-factor setup").fill(PASSWORD)
         page.get_by_role("button",name="Set up two-factor authentication").click()
         key=page.get_by_label("Setup key").input_value()
@@ -197,7 +197,7 @@ def exercise(browser,url,token,width):
         page.get_by_label("Authenticator or recovery code").fill(recovery_codes[1])
         page.get_by_role("button",name="Continue").click()
         page.get_by_role("button",name="Account settings").click()
-        page.get_by_role("link",name="Privacy and data").click()
+        fixture.personal_section(page, "Privacy and data")
         page.get_by_role("button",name="Delete account",exact=True).click()
         dialog=page.get_by_role("dialog",name="Delete your account")
         dialog.get_by_label("Current password").fill(PASSWORD)
@@ -217,7 +217,7 @@ def exercise(browser,url,token,width):
         expect(operator.get_by_role("button",name="Cancel transfer")).to_be_visible()
         sign_in(page,url,f"open-member-{width}",PASSWORD)
         page.get_by_role("button",name="Account settings").click()
-        page.get_by_role("link",name="Security",exact=True).click()
+        fixture.personal_section(page, "Security")
         page.get_by_label("Confirm account password").fill(PASSWORD)
         page.get_by_label("I understand the access changes").check()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
