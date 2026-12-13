@@ -55,7 +55,7 @@ export function renderShell(state: ShellState) {
             <span class="nav-collapse-toggle__icon" aria-hidden="true">${icons.menu}</span>
           </button>
           <div class="surface-title" ${ref(state.panelRef)}></div>
-          ${!chat && state.compact ? html`<strong class="mobile-title">${state.title}</strong>` : nothing}
+          ${!chat && state.compact ? html`<strong class="mobile-title">Atlas</strong>` : nothing}
           ${state.compact && !drawer ? html`<div class="mobile-utilities">${search}${account}</div>` : nothing}
         </div>
       </header>

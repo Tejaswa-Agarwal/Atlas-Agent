@@ -380,6 +380,10 @@ export function Files({api,user,initialProject}: Props & {initialProject:string}
   const [filter,setFilter] = useState('');
   const [mode,setMode] = useState<'create'|'upload'|'edit'|'delete'>();
   const scope = query({project_id:project});
+  const preview = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selected) preview.current?.scrollIntoView({block:'nearest'});
+  }, [selected,mode]);
   const files = useResource<string[]>(api,'workspace'+scope);
   const file = useResource<WorkspaceFile>(api,selected ? 'workspace/'+encodeURIComponent(selected)+scope : '');
   const writable = user.role !== 'viewer';
@@ -391,10 +395,12 @@ export function Files({api,user,initialProject}: Props & {initialProject:string}
       <section className="data-panel"><label className="search-field"><Search size={15}/><input placeholder="Filter files…" aria-label="Filter files" value={filter} onChange={event => setFilter(event.target.value)}/></label>
         <SavedFiles api={api} key={scope} scope={scope} filter={filter} writable={writable} clearFilter={()=>setFilter('')}/>
         <ResourceStatus resource={files}/>
+        {!!files.value?.length && <h2>Editable notes</h2>}
         {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
           <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}
-        {files.value?.length === 0 && <p className="resource-empty">No editable notes here.</p>}</section>
-      <section hidden={!selected} className="detail-panel"><h2>{selected}</h2>
+        {files.value?.length === 0 && !filter && <p className="resource-empty">Create a note with New file or add documents to the library.</p>}</section>
+      <section hidden={!selected} ref={preview} className="detail-panel">
+        <div className="command-row"><h2>{selected}</h2><Button onClick={()=>setSelected('')}>Close preview</Button></div>
         {selected && <ResourceStatus resource={file}/>}
         {file.value ? <><div className="command-row">
           <a href={'/v1/workspace/'+encodeURIComponent(file.value.name)+query({project_id:project,download:'true'})}>Download</a>

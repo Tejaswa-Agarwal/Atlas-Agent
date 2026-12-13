@@ -154,3 +154,17 @@
 @media(prefers-reduced-motion:reduce) {
  .shell,.shell *,.login-gate * {animation:none!important;transition:none!important}
 }
+.chat .chat-bubble.streaming [role=status] {font-size:14px;color:var(--muted)}
+.chat .composer-actions .tool-toggle[aria-pressed=true] {color:var(--ink);background:var(--hover);border-radius:14px}
+.chat .chat-header .session-name {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.chat .message-actions .button {font-size:12px}
+.chat .composer-actions select,.chat .composer-actions button[aria-label="Browse models"] {background:var(--quiet,var(--rail));border-radius:14px 0 0 14px}
+.chat .composer-actions button[aria-label="Browse models"] {border-radius:0 14px 14px 0;margin-inline-start:-5px}
+.management .file-workbench>.detail-panel:last-child {padding-block:12px;border-top:1px solid var(--line)}
+.management .file-workbench>.detail-panel:last-child>.command-row:first-child {justify-content:space-between}
+@media(max-width:760px) {
+ .chat .composer-actions button[aria-label="Browse models"] {margin-inline-start:-1px}
+ .surface-title .session-bar .button {min-width:44px;min-height:44px}
+ .management .action-menu>div {max-width:calc(100vw - 40px)}
+ .management .record-row {overflow-wrap:anywhere}
+}

@@ -354,7 +354,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       onKeyDown={event => {if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault(); event.currentTarget.form?.requestSubmit();}}}/></div>
     <div className="composer-actions chat-compose__actions">
       <IconButton label="Attachments" disabled={loading || sending || (!project && !savedChat && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
-      {(permitted || !earlierHistory) && <Button className="tool-toggle" aria-label="Chat options" title="Chat options" aria-haspopup="dialog"
+      {(permitted || !earlierHistory) && <Button className="tool-toggle" aria-label="Chat options" aria-pressed={background || !!effectiveSkill || toolMode!=='auto'} title="Chat options" aria-haspopup="dialog"
         onClick={() => setDialog('options')}><Workflow size={16}/><span>{background ? 'Background' : effectiveSkill || (toolMode==='off' ? 'Tools off' : 'Options')}</span></Button>}
       {routes ? <select aria-label="Inference route" title={canSaveRoute ? 'Conversation route' : 'Route for your messages in this chat'}
         disabled={routeBusy} value={JSON.stringify(selectedRoute)} onChange={event => routeChange(event.target.value)}>
@@ -435,7 +435,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
                 <div className="assistant-message chat-group assistant">
-                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{durableRun ? task?.progress ?? 'Queued' : fileProgress || runningMessage}</span>}</div>
+                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming" aria-busy="true">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{durableRun ? task?.progress ?? 'Queued' : fileProgress || runningMessage}</span>}</div>
                     {output && fileProgress && <p className="muted" role="status">{fileProgress}</p>}
                     {task && <TaskProgress task={task} runId={run.id} control={control} active/>}
                     {events.some(event => event.kind === 'approval') && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
@@ -469,6 +469,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
           onChange={e => {setToolMode(e.target.value as typeof toolMode); setSkill('');}}>
           <option value="auto">Automatic</option><option value="on">Always offer permitted tools</option><option value="off">No tools</option>
         </select></Field>}
+        {permitted && toolMode==='auto' && <p className="muted">Atlas offers permitted tools for attachments and common task requests. Protected actions still need approval.</p>}
         <ErrorNotice message={skills.error}/>
     {canChooseSkill && Boolean(skills.value?.length) && <label className="chat-skill muted">
       <span>Skill</span>
