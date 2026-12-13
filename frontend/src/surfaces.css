@@ -86,3 +86,38 @@
  [data-screen=agent-directory] article {grid-template-columns:1fr}
  .management .agent-layout .agent-values {grid-template-columns:1fr}
 }
+
+/* Administration and extension directories */
+.management .integration-navigation {padding:0;border:0;gap:4px}
+.management .integration-navigation a {min-height:36px;padding:6px 10px}
+.management .integration-content {width:100%;min-width:0}
+.integration-content .policy-panel {padding:12px 0;min-width:0}
+.integration-content .policy-panel>.state-label {display:inline-block;margin:6px 0}
+.integration-content input[type=search] {width:100%;margin-top:12px}
+.integration-content .note-row>div:first-child {flex:1}
+.integration-content .note-row p {font-size:13px}
+.integration-content .note-row {flex-wrap:wrap}
+.integration-content[data-section=connections]>.policy-panel {display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px}
+.integration-content[data-section=connections]>.policy-panel>* {grid-column:1/-1}
+.integration-content[data-section=connections]>.policy-panel>h2 {grid-area:1/1;margin:0}
+.integration-content[data-section=connections]>.policy-panel>.state-label {grid-area:1/2;max-width:220px;overflow-wrap:anywhere}
+.integration-content .command-row {margin-top:8px}
+.integration-content .command-row .button {background:var(--quiet)}
+.system-line {display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;border-block:1px solid var(--line);padding-block:14px}
+.system-line span {color:var(--muted)}
+.management .activity-summary dl {gap:10px}
+.management .record-row {padding:12px 2px;font-size:14px;overflow-wrap:anywhere}
+.management .record-row .mono {font-size:12px}
+[data-screen=team] .note-row {align-items:center;flex-wrap:wrap}
+[data-screen=team] .note-row summary {padding:2px 0;font-size:12px;color:var(--muted)}
+[data-screen=team] .note-row .mono {font:13px var(--font-body)}
+[data-screen=team] .note-row code {overflow-wrap:anywhere}
+@media(max-width:760px){
+ [data-screen=team] .management>.command-row:has(input[type=search]) {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ [data-screen=team] .management>.command-row:has(input[type=search]) .field:first-child {grid-column:1/-1}
+ .management .record-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px}
+ .integration-content .note-row>div:first-child {flex-basis:100%}
+ .integration-content[data-section=connections]>.policy-panel>.state-label {max-width:155px}
+ .management .activity-summary dl {grid-template-columns:1fr 1fr}
+ .activity-summary table {font-size:11px;overflow-wrap:anywhere}
+}

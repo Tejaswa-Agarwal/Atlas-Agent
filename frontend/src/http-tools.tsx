@@ -22,11 +22,11 @@ export function HttpTools({api}: {api: Api}) {
     <ResourceStatus resource={catalog}/>
     {catalog.value && <>
       {Object.keys(catalog.value.methods).length ? <Button onClick={() => setEditor('new')}>Add HTTP tool</Button>
-        : <p className="muted">Set ATLAS_CUSTOM_HTTP_ENDPOINTS or ATLAS_CUSTOM_HTTP_METHODS in the controller deployment.</p>}
+        : <details><summary>No endpoints allowed · Setup</summary><p>Allow specific endpoints with ATLAS_CUSTOM_HTTP_ENDPOINTS or ATLAS_CUSTOM_HTTP_METHODS in the controller deployment.</p></details>}
       {catalog.value.tools.map(tool => <div className="note-row" key={tool.id}>
         <div><strong>{tool.id}</strong><p className="muted">{tool.description}</p></div>
-        <span>{!catalog.value!.methods[tool.target]?.includes(tool.method) ? 'Endpoint unavailable' : tool.enabled ? 'Enabled' : 'Disabled'}</span>
-        <Button onClick={() => setSelected(tool.id)}>Manage {tool.id}</Button>
+        <span className="state-label">{!catalog.value!.methods[tool.target]?.includes(tool.method) ? 'Endpoint unavailable' : tool.enabled ? 'Enabled' : 'Disabled'}</span>
+        <Button aria-label={'Manage '+tool.id} onClick={() => setSelected(tool.id)}>Manage</Button>
       </div>)}
       {editor && <Editor api={api} tool={editor === 'new' ? undefined : editor} methods={catalog.value.methods}
         close={() => setEditor(undefined)} saved={() => {setEditor(undefined); catalog.reload();}}/>}

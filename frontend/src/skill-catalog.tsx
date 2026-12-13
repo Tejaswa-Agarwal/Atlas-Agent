@@ -11,6 +11,7 @@ type Detail = Skill & {instructions: string; references: string[]; scripts: stri
   package_info?: {license?: string; compatibility?: string; metadata?: Record<string,string>; "allowed-tools"?: string}};
 
 export function SkillCatalog({api}: {api: Api}) {
+  const [filter,setFilter] = useState('');
   const list = useResource<Skill[]>(api, 'skills/manage');
   const [editing, setEditing] = useState('');
   const [importing, setImporting] = useState(false);
@@ -28,12 +29,13 @@ export function SkillCatalog({api}: {api: Api}) {
     </div>
     {git.value && !git.value.available && Boolean(sources.length) && <p className="muted">Install system Git to import from approved mirrors.</p>}
     {git.value?.sources.map(source => 'error' in source ? <ErrorNotice key={source.id} message={source.id + ' · ' + source.error}/> : null)}
+    <input type="search" aria-label="Search skills" placeholder="Search skills…" value={filter} onChange={e=>setFilter(e.target.value)}/>
     <ResourceStatus resource={list}/>
     <div className="data-panel">
-      {list.value?.map(item => <div className="note-row" key={item.id}>
+      {list.value?.filter(item=>(item.id+" "+item.description).toLowerCase().includes(filter.trim().toLowerCase())).map(item => <div className="note-row" key={item.id}>
         <div><strong>{item.id}</strong><p className="muted">{item.description}</p></div>
-        <span>{item.enabled ? 'Enabled' : 'Disabled'}</span>
-        <Button onClick={() => setEditing(item.id)}>Manage {item.id}</Button>
+        <span className="state-label">{item.enabled ? 'Enabled' : 'Disabled'}</span>
+        <Button aria-label={'Manage '+item.id} onClick={() => setEditing(item.id)}>Manage</Button>
       </div>)}
     </div>
     {editing && <SkillEditor api={api} id={editing} close={() => setEditing('')} reload={list.reload}/>}

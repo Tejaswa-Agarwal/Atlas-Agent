@@ -26,7 +26,7 @@ export function McpConnections({api}: {api: Api}) {
       {!status.value.http_targets.length && !status.value.local_targets.length &&
         <p className="muted">Add an endpoint or local profile to the deployment allowlist first.</p>}
       <div className="command-row">
-        <Button disabled={!status.value.http_targets.length && !status.value.local_targets.length} onClick={() => setEditing('new')}>Add MCP server</Button>
+        {!!(status.value.http_targets.length || status.value.local_targets.length) && <Button className="primary" onClick={() => setEditing('new')}>Add MCP server</Button>}
         <Button onClick={() => setImporting(true)}>Import MCP configuration</Button>
       </div>
       {status.value.servers.map(server => <McpServer key={server.id} api={api} server={server}
@@ -123,8 +123,8 @@ function McpServer({api, server, available, edit, reload}: {api: Api; server: Se
     finally {setBusy(false); activity.reload();}
   }
   return <article className="policy-panel mt-3">
-    <div className="command-row"><strong>{server.id}</strong><span className="muted">{server.enabled ? 'Enabled' : 'Disabled'}{server.auth_kind === 'oauth' && ' · OAuth'}{server.http_mode === 'sse' && ' · Legacy SSE'}</span></div>
-    <p className="break-all muted">{server.target}{server.catalog.protocol ? ' · ' + server.catalog.protocol : ''}</p>
+    <div className="command-row"><strong>{server.id}</strong><span className="state-label">{server.enabled ? 'Enabled' : 'Disabled'}{server.auth_kind === 'oauth' && ' · OAuth'}{server.http_mode === 'sse' && ' · Legacy SSE'}</span></div>
+    <details><summary>Endpoint</summary><p className="break-all muted">{server.target}{server.catalog.protocol ? ' · ' + server.catalog.protocol : ''}</p></details>
     <ErrorNotice message={error || server.last_error || ''}/>
     <div className="command-row">
       <Button onClick={edit}>Configure</Button>

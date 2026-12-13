@@ -14,7 +14,7 @@ export function ExecutableProfiles({api}: {api: Api}) {
   return <section className="policy-panel" aria-label="Approved executables">
     <h2>Approved executables</h2>
     <ResourceStatus resource={catalog}/>
-    {catalog.value?.profiles.length === 0 && <p className="muted">Set ATLAS_EXECUTABLE_PROFILES in the controller deployment to make fixed Python programs available.</p>}
+    {catalog.value?.profiles.length === 0 && <details><summary>No execution profiles · Setup</summary><p>Set ATLAS_EXECUTABLE_PROFILES in the controller deployment for approved Python programs. Only enable script execution after verifying sandbox isolation.</p></details>}
     {catalog.value?.profiles.map(profile => <ProfileCard key={profile.id} api={api} profile={profile}
       grants={catalog.value!.grants.filter(grant => grant.id === profile.id)} reload={catalog.reload}/>)}
   </section>;

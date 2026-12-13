@@ -46,3 +46,5 @@ Compared 62 fresh baseline views on 8866cde and the previous seven-width run wit
 - Restructure projects, scoped files, memory, approvals and scheduled task lists. Verification pending.
 
 - Simplify assistant preferences, identity documents, agent lifecycle and routing. Verification pending.
+
+- Consolidate extension setup, skill search, team rows and runtime diagnostics. Verification pending.

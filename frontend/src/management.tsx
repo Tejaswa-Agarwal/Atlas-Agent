@@ -479,7 +479,7 @@ function ProviderRateLimits({api}: {api: Api}) {
       <Button onClick={observations.reload}>Refresh rate limits</Button></div>
     <ResourceStatus resource={observations}/>
     {observations.value?.length === 0 && <p className="muted">Enable a provider to view observations.</p>}
-    {observations.value?.every(row=>row.observed_at===null && !row.cooldown_seconds) && !!observations.value.length && <p className="muted">No rate limits reported.</p>}
+    {observations.value?.every(row=>row.observed_at===null && !row.cooldown_seconds) && !!observations.value.length && <p className="muted">No rate limit observed</p>}
     {observations.value?.filter(row=>row.observed_at!==null || row.cooldown_seconds).map(observation => <div className="note-row" key={observation.name}>
       <div><strong>{providerName(observation.name)}</strong>
         {observation.observed_at === null ? <p className="muted">No rate limit observed</p> :

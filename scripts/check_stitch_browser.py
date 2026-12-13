@@ -534,7 +534,7 @@ def exercise(browser, url, token, _):
             ("agents", "Assistant Settings", "Effective settings"),
             ("tools", "Approvals", "No pending approvals."),
             ("integrations", "Integrations & Connectors", "Discord"),
-            ("infrastructure", "Infrastructure", "Host resource telemetry is unavailable."),
+            ("infrastructure", "Infrastructure", "Controller details"),
         ):
             page.evaluate("(route) => location.hash = route", route)
             expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
@@ -682,6 +682,7 @@ def exercise(browser, url, token, _):
             expect(page.get_by_role("button", name="Revoke Discord access for Discord member")).to_have_count(0)
         capture("team")
         if width == 390:
+            page.get_by_text("Member 390", exact=True).locator("..").locator("summary").click()
             member_id = page.get_by_text("Member 390", exact=True).locator("..").locator("code").inner_text()
             assert not guest.request.get(url + "/v1/projects").json()
             page.evaluate("location.hash = 'projects'")

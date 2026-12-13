@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { EmptyState, ActionMenu, SectionPicker, Button, ErrorNotice, Field, Modal } from './components';
+import { Disclosure, EmptyState, ActionMenu, SectionPicker, Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
 import { visibleIntegrationSections } from './navigation';
@@ -337,16 +337,16 @@ export function Team({api,user}: Props) {
     </div>
     <ResourceStatus resource={members}/>
     <div className="data-panel">{members.value?.map(member => <div className="note-row" key={member.id}>
-      <div><strong>{member.name}</strong><p className="mono muted">{member.role}{member.deleted_at ? (member.cleanup_completed_at ? ' · Deleted' : ' · Deletion pending') : member.suspended_at ? ' · Suspended' : ''}</p><code title="Member ID">{member.id}</code></div>
+      <div><strong>{member.name}</strong><p className="mono muted">{member.role}{member.deleted_at ? (member.cleanup_completed_at ? ' · Deleted' : ' · Deletion pending') : member.suspended_at ? ' · Suspended' : ''}</p><details><summary>Member ID</summary><code>{member.id}</code></details></div>
       <div className="command-row">
         {!member.deleted_at && member.role!=='owner' && (user.role==='owner' || member.role!=='admin') &&
-          <Button onClick={()=>{setManagement(member);setRecovery('');setAdminAction('');}}>Manage {member.name}</Button>}
+          <Button aria-label={'Manage '+member.name} onClick={()=>{setManagement(member);setRecovery('');setAdminAction('');}}>Manage</Button>}
         {!member.deleted_at && user.role==='owner' && member.role!=='owner' && <Button onClick={() => setMode(member)}>Change role</Button>}
         {member.discord_id && (user.role==='owner' || ['member','viewer'].includes(member.role)) &&
           <Button aria-label={'Revoke Discord access for ' + member.name} onClick={() => setRevokeDiscord(member)}>Revoke Discord access</Button>}
       </div></div>)}</div>
-    <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
-      <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>
+    {(offset>0 || members.value?.length===50) && <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-50)}>Previous</Button>
+      <Button disabled={members.value?.length!==50} onClick={() => setOffset(offset+50)}>Next</Button></div>}
     {showRegistration && <RegistrationSettings api={api} close={()=>setShowRegistration(false)}/>}
     {showMail && <MailSettings api={api} close={()=>setShowMail(false)}/>}
     {management && <Modal title={'Manage '+management.name} close={()=>{setManagement(undefined);setRecovery('');}}>
@@ -498,7 +498,7 @@ function RuntimeRecords({api,owner}: {api: Api; owner: boolean}) {
         <span className="mono muted">{row.subject}</span><span className="mono muted">{row.time}</span>
       </div>)}
     </div>
-    {tab!=='audit' && <div className="command-row"><Button disabled={offset===0} onClick={() => setOffset(offset-50)}>Previous records</Button>
+    {tab!=='audit' && (offset>0 || resource.value?.length===50) && <div className="command-row"><Button disabled={offset===0} onClick={() => setOffset(offset-50)}>Previous records</Button>
       <Button disabled={resource.value?.length!==50} onClick={() => setOffset(offset+50)}>Next records</Button></div>}
   </section>;
 }
@@ -529,13 +529,17 @@ export function Infrastructure({api,user}: Props) {
   return <Screen title="Infrastructure" description="Controller state and local runtime inventory."
     action={<Button onClick={health.reload}>Refresh</Button>}>
     <ResourceStatus resource={health}/>
-    {health.value && <div className="status-grid">{Object.entries({
-      Version:health.value.version,Uptime:health.value.uptime_seconds+' seconds',Database:health.value.db_mode,
-      'Worker access':health.value.worker_access,'Active jobs':health.value.active_jobs,Schedules:health.value.schedules,
-    }).map(([label,value]) => <div className="detail-panel" key={label}><p className="mono muted">{label}</p><strong>{value}</strong></div>)}</div>}
+    {health.value && <div className="system-line">
+      <strong>{health.value.active_jobs} active jobs</strong><span>{health.value.schedules} schedules</span>
+      <span>Worker access · {health.value.worker_access}</span>
+    </div>}
     {health.value && <RequestActivity overview={health.value}/>}
     <RuntimeRecords api={api} owner={user.role==='owner'}/>
-    <p className="muted">Host resource telemetry is unavailable.</p>
+    {health.value && <Disclosure title="Controller details">
+      <dl className="agent-values"><dt>Version</dt><dd>{health.value.version}</dd>
+      <dt>Uptime</dt><dd>{health.value.uptime_seconds} seconds</dd><dt>Database</dt><dd>{health.value.db_mode}</dd></dl>
+      <p className="muted">Host resource telemetry is unavailable.</p>
+    </Disclosure>}
   </Screen>;
 }
 
@@ -594,7 +598,7 @@ function ToolIntegration({api, canTest, policy, connector}: {
     <p className="muted">{description}</p>
     {canTest ? <ResourceStatus resource={policy}/> : <p className="muted">The installation owner manages access.</p>}
     {reasons && <>
-      <p className="mono" role="status">{enabled ? 'Enabled' : needsEndpoint ? 'Configure ATLAS_SEARCH_URL on the controller' : serverBlocked ? 'Blocked by server configuration' : 'Disabled'}</p>
+      <p className="state-label" role="status">{enabled ? 'Enabled' : needsEndpoint ? 'Configure ATLAS_SEARCH_URL on the controller' : serverBlocked ? 'Blocked by server configuration' : 'Disabled'}</p>
       <div className="command-row mt-3">
         {policy.value?.can_edit && !needsEndpoint && !serverBlocked &&
           <Button disabled={busy} onClick={() => void change(!restricted)}>{restricted ? 'Enable ' + name : 'Disable ' + name}</Button>}
@@ -618,7 +622,7 @@ export function Integrations({api,user,section}: Props & {section: string}) {
         <Icon size={16} aria-hidden="true"/>{label}
       </a>)}
     </nav>}
-    <div className="integration-content" key={current.id}>
+    <div data-section={current.id} className="integration-content" key={current.id}>
       <Suspense fallback={<p className="resource-empty" role="status">Loading {current.label.toLowerCase()}…</p>}>
         {Panel ? <Panel api={api}/> : <WorkspaceConnections api={api} user={user}/>}
       </Suspense>
@@ -651,7 +655,7 @@ function WorkspaceConnections({api,user}: Props) {
       <h2>Discord</h2>
       {canManage ? <ResourceStatus resource={config}/> : <p className="muted">An administrator manages this connection.</p>}
       {discord && <>
-        <p className="mono" role="status">{discordStatusLabels[discord.status]}</p>
+        <p className="state-label" role="status">{discordStatusLabels[discord.status]}</p>
         <p className="muted">{discord.source === 'saved' ? 'Using a saved bot token.' :
           discord.source === 'environment' ? 'Using the deployment bot token.' : 'No bot token configured.'}</p>
         <p className="muted">{discordMessageModes[discord.message_mode]}</p>

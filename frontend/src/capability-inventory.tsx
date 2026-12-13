@@ -10,7 +10,7 @@ type Capability = {
 };
 
 export function CapabilityInventory({api}: {api: Api}) {
-  const [open,setOpen] = useState(false);
+  const [open,setOpen] = useState(true);
   const [subject,setSubject] = useState('');
   const [project,setProject] = useState('');
   const [filter,setFilter] = useState('');
@@ -20,7 +20,7 @@ export function CapabilityInventory({api}: {api: Api}) {
     ? 'integrations/capabilities'+query({user_id:subject,project_id:project}) : '');
   const visible = inventory.value?.capabilities.filter(item =>
     (item.source+' '+item.name).toLowerCase().includes(filter.trim().toLowerCase()));
-  return <details className="policy-panel" onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details open={open} className="policy-panel" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Capability inventory</summary>
     <div className="command-row mt-3">
       <Field name="Inspect permissions for"><select value={subject} onChange={event => setSubject(event.target.value)}>
