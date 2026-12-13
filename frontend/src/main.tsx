@@ -13,6 +13,7 @@ import { Shell } from './shell';
 import { palettes, parseThemeSelection, resolveTheme, themeModes, type ThemeName, type ThemeMode } from './clawui/theme';
 import { availableDestinations, findDestinations } from './navigation';
 import './styles.css';
+import './surfaces.css';
 
 const AgentDocuments = lazy(() => import('./agent-documents').then(module => ({default: module.AgentDocuments})));
 const AgentDirectory = lazy(() => import('./managed-agents').then(module => ({default: module.AgentDirectory})));
@@ -109,12 +110,12 @@ function App() {
       navigate={navigate} search={() => setSearch(true)}
       history={open => <ChatHistory key={params.get('project') ?? ''} api={api} project={params.get('project') ?? ''}
         thread={params.get('thread') ?? ''} earlier={params.get('earlier') === '1'} writable={user.role !== 'viewer'} revision={historyRevision} open={open}/> }>
-      <div className="view">
+      <div className="view" data-screen={screen}>
       <Suspense fallback={<div className="loading-feed" role="status">Loading {label}…</div>}>
       {screen === 'chat' ? <Chat key={page} api={api} user={user} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}
         earlierHistory={params.get('earlier') === '1'} historyChanged={refreshHistory}/> :
        screen === 'projects' ? <Projects api={api} user={user} openChat={(project,thread) => navigate('chat?'+new URLSearchParams({project,thread:thread ?? ''}))}/> :
-       screen === 'files' ? <Files api={api} user={user}/> :
+       screen === 'files' ? <Files key={page} api={api} user={user} initialProject={params.get("project") ?? ""}/> :
        screen === 'providers' ? <Providers api={api} user={user}/> :
        screen === 'memory' ? <Memory api={api} user={user}/> :
        screen === 'tools' ? <Approvals key={page} api={api} user={user} requestId={params.get('run') ?? undefined} returnTo={'#chat'+query({project:params.get('project') ?? '',thread:params.get('thread') ?? ''})}/> :

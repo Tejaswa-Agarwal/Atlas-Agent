@@ -465,7 +465,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     </div>
     {dialog==='options' && <Modal title="Chat options" close={() => setDialog(undefined)}>
       <div className="stack">
-        {permitted && <Field name="Tool use"><select value={toolMode} disabled={active || sending}
+        {permitted && <Field name="Tool use"><select aria-label="Tool use" value={toolMode} disabled={active || sending}
           onChange={e => {setToolMode(e.target.value as typeof toolMode); setSkill('');}}>
           <option value="auto">Automatic</option><option value="on">Always offer permitted tools</option><option value="off">No tools</option>
         </select></Field>}

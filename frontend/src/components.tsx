@@ -61,3 +61,9 @@ export function ActionMenu({label, children}: {label: string; children: ReactNod
     }}>{children}</div>
   </details>;
 }
+
+export function EmptyState({title,hint}: {title:string;hint:string}) {
+  return <div className="empty-state" role="status">
+    <strong>{title}</strong><span>{hint}</span>
+  </div>;
+}

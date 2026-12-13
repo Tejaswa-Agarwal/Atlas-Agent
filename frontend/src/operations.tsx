@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ActionMenu, SectionPicker, Button, ErrorNotice, Field, Modal } from './components';
+import { EmptyState, ActionMenu, SectionPicker, Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
 import { ActionForm, type Overview, ResourceStatus, Screen, useResource } from './management';
 import { visibleIntegrationSections } from './navigation';
@@ -68,7 +68,7 @@ export function Memory({api,user}: Props) {
     <div className="command-row"><Field name="Scope"><select value={scope} onChange={event => {setScope(event.target.value);setOffset(0);}}>
       <option value="personal">Personal</option><option value="team">Team</option>{projects.value?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
       <Field name="Search memory"><input type="search" value={search} maxLength={512} onChange={event => {setSearch(event.target.value);setOffset(0);}}/></Field>
-      <a className="button" href={'/v1/memories/export'+suffix}>Export JSON</a>{writable && <Button onClick={() => setSelected('import')}>Import JSON</Button>}</div>
+      <ActionMenu label="Memory transfer">      <a className="button" href={'/v1/memories/export'+suffix}>Export JSON</a>{writable && <Button onClick={() => setSelected('import')}>Import JSON</Button>}</ActionMenu></div>
     <ResourceStatus resource={notes}/>
     <div className="data-panel">{notes.value?.map(note => <article className="note-row" key={note.id}>
       <div><span className="mono muted">{note.category ? note.category + ' · automatic' : note.kind}</span>
@@ -80,9 +80,9 @@ export function Memory({api,user}: Props) {
         </small>}
       </div>
       {writable && note.owner_id===user.id && <Button onClick={() => {setMemoryError('');setDeleting(false);setSelected(note);}}>Edit</Button>}
-    </article>)}{notes.value?.length===0 && <p className="resource-empty">No matching memories.</p>}</div>
-    <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-20)}>Previous</Button>
-      <Button disabled={notes.value?.length!==20} onClick={() => setOffset(offset+20)}>Next</Button></div>
+    </article>)}{notes.value?.length===0 && <EmptyState title={search ? 'No matching memories.' : 'No memories yet'} hint={search ? 'Try another search.' : 'Saved preferences and facts appear here.'}/>}</div>
+    {(offset>0 || notes.value?.length===20) && <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-20)}>Previous</Button>
+      <Button disabled={notes.value?.length!==20} onClick={() => setOffset(offset+20)}>Next</Button></div>}
     {selected && <Modal title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'New memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
       <ErrorNotice message={memoryError}/>
       <ActionForm action={deleting ? 'Confirm deletion' : selected==='import' ? 'Import' : 'Save memory'} onSubmit={async data => {
@@ -170,9 +170,9 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
           <span><strong>{item.name}</strong><small className="mono muted">{item.project_id ? 'Project workspace' : 'Personal workspace'}</small></span>
           <span className="mono muted">{timestamp(item.expires)}</span>
         </Button>)}
-        {visible?.length===0 && <p className="resource-empty">No pending approvals.</p>}</div>
+        {visible?.length===0 && <EmptyState title="No pending approvals." hint="You can also review actions directly in chat."/>}</div>
       </section>
-      <section className="policy-panel">
+      <section hidden={!selected} className="policy-panel">
         <h2>Workspace change review</h2>
         {!selected ? <p className="muted">Select a request to review its file changes.</p> : <>
           <ResourceStatus resource={review}/>
@@ -222,9 +222,9 @@ export function Automations({api,user}: Props) {
     <div className="data-panel">{schedules.value?.map(item => <div className="note-row" key={item.id}>
       <span><strong>Every {item.interval_seconds} seconds</strong><br/><small className="mono muted">{item.enabled ? timestamp(item.next_run) : 'Stopped'}</small></span>
       {writable && !!item.enabled && <Button onClick={() => setAction({path:'job-schedules/'+item.id+'/stop',label:'Stop schedule'})}>Stop</Button>}</div>)}
-      {schedules.value?.length===0 && <p className="resource-empty">No schedules.</p>}</div>
+      {schedules.value?.length===0 && <EmptyState title="No schedules." hint="Recurring tasks will appear here."/>}</div>
     <h2>Job queue</h2><ResourceStatus resource={jobs}/><div className="data-panel">{jobs.value?.map(job =>
-      <Button className="data-row" key={job.id} onClick={() => setSelected(job.id)}>{job.kind} · {job.status}<span className="mono muted">{job.progress}</span></Button>)}
+      <Button className="data-row" key={job.id} onClick={() => setSelected(job.id)}><strong>{job.kind.replaceAll("_"," ")}</strong><span className="state-label">{job.status.replaceAll("_"," ")}</span><span className="muted">{job.progress}</span></Button>)}
       {jobs.value?.length===0 && <p className="resource-empty">No jobs.</p>}</div>
     {mode && <Modal title={mode==='job' ? 'Queue task' : 'New schedule'} close={() => setMode(undefined)}>
       <ActionForm action={mode==='job' ? 'Queue' : 'Create schedule'} onSubmit={async data => {

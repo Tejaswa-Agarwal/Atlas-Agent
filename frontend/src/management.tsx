@@ -2,7 +2,7 @@ import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server, Users } from 'lucide-react';
 import { errorText, query, type Api, type Project, type Thread, type User } from './api';
-import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
+import { ActionMenu, EmptyState, Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { hordeAvailability, type ModelAvailability } from './model-availability';
 
 type Props = {api: Api; user: User};
@@ -25,13 +25,13 @@ export function useResource<T>(api: Api, path: string, refresh = 0): Resource<T>
 }
 export function Screen({title, description, action, children}: {title: string; description?: string; action?: ReactNode; children: ReactNode}) {
   return <section className="management">
-    <div className="screen-heading"><div><h1>{title}</h1>{description && <p className="muted">{description}</p>}</div>{action}</div>
+    <header className="screen-heading"><div><h1>{title}</h1>{description && <p className="muted">{description}</p>}</div>{action}</header>
     {children}
   </section>;
 }
 export function ResourceStatus({resource, waiting = 'Loading…'}: {resource: Resource<unknown>; waiting?: string}) {
   return resource.error ? <ErrorNotice message={resource.error}/> :
-    resource.value === undefined ? <p className="resource-empty" role="status">{waiting}</p> : null;
+    resource.value === undefined ? <p className="loading-line" role="status">{waiting}</p> : null;
 }
 export function ActionForm({action, onSubmit, children}: {action: string; onSubmit: (data: FormData) => Promise<void>; children: ReactNode}) {
   const [error, setError] = useState('');
@@ -105,26 +105,27 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   const threads = useResource<Thread[]>(api, project && member ? 'conversations'+query({project_id:project.id}) : '');
   return <Screen title="Projects" description="Workspaces and shared conversations."
     action={admin && <Button className="primary" onClick={() => setCreating(true)}><Plus size={16}/>New project</Button>}>
-    <div className="split-view">
+    <div className="split-view project-workspace">
       <section className="data-panel"><label className="search-field"><Search size={15}/><input aria-label="Filter projects" placeholder="Filter projects…" value={search} onChange={event => setSearch(event.target.value)}/></label>
         <ResourceStatus resource={resource}/>
         {projects.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item =>
           <Button className="data-row" key={item.id} aria-pressed={selected===item.id} onClick={() => setSelected(item.id)}><Folder size={16}/>{item.name}</Button>)}
-        {resource.value && projects.length === 0 && <p className="resource-empty">No projects in your workspace.</p>}
+        {resource.value && projects.length === 0 && <EmptyState title="No projects in your workspace." hint={admin ? "Create a project to share chats and files." : "Projects appear here when you join them."}/>}
         {admin && (managedOffset>0 || managed.value?.length===50) && <div className="command-row px-3 py-2">
           <Button disabled={managedOffset===0} onClick={() => setManagedOffset(managedOffset-50)}>Previous managed projects</Button>
           <Button disabled={managed.value?.length!==50} onClick={() => setManagedOffset(managedOffset+50)}>Next managed projects</Button>
         </div>}
         {managed.error && <ErrorNotice message={managed.error}/>}
       </section>
-      <section className="detail-panel"><h2>{project?.name || 'Scope details'}</h2>
+      <section hidden={!project} className="detail-panel"><h2>{project?.name}</h2>
         {project ? <><div className="command-row mb-3">
-          {member && <Button onClick={() => openChat(project.id)}>Open workspace</Button>}
+          {member && <><Button className="primary" onClick={() => openChat(project.id)}>Open workspace</Button>
+            <a className="button" href={'#files'+query({project:project.id})}>Project files</a></>}
           {manageable && <Button onClick={() => setAccess(true)}><Users size={15}/>Manage access</Button>}
         </div>
-          {member && <><h3>Shared threads</h3><ResourceStatus resource={threads}/>
+          {member && <><h3>Shared chats</h3><ResourceStatus resource={threads}/>
           {threads.value?.map(thread => <Button className="data-row" key={thread.id} onClick={() => openChat(project.id,thread.id)}>{thread.name}</Button>)}
-          {threads.value?.length === 0 && <p className="resource-empty">No named conversations in this project.</p>}</>}
+          {threads.value?.length === 0 && <p className="resource-empty">No shared chats yet.</p>}</>}
           {!member && <p className="muted">Workspace and conversation access require project membership.</p>}</>
           : <p className="muted">Select a project to view shared conversations.</p>}
       </section>
@@ -215,7 +216,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
     </select></Field>
     <ResourceStatus resource={folders}/>
     {writable && <div className="command-row">
-      <Button onClick={()=>setUpload(true)}>Upload to library</Button>
+      <Button className="primary" onClick={()=>setUpload(true)}>Upload to library</Button>
       <Button onClick={()=>setFolderDialog('create')}>New folder</Button>
       {folderName && <Button onClick={()=>setFolderDialog('rename')}>Rename folder</Button>}
       {folder && folder!=='all' && <Button onClick={()=>setFolderDialog('delete')}>Delete folder</Button>}
@@ -340,7 +341,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
       <Field name="File library"><select value={sort} onChange={event=>setSort(event.target.value)}>
         <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
       </select></Field>
-      {visible.map(file=><div className="command-row" key={file.id}>
+      {visible.map(file=><div className="library-item" key={file.id}>
         {writable && <input type="checkbox" aria-label={'Select '+file.name} checked={selected.includes(file.id)}
           onChange={event=>setSelected(event.target.checked?[...selected,file.id]:selected.filter(id=>id!==file.id))}/>}
         <a className="break-all" href={'/v1/library/'+file.id} aria-label={'Download '+file.name}>{file.name}
@@ -348,8 +349,9 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
           {file.modified_at!==file.created_at && ' · Modified '+new Date(file.modified_at*1000).toLocaleString()}
           {folder==='all' && file.folder_id && ' · '+(folders.value?.find(item=>item.id===file.folder_id)?.name ?? '')}</small></a>
         <DocumentPreview api={api} path={'library/'+file.id} name={file.name} size={file.size}/>
-        {writable && <Button aria-label={'Rename '+file.name} onClick={()=>setRenaming(file)}>Rename</Button>}
-        {writable && <Button aria-label={'Delete '+file.name} onClick={()=>setRemoving(file)}>Delete</Button>}
+        {writable && <ActionMenu label={'Manage '+file.name}>
+        <Button aria-label={'Rename '+file.name} onClick={()=>setRenaming(file)}>Rename</Button>
+        <Button aria-label={'Delete '+file.name} onClick={()=>setRemoving(file)}>Delete</Button></ActionMenu>}
       </div>)}
       {files.value && !visible.length && <p>No matching saved files.</p>}
       {offset>0 && <Button onClick={()=>setOffset(offset-50)}>Previous files</Button>}
@@ -370,9 +372,9 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
 }
 
 type WorkspaceFile = {name: string; content: string};
-export function Files({api,user}: Props) {
+export function Files({api,user,initialProject}: Props & {initialProject:string}) {
   const projects = useResource<Project[]>(api,'projects');
-  const [project,setProject] = useState('');
+  const [project,setProject] = useState(initialProject);
   const [selected,setSelected] = useState('');
   const [filter,setFilter] = useState('');
   const [mode,setMode] = useState<'create'|'upload'|'edit'|'delete'>();
@@ -381,7 +383,7 @@ export function Files({api,user}: Props) {
   const file = useResource<WorkspaceFile>(api,selected ? 'workspace/'+encodeURIComponent(selected)+scope : '');
   const writable = user.role !== 'viewer';
   return <Screen title="Workspace Files & Artifacts" description="Manage saved files and editable workspace notes."
-    action={writable && <div className="command-row"><Button onClick={() => setMode('create')}>New file</Button><Button className="primary" onClick={() => setMode('upload')}>Upload file</Button></div>}>
+    action={writable && <div className="command-row"><Button onClick={() => setMode('create')}>New file</Button><Button onClick={() => setMode('upload')}>Import text</Button></div>}>
     <div className="file-workbench">
       <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>
         <ResourceStatus resource={projects}/></section>
@@ -390,8 +392,8 @@ export function Files({api,user}: Props) {
         <ResourceStatus resource={files}/>
         {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
           <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}
-        {files.value?.length === 0 && <p className="resource-empty">No editable text files in this scope.</p>}</section>
-      <section className="detail-panel"><h2>{selected || 'File preview'}</h2>
+        {files.value?.length === 0 && <p className="resource-empty">No editable notes here.</p>}</section>
+      <section hidden={!selected} className="detail-panel"><h2>{selected}</h2>
         {selected && <ResourceStatus resource={file}/>}
         {file.value ? <><div className="command-row">
           <a href={'/v1/workspace/'+encodeURIComponent(file.value.name)+query({project_id:project,download:'true'})}>Download</a>

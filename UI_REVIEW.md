@@ -42,3 +42,5 @@ No changes to route authorization, persistence or capability availability. The r
 Compared 62 fresh baseline views on 8866cde and the previous seven-width run with OpenClaw e6aea45 source under ui/src/pages and published 2026.12.10 running with a disposable gateway fixture. Projects, sessions, channels, skills and logs showed the list hierarchy. Some nested settings views remained at skeletons and the automation inventory rejected the fixture. Used their SettingsSection, SettingsDisclosure and SettingsStatus source as design guidance only.
 
 - Add contextual chat options, intent-based tool requests and responsive conversation surfaces. Verification pending.
+
+- Restructure projects, scoped files, memory, approvals and scheduled task lists. Verification pending.

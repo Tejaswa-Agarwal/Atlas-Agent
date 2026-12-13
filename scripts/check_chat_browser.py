@@ -468,9 +468,11 @@ def exercise(browser, url, token, width):
         with library.expect_download() as assembled:
             library.get_by_role("link",name="Download Selected.pdf").click()
         assert assembled.value.path().read_bytes().startswith(b"%PDF-")
+        library.get_by_label("Manage Selected.pdf",exact=True).click()
         library.get_by_role("button",name="Delete Selected.pdf").click()
         library.get_by_role("button",name="Delete permanently").click()
         expect(library.get_by_role("link",name="Download Selected.pdf")).to_have_count(0)
+        library.get_by_label("Manage summary.pdf",exact=True).click()
         library.get_by_role("button",name="Delete summary.pdf").click()
         library.get_by_role("button",name="Delete permanently").click()
         expect(library.get_by_role("link",name="Download summary.pdf")).to_have_count(0)
@@ -552,6 +554,7 @@ def exercise(browser, url, token, width):
                 assert max(resized.size)==250 and resized.format=="JPEG"
             cleanup.extend(["cover.png","deck.pptx","Illustrated.pptx","Slide.png","Resized.jpg"])
         for filename in cleanup:
+            library.get_by_label("Manage "+filename,exact=True).click()
             library.get_by_role("button",name="Delete "+filename).click()
             library.get_by_role("button",name="Delete permanently").click()
             expect(library.get_by_role("link",name="Download "+filename)).to_have_count(0)
@@ -565,6 +568,7 @@ def exercise(browser, url, token, width):
         library.get_by_label("Filter files").fill(names[1])
         expect(library.get_by_role("link",name="Download "+names[0])).to_have_count(0)
         library.get_by_label("File library").select_option("size")
+        library.get_by_label("Manage "+names[1],exact=True).click()
         library.get_by_role("button",name="Rename "+names[1]).click()
         library.get_by_label("New filename").fill(f"changed-{width}.tsv")
         library.get_by_role("button",name="Rename file",exact=True).click()
