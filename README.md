@@ -1,5 +1,9 @@
 # Project Atlas
 
+**Atlas is an experimental self-hosted, multi-user AI agent platform.** It is not yet a stable production release.
+
+Licensed under [AGPL-3.0-only](LICENSE). Third-party components retain their respective licences; see [Third-party notices](THIRD_PARTY_NOTICES.md). See [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md) before submitting changes or reporting vulnerabilities.
+
 Atlas is a lightweight, self-hosted chat controller for Python 3.12+. Phase 1 provides an authenticated FastAPI endpoint, asynchronous NVIDIA NIM and OpenRouter access, automatic fallback, and a SQLite request ledger. Phase 2 adds a bounded tool-calling runtime. Atlas supports per-user credentials, scoped sessions, team roles, an optional Discord slash command and durable scoped memory. Clients can still supply the conversation directly to the stateless chat endpoint. Anyone holding the controller token can consume the configured provider accounts' quotas.
 
 The [web control panel architecture](ARCHITECTURE.md) and [development roadmap](ROADMAP.md) define the browser-first product target. See [project status](PROJECT_STATUS.md) for the current release and [contributor instructions](AGENTS.md) for delivery requirements.
