@@ -198,13 +198,15 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
   options.set('sort',sort);
   options.set('q',filter);
   options.set('offset',String(offset));
-  const files = useResource<SavedFile[]>(api,'library?'+options);
+  // A completed job disappears from the queue. Read the listing after the
+  // queue snapshot so a completion between requests is always visible.
+  const pending = useResource<{id:string|null}>(api,'library-jobs'+scope,0,true);
+  const files = useResource<SavedFile[]>(api,pending.value || pending.error ? 'library?'+options : '');
   const visible = files.value?.slice(0,50) ?? [];
   const selected = checkedIds.filter(id=>visible.some(file=>file.id===id));
   const template = visible.find(file=>selected.includes(file.id) && /[.](docx|pptx)$/i.test(file.name));
   const [task,setTask] = useState('');
   const [retry,setRetry] = useState('');
-  const pending=useResource<{id:string|null}>(api,'library-jobs'+scope);
   useEffect(()=>{
     const id = pending.value?.id;
     if (id) setTask(active=>active || id);
@@ -222,9 +224,12 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
     setFailure(job.value.error ?? (incomplete?'File task cancelled.':''));
     pending.reload();
     setTask('');
-    files.reload();
   },[task,job.value]);
   return <>
+    {pending.error && <div className="command-row">
+      <span role="alert">Could not check for active file tasks.</span>
+      <Button onClick={pending.reload}>Retry task lookup</Button>
+    </div>}
     {task && <div className="command-row">
       <span role="status">{job.error || job.value?.progress || 'Queuing files…'}</span>
       {job.error ? <Button onClick={job.reload}>Check again</Button> :

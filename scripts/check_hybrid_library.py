@@ -46,7 +46,32 @@ def exercise(browser, url, token, width):
     expect(guest.get_by_label("Workspace scope")).to_be_visible()
     expect(link).to_have_count(0)
     guest.close()
+    # Publish a file at the queue lookup boundary. The first listing must include it
+    # even when the worker has already left the active queue by the time we look.
+    sign_in(page, url, token)
+    events = []
+
+    def lookup(route):
+        post("library", params={"name": "Recovered.txt"}, data=b"Published")
+        events.append("published")
+        route.continue_()
+
+    page.on("request", lambda request: events.append("list") if "/v1/library?" in request.url else None)
+    page.route("**/v1/library-jobs*", lookup, times=1)
+    page.goto(url + "/dashboard/#files")
+    recovered = page.get_by_role("link", name="Download Recovered.txt")
+    expect(recovered).to_be_visible()
+    assert events[:2] == ["published", "list"], events
+    page.route("**/v1/library-jobs*", lambda route: route.fulfill(
+        status=503, json={"detail": "Queue unavailable"}), times=1)
+    page.reload()
+    expect(recovered).to_be_visible()
+    retry = page.get_by_role("button", name="Retry task lookup")
+    retry.click()
+    expect(retry).to_have_count(0)
+    expect(recovered).to_be_visible()
     page.close()
+    print("Library recovery ordering and lookup retry passed", flush=True)
     print("Viewer membership and revocation passed", flush=True)
     for width, height in [(1440, 920), (390, 844), (320, 640), (768, 1024)]:
         for theme in ("light", "dark"):
