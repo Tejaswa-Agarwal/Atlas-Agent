@@ -6,13 +6,13 @@ from playwright.sync_api import expect
 import check_chat_browser as fixture
 
 
-def sign_in(page, url, token):
+def sign_in(page, url, token, *, viewer=False):
     page.goto(url + "/dashboard/")
     page.get_by_role("button", name="Other sign-in options").click()
     page.get_by_role("button", name="Use a bearer token").click()
     page.get_by_label("Bearer token", exact=True).fill(token)
     page.get_by_role("button", name="Continue").click()
-    expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
+    expect(page.get_by_role("heading", name="No messages yet" if viewer else "What can I help with?")).to_be_visible()
 
 
 

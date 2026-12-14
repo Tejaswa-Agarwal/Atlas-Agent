@@ -24,7 +24,30 @@ def exercise(browser, url, token, width):
         post("library-folders", params={"project_id": pid}, data={"name": name, "confirm": True})
     for name in ["Reader survey.csv", "Launch notes.md", "Long filename " + "x"*72 + ".txt"]:
         post("library", params={"name": name, "project_id": pid}, data=b"Sample text")
+    # Use a separate cookie jar so no owner login can satisfy viewer requests.
+    viewer = post("users", data={"name": "Library viewer", "role": "viewer", "confirm": True})
+    membership = url + "/v1/projects/" + pid + "/members/" + viewer["id"]
+    guest = browser.new_page(viewport={"width": 390, "height": 844})
+    sign_in(guest, url, viewer["token"], viewer=True)
+    listing = url + "/v1/library?project_id=" + pid
+    assert guest.request.get(listing).status == 404
+    assert page.request.put(membership, headers=headers, data={"enabled": True, "confirm": True}).ok
+    guest.goto(url + "/dashboard/#files?project=" + pid)
+    link = guest.get_by_role("link", name="Download Reader survey.csv")
+    expect(link).to_be_visible()
+    download = url + link.get_attribute("href")
+    assert guest.request.get(download).body() == b"Sample text"
+    for name in ["New folder", "Select files", "Upload to library", "New file"]:
+        expect(guest.get_by_role("button", name=name, exact=True)).to_have_count(0)
+    assert page.request.put(membership, headers=headers, data={"enabled": False, "confirm": True}).ok
+    assert guest.request.get(download).status == 404
+    assert guest.request.get(listing).status == 404
+    guest.reload()
+    expect(guest.get_by_label("Workspace scope")).to_be_visible()
+    expect(link).to_have_count(0)
+    guest.close()
     page.close()
+    print("Viewer membership and revocation passed", flush=True)
     for width, height in [(1440, 920), (390, 844), (320, 640), (768, 1024)]:
         for theme in ("light", "dark"):
             page = browser.new_page(viewport={"width": width, "height": height},
