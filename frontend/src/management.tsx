@@ -610,6 +610,15 @@ export function Providers({api}: Props) {
   const selectedAvailability = horde ? discovery?.availability?.[model] : undefined;
   return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
     <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
+    {overview.value && <section className="route-overview" aria-label="Automatic routing">
+      <h2>Automatic routing</h2>
+      <ol>{overview.value.providers.map((route,i)=><li key={route.name}>
+        <small>{i?'Fallback '+i:'Primary'}</small>
+        <strong>{providerName(route.name)}</strong><span>{route.model}</span>
+        <small>{route.cooldown_seconds>0?'Cooldown · '+route.cooldown_seconds+'s':'Enabled'}</small>
+      </li>)}</ol>
+      {!overview.value.providers.length && <p>No enabled routes.</p>}
+    </section>}
     <div className="data-panel">
       {providers.value?.map(provider => <div className="provider-row provider-summary" key={provider.name}><Server size={18}/>
         <div><strong>{providerName(provider.name)}</strong></div>

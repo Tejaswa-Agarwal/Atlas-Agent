@@ -31,3 +31,5 @@ Stage 3 WIP adds in-memory drafts, direct assistant selection, task starters and
 Stage 4 WIP adds scoped project and location panels, folder shortcuts, file columns and scheduling shortcuts. Tests now follow the secondary pending actions path. Timestamp and file size remain visible inline on phones.
 
 Stage 5 WIP introduces local personal navigation, linked profile and security actions and selectable theme samples. Settings links use existing account routes. Fixed drawer focus targeting a hidden rail item. Retest with keyboard and both roles.
+
+Stage 6 WIP adds an operator-only overview backed by existing team and controller endpoints, live routing order, activity bars and an assistant index. Admin and owner guards remain on each route. No live calls to providers or changes to cognition.

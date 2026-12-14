@@ -306,7 +306,7 @@ const userActions = {
   'revoke-sessions':'Revoke browser sessions','revoke-token':'Revoke bearer token',recover:'Create recovery link',delete:'Delete account permanently',
 } as const;
 type MemberAction = keyof typeof userActions;
-export function Team({api,user}: Props) {
+export function Team({api,user,invite}: Props & {invite:boolean}) {
   const [offset,setOffset] = useState(0);
   const [search,setSearch] = useState('');
   const [roleFilter,setRoleFilter] = useState('');
@@ -317,7 +317,7 @@ export function Team({api,user}: Props) {
   const [adminAction,setAdminAction] = useState('');
   const [recovery,setRecovery] = useState('');
   const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset),q:search,role:roleFilter,status:statusFilter}));
-  const [mode,setMode]=useState<'invite'|'token'|Member>();
+  const [mode,setMode]=useState<'invite'|'token'|Member>(invite?'invite':undefined);
   const [invitation,setInvitation]=useState('');
   const [invitationDelivery,setInvitationDelivery]=useState('');
   const [token,setToken]=useState('');
@@ -518,6 +518,10 @@ function RequestActivity({overview}: {overview: Overview}) {
   const cooling = overview.providers.filter(route => route.cooldown_seconds > 0).length;
   return <section className="policy-panel activity-summary">
     <header><h2>Request activity</h2><span className="mono muted">Last 7 UTC days</span></header>
+    {total>0 && <div className="request-bars" aria-hidden="true">
+      {overview.activity.map(day=><span key={day.day} title={day.day+' · '+day.requests}
+        style={{height:(day.requests/Math.max(...overview.activity.map(d=>d.requests))*100)+'%'}}/>)}
+    </div>}
     <dl>
       <div><dt>Total requests</dt><dd>{total}</dd></div>
       <div><dt>Success rate</dt><dd>{total ? Math.round(100 * successful / total) + '%' : '—'}</dd></div>
@@ -531,6 +535,36 @@ function RequestActivity({overview}: {overview: Overview}) {
         )}</tbody></table>
     </details>
   </section>;
+}
+
+export function Administration({api,user}: Props) {
+  const health=useResource<Overview>(api,'admin/overview');
+  const team=useResource<Member[]>(api,'admin/users?offset=0');
+  const current=health.value;
+  return <Screen title="Administration" action={<a className="button primary" href="#team?invite=1">Invite teammate</a>}>
+    <ResourceStatus resource={health}/>
+    {current && <a className="controller-summary" href="#infrastructure">
+      <strong>Controller online</strong><span>Uptime {Math.floor(current.uptime_seconds/60)} min</span>
+      <span>Version {current.version}</span><span>Database {current.db_mode}</span>
+    </a>}
+    <div className="admin-columns">
+      <section><h2>Team access</h2><ResourceStatus resource={team}/>
+        {team.value?.filter(member=>!member.deleted_at).slice(0,3).map(member=>
+          <div className="note-row" key={member.id}><strong>{member.name}</strong>
+            <span>{member.suspended_at?'Suspended':member.role}</span></div>)}
+        <div className="command-row"><a className="button" href="#team">Manage team</a>
+        <a className="button" href="#automations">Automations</a></div>
+      </section>
+      <section><h2>Workspace configuration</h2>
+        {user.role==='owner' && <a className="setting-link" href="#manage-agents">Assistants</a>}
+        <a className="setting-link" href="#providers">Providers</a>
+        <a className="setting-link" href="#integrations">Connections</a>
+        {user.role==='owner' && <a className="setting-link" href="#integrations?section=capabilities">Tools and access</a>}
+        <a className="setting-link" href="#infrastructure">System</a>
+      </section>
+    </div>
+    {current && <RequestActivity overview={current}/>}
+  </Screen>;
 }
 
 export function Infrastructure({api,user}: Props) {

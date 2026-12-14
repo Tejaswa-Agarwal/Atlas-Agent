@@ -28,6 +28,7 @@ const Infrastructure = lazy(() => import('./operations').then(module => ({defaul
 const AccountSettings = lazy(() => import('./account').then(module => ({default: module.AccountSettings})));
 const Integrations = lazy(() => import('./operations').then(module => ({default: module.Integrations})));
 const Memory = lazy(() => import('./operations').then(module => ({default: module.Memory})));
+const Administration = lazy(() => import('./operations').then(module => ({default: module.Administration})));
 const Team = lazy(() => import('./operations').then(module => ({default: module.Team})));
 
 function App() {
@@ -125,7 +126,8 @@ function App() {
        screen === 'tools' ? <Approvals key={page} api={api} user={user} requestId={params.get('run') ?? undefined} returnTo={'#chat'+query({project:params.get('project') ?? '',thread:params.get('thread') ?? ''})}/> :
        screen === 'automations' ? <Automations api={api} user={user}/> :
        screen === 'integrations' ? <Integrations api={api} user={user} section={params.get('section') ?? ''}/> :
-       screen === 'team' ? <Team api={api} user={user}/> :
+       screen === 'administration' ? <Administration api={api} user={user}/> :
+       screen === 'team' ? <Team key={page} api={api} user={user} invite={params.get('invite')==='1'}/> :
        screen === 'infrastructure' ? <Infrastructure api={api} user={user}/> :
        screen === 'agent-directory' ? <AgentDirectory api={api} user={user} open={thread => navigate('chat'+query({thread}))}/> :
        screen === 'cognition' ? <Cognition api={api}/> :

@@ -166,6 +166,14 @@ export function ManageAgents({api}: {api: Api}) {
         </select></Field>
         {item && <Button onClick={resource.reload}>Refresh activity</Button>}
       </div>
+      {!selected && <nav aria-label="Assistants" className="assistant-index">
+        {resource.value.agents.map(agent=><Button className="data-row" key={agent.id} onClick={()=>setSelected(agent.id)}>
+          <strong>{agent.name}</strong>
+          <span>{agent.archived?'Archived':agent.paused?'Paused':resource.value?.default===agent.id?'Default':agent.published?agent.visibility:'Draft'}</span>
+        </Button>)}
+        <a className="setting-link" href="#agents?scope=installation">Installation defaults</a>
+        <a className="setting-link" href="#agent-documents">Identity documents</a>
+      </nav>}
       {item ? <div className="agent-layout">
         <section className="policy-panel">
           <h2>{item.avatar} {item.name}</h2>

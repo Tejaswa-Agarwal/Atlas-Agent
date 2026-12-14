@@ -15,6 +15,7 @@ const destinations = [
   {id:'automations', label:'Automations', group:'Workspace', icon:'zap', Icon:Network, description:'Manage jobs and schedules', keywords:'cron tasks background queue'},
   {id:'tools', label:'Approvals', group:'Assistant', icon:'wrench', Icon:Shield, description:'Review requested actions', keywords:'permissions tool approvals'},
   {id:'account', label:'Settings', group:'Assistant', icon:'settings', Icon:Settings, description:'Change appearance or sign out', keywords:'account profile theme appearance dark light sign out'},
+  {id:'administration', label:'Overview', group:'Administration', icon:'monitor', Icon:Activity, description:'Administration overview', keywords:'controller health users requests', roles:operators},
   {id:'manage-agents', label:'Manage Agents', group:'Administration', icon:'wrench', Icon:Bot, description:'Configure managed agents and access', keywords:'publish configure bots', roles:owners},
   {id:'agent-documents', label:'Agent Documents', group:'Administration', icon:'fileText', Icon:FolderOpen, description:'Edit assistant identity documents', keywords:'soul identity instructions', roles:owners},
   {id:'cognition', label:'Cognition', group:'Administration', icon:'brain', Icon:Brain, description:'Review experimental agent activity', keywords:'autonomy goals', roles:owners},
