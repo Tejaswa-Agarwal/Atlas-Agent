@@ -487,3 +487,27 @@ body,button,input,textarea,select {font-family:var(--font-body)}
   border:0;background:none;color:var(--muted);font:400 26px/1 var(--font-body);cursor:pointer
 }
 .shell .management[aria-label="Automations"] .hy-task:not(:hover) {background:none}
+
+.shell .modal:is([aria-label="Invite teammate"],[aria-label="Create schedule"],[aria-label="Queue task"],[aria-label="Add memory"],[aria-label="Edit memory"]) {
+  padding:24px;background:var(--canvas);color:var(--text);
+  & .stack {gap:16px}
+  & p {margin:0;font:400 16px/22px var(--font-body)}
+  & .hy-validity {display:flex;justify-content:space-between}
+  & .hy-validity span {color:var(--muted)}
+  & .hy-caution {color:var(--warning);background:var(--warm);padding:12px;border-radius:10px;font-size:14px}
+  & .hy-delete {color:var(--accent);background:none;padding:0}
+  & .field :is(input,select,textarea) {min-height:46px;font:400 16px/22px var(--font-body)}
+  & button[type=submit] {width:100%}
+}
+@media(max-width:767px) {
+ .shell .modal:is([aria-label="Invite teammate"],[aria-label="Create schedule"],[aria-label="Queue task"],[aria-label="Add memory"],[aria-label="Edit memory"]) {
+   inset:0;margin:0;max-width:100%;width:100%;height:100dvh;max-height:100dvh;
+   padding:18px 18px max(18px,env(safe-area-inset-bottom));border:none;border-radius:0;overflow:auto
+ }
+}
+@media(max-width:767px) {
+ .shell .management .hy-operator-actions:has(.primary) a:not(.primary) {display:none}
+ .shell .management[aria-label="Team"] .screen-heading .action-menu {position:absolute;right:18px;top:14px}
+ .shell .management[aria-label="Team"] {position:relative}
+ .shell .management[aria-label="Team"] h1 {padding-right:48px}
+}

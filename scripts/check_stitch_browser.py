@@ -506,7 +506,7 @@ def exercise(browser, url, token, _):
         page.get_by_label("Task", exact=True).fill("Check a scheduled task.")
         page.get_by_label("Interval in seconds").fill("90")
         page.get_by_label("First run (optional)").fill("2090-01-01T12:00")
-        page.get_by_role("button", name="Create schedule").click()
+        page.get_by_role("button", name="Save schedule").click()
         expect(page.get_by_role("dialog")).to_have_count(0)
         expect(page.get_by_text("Every 90 seconds").first).to_be_visible()
         capture("automations")

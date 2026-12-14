@@ -99,6 +99,17 @@ def exercise(browser, url, token, width):
     try:
         sign_in(page,url,token)
         verify_rail(page, width)
+        page.evaluate("location.hash = 'integrations'")
+        services = page.get_by_role("navigation", name="Workspace services")
+        expect(services).to_be_visible()
+        assert "/v1/integrations/discord" not in paths and "/v1/admin/account-mail" not in paths
+        services.get_by_role("button", name="Email relay").click()
+        mail = page.get_by_role("dialog", name="Account email")
+        expect(mail).to_be_visible()
+        mail.get_by_role("button", name="Close", exact=True).click()
+        if width < 768:
+            page.get_by_role("button", name="Return to chat").click()
+            expect(page.get_by_label("Message", exact=True)).to_be_visible()
         page.keyboard.press("Control+k")
         search = page.get_by_label("Find a page")
         expect(page.get_by_role("option", name="Cognition")).to_have_count(0)
@@ -183,6 +194,10 @@ def exercise(browser, url, token, width):
             sign_in(operator,url,administrator["token"])
             operator.evaluate("location.hash = 'administration'")
             expect(operator.locator(".controller-summary")).to_contain_text("Controller online")
+            operator.evaluate("location.hash = 'integrations'")
+            expect(operator.get_by_role("navigation", name="Workspace services")).to_be_visible()
+            expect(operator.get_by_role("button", name="Email relay")).to_have_count(0)
+            expect(operator.get_by_role("link", name="Review access")).to_have_count(0)
             operator.evaluate("location.hash = 'integrations?section=skills'")
             expect(operator.get_by_role("heading",name="Discord")).to_be_visible()
             expect(operator.get_by_role("link",name="Skills")).to_have_count(0)

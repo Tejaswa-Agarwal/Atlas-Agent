@@ -95,6 +95,17 @@ def check_view(browser, url, token, width, height, theme):
         page.evaluate("route => location.hash = route", route)
         page.locator('[data-screen="' + route.split("?")[0] + '"] ' + (".appearance-layout" if route == "account?section=preferences" else "h1")).first.wait_for()
         capture(route.replace("?section=", "-"))
+        if hybrid and route in ("team", "automations"):
+            trigger, title, filename = ("Invite teammate", "Invite teammate", "invitation") if route=="team" else (
+                "New schedule", "Create schedule", "schedule")
+            button = page.locator(".management").get_by_role("button",name=trigger,exact=True)
+            button.click()
+            dialog = page.get_by_role("dialog", name=title)
+            expect(dialog).to_be_visible()
+            expect(dialog.get_by_text("24 hours" if route=="team" else "Protected actions pause for approval.")).to_be_visible()
+            capture(filename)
+            page.keyboard.press("Escape")
+            expect(button).to_be_focused()
     page.close()
     print(width, theme, errors or "surface checks passed", flush=True)
     failures.extend(errors)

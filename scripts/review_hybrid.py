@@ -37,11 +37,15 @@ def main():
     parser.add_argument("--library", type=Path, help="Populated check_hybrid_library captures")
     parser.add_argument("--chat", type=Path, help="ATLAS_CHAT_SCREENSHOTS captures")
     parser.add_argument("--history", type=Path, help="Populated check_hybrid_history captures")
+    parser.add_argument("--editors", action="store_true", help="Include schedule and invitation dialogs")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
     sources = [(route, name, args.library if args.library and route in ("files", "projects")
                 else args.captures) for route, name in SCREENS.items()]
+    if args.editors:
+        sources.extend([("invitation", "Invite teammate", args.captures),
+                        ("schedule", "Create schedule", args.captures)])
     if args.chat:
         sources.extend([("artifact", "Chat", args.chat), ("approval", "Chat", args.chat),
                         ("details", "Prototype / Review write", args.chat)])

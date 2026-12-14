@@ -89,7 +89,7 @@ export function Memory({api,user}: Props) {
       {user.role !== 'viewer' && <Button onClick={() => setShowSettings(true)}>Memory settings</Button>}
     </div>
     {writable && <Button className="primary hy-create" onClick={() => setSelected('new')}>Add memory</Button>}
-    {selected && <Modal title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'New memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
+    {selected && <Modal title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'Add memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
       <ErrorNotice message={memoryError}/>
       <ActionForm action={deleting ? 'Confirm deletion' : selected==='import' ? 'Import' : 'Save memory'} onSubmit={async data => {
         if (selected==='import') {
@@ -103,15 +103,17 @@ export function Memory({api,user}: Props) {
       }}>
         {deleting ? <p>Delete this memory permanently?</p> : selected==='import' ?
           <Field name="Memory export"><input type="file" name="file" accept=".json" required/></Field> : <>
+            <p className="muted">{project ? 'Project note · shared with project members' :
+              scope==='team' ? 'Team note · shared across the workspace' : 'Personal note · visible only to you'}</p>
             <Field name="Kind"><select name="kind" defaultValue={typeof selected==='object' ? selected.kind : 'fact'}>
               {['fact','preference','decision','result','summary'].map(kind => <option key={kind}>{kind}</option>)}</select></Field>
-            <Field name="Memory text"><textarea name="content" maxLength={2000} rows={7} required defaultValue={typeof selected==='object' ? selected.content : ''}/></Field>
+            <Field name="Memory text"><textarea name="content" maxLength={2000} rows={4} required defaultValue={typeof selected==='object' ? selected.content : ''}/></Field>
             {typeof selected==='object' && <div className="command-row">
               {selected.category && <Button onClick={() => void (async () => {
                 await api('memories/'+selected.id+'/activity', 'PUT', {active: !selected.active, confirm:true});
                 notes.reload();setSelected(undefined);
               })().catch(failure => setMemoryError(errorText(failure)))}>{selected.active ? 'Pause recall' : 'Enable recall'}</Button>}
-              <Button onClick={() => setDeleting(true)}>Delete</Button>
+              <Button className="hy-delete" onClick={() => setDeleting(true)}>Delete this note</Button>
             </div>}
           </>}
       </ActionForm>
@@ -240,18 +242,21 @@ export function Automations({api,user}: Props) {
       <Button className="data-row" key={job.id} onClick={() => setSelected(job.id)}><strong>{job.kind.replaceAll("_"," ")}</strong><span className="state-label">{job.status.replaceAll("_"," ")}</span><span className="muted">{job.progress}</span></Button>)}
       {jobs.value?.length===0 && <p className="resource-empty">No jobs.</p>}</div>
     {writable && <Button className="hy-task" onClick={() => setMode('job')}>Run a task now <span aria-hidden="true">›</span></Button>}
-    {mode && <Modal title={mode==='job' ? 'Queue task' : 'New schedule'} close={() => setMode(undefined)}>
-      <ActionForm action={mode==='job' ? 'Queue' : 'Create schedule'} onSubmit={async data => {
+    {mode && <Modal title={mode==='job' ? 'Queue task' : 'Create schedule'} close={() => setMode(undefined)}>
+      <ActionForm action={mode==='job' ? 'Queue' : 'Save schedule'} onSubmit={async data => {
         const start = data.get('start');
         const payload={prompt:data.get('prompt'),kind:'agent',use_tools:data.has('tools'),
           run_at:start ? Math.floor(new Date(String(start)).getTime()/1000) : 0};
         if (mode==='job') await api('jobs','POST',payload);
         else await api('job-schedules','POST',{...payload,interval_seconds:Number(data.get('seconds'))});
         jobs.reload();schedules.reload();setMode(undefined);
-      }}><Field name="Task"><textarea name="prompt" required maxLength={16000}/></Field>
+      }}>
+        <p className="muted">Choose a first run in your local time or leave it blank to start now.</p>
+        <Field name="Task"><textarea name="prompt" required maxLength={16000}/></Field>
         {mode==='schedule' && <Field name="Interval in seconds"><input name="seconds" type="number" min={60} max={31536000} required/></Field>}
         <Field name="First run (optional)"><input type="datetime-local" name="start"/></Field>
         <label><input type="checkbox" name="tools"/> Use tools</label>
+        <p className="hy-caution">Protected actions pause for approval.</p>
       </ActionForm></Modal>}
     {selected && !action && <Modal title="Job detail" close={() => setSelected('')}><ResourceStatus resource={detail}/>
       {detail.value && <><p>{detail.value.status} · {detail.value.progress}</p><ErrorNotice message={detail.value.error ?? ''}/>
@@ -414,9 +419,14 @@ export function Team({api,user,invite}: Props & {invite:boolean}) {
           } else {await api('users/'+mode.id+'/role','PUT',{role:data.get('role'),confirm:true});setMode(undefined);}
           members.reload();
         }}>
-          {mode==='invite' && <Field name="Send to email (optional)"><input name="email" type="email" maxLength={254}/></Field>}
+          {mode==='invite' && <p className="muted">Share a single-use invitation privately.</p>}
           {typeof mode==='string' && <Field name="Name"><input name="name" required maxLength={100}/></Field>}
+          {mode==='invite' && <Field name="Send to email (optional)"><input name="email" type="email" maxLength={254}/></Field>}
           <Field name="Role"><select name="role" defaultValue={typeof mode==='string' ? 'member' : mode.role}>{roles.map(role => <option key={role}>{role}</option>)}</select></Field>
+          {mode==='invite' && <>
+            <div className="hy-validity">Validity <span>24 hours</span></div>
+            {user.role==='owner' && <p className="hy-caution">Only grant administrator rights when needed.</p>}
+          </>}
         </ActionForm>}
     </Modal>}
   </Screen>;
