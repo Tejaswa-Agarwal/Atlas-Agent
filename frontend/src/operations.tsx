@@ -89,19 +89,18 @@ export function Memory({api,user}: Props) {
       {user.role !== 'viewer' && <Button onClick={() => setShowSettings(true)}>Memory settings</Button>}
     </div>
     {writable && <Button className="primary hy-create" onClick={() => setSelected('new')}>Add memory</Button>}
-    {selected && <Modal editor={deleting || selected==='import' ? undefined : 'Settings'} title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'Add memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
+    {selected && <Modal editor={selected==='import' ? undefined : 'Settings'} title={selected==='import' ? 'Import memories' : selected==='new' ? 'Add memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
       <ErrorNotice message={memoryError}/>
-      <ActionForm action={deleting ? 'Confirm deletion' : selected==='import' ? 'Import' : 'Save memory'} onSubmit={async data => {
+      <ActionForm action={selected==='import' ? 'Import' : 'Save memory'} onSubmit={async data => {
         if (selected==='import') {
           const file=data.get('file');
           if (!(file instanceof File) || file.size>12*1024*1024) throw new Error('Choose a JSON export up to 12 MiB.');
           await api('memories/import'+suffix,'POST',JSON.parse(await file.text()));
-        } else if (deleting && typeof selected==='object') await api('memories/'+selected.id+'?confirm=true','DELETE');
-        else if (selected==='new') await api('memories','POST',{kind:data.get('kind'),content:data.get('content'),scope:values.scope,project_id:values.project_id||null});
+        } else if (selected==='new') await api('memories','POST',{kind:data.get('kind'),content:data.get('content'),scope:values.scope,project_id:values.project_id||null});
         else await api('memories/'+selected.id,'PUT',{kind:data.get('kind'),content:data.get('content')});
         notes.reload();setSelected(undefined);setDeleting(false);
       }}>
-        {deleting ? <p>Delete this memory permanently?</p> : selected==='import' ?
+        {selected==='import' ?
           <Field name="Memory export"><input type="file" name="file" accept=".json" required/></Field> : <>
             <p className="muted">{project ? 'Project note · shared with project members' :
               scope==='team' ? 'Team note · shared across the workspace' : 'Personal note · visible only to you'}</p>
@@ -116,6 +115,16 @@ export function Memory({api,user}: Props) {
               <Button className="hy-delete" onClick={() => setDeleting(true)}>Delete this note</Button>
             </div>}
           </>}
+      </ActionForm>
+    </Modal>}
+    {deleting && typeof selected==='object' && <Modal title="Delete memory" close={()=>setDeleting(false)}>
+      <ActionForm action="Delete note" onSubmit={async()=>{
+        await api('memories/'+selected.id+'?confirm=true','DELETE');
+        setDeleting(false);setSelected(undefined);notes.reload();
+      }}>
+        <p className="muted">Remove this saved note from {project ? 'project' : scope} memory.</p>
+        <p className="hy-caution">This note will be permanently deleted.</p>
+        <Button className="cancel-note" onClick={()=>setDeleting(false)}>Cancel <span aria-hidden="true">›</span></Button>
       </ActionForm>
     </Modal>}
   </Screen>;

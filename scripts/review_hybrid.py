@@ -38,6 +38,7 @@ def main():
     parser.add_argument("--chat", type=Path, help="ATLAS_CHAT_SCREENSHOTS captures")
     parser.add_argument("--history", type=Path, help="Populated check_hybrid_history captures")
     parser.add_argument("--editors", action="store_true", help="Include schedule and invitation dialogs")
+    parser.add_argument("--memory", type=Path, help="Populated check_hybrid_editors captures")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
@@ -46,6 +47,9 @@ def main():
     if args.editors:
         sources.extend([("invitation", "Invite teammate", args.captures),
                         ("schedule", "Create schedule", args.captures)])
+    if args.memory:
+        sources.extend([("edit-memory", "Edit memory", args.memory),
+                        ("delete-memory", "Delete memory", args.memory)])
     if args.chat:
         sources.extend([("artifact", "Chat", args.chat), ("approval", "Chat", args.chat),
                         ("details", "Prototype / Review write", args.chat)])

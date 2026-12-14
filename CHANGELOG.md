@@ -1,5 +1,11 @@
 # Atlas changelog
 
+## 2026-12-14 · Hybrid history and operator workflows
+
+- Added scoped conversation search and archive views, mobile quick search and private restoration.
+- Reworked memory, scheduling, invitations, team filters, service selection and controller diagnostics. Preserved the numeric interval scheduler and required invitation fields.
+- Added offline comparison pairs, targeted heading checks and permission, draft and keyboard regressions. The redesign is still under review.
+
 ## 2026-12-14 · Project libraries and active chat
 
 Moved uploads and folders into the library heading, added selection mode and grouped shared project controls. Fixed a missed file publication during reload. Active chat now labels the assistant, displays compact copy and file actions and shows the approval target and scope before confirmation.

@@ -114,3 +114,5 @@ WIP editor pass adds phone dialogs for invitations, note changes and job creatio
 The initial centered editor pass differed from the desktop PNGs. Rechecking inline editing with the parent list hidden, focus restored on close and destructive confirmation still modal.
 
 Native size checks found desktop list headings at y=52 or 70, editor headings at 91 and phone editor headings at 122. Align to y=107 and 90 respectively, with explicit ±4 px regression checks. Validate close in the phone header and Escape in schedules.
+
+Both native viewport sizes passed the seven heading checks in both themes. Memory deletion now keeps the underlying form mounted during confirmation. WIP cancellation and unsaved draft regression in check_hybrid_editors.py.

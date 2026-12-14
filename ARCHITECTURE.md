@@ -1,5 +1,13 @@
 # Atlas web control panel architecture
 
+## Hybrid history, settings and service navigation
+
+Chat history and Archive reuse the chat hash route and scope. Search terms stay out of the URL. Private restore reads the current name before updating the archived flag through the existing confirmed conversation operation. Shared updates remain in creator-controlled conversation settings. Drafts stay in memory.
+
+Integrations resolves destinations from the role-filtered section registry. The landing page avoids connector configuration requests. Email relay opens the existing owner settings implementation. Runtime records mount on disclosure and unmount on close. System values come from the controller overview and include actual database mode. The service index and the existing section deep links share the same guards.
+
+Schedule, queue, invitation and note editors reuse form submission and validation. An in-page dialog keeps workspace navigation accessible and restores focus and scroll on close. Memory deletion switches to a modal confirmation. A phone header portal hosts the editor close action. No API, credential, authorization, storage or schema changes in this pass.
+
 ## Hybrid library recovery and review
 
 The project switch remounts SavedFiles by scope. Resolve the scoped active-job lookup before listing files. A worker can finish while either request is in flight. If the lookup sees a job, Atlas follows its status and checks the queue again before refreshing the listing. If the job already finished, its published files are visible to the subsequent listing. Lookup failure offers an explicit retry and leaves file browsing available. This does not discover changes made by other sessions after the snapshot.
