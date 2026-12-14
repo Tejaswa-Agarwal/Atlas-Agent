@@ -33,3 +33,5 @@ Stage 4 WIP adds scoped project and location panels, folder shortcuts, file colu
 Stage 5 WIP introduces local personal navigation, linked profile and security actions and selectable theme samples. Settings links use existing account routes. Fixed drawer focus targeting a hidden rail item. Retest with keyboard and both roles.
 
 Stage 6 WIP adds an operator-only overview backed by existing team and controller endpoints, live routing order, activity bars and an assistant index. Admin and owner guards remain on each route. No live calls to providers or changes to cognition.
+
+Stage 7 WIP checks first found a hidden focus target, old login and approval selectors and ambiguous project selectors. Switched focus to Close, scoped workflow assertions to their intended regions and fixed the invitation dialog type. Preview reader uses explicit safe existing text or image endpoints. Desktop pane is modal and cannot reproduce native page rendering.

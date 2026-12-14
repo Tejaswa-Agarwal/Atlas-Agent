@@ -20,7 +20,7 @@ export function DocumentPreview({api,path,name,size}:{api:Api;path:string;name:s
   if (size>8388608 || !/[.](docx|pptx|xlsx|pdf|png|jpe?g)$/i.test(name)) return null;
   return <>
     <Button aria-label={'Preview '+name} onClick={()=>{setContent(undefined);setError('');setOpen(true);}}>Preview</Button>
-    {open && <Modal title={name} close={()=>setOpen(false)}>
+    {open && <Modal preview title={name} close={()=>setOpen(false)}>
       {error?<ErrorNotice message={error}/>:image?
         <img className="block max-w-full" alt={'Preview of '+name} src={'/v1/'+path+'/preview'} onError={()=>setError('Image preview unavailable. Check access and image size.')}/>:
         content?<><p className="muted">

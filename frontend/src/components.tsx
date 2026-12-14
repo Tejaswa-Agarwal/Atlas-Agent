@@ -16,11 +16,19 @@ export function Field({name, children}: {name: string; children: ReactNode}) {
 export function ErrorNotice({message}: {message: string}) {
   return message ? <p className="error" role="alert">{message}</p> : null;
 }
-export function Modal({title, children, close}: {title: string; children: ReactNode; close: () => void}) {
+export function Modal({title, children, close, preview=false}: {preview?:boolean;title: string; children: ReactNode; close: () => void}) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
-  return <dialog ref={ref} aria-label={title} onCancel={close} onKeyDown={event => { if (event.key === "Escape") {event.preventDefault(); close();} }} className="modal">
-    <header><h2>{title}</h2><IconButton label="Close" onClick={close}><X size={16}/></IconButton></header>{children}
+  useEffect(() => {
+    const previous = document.activeElement;
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true});
+    };
+  }, []);
+  return <dialog ref={ref} aria-label={title} onCancel={close} onKeyDown={event => { if (event.key === "Escape") {event.preventDefault(); close();} }} className={preview?"modal document-reader":"modal"}>
+    <header><h2>{title}</h2>{preview?<Button onClick={close}>Close</Button>:<IconButton label="Close" onClick={close}><X size={16}/></IconButton>}</header>{children}
   </dialog>;
 }
 

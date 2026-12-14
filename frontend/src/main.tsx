@@ -4,7 +4,7 @@ import { Search } from 'lucide-react';
 import { Access } from './access';
 import { Chat } from './chat';
 import { ChatHistory } from './chat-history';
-import { Files, Projects, Providers } from './management';
+import { Files, Projects, Providers, useResource } from './management';
 import { Brand, Button, ErrorNotice, Modal } from './components';
 import { client, errorText, query, type Session } from './api';
 import '@fontsource/instrument-sans/latin-400.css';
@@ -48,6 +48,7 @@ function App() {
   const [enrollment,setEnrollment] = useState(() => new URLSearchParams(location.hash.slice(1)).get('register') ?? '');
   const [verification,setVerification] = useState(() => new URLSearchParams(location.hash.slice(1)).get('verify') ?? '');
   const api = useMemo(() => client(session?.csrf), [session?.csrf]);
+  const profile=useResource<{name:string}>(api,session?.user?'account':'',page.startsWith('account')?1:0);
   useEffect(() => {
     client()<Session>('browser/state').then(setSession).catch(failure => setError(errorText(failure)));
   }, []);
@@ -111,7 +112,7 @@ function App() {
     label:group, items:visiblePages.filter(item => item.group === group && !['cognition','tools','agent-directory'].includes(item.id)),
   }));
   return <>
-    <Shell role={user.role} active={screen ?? ''} title={label} groups={groups} version={session.version}
+    <Shell key={user.id} displayName={profile.value?.name} role={user.role} active={screen ?? ''} title={label} groups={groups} version={session.version}
       navigate={navigate} search={() => setSearch(true)}
       history={open => <ChatHistory key={params.get('project') ?? ''} api={api} project={params.get('project') ?? ''}
         thread={params.get('thread') ?? ''} earlier={params.get('earlier') === '1'} writable={user.role !== 'viewer'} revision={historyRevision} open={open}/> }>

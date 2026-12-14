@@ -216,3 +216,22 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .route-overview li {grid-template-columns:minmax(0,1fr) auto;border-radius:0;background:none;border-bottom:1px solid var(--line);padding:14px 0}
  .route-overview li small:last-child {grid-column:2;grid-row:1/3;align-self:center}
 }
+
+.account-mark {display:grid;place-items:center;width:34px;height:34px;font:600 14px/20px var(--font-body);background:var(--hover);color:var(--text);border-radius:10px}
+.drawer-account .account-mark {flex:0 0 38px;border-radius:50%;height:38px;color:var(--accent);background:var(--accent-subtle)}
+.drawer-account span:not(.account-mark) {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pending-link {position:relative}
+.pending-link[data-pending=true]::after {content:"";position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:100%;background:var(--accent)}
+.chat .feed :is(.chat-artifact,.chat-approval,.task-progress) {width:min(100%,500px);border-radius:16px}
+.chat .feed .chat-artifact {min-height:74px}
+.chat .feed .chat-artifact .file-glyph {background:var(--accent-subtle);color:var(--accent)}
+.modal.document-reader {inset:0 0 0 auto;margin:0;border-radius:0;border:none;height:100dvh;max-height:100dvh;width:min(100vw,475px);max-width:100vw;background:var(--rail);padding:18px;overflow:auto}
+.modal.document-reader::backdrop {background:transparent}
+.document-reader .artifact-preview {max-height:none;white-space:pre-wrap;overflow-wrap:anywhere;padding:24px;background:var(--canvas);border-radius:12px;border:1px solid var(--line);font:400 16px/24px var(--font-body)}
+@media(min-width:1200px){
+ .shell--chat:has(.document-reader[open]) :is(.atlas-content,.topbar) {margin-right:475px}
+}
+@media(max-width:767px){
+ .modal.document-reader {width:100vw;background:var(--canvas)}
+ .modal.document-reader header {position:sticky;top:-18px;padding:8px 0;background:var(--canvas)}
+}

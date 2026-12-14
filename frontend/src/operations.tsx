@@ -317,7 +317,7 @@ export function Team({api,user,invite}: Props & {invite:boolean}) {
   const [adminAction,setAdminAction] = useState('');
   const [recovery,setRecovery] = useState('');
   const members=useResource<Member[]>(api,'admin/users'+query({offset:String(offset),q:search,role:roleFilter,status:statusFilter}));
-  const [mode,setMode]=useState<'invite'|'token'|Member>(invite?'invite':undefined);
+  const [mode,setMode]=useState<'invite'|'token'|Member|undefined>(invite?'invite':undefined);
   const [invitation,setInvitation]=useState('');
   const [invitationDelivery,setInvitationDelivery]=useState('');
   const [token,setToken]=useState('');

@@ -6,8 +6,8 @@ import {renderShell, type NavigationGroup} from './clawui/shell';
 
 const compactViewport = '(max-width: 1199px)';
 
-export function Shell({role, active, title, groups, version, navigate, search, history, children}: {
-  role: string; active: string; title: string; groups: NavigationGroup[]; version?: string;
+export function Shell({displayName,role, active, title, groups, version, navigate, search, history, children}: {
+  displayName?:string; role: string; active: string; title: string; groups: NavigationGroup[]; version?: string;
   navigate: (page: string) => void; search: () => void; history: (open: (page: string) => void) => ReactNode; children: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -65,7 +65,7 @@ export function Shell({role, active, title, groups, version, navigate, search, h
   useLayoutEffect(() => {
     if (!host.current) return;
     render(renderShell({
-      active, title, groups, role, panel, panelRef, collapsed: !compact && collapsed, compact, drawer, version,
+      active, title, groups, role, displayName, panel, panelRef, collapsed: !compact && collapsed, compact, drawer, version,
       navigate: railPage,
       toggleGroup: label => {
         setPanel(previous => previous === label && !collapsed ? '' : label);

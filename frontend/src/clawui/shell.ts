@@ -7,7 +7,7 @@ export type NavigationItem = {id: string; label: string; icon: keyof typeof icon
 export type NavigationGroup = {label: string; items: NavigationItem[]};
 
 type ShellState = {
-  role: string; active: string; title: string; groups: NavigationGroup[]; panel: string;
+  displayName?:string; role: string; active: string; title: string; groups: NavigationGroup[]; panel: string;
   collapsed: boolean; compact: boolean; drawer: boolean; version?: string;
   navigate: (page: string) => void; panelRef: (element?: Element) => void; toggleGroup: (label: string) => void; toggleNav: () => void;
   closeDrawer: () => void; search: () => void;
@@ -47,8 +47,10 @@ export function renderShell(state: ShellState) {
     <span class="nav-collapse-toggle__icon" aria-hidden="true">${drawer ? '×' : state.collapsed ? icons.panelLeftOpen : icons.panelLeftClose}</span>
   </button>`;
   const search = html`<button type="button" aria-label="Open command palette" title="Search pages (Ctrl K)" @click=${state.search}>${icons.search}</button>`;
+  const initials=state.displayName?.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();
+  const avatar=html`<span class="account-mark">${initials || icons.terminal}</span>`;
   const account = html`<button type="button" aria-label="Account settings" title="Account settings" aria-pressed=${state.active === 'account'}
-    @click=${() => state.navigate('account')}>${icons.terminal}</button>`;
+    @click=${() => state.navigate('account')}>${avatar}</button>`;
   return html`
     <div data-page=${state.active} class="shell ${chat ? 'shell--chat' : ''} ${state.collapsed ? 'shell--nav-collapsed' : ''} ${drawer ? 'shell--nav-drawer-open' : ''}">
       <button type="button" class="shell-nav-backdrop" aria-label="Dismiss navigation" tabindex="-1"
@@ -88,7 +90,7 @@ export function renderShell(state: ShellState) {
               </nav>` : nothing}
             </div>
             ${drawer ? html`<div class="drawer-footer">${admin ? groupLink(admin.label) : nothing}${groupLink('Assistant')}
-            <button class="drawer-account" aria-label="Account settings" @click=${()=>state.navigate('account')}>${icons.terminal}<span>Account<br><small>${state.role}</small></span>⋯</button></div>` : nothing}
+            <button class="drawer-account" aria-label="Account settings" @click=${()=>state.navigate('account')}>${avatar}<span>${state.displayName || 'Account'}<br><small>${state.role}</small></span>⋯</button></div>` : nothing}
           </div>
         </aside>
       </div>

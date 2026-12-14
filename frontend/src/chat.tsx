@@ -341,7 +341,9 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
     const [provider, model] = JSON.parse(value) as [string, string];
     void applyRoute(provider, model).catch(failure => setError(errorText(failure)));
   }
-  const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name ?? 'Project chat' : earlierHistory ? 'Earlier chats' : 'New chat');
+  const approvals = useResource<{id:string}[]>(api,user.role==='viewer'?'':'write-proposals',
+    events.filter(event=>event.kind==='approval').length+(active?0:1));
+  const title = detail?.name ?? (project ? projects.find(item => item.id === project)?.name ?? 'Project chat' : earlierHistory ? 'Earlier chats' : 'Chat');
   const selectedAttachment = file ?? files.find(item => item.id === stored);
   const attachmentName = selectedAttachment?.name;
   const imageAttached = Boolean(attachmentName && isImage(attachmentName));
@@ -413,7 +415,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
         {turns.length || active ? <h1 className="session-name">{title}</h1> : <span className="session-name">{title}</span>}
         {detail?.archived && <span className="session-archive">Archived</span>}
       </div>
-      <div><a href="#tools" aria-label="Pending actions" title="Pending actions" className="pending-link"><Clock size={19}/></a>
+      <div><a href="#tools" aria-label="Pending actions" title="Pending actions" className="pending-link" data-pending={!!approvals.value?.length}><Clock size={19}/></a>
       {((detail?.creator===user.id && user.role!=='viewer') || (earlierHistory && !project && writable)) &&
         <IconButton label={detail ? "Conversation settings" : "Clear history"} disabled={!detail && active} onClick={() => setDialog(detail ? 'settings' : 'clear')}><Settings2 size={16}/></IconButton>}
       {savedChat && <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton>}</div>
@@ -742,7 +744,7 @@ function Artifact({run,item,api,writable,project,revise}:{
     <DocumentPreview api={api} path={href.slice(4)} name={item.name} size={item.size}/>
     {readable && <Button onClick={()=>setOpen(true)}>Preview</Button>}
     <a href={href} aria-label={'Download '+item.name} title="Download"><Download size={19}/></a>
-    {open && <Modal title={item.name} close={()=>setOpen(false)}>
+    {open && <Modal preview title={item.name} close={()=>setOpen(false)}>
       {error ? <ErrorNotice message={error}/> : preview ? <pre className="artifact-preview">{preview}</pre> : <p role="status">Loading…</p>}
     </Modal>}
   </div>;

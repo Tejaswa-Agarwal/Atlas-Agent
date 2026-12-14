@@ -460,7 +460,7 @@ def exercise(browser, url, token, _):
         expect(page.get_by_role("combobox", name="Workspace scope")).to_have_value(re.compile(r".+"))
         expect(page.get_by_role("combobox",name="Workspace scope").locator("option:checked")).to_have_text(f"Project {width}")
         page.go_back()
-        page.get_by_role("button",name=f"Project {width}", exact=True).click()
+        page.locator(".project-workspace").get_by_role("button",name=f"Project {width}", exact=True).click()
         page.get_by_role("button", name="Open workspace").click()
         expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
         page.evaluate("location.hash = 'files'")
