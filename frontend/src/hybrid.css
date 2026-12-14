@@ -457,3 +457,33 @@ body,button,input,textarea,select {font-family:var(--font-body)}
    & .screen-heading .action-menu {align-self:flex-end}
  }
 }
+
+.shell .management:is([aria-label="System"],:has(.hy-services)) {
+  gap:0;
+  & .screen-heading {margin-bottom:24px}
+  & .screen-heading p {display:block;margin:8px 0 0;font:400 16px/22px var(--font-body)}
+  & > :is(.hy-services,.disclosure,.hy-health) {width:100%;max-width:728px;padding:0;margin:0;border:0}
+  & .hy-health {display:grid;grid-template-columns:auto minmax(0,1fr)}
+  & .hy-health dd {margin:0;justify-content:flex-end;color:var(--muted);overflow-wrap:anywhere}
+  & .hy-services>*, & >.disclosure>summary, & .hy-health>* {
+    display:flex;align-items:center;justify-content:space-between;min-height:54px;width:100%;
+    font:600 16px/22px var(--font-body);color:var(--text);text-decoration:none;cursor:pointer;
+    background:none;padding:0;border-radius:0;border:0;border-bottom:1px solid var(--line)
+  }
+  & .hy-health>* {font-weight:400;cursor:auto}
+  & .hy-services>*::after, & >.disclosure>summary::after {content:"›";color:var(--muted)}
+  & >.disclosure[open]>summary::after {transform:rotate(90deg)}
+  & .hy-services>*:hover, & >.disclosure>summary:hover {background:var(--hover)}
+  & .hy-operator-actions {display:flex;gap:14px;margin-top:24px}
+  & .hy-operator-actions .primary {width:min(224px,100%)}
+  & .hy-operator-actions a {display:flex;align-items:center;justify-content:center;text-decoration:none}
+}
+@media(max-width:767px){
+ .shell .management .hy-operator-actions {flex-direction:column}
+ .shell .management .hy-operator-actions .button.primary {width:100%}
+}
+.shell .hy-close-screen {
+  display:grid;place-items:center;min-width:44px;height:44px;margin-left:auto;
+  border:0;background:none;color:var(--muted);font:400 26px/1 var(--font-body);cursor:pointer
+}
+.shell .management[aria-label="Automations"] .hy-task:not(:hover) {background:none}

@@ -574,20 +574,32 @@ export function Administration({api,user}: Props) {
 
 export function Infrastructure({api,user}: Props) {
   const health=useResource<Overview>(api,'admin/overview');
-  return <Screen title="Infrastructure" description="Controller state and local runtime inventory."
-    action={<Button onClick={health.reload}>Refresh</Button>}>
+  const [records,setRecords] = useState(false);
+  return <Screen title="System" description="Controller status and recent activity">
     <ResourceStatus resource={health}/>
-    {health.value && <div className="system-line">
-      <strong>{health.value.active_jobs} active jobs</strong><span>{health.value.schedules} schedules</span>
-      <span>Worker access · {health.value.worker_access}</span>
-    </div>}
-    {health.value && <RequestActivity overview={health.value}/>}
-    <RuntimeRecords api={api} owner={user.role==='owner'}/>
-    {health.value && <Disclosure title="Controller details">
-      <dl className="agent-values"><dt>Version</dt><dd>{health.value.version}</dd>
-      <dt>Uptime</dt><dd>{health.value.uptime_seconds} seconds</dd><dt>Database</dt><dd>{health.value.db_mode}</dd></dl>
-      <p className="muted">Host resource telemetry is unavailable.</p>
-    </Disclosure>}
+    {health.value && <>
+      <dl className="hy-health">
+        <dt>Controller</dt><dd>Online</dd>
+        <dt>Database</dt><dd>{health.value.db_mode}</dd>
+        <dt>Uptime</dt><dd>{health.value.uptime_seconds} seconds</dd>
+      </dl>
+      <Disclosure title="Diagnostics">
+        <dl className="agent-values"><dt>Version</dt><dd>{health.value.version}</dd>
+          <dt>Active jobs</dt><dd>{health.value.active_jobs}</dd>
+          <dt>Schedules</dt><dd>{health.value.schedules}</dd>
+          <dt>Worker access</dt><dd>{health.value.worker_access}</dd>
+        </dl>
+      </Disclosure>
+      <Disclosure title="Request activity"><RequestActivity overview={health.value}/></Disclosure>
+    </>}
+    <details className="disclosure" onToggle={event=>setRecords(event.currentTarget.open)}>
+      <summary>Runtime records</summary>
+      {records && <RuntimeRecords api={api} owner={user.role==='owner'}/>}
+    </details>
+    <div className="hy-operator-actions">
+      <Button className="primary" onClick={health.reload}>Refresh status</Button>
+      <a className="button" href="#administration">Back</a>
+    </div>
   </Screen>;
 }
 
@@ -662,7 +674,21 @@ export function Integrations({api,user,section}: Props & {section: string}) {
   const sections = visibleIntegrationSections(user.role);
   const current = sections.find(item => item.id === section) ?? sections[0];
   const Panel = integrationPanels[current.id as keyof typeof integrationPanels];
-  return <Screen title="Integrations & Connectors">
+  const [mail,setMail] = useState(false);
+  if (!section) return <Screen title="Integrations" description="Workspace services and delivery settings.">
+    <nav className="hy-services" aria-label="Workspace services">
+      <a href="#integrations?section=connections">Discord, GitHub and SearXNG</a>
+      {user.role==='owner' && <Button onClick={()=>setMail(true)}>Email relay</Button>}
+      {sections.filter(item=>!['connections','capabilities'].includes(item.id)).map(item=>
+        <a key={item.id} href={'#integrations'+query({section:item.id})}>{item.id==='http' ? 'Custom HTTP tools' : item.label}</a>)}
+    </nav>
+    <div className="hy-operator-actions">
+      {sections.some(item=>item.id==='capabilities') && <a className="button primary" href="#integrations?section=capabilities">Review access</a>}
+      <a className="button" href="#administration">Back</a>
+    </div>
+    {mail && user.role==='owner' && <MailSettings api={api} close={()=>setMail(false)}/>}
+  </Screen>;
+  return <Screen title="Integrations" action={<a className="button" href="#integrations">All services</a>}>
     {sections.length > 1 && <SectionPicker label="Integration sections" page="integrations" active={current.id} items={sections}/>}
     {sections.length > 1 && <nav className="integration-navigation" aria-label="Integration sections">
       {sections.map(({id,label,Icon}) => <a key={id} href={'#integrations'+query({section:id})}

@@ -109,7 +109,7 @@ def exercise(browser, url, token, width):
         search.fill("MCP")
         expect(page.get_by_role("option", name="MCP servers", exact=False)).to_be_visible()
         search.press("Enter")
-        expect(page.get_by_role("heading", name="Integrations & Connectors")).to_be_visible()
+        expect(page.get_by_role("heading", name="Integrations", exact=True)).to_be_visible()
         navigation = page.get_by_role("navigation", name="Integration sections")
         picker = page.get_by_role("combobox", name="Integration sections")
 

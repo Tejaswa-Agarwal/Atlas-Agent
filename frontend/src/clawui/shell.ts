@@ -51,6 +51,8 @@ export function renderShell(state: ShellState) {
   const avatar=html`<span class="account-mark">${initials || icons.terminal}</span>`;
   const account = html`<button type="button" aria-label="Account settings" title="Account settings" aria-pressed=${state.active === 'account'}
     @click=${() => state.navigate('account')}>${avatar}</button>`;
+  const category = admin?.items.some(item=>item.id===state.active) ? 'Administration'
+    : state.active==='memory' ? 'Settings' : state.active==='automations' ? 'Workspace' : '';
   const rail = html`<nav class="atlas-rail" aria-label="Workspace">
             <span class="atlas-brand-mark" title="Atlas" aria-label="Atlas">${icons.terminal}</span>
             ${workspace?.items.map(item => renderTab(item,state))}
@@ -71,7 +73,9 @@ export function renderShell(state: ShellState) {
             <span class="nav-collapse-toggle__icon" aria-hidden="true">${icons.menu}</span>
           </button>
           <div class="surface-title" ${ref(state.panelRef)}></div>
-          ${!chat && state.compact ? html`<strong class="mobile-title">${state.title}</strong>` : nothing}
+          ${!chat && state.compact ? html`<strong class="mobile-title">${category || state.title}</strong>` : nothing}
+          ${category && state.compact && !drawer ? html`<button class="hy-close-screen" aria-label="Return to chat"
+            @click=${()=>state.navigate('chat')}>×</button>` : nothing}
           ${state.compact && !drawer && !chat ? html`<div class="mobile-utilities">${search}${account}</div>` : nothing}
         </div>
       </header>

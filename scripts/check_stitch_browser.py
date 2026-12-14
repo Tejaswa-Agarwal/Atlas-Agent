@@ -539,12 +539,15 @@ def exercise(browser, url, token, _):
         for route, title, evidence in (
             ("agents", "Assistant Settings", "Effective settings"),
             ("tools", "Approvals", "No pending approvals."),
-            ("integrations", "Integrations & Connectors", "Discord"),
-            ("infrastructure", "Infrastructure", "Controller details"),
+            ("integrations", "Integrations", "Discord, GitHub and SearXNG"),
+            ("infrastructure", "System", "Diagnostics"),
         ):
             page.evaluate("(route) => location.hash = route", route)
             expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
             expect(page.get_by_text(evidence, exact=True).first).to_be_visible()
+            if route == "integrations":
+                page.get_by_role("link", name=evidence).click()
+                expect(page.get_by_role("heading", name="Discord")).to_be_visible()
             if route == "agents":
                 if width in (390, 1440):
                     page.get_by_label("Assistant name").fill(f"Compass {width}")
@@ -641,6 +644,8 @@ def exercise(browser, url, token, _):
                 page.get_by_role("dialog").get_by_role("button", name="Restore settings").click()
                 expect(connection.get_by_text("No bot token configured.")).to_be_visible()
             if route == "infrastructure":
+                page.locator("summary").filter(has_text="Request activity").click()
+                page.locator("summary").filter(has_text="Runtime records").click()
                 activity = page.get_by_role("heading", name="Request activity").locator("xpath=../..")
                 overview = page.request.get(url + "/v1/admin/overview").json()
                 expect(activity.locator("dd").first).to_have_text(str(sum(day["requests"] for day in overview["activity"])))
