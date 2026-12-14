@@ -43,3 +43,5 @@ Run `python scripts/review_hybrid.py /tmp/refhy /tmp/h7surf /tmp/review.html` af
 Tablet WIP restores the 64 px rail between 768 and 1199 px with overlay navigation. Files and Providers now use the shorter handoff titles. The provider list retains explicit per-provider configuration because saved credentials, model selection and enablement are independent.
 
 A repeat 390 px pass exposed a stale provider editor when reopening immediately after save. Invalidate the provider list synchronously on save/removal so Configure is available again only with fresh server data.
+
+Navigation check `python scripts/check_hybrid_navigation.py` passed with 51 disposable conversations at 320, 360, 390, 768, 1024, 1199, 1200 and 1440 px plus 844 × 390 landscape. It exercises the rail breakpoint, first 50 entries, visible Next on taller screens, footer, Escape, Back, restored focus and retained draft. Physical keyboard and touch devices remain unqualified.
