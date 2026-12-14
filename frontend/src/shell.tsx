@@ -4,10 +4,10 @@ import {createPortal} from 'react-dom';
 import {render} from 'lit';
 import {renderShell, type NavigationGroup} from './clawui/shell';
 
-const compactViewport = '(max-width: 1100px)';
+const compactViewport = '(max-width: 1199px)';
 
-export function Shell({active, title, groups, version, navigate, search, history, children}: {
-  active: string; title: string; groups: NavigationGroup[]; version?: string;
+export function Shell({role, active, title, groups, version, navigate, search, history, children}: {
+  role: string; active: string; title: string; groups: NavigationGroup[]; version?: string;
   navigate: (page: string) => void; search: () => void; history: (open: (page: string) => void) => ReactNode; children: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -18,7 +18,7 @@ export function Shell({active, title, groups, version, navigate, search, history
   const [compact, setCompact] = useState(() => matchMedia(compactViewport).matches);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('atlas.navigation.collapsed') === 'true');
   const [drawer, setDrawer] = useState(false);
-  const section = groups.find(group => group.items.some(item => item.id === active))?.label ?? '';
+  const section = groups.find(group => group.label !== 'Workspace' && group.items.some(item => item.id === active))?.label ?? '';
   const [panel, setPanel] = useState(section);
   const [header, setHeader] = useState<Element>();
   const panelRef = useCallback((element?: Element) => setHeader(element), []);
@@ -43,6 +43,9 @@ export function Shell({active, title, groups, version, navigate, search, history
   function openPage(page: string) {
     setDrawer(false);
     if (page.split('?')[0] === 'chat') setPanel('');
+    if (open && window.history.state?.atlasDrawer) {
+      window.history.replaceState(null,'',location.pathname+location.search+'#'+page);
+    }
     navigate(page);
     if (open) requestAnimationFrame(() => (content as HTMLElement)?.focus());
   }
@@ -62,7 +65,7 @@ export function Shell({active, title, groups, version, navigate, search, history
   useLayoutEffect(() => {
     if (!host.current) return;
     render(renderShell({
-      active, title, groups, panel, panelRef, collapsed: !compact && collapsed, compact, drawer, version,
+      active, title, groups, role, panel, panelRef, collapsed: !compact && collapsed, compact, drawer, version,
       navigate: railPage,
       toggleGroup: label => {
         setPanel(previous => previous === label && !collapsed ? '' : label);
@@ -73,7 +76,7 @@ export function Shell({active, title, groups, version, navigate, search, history
       },
       toggleNav: () => {
         if (open) closeDrawer();
-        else if (compact) setDrawer(true);
+        else if (compact) {setPanel('');setDrawer(true);}
         else {
           localStorage.setItem('atlas.navigation.collapsed', String(!collapsed));
           setCollapsed(!collapsed);
@@ -85,6 +88,9 @@ export function Shell({active, title, groups, version, navigate, search, history
 
   useLayoutEffect(() => {
     if (!open) return;
+    window.history.pushState({...window.history.state,atlasDrawer:true}, '');
+    const back = () => closeDrawer();
+    window.addEventListener('popstate',back);
     const nav = host.current?.querySelector('#atlas-nav');
     (nav?.querySelector<HTMLElement>('[aria-current="page"]') ?? nav?.querySelector<HTMLElement>('.nav-collapse-toggle'))?.focus();
     function trap(event: KeyboardEvent) {
@@ -101,7 +107,11 @@ export function Shell({active, title, groups, version, navigate, search, history
       }
     }
     document.addEventListener('keydown', trap);
-    return () => document.removeEventListener('keydown', trap);
+    return () => {
+      document.removeEventListener('keydown', trap);
+      window.removeEventListener('popstate',back);
+      if(window.history.state?.atlasDrawer) window.history.back();
+    };
   }, [open]);
 
   const settingsHost = !compact && !collapsed && active === 'account' && !['Assistant','Administration'].includes(panel) ? historyHost : undefined;

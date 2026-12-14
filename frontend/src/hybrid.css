@@ -1,0 +1,66 @@
+/* Atlas Hybrid · foundations 29:3602 */
+:root {--font-body:"Instrument Sans",system-ui,sans-serif}
+:root[data-theme=light] {
+ --bg:#fff;--bg-elevated:#fff;--bg-accent:#f6f7f9;--bg-hover:#ebeef1;--text:#202127;--text-strong:#202127;
+ --muted:#59616d;--border:#dfe3e8;--accent:#a73831;--accent-subtle:#ffeae7;--success:#14694f;--mint:#e5f5ed;--warning:#884903;--warm:#fff2db
+}
+:root[data-theme=dark] {
+ --bg:#161719;--bg-elevated:#161719;--bg-accent:#202226;--bg-hover:#303238;--text:#f5f6fa;--text-strong:#f5f6fa;
+ --muted:#b3b9c2;--border:#393d44;--accent:#ff9d92;--accent-subtle:#432e2f;--success:#83d9b9;--mint:#1a382e;--warning:#ffc983;--warm:#402f20
+}
+body,button,input,textarea,select {font-family:var(--font-body)}
+.shell {--shell-nav-width:308px;--shell-nav-rail-width:64px;--shell-topbar-height:72px}
+.shell .sidebar,.shell .atlas-rail {background:var(--rail)}
+.shell .sidebar-shell {padding:0 12px 16px;overflow:hidden}
+.shell .sidebar-shell__header {height:72px;flex:none;font:600 19px/26px var(--font-body)}
+.shell .sidebar-shell__body,.shell .sidebar-history,.shell .chat-history {min-height:0;height:100%;overflow:hidden}
+.shell .sidebar-shell__body {overflow:auto}
+.shell .atlas-rail {padding:20px 0 12px;gap:12px}
+.shell .atlas-brand-mark {display:inline-grid;place-items:center;width:30px;height:30px;background:#ff595b;color:#202127;border-radius:7px;margin-bottom:24px}
+.shell .atlas-brand-mark svg,.drawer-footer svg {width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none}
+.shell .atlas-rail :is(a,button) {height:44px;width:44px}
+.shell .atlas-rail .group-link span {display:none}
+.shell .atlas-rail .nav-item[aria-current] {background:var(--accent-subtle);color:var(--accent)}
+.shell .chat-history button,.drawer-footer button,.shell .group-link {
+ display:flex;align-items:center;gap:14px;border:0;background:none;color:var(--text);font:600 16px/22px var(--font-body);
+ padding:0 14px;border-radius:10px;width:100%;min-height:46px;cursor:pointer
+}
+.shell .chat-history button:hover,.drawer-footer button:hover {background:var(--hover)}
+.shell .chat-history .start-chat {border:1px solid var(--line);background:var(--canvas);justify-content:center}
+.chat-history button svg {width:18px;height:18px}
+.shell .chat-history .archives {flex:none;color:var(--muted);font-size:14px}
+.shell .chat-history .chat-history__list {overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0}
+.shell .chat-history .recent-chat {display:block;width:100%;padding:9px 12px;font:400 16px/22px var(--font-body);color:var(--text);border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-history .day {display:block;padding:12px 14px 6px;color:var(--muted);font:600 14px/20px var(--font-body)}
+.fixed-links input {width:100%;height:44px}
+.phone-routes {display:none}
+@media(max-width:1199px){
+ .shell {--shell-topbar-height:66px}
+ .shell .shell-nav {width:min(310px,100vw - 44px);box-shadow:none}
+ .shell .shell-nav-backdrop {background:rgb(0 0 0/.39)}
+ .shell .sidebar-shell {padding:0 10px max(16px,env(safe-area-inset-bottom));width:100%}
+ .shell .atlas-rail {display:none}
+ .shell .sidebar-shell__header {height:70px}
+ .sidebar-shell__header strong {display:flex;align-items:center;gap:10px}
+ .shell .atlas-brand-mark {margin:0;width:25px;height:25px}
+ .shell .nav-collapse-toggle {display:grid;width:44px;height:44px;font-size:24px}
+ .shell .sidebar-history .chat-history {gap:0}
+ .phone-routes {display:block}
+ .fixed-links {flex:none;border-bottom:1px solid var(--line);padding-bottom:15px}
+ .shell .chat-history .start-chat {background:none;border:none;justify-content:start}
+ .shell .chat-history .recent-chat {height:46px;padding:12px 14px}
+ .shell .chat-history .archives {position:static}
+ .drawer-footer {flex:none;padding:7px 0 7px;border-top:1px solid var(--line)}
+ .drawer-footer .drawer-account {height:66px;margin-top:9px;text-align:left}
+ .drawer-account span {flex:1}
+ .drawer-account small {text-transform:capitalize;color:var(--muted)}
+ .shell .topbar {border-bottom:1px solid var(--line)}
+ .shell .topbar-nav-toggle {background:none}
+ .shell .topnav-shell .mobile-utilities {display:none}
+}
+@media(max-height:610px){
+ .shell .sidebar-history .chat-history {overflow:auto}
+ .shell .chat-history .chat-history__list {min-height:90px}
+ .drawer-footer .drawer-account {height:46px;margin:0}
+ .shell .sidebar-shell__header {height:46px}
+}

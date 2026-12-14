@@ -28,11 +28,14 @@ class ConversationSettings(Approval):
 @routes.get("")
 async def conversations(request: Request, actor: Actor, project_id: str | None = None,
                         q: str = Query("", max_length=100), archived: bool = False,
-                        offset: int = Query(0, ge=0), recent: bool = False):
+                        offset: int = Query(0, ge=0), recent: bool = False, activity: bool = False):
     team = request.app.state.team
     await team.access(actor.id, project_id)
     async with team.db.execute(f"""
-        SELECT c.id,c.name,a.name FROM conversations c LEFT JOIN agents a ON a.id=c.agent_id
+        SELECT c.id,c.name,a.name,
+            CASE WHEN :activity THEN (SELECT strftime('%s',t.created_at) FROM session_turns t
+                WHERE t.conversation_id=c.id ORDER BY t.id DESC LIMIT 1) END
+        FROM conversations c LEFT JOIN agents a ON a.id=c.agent_id
         WHERE c.project_id IS :project AND c.archived=:archived
         AND (c.agent_id IS NULL OR {agents.VISIBLE})
         AND (instr(lower(c.name),lower(:q)) > 0 OR EXISTS (
@@ -43,9 +46,10 @@ async def conversations(request: Request, actor: Actor, project_id: str | None =
         ORDER BY CASE WHEN :recent THEN (SELECT max(t.id) FROM session_turns t WHERE t.conversation_id=c.id) END DESC,
             CASE WHEN :recent THEN c.rowid END DESC, c.name COLLATE NOCASE,c.id LIMIT 50 OFFSET :offset
     """, {"project": project_id, "archived": archived, "q": q, "actor": actor.id, "offset": offset,
-          "recent": recent}) as cur:
-        return [{"id": cid, "name": name, **({"agent_name": agent} if agent else {})}
-                for cid, name, agent in await cur.fetchall()]
+          "recent": recent, "activity": activity}) as cur:
+        return [{"id": cid, "name": name, **({"agent_name": agent} if agent else {}),
+                 **({"last_turn": int(stamp)} if activity and stamp else {})}
+                for cid, name, agent, stamp in await cur.fetchall()]
 
 
 @routes.post("", status_code=201)

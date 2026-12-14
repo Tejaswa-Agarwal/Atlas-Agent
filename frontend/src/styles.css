@@ -312,7 +312,7 @@ summary {color:var(--muted);margin-top:6px}
 .feed .message-actions {color:var(--muted)}
 .feed .message-actions .button {padding-inline:7px}
 .feed .assistant-message details {font-size:13px}
-@media (max-width:1100px) {
+@media (max-width:1199px) {
   .shell--nav-drawer-open .sidebar-shell__header .nav-collapse-toggle {display:inline-flex}
   .sidebar .nav-item {min-height:44px}
 }
@@ -442,11 +442,11 @@ summary {color:var(--muted);margin-top:6px}
 .management .screen-heading {border:none;padding-bottom:6px}
 .management .screen-heading h1 {font-size:21px;letter-spacing:-.025em}
 .management .policy-panel {padding:14px 0}
-@media(min-width:1101px){
+@media(min-width:1200px){
   .shell:not(.shell--chat) {grid-template-rows:0 minmax(0,1fr)}
   .shell:not(.shell--chat) .topbar {display:none}
 }
-@media(max-width:1100px){
+@media(max-width:1199px){
   .shell {--shell-topbar-height:56px}
   .shell .topbar {padding:0 10px}
   .shell .topnav-shell {flex-wrap:nowrap;gap:8px;min-width:0}
@@ -460,7 +460,7 @@ summary {color:var(--muted);margin-top:6px}
 .chat-history__heading h2 {margin-right:auto}
 .chat-history .chat-history__heading h2 {margin-inline-start:8px}
 .shell-nav[inert] {visibility:hidden}
-@media(max-width:1100px) {
+@media(max-width:1199px) {
   .shell--chat .topbar:not(:has(.session-bar button)) .mobile-utilities {display:flex;background:var(--rail);border-radius:25px}
   .chat-history__heading .button {width:44px;height:44px}
 }

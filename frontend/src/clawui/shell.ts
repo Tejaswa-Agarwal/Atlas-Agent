@@ -7,7 +7,7 @@ export type NavigationItem = {id: string; label: string; icon: keyof typeof icon
 export type NavigationGroup = {label: string; items: NavigationItem[]};
 
 type ShellState = {
-  active: string; title: string; groups: NavigationGroup[]; panel: string;
+  role: string; active: string; title: string; groups: NavigationGroup[]; panel: string;
   collapsed: boolean; compact: boolean; drawer: boolean; version?: string;
   navigate: (page: string) => void; panelRef: (element?: Element) => void; toggleGroup: (label: string) => void; toggleNav: () => void;
   closeDrawer: () => void; search: () => void;
@@ -36,10 +36,14 @@ export function renderShell(state: ShellState) {
   const workspace = state.groups.find(group => group.label === 'Workspace');
   const sections = state.groups.filter(group => group !== workspace);
   const panel = sections.find(group => group.label === state.panel);
+  const admin = sections.find(group=>group.label==='Administration');
+  const groupLink = (label:string) => html`<button class="group-link" aria-label=${label} title=${label}
+    aria-expanded=${panel?.label===label} @click=${()=>state.toggleGroup(label)}>
+    ${label==='Administration' ? icons.monitor : icons.settings}<span>${label==='Assistant'?'Settings':label}</span></button>`;
   const toggle = html`<button type="button" class="nav-collapse-toggle" aria-controls="atlas-nav"
     aria-label=${drawer ? 'Close navigation' : state.collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
     title=${drawer ? 'Close navigation' : state.collapsed ? 'Expand sidebar' : 'Collapse sidebar'} @click=${state.toggleNav}>
-    <span class="nav-collapse-toggle__icon" aria-hidden="true">${state.collapsed ? icons.panelLeftOpen : icons.panelLeftClose}</span>
+    <span class="nav-collapse-toggle__icon" aria-hidden="true">${drawer ? '×' : state.collapsed ? icons.panelLeftOpen : icons.panelLeftClose}</span>
   </button>`;
   const search = html`<button type="button" aria-label="Open command palette" title="Search pages (Ctrl K)" @click=${state.search}>${icons.search}</button>`;
   const account = html`<button type="button" aria-label="Account settings" title="Account settings" aria-pressed=${state.active === 'account'}
@@ -65,27 +69,25 @@ export function renderShell(state: ShellState) {
           <nav class="atlas-rail" aria-label="Workspace">
             <span class="atlas-brand-mark" title="Atlas" aria-label="Atlas">${icons.terminal}</span>
             ${workspace?.items.map(item => renderTab(item,state))}
-            ${sections.map(group => html`<button aria-label=${group.label} title=${group.label}
-              aria-expanded=${!state.collapsed && group === panel} aria-controls="atlas-context"
-              @click=${() => state.toggleGroup(group.label)}>
-              ${group.label === 'Assistant' ? icons.wrench : icons.monitor}
-            </button>`)}
             <div class="rail-space"></div>
-            ${search}${account}
+            ${admin ? groupLink(admin.label) : nothing}
+            ${groupLink('Assistant')}${account}
             ${state.collapsed ? toggle : nothing}
           </nav>
           <div class="sidebar-shell" id="atlas-context" ?hidden=${state.collapsed}>
             <div class="sidebar-shell__header">
-              <strong>${panel?.label ?? (state.active === 'account' && !state.compact ? 'Settings' : 'Chats')}</strong>
+              <strong>${drawer ? html`<span class="atlas-brand-mark">${icons.terminal}</span> Atlas` : panel?.label ?? (state.active === 'account' ? 'Settings' : 'Chats')}</strong>
               ${!state.collapsed ? toggle : nothing}
             </div>
             <div class="sidebar-shell__body">
               <div class="sidebar-history" ?hidden=${!!panel} ${ref(state.historyRef)}></div>
               ${panel ? html`<nav class="context-links" aria-label=${panel.label}>
+                ${drawer ? html`<button class="group-link" @click=${()=>state.toggleGroup(panel.label)}>← Chats</button>` : nothing}
                 ${panel.items.map(item => renderTab(item,state))}
               </nav>` : nothing}
             </div>
-            ${state.version ? html`<div class="sidebar-shell__footer">v${state.version}</div>` : nothing}
+            ${drawer ? html`<div class="drawer-footer">${admin ? groupLink(admin.label) : nothing}${groupLink('Assistant')}
+            <button class="drawer-account" @click=${()=>state.navigate('account')}>${icons.terminal}<span>Account<br><small>${state.role}</small></span>⋯</button></div>` : nothing}
           </div>
         </aside>
       </div>

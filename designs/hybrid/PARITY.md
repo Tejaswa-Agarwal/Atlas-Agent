@@ -4,7 +4,7 @@ Branch `atlas-hybrid-ui` starts at `76d510a`. Only the three handoff files chang
 
 ## Stage 0 · access pending
 
-The Cloud proxy rejected CONNECT to both www.figma.com and api.figma.com with HTTP 403. The Figma plugin installation returned incomplete. No read of the [source page](https://www.figma.com/design/EZVAbWvjWmleBER8VP4Psm?node-id=6-668) has succeeded. Retrieve its current rendered frames, child layers and variable bindings before editing any surface. Start with 29:3602, 33:11465, 37:11412, 33:11394 and 2:668. The drawer requires 19:2887, 19:2665, 25:3396 and 25:3697. The older drawer demonstrations, review launchers and mock email overlays must never ship.
+The offline package at fbd062a supersedes online access. Extract it outside the repo. Its prompt and specification match the adjacent documents byte for byte. Stage 1 WIP covers default tokens, local font, drawer, rail and opt-in last turn metadata. Visual checks pending.
 
 ## Coverage map
 

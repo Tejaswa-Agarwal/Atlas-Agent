@@ -7,13 +7,15 @@ import { ChatHistory } from './chat-history';
 import { Files, Projects, Providers } from './management';
 import { Brand, Button, ErrorNotice, Modal } from './components';
 import { client, errorText, query, type Session } from './api';
-import '@fontsource-variable/geist/wght.css';
+import '@fontsource/instrument-sans/latin-400.css';
+import '@fontsource/instrument-sans/latin-600.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import { Shell } from './shell';
 import { palettes, parseThemeSelection, resolveTheme, themeModes, type ThemeName, type ThemeMode } from './clawui/theme';
 import { availableDestinations, findDestinations } from './navigation';
 import './styles.css';
 import './surfaces.css';
+import './hybrid.css';
 
 const AgentDocuments = lazy(() => import('./agent-documents').then(module => ({default: module.AgentDocuments})));
 const AgentDirectory = lazy(() => import('./managed-agents').then(module => ({default: module.AgentDirectory})));
@@ -103,10 +105,10 @@ function App() {
   const matches = findDestinations(visiblePages,command,user.role);
   const label = visiblePages.find(item => item.id === screen)?.label ?? 'Workspace';
   const groups = [...new Set(visiblePages.map(item => item.group))].map(group => ({
-    label:group, items:visiblePages.filter(item => item.group === group && !['account','cognition'].includes(item.id)),
+    label:group, items:visiblePages.filter(item => item.group === group && !['cognition','tools','agent-directory'].includes(item.id)),
   }));
   return <>
-    <Shell active={screen ?? ''} title={label} groups={groups} version={session.version}
+    <Shell role={user.role} active={screen ?? ''} title={label} groups={groups} version={session.version}
       navigate={navigate} search={() => setSearch(true)}
       history={open => <ChatHistory key={params.get('project') ?? ''} api={api} project={params.get('project') ?? ''}
         thread={params.get('thread') ?? ''} earlier={params.get('earlier') === '1'} writable={user.role !== 'viewer'} revision={historyRevision} open={open}/> }>

@@ -12,7 +12,7 @@ const destinations = [
   {id:'memory', label:'Memory', group:'Assistant', icon:'brain', Icon:Brain, description:'Review saved context', keywords:'notes knowledge'},
   {id:'agent-directory', label:'Agent Directory', group:'Assistant', icon:'terminal', Icon:Bot, description:'Choose an available assistant', keywords:'bots agents'},
   {id:'agents', label:'Assistant Settings', group:'Assistant', icon:'settings', Icon:Bot, description:'Configure assistant behavior', keywords:'identity personality execution limits'},
-  {id:'automations', label:'Automations', group:'Assistant', icon:'zap', Icon:Network, description:'Manage jobs and schedules', keywords:'cron tasks background queue'},
+  {id:'automations', label:'Automations', group:'Workspace', icon:'zap', Icon:Network, description:'Manage jobs and schedules', keywords:'cron tasks background queue'},
   {id:'tools', label:'Approvals', group:'Assistant', icon:'wrench', Icon:Shield, description:'Review requested actions', keywords:'permissions tool approvals'},
   {id:'account', label:'Settings', group:'Assistant', icon:'settings', Icon:Settings, description:'Change appearance or sign out', keywords:'account profile theme appearance dark light sign out'},
   {id:'manage-agents', label:'Manage Agents', group:'Administration', icon:'wrench', Icon:Bot, description:'Configure managed agents and access', keywords:'publish configure bots', roles:owners},
