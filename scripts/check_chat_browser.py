@@ -718,7 +718,7 @@ def exercise(browser, url, token, width):
     print(f"{width}px · chat, PDF, inline approval, task pause/resume, SSE reconnect and history controls")
 
 
-def browser_check(widths=(1280,390)):
+def browser_check(widths=(1280,390), *, measure=False):
     from playwright.sync_api import sync_playwright
     token = secrets.token_urlsafe(32)
     with socket.socket() as listener:
@@ -740,10 +740,16 @@ def browser_check(widths=(1280,390)):
                     time.sleep(.1)
             else:
                 raise RuntimeError("Controller did not become healthy")
+            status = Path(f"/proc/{process.pid}/status")
+            def memory(key):
+                if measure and status.exists():
+                    print(next(line for line in status.read_text().splitlines() if line.startswith(key)))
+            memory("VmRSS:")
             with sync_playwright() as p:
                 browser=p.chromium.launch(executable_path=shutil.which("chromium"))
                 for width in widths:
                     exercise(browser,url,token,width)
+                memory("VmHWM:")
                 browser.close()
         finally:
             process.terminate()

@@ -8,7 +8,7 @@ The offline package at fbd062a supersedes online access. Extract it outside the 
 
 ## Coverage map
 
-Each row applies to all IDs in its named Appendix A groups, including corresponding Main screens and Exceptional cases. Check all available theme and size combinations. Record specific node exceptions, role, reference and capture paths when each slice is tested. Every candidate comparison remains pending.
+Each row applies to all IDs in its named Appendix A groups, including corresponding Main screens and Exceptional cases. Check all available theme and size combinations. Record specific node exceptions, role, reference and capture paths when each slice is tested. The comparison tool pairs initial surfaces. Detailed control geometry remains under review.
 
 | Stage and reference groups | Existing routes and components in frontend/src | Server operations and roles | Required browser evidence |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Stage 7 WIP checks first found a hidden focus target, old login and approval sel
 
 ### Offline comparison
 
-Run `python scripts/review_hybrid.py /tmp/refhy /tmp/h7surf /tmp/review.html` after capturing the Hybrid surface suite into /tmp/h7surf. Open the resulting standalone page locally. It pairs 32 screens in both sizes and themes by manifest ID and checks PNG dimensions. Only use disposable accounts. The closest matching workflow can differ in state, particularly the empty file library, invite, password recovery and assistant directory. This is a review tool, not an automatic visual pass.
+Run `python scripts/review_hybrid.py /tmp/refhy /tmp/h10surf /tmp/review.html` after capturing the Hybrid surface suite into /tmp/h10surf. Open the resulting standalone page locally. It pairs 32 screens in both sizes and themes by manifest ID and checks PNG dimensions. Only use disposable accounts. The closest matching workflow can differ in state, particularly the empty file library, invite, password recovery and assistant directory. This is a review tool, not an automatic visual pass.
 
 Tablet WIP restores the 64 px rail between 768 and 1199 px with overlay navigation. Files and Providers now use the shorter handoff titles. The provider list retains explicit per-provider configuration because saved credentials, model selection and enablement are independent.
 
@@ -47,3 +47,5 @@ A repeat 390 px pass exposed a stale provider editor when reopening immediately 
 Navigation check `python scripts/check_hybrid_navigation.py` passed with 51 disposable conversations at 320, 360, 390, 768, 1024, 1199, 1200 and 1440 px plus 844 × 390 landscape. It exercises the rail breakpoint, first 50 entries, visible Next on taller screens, footer, Escape, Back, restored focus and retained draft. Physical keyboard and touch devices remain unqualified.
 
 Settings mobile WIP follows 16:1663. Profile opens the full account area including Sign out. Appearance, palette and grouped links replace the repeated heading and section picker on this landing view. Assistant and memory expands to existing destinations.
+
+The offline viewer supports side-by-side and adjustable overlay. Chromium 156 verified switching pairs, image decoding and 50% overlay. With the disposable FastAPI fixture, Linux /proc reported 71,768 KiB controller RSS at readiness and a 75,088 KiB high-water mark after the navigation run. Playwright counted 18 browser requests from sign-in through nine sizes, excluding fixture creation. This excludes Chromium memory, actual inference and document workers.

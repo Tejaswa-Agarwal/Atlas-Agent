@@ -13,6 +13,8 @@ def exercise(browser, url, token, width):
                                          headers={"Authorization": "Bearer " + token},
                                          data={"name": f"Project planning and decisions {n}"})
             assert response.ok, response.status
+        requests = []
+        page.on("request", lambda request: requests.append(request.resource_type))
         sign_in(page, url, token)
         message = page.get_by_label("Message", exact=True)
         message.fill("Keep this draft")
@@ -49,10 +51,11 @@ def exercise(browser, url, token, width):
                 expect(trigger).to_be_focused()
             expect(message).to_have_value("Keep this draft")
             print(width, height, "passed", flush=True)
+        print("Browser requests from sign-in through navigation", len(requests))
     finally:
         page.close()
 
 
 if __name__ == "__main__":
     fixture.exercise = exercise
-    fixture.browser_check((390,))
+    fixture.browser_check((390,), measure=True)

@@ -51,16 +51,26 @@ def main():
     args.output.write_text("""<!doctype html><meta charset=utf-8>
 <title>Atlas Hybrid review</title><style>body{font:16px system-ui;background:#eee;color:#202327}
 main{display:flex;gap:10px}section{width:49%;text-align:center}img{max-width:100%;max-height:85vh}
+main.overlay{display:grid}main.overlay section{grid-area:1/1;width:100%}
 button,select{padding:8px;max-width:100%}</style>
 <select aria-label="Screen">""" + options + """</select>
 <button onclick="show(-1)">Previous</button><button onclick="show(1)">Next</button>
-<p>Fixture content and permissions vary. Matching viewport sizes do not establish visual parity.</p>
+<label><input type=checkbox id=overlay>Overlay</label>
+<label>Atlas opacity <input type=range id=alpha min=0 max=100 value=50></label>
+<p>Chromium · Guest access and disposable owner. Fixture content and permissions vary. Matching viewport sizes do not establish visual parity.</p>
 <main><section>Approved reference<br><img alt="Reference"></section>
 <section>Atlas fixture<br><img alt="Implementation"></section></main>
 <script>const pairs=""" + json.dumps(pairs).replace("<", "\\u003c") + """;
 const menu=document.querySelector('select');
 function show(step){menu.selectedIndex=(menu.selectedIndex+step+pairs.length)%pairs.length;
 document.querySelectorAll('img').forEach((img,i)=>img.src=pairs[menu.selectedIndex][i+1])}
+function compare(){
+ const overlay=document.querySelector('#overlay').checked;
+ document.querySelector('main').classList.toggle('overlay',overlay);
+ document.querySelector('section:last-child').style.opacity=overlay ? document.querySelector('#alpha').value/100 : 1;
+}
+document.querySelector('#overlay').onchange=compare;
+document.querySelector('#alpha').oninput=compare;
 menu.onchange=()=>show(0);show(0)</script>""")
     print(f"Validated {len(pairs)} pairs")
 
