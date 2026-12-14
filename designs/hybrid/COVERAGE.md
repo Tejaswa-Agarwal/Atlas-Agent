@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-168 pairs include 164 distinct screen IDs out of 628. 464 have no capture in this run. 54 component exports are outside this screen inventory.
+172 pairs include 168 distinct screen IDs out of 628. 460 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -614,10 +614,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Two-factor challenge | Light | 1440 | 30:4398 | Pending |
 | Two-factor challenge | Dark | 390 | 30:4454 | Pending |
 | Two-factor challenge | Light | 390 | 30:4417 | Pending |
-| Upload failed | Dark | 1440 | 30:10826 | Pending |
-| Upload failed | Light | 1440 | 30:10744 | Pending |
-| Upload failed | Dark | 390 | 30:10882 | Pending |
-| Upload failed | Light | 390 | 30:10800 | Pending |
+| Upload failed | Dark | 1440 | 30:10826 | upload-failed |
+| Upload failed | Light | 1440 | 30:10744 | upload-failed |
+| Upload failed | Dark | 390 | 30:10882 | upload-failed |
+| Upload failed | Light | 390 | 30:10800 | upload-failed |
 | Upload files | Dark | 1440 | 30:10468 | Pending |
 | Upload files | Light | 1440 | 30:10376 | Pending |
 | Upload files | Dark | 390 | 30:10529 | Pending |

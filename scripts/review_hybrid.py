@@ -40,6 +40,7 @@ def main():
     parser.add_argument("--editors", action="store_true", help="Include schedule and invitation dialogs")
     parser.add_argument("--memory", type=Path, help="Populated check_hybrid_editors captures")
     parser.add_argument("--coverage", type=Path, help="Write screen comparison inventory as Markdown")
+    parser.add_argument("--upload", type=Path, help="Interrupted check_hybrid_upload captures")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
@@ -49,6 +50,8 @@ def main():
     if args.editors:
         sources.extend([("invitation", "Invite teammate", args.captures),
                         ("schedule", "Create schedule", args.captures)])
+    if args.upload:
+        sources.append(("upload-failed", "Upload failed", args.upload))
     if args.memory:
         sources.extend([("edit-memory", "Edit memory", args.memory),
                         ("delete-memory", "Delete memory", args.memory)])

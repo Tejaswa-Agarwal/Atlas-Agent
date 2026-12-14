@@ -24,6 +24,7 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Login is signe
 | Invite teammate | [30:31540](light-invitation-1440.png) | [30:31641](dark-invitation-1440.png) | [30:31616](light-invitation-390.png) | [30:31717](dark-invitation-390.png) |
 | Integrations | [30:24932](light-integrations-1440.png) | [30:25065](dark-integrations-1440.png) | [30:25024](light-integrations-390.png) | [30:25157](dark-integrations-390.png) |
 | System | [30:32614](light-infrastructure-1440.png) | [30:32749](dark-infrastructure-1440.png) | [30:32707](light-infrastructure-390.png) | [30:32842](dark-infrastructure-390.png) |
+| Upload failed | [30:10744](light-upload-failed-1440.png) | [30:10826](dark-upload-failed-1440.png) | [30:10800](light-upload-failed-390.png) | [30:10882](dark-upload-failed-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |
@@ -41,6 +42,8 @@ The before images use the saved pre-Hybrid fixture. The matching approved IDs ap
 | System | [Before](before-light-infrastructure-1440.png) · [After](light-infrastructure-1440.png) | [Before](before-dark-infrastructure-1440.png) · [After](dark-infrastructure-1440.png) | [Before](before-light-infrastructure-390.png) · [After](light-infrastructure-390.png) | [Before](before-dark-infrastructure-390.png) · [After](dark-infrastructure-390.png) |
 
 ## Findings
+
+Upload failed shows a rejected second file and the third file still waiting. The first successful file is absent from the retry queue. Ambiguous network loss has an extra acknowledgement. The controller has no upload idempotency key, so check Files before resending an uncertain upload.
 
 The five lists and two creation screens have heading coordinate checks at 1440 × 920 and 390 × 844. The service index groups Discord, GitHub and SearXNG behind one route. SMTP keeps its existing owner-only form. System reports the database mode and real uptime. There is no reset-all action. Team retains the account status filter and invitation name and delivery fields.
 

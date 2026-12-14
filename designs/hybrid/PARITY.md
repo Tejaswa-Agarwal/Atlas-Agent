@@ -38,7 +38,8 @@ Stage 7 WIP checks first found a hidden focus target, old login and approval sel
 
 ### Offline comparison
 
-Run `python scripts/review_hybrid.py /tmp/refhy /tmp/h10surf /tmp/review.html` after capturing the Hybrid surface suite into /tmp/h10surf. Open the resulting standalone page locally. It pairs 32 screens in both sizes and themes by manifest ID and checks PNG dimensions. Only use disposable accounts. The closest matching workflow can differ in state, particularly the empty file library, invite, password recovery and assistant directory. This is a review tool, not an automatic visual pass.
+Run `python scripts/check_hybrid_upload.py --screenshots /tmp/hybrid-upload
+python scripts/review_hybrid.py /tmp/refhy /tmp/h10surf /tmp/review.html` after capturing the Hybrid surface suite into /tmp/h10surf. Open the resulting standalone page locally. It pairs 32 screens in both sizes and themes by manifest ID and checks PNG dimensions. Only use disposable accounts. The closest matching workflow can differ in state, particularly the empty file library, invite, password recovery and assistant directory. This is a review tool, not an automatic visual pass.
 
 Tablet WIP restores the 64 px rail between 768 and 1199 px with overlay navigation. Files and Providers now use the shorter handoff titles. The provider list retains explicit per-provider configuration because saved credentials, model selection and enablement are independent.
 
@@ -94,7 +95,8 @@ python scripts/check_hybrid_library.py --screenshots /tmp/hybrid-library
 ATLAS_CHAT_SCREENSHOTS=/tmp/hybrid-chat python scripts/check_chat_browser.py
 python scripts/check_hybrid_history.py --screenshots /tmp/hybrid-history
 python scripts/check_hybrid_editors.py --screenshots /tmp/hybrid-notes
-python scripts/review_hybrid.py /tmp/refhy /tmp/hybrid-landing /tmp/review.html --library /tmp/hybrid-library --chat /tmp/hybrid-chat --history /tmp/hybrid-history --memory /tmp/hybrid-notes --editors --coverage designs/hybrid/COVERAGE.md
+python scripts/check_hybrid_upload.py --screenshots /tmp/hybrid-upload
+python scripts/review_hybrid.py /tmp/refhy /tmp/hybrid-landing /tmp/review.html --library /tmp/hybrid-library --chat /tmp/hybrid-chat --history /tmp/hybrid-history --memory /tmp/hybrid-notes --upload /tmp/hybrid-upload --editors --coverage designs/hybrid/COVERAGE.md
 ```
 
 The chat capture uses the Ember palette and System preference. Emulated OS changes switch the palette and appearance together. A previous palette-only attempt left light surfaces in dark captures and was discarded. Compare artifacts and pending requests to Chat, expanded review to Prototype / Review write. The examples use a protected personal text change, not the shared PDF in the export. The user sees an additional review step before an affirmative decision. Original and proposed contents remain visible during confirmation. Approval expiry is enforced by the backend. Offline devices, real external tool calls and the full editor state matrix remain unqualified.
@@ -121,7 +123,7 @@ Both native viewport sizes passed the seven heading checks in both themes. Memor
 
 ## Verification through 8e384fd
 
-[Screen inventory](COVERAGE.md) tracks 168 image comparisons covering 164 of 628 screen IDs. The viewer switched pairs and decoded images with 50% overlay. This inventory includes earlier populated library, conversation and drawer fixtures. The 54 standalone components still need independent treatment. Compare native screenshots in [the review](../../docs/dashboard/hybrid/README.md). The inventory records comparison availability only.
+[Screen inventory](COVERAGE.md) tracks 172 image comparisons covering 168 of 628 screen IDs. The viewer switched pairs and decoded images with 50% overlay. This inventory includes earlier populated library, conversation and drawer fixtures. The 54 standalone components still need independent treatment. Compare native screenshots in [the review](../../docs/dashboard/hybrid/README.md). The inventory records comparison availability only.
 
 - The full pytest run passed 319, skipped 10 opt-in live cases and reported two dependency deprecations. No backend change. The isolated browser fixture initially omitted migrations and failed before controller startup. Recreating it with tracked migrations fixed startup.
 - Surface checks passed 34 screens in both themes at 1440 × 920 and 390 × 844. Memory, Team, Automations, System, Integrations, Invite teammate and Create schedule met the 4 px title anchor check. Color measurements for muted text were 6.26 and 9.08. These checks do not cover all controls.
@@ -129,4 +131,4 @@ Both native viewport sizes passed the seven heading checks in both themes. Memor
 - Navigation recorded 18 browser requests, 72,136 KiB controller RSS at readiness and 75,428 KiB high-water RSS. Entry chunk 588.14 kB and 182.82 kB gzip. Chromium, inference and office conversion memory excluded. This is a disposable measurement.
 - Remaining gaps include non-Chromium engines, physical touch keyboard behavior, true browser zoom at 200%, unpaired interaction states, control geometry and assistive technology. No production deployment or live provider verification.
 
-WIP upload recovery keeps unfinished File objects in the current library dialog. A confirmed prior upload leaves the retry list. Ambiguous failures require explicit acknowledgement and never automatically replay. Closing aborts the local transfer.
+Verified upload recovery keeps unfinished File objects in the current library dialog. A confirmed prior upload leaves the retry list. Ambiguous failures require explicit acknowledgement and never automatically replay. Closing aborts the local transfer.

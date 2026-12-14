@@ -2,6 +2,8 @@
 
 ## Hybrid history, settings and service navigation
 
+LibraryUpload owns a batch in the scoped library. It drops confirmed files from the retry queue and releases file handles on close. The XHR adapter reports HTTP status independently of the error message. A transport or server failure can follow a committed upload. The UI requires acknowledgement before an uncertain retry. No server-side deduplication guarantee.
+
 Chat history and Archive reuse the chat hash route and scope. Search terms stay out of the URL. Private restore reads the current name before updating the archived flag through the existing confirmed conversation operation. Shared updates remain in creator-controlled conversation settings. Drafts stay in memory.
 
 Integrations resolves destinations from the role-filtered section registry. The landing page avoids connector configuration requests. Email relay opens the existing owner settings implementation. Runtime records mount on disclosure and unmount on close. System values come from the controller overview and include actual database mode. The service index and the existing section deep links share the same guards.
