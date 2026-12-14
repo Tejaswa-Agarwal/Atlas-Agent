@@ -323,7 +323,29 @@ def personal_section(page, name):
 def exercise(browser, url, token, width):
     from playwright.sync_api import expect
 
-    page = browser.new_page(viewport={"width": width, "height": 850}, reduced_motion="reduce")
+    destination = os.getenv("ATLAS_CHAT_SCREENSHOTS")
+    height = (920 if width >= 1200 else 844) if destination else 850
+    page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
+
+    def capture(name, element):
+        if not destination:
+            return
+        element.scroll_into_view_if_needed()
+        page.evaluate("document.fonts.ready")
+        original = page.locator("html").get_attribute("data-theme-mode")
+        try:
+            for theme in ("light", "dark"):
+                page.emulate_media(color_scheme=theme)
+                expect(page.locator("html")).to_have_attribute("data-theme", theme)
+                expect(page.locator("html")).to_have_attribute("data-theme-mode", theme)
+                page.wait_for_timeout(250)
+                folder = Path(destination) / theme
+                folder.mkdir(exist_ok=True, parents=True)
+                page.screenshot(path=folder / f"{name}-{width}.png")
+                assert element.evaluate("el => el.scrollWidth <= el.clientWidth+1")
+        finally:
+            page.emulate_media(color_scheme=original)
+
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url + "/dashboard/legacy/")
@@ -376,6 +398,9 @@ def exercise(browser, url, token, width):
     expect(page.get_by_role("heading", name="Appearance")).to_be_visible()
     expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
 
+    if destination:
+        page.get_by_role("button", name="Ember", exact=True).click()
+        page.get_by_role("button", name="system", exact=True).click()
     if width == 390:
         shortcuts = page.get_by_role("navigation", name="Settings shortcuts")
         expect(shortcuts).to_be_visible()
@@ -416,6 +441,7 @@ def exercise(browser, url, token, width):
     pdf = page.get_by_role("link", name="Download summary.pdf")
     card = page.locator(".chat-artifact").filter(has=pdf)
     expect(card).to_contain_text("PDF · ")
+    capture("artifact", card)
     with page.expect_download() as saved:
         pdf.click()
     assert saved.value.path().read_bytes().startswith(b"%PDF")
@@ -645,9 +671,11 @@ def exercise(browser, url, token, width):
     expect(request).to_be_visible()
     page.reload()
     expect(request.get_by_role("button", name="Deny")).to_be_visible()
+    capture("approval", request)
     request.get_by_role("button", name="Review & approve").click()
     expect(request.get_by_text("Workspace original.", exact=True)).to_be_visible()
     expect(request.get_by_text("Approved workflow content.", exact=True)).to_be_visible()
+    capture("details", request)
     request.get_by_role("button", name="Approve once").click()
     expect(page.locator(".assistant-message .markdown").last).to_contain_text("Continued after approval.")
     expect(page.get_by_role("button", name="Stop generation")).to_have_count(0)
@@ -778,6 +806,6 @@ if __name__=="__main__":
     parser.add_argument("--serve",type=int,help=argparse.SUPPRESS)
     args=parser.parse_args()
     if args.serve is None:
-        browser_check()
+        browser_check((1440,390) if os.getenv("ATLAS_CHAT_SCREENSHOTS") else (1280,390))
     else:
         serve(args.serve)
