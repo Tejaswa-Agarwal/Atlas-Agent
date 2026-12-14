@@ -575,6 +575,8 @@ def exercise(browser, url, token, width):
         dialog.get_by_role("button",name="Upload",exact=True).click()
         for filename in names:
             expect(library.get_by_role("link",name="Download "+filename)).to_be_visible()
+        if width == 390:
+            library.get_by_role("button", name="Search files", exact=True).click()
         library.get_by_label("Filter files").fill(names[1])
         expect(library.get_by_role("link",name="Download "+names[0])).to_have_count(0)
         library.get_by_label("File library").select_option("size")

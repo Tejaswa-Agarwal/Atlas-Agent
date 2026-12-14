@@ -71,3 +71,5 @@ Run in a disposable environment with existing optional test extras, Playwright a
 Files WIP moves upload and folder creation into the heading, makes bulk selection optional, groups folder changes under Folder actions and separates text notes. Workspace scope stays explicit for personal and shared storage.
 
 Projects WIP expands the selected project to the full work area. Reads shared conversations in recent order, reuses the scoped project list for Files and the managed page for Access. Membership counts remain unavailable on the list without additional queries.
+
+Phone comparison WIP places workspace selection in the Files header, moves search to the top bar, puts folders first, and keeps the Unfiled filter available beside sorting.

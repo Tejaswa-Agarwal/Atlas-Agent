@@ -1,10 +1,10 @@
 import {createPortal} from 'react-dom';
 import {useContext} from 'react';
-import {SettingsHost} from './shell';
+import {SettingsHost, SurfaceTitle} from './shell';
 import {Disclosure} from './components';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, FileText, Folder, FolderPlus, Upload, Plus, Search, Server, Users } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, Download, FileText, Folder, FolderPlus, Upload, Plus, Search, Server, Users } from 'lucide-react';
 import { errorText, query, type Api, type Project, type Thread, type User } from './api';
 import { ActionMenu, EmptyState, Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { hordeAvailability, type ModelAvailability } from './model-availability';
@@ -48,6 +48,11 @@ export function ActionForm({action, onSubmit, children}: {action: string; onSubm
   }
   return <form className="stack" onSubmit={submit}>{children}<ErrorNotice message={error}/><Button type="submit" className="primary" disabled={busy}>{busy ? 'Saving…' : action}</Button></form>;
 }
+function MobileSearch({label, expanded, toggle}: {label:string;expanded:boolean;toggle:()=>void}) {
+  return <SurfaceTitle><button className="workspace-search" aria-label={label} aria-expanded={expanded} onClick={toggle}>
+    <Search size={19}/></button></SurfaceTitle>;
+}
+
 export function ProjectPicker({project, setProject, list}: {project: string; setProject: (value: string) => void; list: Project[]}) {
   return <Field name="Workspace scope"><select value={project} onChange={event => setProject(event.target.value)}><option value="">Personal</option>
     {list.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>;
@@ -97,6 +102,7 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   const resource = useResource<Project[]>(api,'projects');
   const [selected, setSelected] = useState('');
   const [search, setSearch] = useState('');
+  const [showSearch, setShowSearch]=useState(false);
   const [creating, setCreating] = useState(false);
   const [access, setAccess] = useState<Project>();
   const admin = user.role==='owner' || user.role==='admin';
@@ -118,7 +124,8 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
       <button aria-pressed={current==='all'} onClick={()=>{setSearch('');setSelected('all')}}>All projects</button>
       {projects.map(item=><button key={item.id} aria-pressed={item.id===current} onClick={()=>setSelected(item.id)}><Folder size={16}/>{item.name}</button>)}
     </nav>,host)}
-    <div className="split-view project-workspace">
+    <MobileSearch label="Search projects" expanded={showSearch} toggle={()=>{setShowSearch(!showSearch);setSearch('')}}/>
+    <div className="split-view project-workspace" data-search={showSearch || !!search}>
       <section className="data-panel">
         <div className="project-filter"><h2>{project ? 'More projects' : 'All projects'}</h2>
           <label className="search-field"><Search size={16}/><input type="search" aria-label="Filter projects" placeholder="Filter projects" value={search} onChange={event => setSearch(event.target.value)}/></label>
@@ -176,6 +183,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
   const [renaming,setRenaming] = useState<SavedFile>();
   const [offset,setOffset] = useState(0);
   const [removing,setRemoving] = useState<SavedFile>();
+  const [showSearch,setShowSearch]=useState(false);
   const [selecting,setSelecting] = useState(false);
   const [sort,setSort] = useState('recent');
   const [upload,setUpload] = useState(false);
@@ -237,12 +245,13 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
       {[{id:'all',name:'All files'},{id:'',name:'Unfiled'},...folders.value??[]].map(item=>
         <button key={item.id} aria-pressed={folder===item.id} onClick={()=>{setFolder(item.id);setOffset(0);setSelected([])}}><Folder size={16}/>{item.name}</button>)}
     </nav>,host)}
-    {actions && writable && createPortal(<>
+    <MobileSearch label="Search files" expanded={showSearch} toggle={()=>{setShowSearch(!showSearch);clearFilter()}}/>
+    {actions && createPortal(<>{location}{writable && <>
       <Button onClick={()=>setFolderDialog('create')}><FolderPlus size={17}/>New folder</Button>
       <Button className="primary" aria-label="Upload to library" onClick={()=>setUpload(true)}><Upload size={17}/>Upload</Button>
-    </>,actions)}
-    <div className="library-location">{location}
-      {(!host || folder!=='all') && <select aria-label="Folder" value={folder} onChange={event=>setFolder(event.target.value)}>
+    </>}</>,actions)}
+    <div className="library-location">
+      {(!host || folder!=='all') && <select data-all={folder==='all'} aria-label="Folder" value={folder} onChange={event=>setFolder(event.target.value)}>
         <option value="all">All files</option><option value="">Unfiled</option>
         {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
       </select>}
@@ -252,12 +261,13 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
       </ActionMenu>}
     </div>
     <ResourceStatus resource={folders}/>
-    <div className="library-toolbar">{search}
+    <div className="library-toolbar" data-search={showSearch || !!filter}>{search}
+      <h2>Files</h2>
       <select aria-label="File library" value={sort} onChange={event=>setSort(event.target.value)}>
         <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
       </select>
-      {writable && <Button aria-pressed={selecting} onClick={()=>{setSelected([]);setSelecting(!selecting)}}>
-        {selecting ? 'Done' : 'Select files'}</Button>}
+      {writable && <Button aria-pressed={selecting} aria-label={selecting?'Done':'Select files'} onClick={()=>{setSelected([]);setSelecting(!selecting)}}>
+        {selecting ? 'Done' : <>Select<span>files</span></>}</Button>}
     </div>
     {!!folders.value?.length && folder==='all' && !filter && <section className="library-folders"><h2>Folders</h2>
       <div className="folder-strip">{folders.value.map(item=>
@@ -379,14 +389,15 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
     </Modal>}
     <ResourceStatus resource={files}/>
     {(!!files.value?.length || offset>0 || filter) && <>
-      {visible.length>0 && <><h2>Files</h2><div className="library-head"><strong>Name</strong><span>Modified</span><span>Size</span></div></>}
+      {visible.length>0 && <><h2 className="library-label">Files</h2><div className="library-head"><strong>Name</strong><span>Modified</span><span>Size</span></div></>}
       {visible.map(file=><div className="library-item" key={file.id}>
         {writable && selecting ? <input type="checkbox" aria-label={'Select '+file.name} checked={selected.includes(file.id)}
           onChange={event=>setSelected(event.target.checked?[...selected,file.id]:selected.filter(id=>id!==file.id))}/> : <FileText size={20} aria-hidden="true"/>}
-        <a className="break-all" href={'/v1/library/'+file.id} aria-label={'Download '+file.name}>{file.name}
-          <small className="block muted">{file.size.toLocaleString()} bytes · Created {new Date(file.created_at*1000).toLocaleString()}
+        <a className="break-all" href={'/v1/library/'+file.id} aria-label={'Download '+file.name}><span>{file.name}</span><Download size={18} aria-hidden="true"/>
+          <small className="block muted">{file.size.toLocaleString()} bytes · {new Date(file.modified_at*1000).toLocaleDateString()}
+          <span className="sr-only">Created {new Date(file.created_at*1000).toLocaleString()}
           {file.modified_at!==file.created_at && ' · Modified '+new Date(file.modified_at*1000).toLocaleString()}
-          {folder==='all' && file.folder_id && ' · '+(folders.value?.find(item=>item.id===file.folder_id)?.name ?? '')}</small></a>
+          </span>{folder==='all' && file.folder_id && ' · '+(folders.value?.find(item=>item.id===file.folder_id)?.name ?? '')}</small></a>
         <span className="library-meta">{new Date(file.modified_at*1000).toLocaleDateString()}</span>
         <span className="library-meta">{file.size.toLocaleString()} B</span>
         <DocumentPreview api={api} path={'library/'+file.id} name={file.name} size={file.size}/>
