@@ -270,3 +270,34 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .appearance-layout h3 {margin:12px 0 0}
  .shell .palette-choices button {min-height:46px;padding-inline:4px;gap:6px}
 }
+
+/* Hybrid Files, 6:670 and phone variants */
+.library-actions,.library-location,.library-toolbar {display:flex;align-items:center;gap:14px;min-width:0}
+.shell .library-actions .button {min-height:46px;min-width:138px;display:flex;align-items:center;justify-content:center;gap:9px}
+.shell .library-location .field {display:flex;align-items:center;gap:10px;min-width:0}
+.library-location .field span {white-space:nowrap}
+.shell .library-location select {width:auto;min-width:0;max-width:240px;height:44px}
+.shell .library-toolbar {margin-bottom:20px;gap:20px}
+.shell .library-toolbar .search-field {flex:1;min-width:0;margin:0}
+.shell .library-toolbar select,.shell .library-toolbar .button {width:135px;min-height:46px}
+.shell .library-toolbar select {border:0;background-color:transparent}
+.shell .library-toolbar .button {background:var(--rail)}
+.shell .library-folders {min-width:0;margin-bottom:16px}
+.shell .folder-strip .button {min-width:0;flex:1 0 calc((100% - 24px)/3);min-height:74px;padding:14px;gap:16px;text-align:left}
+.folder-strip svg {flex:none}
+.folder-strip span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.shell .library-item > svg {color:var(--accent)}
+.shell .library-item > .action-menu {grid-column:-2}
+.shell .file-workbench .data-panel {align-items:stretch;gap:6px}
+.shell .file-workbench .library-item > a {text-decoration:none;overflow-wrap:anywhere;word-break:normal}
+@media(max-width:767px){
+ .shell .management:has(.library-actions) .screen-heading {display:flex;align-items:center;flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:6px}
+ .library-actions,.library-location,.shell .library-toolbar {gap:8px;flex-wrap:wrap}
+ .shell .library-actions .button {min-width:0;padding-inline:10px;gap:6px}
+ .shell .library-toolbar .search-field {flex-basis:100%}
+ .shell .library-toolbar .button {margin-left:auto}
+ .shell .library-location .field {flex:1}
+ .shell .library-location .field span {position:absolute;clip-path:inset(50%)}
+ .shell .library-location select {max-width:100%;flex:1}
+ .shell .folder-strip .button {flex-basis:calc(50% - 6px);min-height:64px;gap:9px}
+}

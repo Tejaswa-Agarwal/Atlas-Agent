@@ -67,3 +67,5 @@ Run in a disposable environment with existing optional test extras, Playwright a
 | `python scripts/check_chat_browser.py` | Chat, generation, pause/resume, reconnect, approvals and history at 1280 and 390. |
 
 [Tracked examples](../../docs/dashboard/hybrid/README.md) are disposable captures. Full local review HTML pairs 128 images and checks dimensions. Some are closest workflow matches. No full 628-state geometry sign-off. Outstanding checks include populated file and project operations, all nested editors, pending/revoked decisions, role-specific drawer variants, slow and interrupted flows, translated labels, physical keyboards and touch, 200% zoom, screen readers, Firefox and WebKit. The ZIP references take precedence over historical Phase 2 decisions.
+
+Files WIP moves upload and folder creation into the heading, makes bulk selection optional, groups folder changes under Folder actions and separates text notes. Workspace scope stays explicit for personal and shared storage.

@@ -467,6 +467,8 @@ def exercise(browser, url, token, width):
         with library.expect_download() as copy:
             library.get_by_role("link",name="Download summary.pdf").click()
         assert copy.value.path().read_bytes()==saved.value.path().read_bytes()
+        expect(library.get_by_label("Select summary.pdf",exact=True)).to_have_count(0)
+        library.get_by_role("button", name="Select files", exact=True).click()
         library.get_by_label("Select summary.pdf",exact=True).check()
         library.get_by_role("button",name="Assemble PDF").click()
         assembly = library.get_by_role("dialog",name="Selected files")
@@ -551,6 +553,7 @@ def exercise(browser, url, token, width):
             expect(image).to_be_visible()
             assert image.evaluate("async img => {await img.decode(); return img.naturalWidth > 0}")
             library.get_by_role("dialog",name="Slide.png").get_by_role("button",name="Close").click()
+            library.get_by_role("button", name="Select files", exact=True).click()
             library.get_by_label("Select Slide.png",exact=True).check()
             library.get_by_role("button",name="Resize image").click()
             selection.get_by_label("Maximum edge in pixels").fill("250")
@@ -588,6 +591,7 @@ def exercise(browser, url, token, width):
         library.get_by_role("button",name="Create folder").click()
         picker=library.get_by_role("combobox",name="Folder",exact=True)
         expect(picker).to_have_value(re.compile(r"^[0-9a-f]{32}$"))
+        library.get_by_label("Folder actions",exact=True).click()
         library.get_by_role("button",name="Rename folder").click()
         folder_name=f"Reviewed {width}"
         library.get_by_label("Folder name").fill(folder_name)
@@ -610,9 +614,13 @@ def exercise(browser, url, token, width):
         library.get_by_role("button",name="Move files").click()
         expect(picker).to_have_value("")
         picker.select_option(label=folder_name)
+        library.get_by_label("Folder actions",exact=True).click()
         library.get_by_role("button",name="Delete folder").click()
         library.get_by_role("button",name="Confirm deletion").click()
-        expect(picker).to_have_value("all")
+        if width >= 1200:
+            expect(library.get_by_role("navigation",name="Locations").get_by_role("button",name="All files")).to_have_attribute("aria-pressed","true")
+        else:
+            expect(picker).to_have_value("all")
         library.get_by_label("Select "+names[0],exact=True).check()
         library.get_by_role("button",name="Create ZIP").click()
         dialog=library.get_by_role("dialog",name="Selected files")

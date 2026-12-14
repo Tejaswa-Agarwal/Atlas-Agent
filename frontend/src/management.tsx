@@ -4,7 +4,7 @@ import {SettingsHost} from './shell';
 import {Disclosure} from './components';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, FileText, Folder, Plus, Search, Server, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, FileText, Folder, FolderPlus, Upload, Plus, Search, Server, Users } from 'lucide-react';
 import { errorText, query, type Api, type Project, type Thread, type User } from './api';
 import { ActionMenu, EmptyState, Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { hordeAvailability, type ModelAvailability } from './model-availability';
@@ -154,7 +154,7 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
 
 const batchLabels = {move:'Move files',copy:'Copy files',delete:'Delete permanently',zip:'Create ZIP',extract:'Extract ZIP',pdf:'Assemble PDF',edit:'Save edited copy',convert:'Convert to PDF',slide:'Render slide',illustrate:'Append image',resize:'Save image copy'};
 type SavedFile = {id:string;name:string;size:number;created_at:number;modified_at:number;folder_id:string|null};
-function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
+function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,location}:{actions:HTMLElement|null;search:ReactNode;location:ReactNode;api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
   const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
   const [folder,setFolder] = useState('all');
   const [checkedIds,setSelected] = useState<string[]>([]);
@@ -165,6 +165,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   const [renaming,setRenaming] = useState<SavedFile>();
   const [offset,setOffset] = useState(0);
   const [removing,setRemoving] = useState<SavedFile>();
+  const [selecting,setSelecting] = useState(false);
   const [sort,setSort] = useState('recent');
   const [upload,setUpload] = useState(false);
   const [progress,setProgress] = useState('');
@@ -225,19 +226,31 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
       {[{id:'all',name:'All files'},{id:'',name:'Unfiled'},...folders.value??[]].map(item=>
         <button key={item.id} aria-pressed={folder===item.id} onClick={()=>{setFolder(item.id);setOffset(0);setSelected([])}}><Folder size={16}/>{item.name}</button>)}
     </nav>,host)}
-    <Field name="Folder"><select value={folder} onChange={event=>setFolder(event.target.value)}>
-      <option value="all">All files</option><option value="">Unfiled</option>
-      {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
-    </select></Field>
+    {actions && writable && createPortal(<>
+      <Button onClick={()=>setFolderDialog('create')}><FolderPlus size={17}/>New folder</Button>
+      <Button className="primary" aria-label="Upload to library" onClick={()=>setUpload(true)}><Upload size={17}/>Upload</Button>
+    </>,actions)}
+    <div className="library-location">{location}
+      {(!host || folder!=='all') && <select aria-label="Folder" value={folder} onChange={event=>setFolder(event.target.value)}>
+        <option value="all">All files</option><option value="">Unfiled</option>
+        {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>}
+      {writable && folderName && <ActionMenu label="Folder actions">
+        <Button onClick={()=>setFolderDialog('rename')}>Rename folder</Button>
+        <Button onClick={()=>setFolderDialog('delete')}>Delete folder</Button>
+      </ActionMenu>}
+    </div>
     <ResourceStatus resource={folders}/>
-    {!!folders.value?.length && <div className="folder-strip">{folders.value.map(item=>
-      <Button key={item.id} aria-pressed={folder===item.id} onClick={()=>{setFolder(item.id);setOffset(0);setSelected([])}}><Folder size={18}/>{item.name}</Button>)}</div>}
-    {writable && <div className="command-row">
-      <Button className="primary" onClick={()=>setUpload(true)}>Upload to library</Button>
-      <Button onClick={()=>setFolderDialog('create')}>New folder</Button>
-      {folderName && <Button onClick={()=>setFolderDialog('rename')}>Rename folder</Button>}
-      {folder && folder!=='all' && <Button onClick={()=>setFolderDialog('delete')}>Delete folder</Button>}
-    </div>}
+    <div className="library-toolbar">{search}
+      <select aria-label="File library" value={sort} onChange={event=>setSort(event.target.value)}>
+        <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
+      </select>
+      {writable && <Button aria-pressed={selecting} onClick={()=>{setSelected([]);setSelecting(!selecting)}}>
+        {selecting ? 'Done' : 'Select files'}</Button>}
+    </div>
+    {!!folders.value?.length && folder==='all' && !filter && <section className="library-folders"><h2>Folders</h2>
+      <div className="folder-strip">{folders.value.map(item=>
+        <Button key={item.id} onClick={()=>setFolder(item.id)}><Folder size={22}/><span>{item.name}</span></Button>)}</div></section>}
     {folderDialog && <Modal title={folderDialog==='create'?'New folder':folderDialog==='rename'?'Rename folder':'Delete empty folder'} close={()=>setFolderDialog(undefined)}>
       <ActionForm action={folderDialog==='create'?'Create folder':folderDialog==='rename'?'Save folder name':'Confirm deletion'} onSubmit={async form=>{
         if (folderDialog==='create') {
@@ -355,13 +368,10 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
     </Modal>}
     <ResourceStatus resource={files}/>
     {(!!files.value?.length || offset>0 || filter) && <>
-      <Field name="File library"><select value={sort} onChange={event=>setSort(event.target.value)}>
-        <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
-      </select></Field>
-      {visible.length>0 && <div className="library-head"><strong>Files</strong><span>Modified</span><span>Size</span></div>}
+      {visible.length>0 && <><h2>Files</h2><div className="library-head"><strong>Name</strong><span>Modified</span><span>Size</span></div></>}
       {visible.map(file=><div className="library-item" key={file.id}>
-        {writable && <input type="checkbox" aria-label={'Select '+file.name} checked={selected.includes(file.id)}
-          onChange={event=>setSelected(event.target.checked?[...selected,file.id]:selected.filter(id=>id!==file.id))}/>}
+        {writable && selecting ? <input type="checkbox" aria-label={'Select '+file.name} checked={selected.includes(file.id)}
+          onChange={event=>setSelected(event.target.checked?[...selected,file.id]:selected.filter(id=>id!==file.id))}/> : <FileText size={20} aria-hidden="true"/>}
         <a className="break-all" href={'/v1/library/'+file.id} aria-label={'Download '+file.name}>{file.name}
           <small className="block muted">{file.size.toLocaleString()} bytes · Created {new Date(file.created_at*1000).toLocaleString()}
           {file.modified_at!==file.created_at && ' · Modified '+new Date(file.modified_at*1000).toLocaleString()}
@@ -406,18 +416,21 @@ export function Files({api,user,initialProject}: Props & {initialProject:string}
   const files = useResource<string[]>(api,'workspace'+scope);
   const file = useResource<WorkspaceFile>(api,selected ? 'workspace/'+encodeURIComponent(selected)+scope : '');
   const writable = user.role !== 'viewer';
-  return <Screen title="Files"
-    action={writable && <div className="command-row"><Button onClick={() => setMode('create')}>New file</Button><Button onClick={() => setMode('upload')}>Import text</Button></div>}>
+  const [actions,setActions]=useState<HTMLDivElement|null>(null);
+  return <Screen title="Files" action={<div className="library-actions" ref={setActions}/>}>
     <div className="file-workbench">
-      <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>
-        <ResourceStatus resource={projects}/></section>
-      <section className="data-panel"><label className="search-field"><Search size={15}/><input placeholder="Filter files…" aria-label="Filter files" value={filter} onChange={event => setFilter(event.target.value)}/></label>
-        <SavedFiles api={api} key={scope} scope={scope} filter={filter} writable={writable} clearFilter={()=>setFilter('')}/>
+      <ResourceStatus resource={projects}/>
+      <section className="data-panel">
+        <SavedFiles api={api} key={scope} scope={scope} filter={filter} writable={writable} clearFilter={()=>setFilter('')}
+          actions={actions}
+          location={<ProjectPicker project={project} setProject={value=>{setSelected('');setFilter('');setProject(value)}} list={projects.value ?? []}/>}
+          search={<label className="search-field"><Search size={18}/><input type="search" placeholder="Find a file" aria-label="Filter files" value={filter} onChange={event=>setFilter(event.target.value)}/></label>}/>
         <ResourceStatus resource={files}/>
-        {!!files.value?.length && <h2>Editable notes</h2>}
+        {(writable || !!files.value?.length) && <div className="command-row"><h2>Editable notes</h2>
+          {writable && <><Button onClick={() => setMode('create')}>New file</Button><Button onClick={() => setMode('upload')}>Import text</Button></>}</div>}
         {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
           <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}
-        {files.value?.length === 0 && !filter && <p className="resource-empty">Create a note with New file or add documents to the library.</p>}</section>
+        {writable && files.value?.length === 0 && !filter && <p className="resource-empty">Create a note with New file or add documents to the library.</p>}</section>
       <section hidden={!selected} ref={preview} className="detail-panel">
         <div className="command-row"><h2>{selected}</h2><Button onClick={()=>setSelected('')}>Close preview</Button></div>
         {selected && <ResourceStatus resource={file}/>}
