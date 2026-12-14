@@ -27,3 +27,5 @@ Run `npm run build --prefix frontend` then `python scripts/check_surface_browser
 Stage 2 WIP uses compact sign-in and secondary bearer and invitation screens. The real email-first enrollment and factor challenge remain server-driven. Compared initial 390 and 1440 light access captures and 390 drawer to the package. Empty history and account controls still differ. Full matrix pending.
 
 Stage 3 WIP adds in-memory drafts, direct assistant selection, task starters and pending actions access. No persisted files or draft text in browser storage. Pending actions currently link to the existing scoped review queue. Indicator counts and explicit preview behavior need review.
+
+Stage 4 WIP adds scoped project and location panels, folder shortcuts, file columns and scheduling shortcuts. Tests now follow the secondary pending actions path. Timestamp and file size remain visible inline on phones.

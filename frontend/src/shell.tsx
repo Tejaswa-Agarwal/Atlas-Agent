@@ -18,7 +18,7 @@ export function Shell({role, active, title, groups, version, navigate, search, h
   const [compact, setCompact] = useState(() => matchMedia(compactViewport).matches);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('atlas.navigation.collapsed') === 'true');
   const [drawer, setDrawer] = useState(false);
-  const section = groups.find(group => group.label !== 'Workspace' && group.items.some(item => item.id === active))?.label ?? '';
+  const section = active === 'account' ? '' : groups.find(group => group.label !== 'Workspace' && group.items.some(item => item.id === active))?.label ?? '';
   const [panel, setPanel] = useState(section);
   const [header, setHeader] = useState<Element>();
   const panelRef = useCallback((element?: Element) => setHeader(element), []);
@@ -114,7 +114,7 @@ export function Shell({role, active, title, groups, version, navigate, search, h
     };
   }, [open]);
 
-  const settingsHost = !compact && !collapsed && active === 'account' && !['Assistant','Administration'].includes(panel) ? historyHost : undefined;
+  const settingsHost = !compact && !collapsed && ['account','projects','files','automations'].includes(active) && !['Assistant','Administration'].includes(panel) ? historyHost : undefined;
   return <>
     <div className="atlas-shell-host" ref={host}/>
     {historyHost && !settingsHost && createPortal(history(openPage), historyHost)}

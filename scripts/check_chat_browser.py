@@ -350,7 +350,7 @@ def exercise(browser, url, token, width):
         menu.click()
         expect(page.locator(".shell-nav-backdrop")).to_be_visible()
         nav = page.get_by_role("dialog", name="Navigation")
-        expect(nav.get_by_role("link", name="Chat", exact=True)).to_be_focused()
+        expect(nav.get_by_role("button", name="Close navigation")).to_be_focused()
         assert nav.evaluate("element => element.scrollWidth <= element.clientWidth")
         page.keyboard.press("Escape")
         expect(menu).to_be_focused()

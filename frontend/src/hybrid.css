@@ -127,3 +127,36 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .chat .composer-actions :is(select,.agent-picker){order:2;min-width:40%;max-width:48%}
 }
 @media(max-height:600px){.chat-center .empty-chat .welcome{display:none}.chat .empty-chat .composer{margin-top:auto}}
+
+/* Workspace lists and local navigation */
+.shell .management {padding:32px max(32px,calc((100% - 996px)/2)) 64px;gap:24px;font:400 16px/22px var(--font-body)}
+.shell .management .screen-heading h1 {font:600 32px/44px var(--font-body);letter-spacing:-.025em}
+.shell .management h2,.modal header h2 {font:600 19px/26px var(--font-body)}
+.shell .management .button,.shell .modal .button,.shell .management .field select {border-radius:10px;min-height:46px;padding-inline:12px;font:600 14px/20px var(--font-body)}
+.shell .management .field>span {font:600 14px/20px var(--font-body)}
+.hy-local {display:grid;gap:4px;padding-top:12px}
+.hy-local button,.shell .context-links .nav-item {display:flex;align-items:center;gap:12px;padding:0 12px;min-height:46px;background:none;border:0;text-align:left;color:var(--text);border-radius:10px;font:400 16px/22px var(--font-body);overflow-wrap:anywhere;cursor:pointer}
+.hy-local button:hover,.hy-local button[aria-pressed=true],.shell .context-links .nav-item[aria-current]{background:var(--hover)}
+.shell .project-workspace {display:flex;flex-direction:column;gap:28px}
+.shell .project-workspace .detail-panel {order:-1;background:color-mix(in srgb,#7ca9e6 13%,var(--canvas));padding:24px;border-radius:16px}
+.shell .project-workspace .detail-panel[hidden]{display:none}
+.shell .project-workspace .command-row {justify-content:flex-end;flex-wrap:wrap}
+.shell .management .data-row {min-height:62px;border-bottom:1px solid var(--line);border-radius:0;font-size:16px}
+.shell .management .search-field {border:0;border-radius:10px;background:var(--rail);height:46px}
+.folder-strip {display:flex;gap:12px;overflow:auto;padding-block:8px}
+.folder-strip .button {flex:1 0 155px;justify-content:flex-start;background:var(--rail);overflow-wrap:anywhere}
+.folder-strip svg {color:var(--accent)}
+.library-head,.library-meta {display:none}
+@media(min-width:1200px){
+ .shell .management::before {content:"Workspace　 /　 " attr(aria-label);font:400 14px/20px var(--font-body);color:var(--muted)}
+ .shell .file-workbench .data-panel .library-item,.library-head {display:grid;align-items:center;grid-template-columns:24px minmax(0,1fr) 130px 120px 104px 44px;gap:8px;min-height:62px;border-bottom:1px solid var(--line)}
+ .library-head strong {grid-column:span 2}
+ .library-head,.library-meta {display:grid;font:400 14px/20px var(--font-body);color:var(--muted)}
+ .shell .library-item a {grid-column:2}
+ .library-item a small {display:none}
+}
+@media(max-width:767px){
+ .shell .management {padding:22px 18px 48px;gap:18px}
+ .shell .management .screen-heading h1 {font:600 23px/32px var(--font-body)}
+ .shell .project-workspace .detail-panel {padding:16px}
+}

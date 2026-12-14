@@ -80,10 +80,7 @@ def exercise(browser, url, token, width):
         page.get_by_role("button", name="Send message").click()
         expect(page.get_by_text(prompt, exact=True).last).to_be_visible()
         expect(page.get_by_role("region", name="Task approval")).to_be_visible()
-        if width <= 1100:
-            page.get_by_role("button", name="Open navigation").click()
-        page.get_by_role("button", name="Assistant", exact=True).click()
-        page.get_by_role("link", name="Approvals", exact=True).click()
+        page.get_by_role("link", name="Pending actions", exact=True).click()
         page.reload()
         name = "sample.txt" if approve else "declined.txt"
         page.get_by_role("button", name=name, exact=False).click()

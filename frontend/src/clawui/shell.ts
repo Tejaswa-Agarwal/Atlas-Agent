@@ -49,7 +49,7 @@ export function renderShell(state: ShellState) {
   const account = html`<button type="button" aria-label="Account settings" title="Account settings" aria-pressed=${state.active === 'account'}
     @click=${() => state.navigate('account')}>${icons.settings}</button>`;
   return html`
-    <div class="shell ${chat ? 'shell--chat' : ''} ${state.collapsed ? 'shell--nav-collapsed' : ''} ${drawer ? 'shell--nav-drawer-open' : ''}">
+    <div data-page=${state.active} class="shell ${chat ? 'shell--chat' : ''} ${state.collapsed ? 'shell--nav-collapsed' : ''} ${drawer ? 'shell--nav-drawer-open' : ''}">
       <button type="button" class="shell-nav-backdrop" aria-label="Dismiss navigation" tabindex="-1"
         ?disabled=${!drawer} @click=${state.closeDrawer}></button>
       <header class="topbar" ?inert=${drawer}>
@@ -60,7 +60,7 @@ export function renderShell(state: ShellState) {
           </button>
           <div class="surface-title" ${ref(state.panelRef)}></div>
           ${!chat && state.compact ? html`<strong class="mobile-title">Atlas</strong>` : nothing}
-          ${state.compact && !drawer ? html`<div class="mobile-utilities">${search}${account}</div>` : nothing}
+          ${state.compact && !drawer && !chat ? html`<div class="mobile-utilities">${search}${account}</div>` : nothing}
         </div>
       </header>
       <div class="shell-nav" id="atlas-nav" ?inert=${state.compact && !drawer}>
@@ -87,7 +87,7 @@ export function renderShell(state: ShellState) {
               </nav>` : nothing}
             </div>
             ${drawer ? html`<div class="drawer-footer">${admin ? groupLink(admin.label) : nothing}${groupLink('Assistant')}
-            <button class="drawer-account" @click=${()=>state.navigate('account')}>${icons.terminal}<span>Account<br><small>${state.role}</small></span>⋯</button></div>` : nothing}
+            <button class="drawer-account" aria-label="Account settings" @click=${()=>state.navigate('account')}>${icons.terminal}<span>Account<br><small>${state.role}</small></span>⋯</button></div>` : nothing}
           </div>
         </aside>
       </div>

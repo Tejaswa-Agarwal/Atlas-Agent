@@ -1,3 +1,6 @@
+import {createPortal} from 'react-dom';
+import {useContext} from 'react';
+import {SettingsHost} from './shell';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Disclosure, EmptyState, ActionMenu, SectionPicker, Button, ErrorNotice, Field, Modal } from './components';
 import { errorText, query, type Api, type Project, type User } from './api';
@@ -211,6 +214,7 @@ type JobDetail = Job & {error?:string; result?:unknown};
 export function Automations({api,user}: Props) {
   const jobs=useResource<Job[]>(api,'jobs');
   const schedules=useResource<Schedule[]>(api,'job-schedules');
+  const host=useContext(SettingsHost);
   const [mode,setMode]=useState<'job'|'schedule'>();
   const [selected,setSelected]=useState('');
   const [action,setAction]=useState<{path:string;label:string}>();
@@ -218,12 +222,17 @@ export function Automations({api,user}: Props) {
   const writable=user.role!=='viewer';
   return <Screen title="Automations & Scheduled Tasks" description="Queue runs and manage recurring tasks."
     action={writable && <div className="command-row"><Button onClick={() => setMode('job')}>Queue task</Button><Button className="primary" onClick={() => setMode('schedule')}>New schedule</Button></div>}>
-    <h2>Schedules</h2><ResourceStatus resource={schedules}/>
+    {host && createPortal(<nav className="hy-local" aria-label="Automation shortcuts">
+      <button onClick={()=>document.getElementById('schedule-list')?.scrollIntoView()}>Overview</button>
+      {writable && <><button onClick={()=>setMode('schedule')}>New schedule</button><button onClick={()=>setMode('job')}>Queue task</button></>}
+      <button onClick={()=>document.getElementById('run-list')?.scrollIntoView()}>Run history</button>
+    </nav>,host)}
+    <h2 id="schedule-list">Schedules</h2><ResourceStatus resource={schedules}/>
     <div className="data-panel">{schedules.value?.map(item => <div className="note-row" key={item.id}>
       <span><strong>Every {item.interval_seconds} seconds</strong><br/><small className="mono muted">{item.enabled ? timestamp(item.next_run) : 'Stopped'}</small></span>
       {writable && !!item.enabled && <Button onClick={() => setAction({path:'job-schedules/'+item.id+'/stop',label:'Stop schedule'})}>Stop</Button>}</div>)}
       {schedules.value?.length===0 && <EmptyState title="No schedules." hint="Recurring tasks will appear here."/>}</div>
-    <h2>Job queue</h2><ResourceStatus resource={jobs}/><div className="data-panel">{jobs.value?.map(job =>
+    <h2 id="run-list">Job queue</h2><ResourceStatus resource={jobs}/><div className="data-panel">{jobs.value?.map(job =>
       <Button className="data-row" key={job.id} onClick={() => setSelected(job.id)}><strong>{job.kind.replaceAll("_"," ")}</strong><span className="state-label">{job.status.replaceAll("_"," ")}</span><span className="muted">{job.progress}</span></Button>)}
       {jobs.value?.length===0 && <p className="resource-empty">No jobs.</p>}</div>
     {mode && <Modal title={mode==='job' ? 'Queue task' : 'New schedule'} close={() => setMode(undefined)}>

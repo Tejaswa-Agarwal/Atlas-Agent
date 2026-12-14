@@ -44,10 +44,12 @@ def exercise(browser,url,token,width):
         expect(page.get_by_role("heading",name="Accept invitation")).to_be_visible()
         page.get_by_label("Username").fill(username)
         page.get_by_label("Password", exact=True).fill(PASSWORD)
-        page.get_by_role("button",name="Sign in").click()
+        page.get_by_role("button",name="Continue").click()
         expect(page.get_by_role("heading",name="What can I help with?")).to_be_visible()
         sign_in(second,url,username,PASSWORD,remember=True)
 
+        if width < 1200:
+            page.get_by_role("button",name="Open navigation").click()
         page.get_by_role("button",name="Account settings").click()
         page.get_by_label("Display name").fill("Updated fixture profile")
         page.get_by_label("Username").fill(username+"-new")
@@ -137,6 +139,8 @@ def exercise(browser,url,token,width):
             visitor.close()
 
 
+        if width < 1200:
+            second.get_by_role("button",name="Open navigation").click()
         second.get_by_role("button",name="Account settings").click()
         fixture.personal_section(second, "Account")
         email=f"fixture-{width}@example.test"
@@ -164,6 +168,8 @@ def exercise(browser,url,token,width):
         page.get_by_role("button",name="Reset password").click()
         expect(page.get_by_text("Password reset. Sign in with your new password.")).to_be_visible()
         sign_in(page,url,username+"-new",PASSWORD)
+        if width < 1200:
+            page.get_by_role("button",name="Open navigation").click()
         page.get_by_role("button",name="Account settings").click()
         fixture.personal_section(page, "Security")
         page.get_by_label("Password for two-factor setup").fill(PASSWORD)
@@ -200,6 +206,8 @@ def exercise(browser,url,token,width):
         page.get_by_role("button",name="Sign in").click()
         page.get_by_label("Authenticator or recovery code").fill(recovery_codes[1])
         page.get_by_role("button",name="Sign in").click()
+        if width < 1200:
+            page.get_by_role("button",name="Open navigation").click()
         page.get_by_role("button",name="Account settings").click()
         fixture.personal_section(page, "Privacy and data")
         page.get_by_role("button",name="Delete account",exact=True).click()
@@ -221,6 +229,8 @@ def exercise(browser,url,token,width):
         operator.get_by_role("button",name="Offer ownership").click()
         expect(operator.get_by_role("button",name="Cancel transfer")).to_be_visible()
         sign_in(page,url,f"open-member-{width}",PASSWORD)
+        if width < 1200:
+            page.get_by_role("button",name="Open navigation").click()
         page.get_by_role("button",name="Account settings").click()
         fixture.personal_section(page, "Security")
         page.get_by_label("Confirm account password").fill(PASSWORD)

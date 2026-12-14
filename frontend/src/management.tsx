@@ -1,3 +1,6 @@
+import {createPortal} from 'react-dom';
+import {useContext} from 'react';
+import {SettingsHost} from './shell';
 import {Disclosure} from './components';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -25,7 +28,7 @@ export function useResource<T>(api: Api, path: string, refresh = 0): Resource<T>
   return {...(result?.path === path ? result : {error: ''}), reload: () => setRevision(value => value + 1)};
 }
 export function Screen({title, description, action, children}: {title: string; description?: string; action?: ReactNode; children: ReactNode}) {
-  return <section className="management">
+  return <section className="management" aria-label={title}>
     <header className="screen-heading"><div><h1>{title}</h1>{description && <p className="muted">{description}</p>}</div>{action}</header>
     {children}
   </section>;
@@ -99,18 +102,24 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   const admin = user.role==='owner' || user.role==='admin';
   const [managedOffset, setManagedOffset] = useState(0);
   const managed = useResource<Project[]>(api, admin ? 'admin/projects'+query({offset:String(managedOffset)}) : '');
+  const host=useContext(SettingsHost);
   const projects = [...new Map([...(resource.value ?? []), ...(managed.value ?? [])].map(item => [item.id,item])).values()];
-  const project = projects.find(item => item.id === selected);
-  const member = resource.value?.some(item => item.id===selected);
-  const manageable = managed.value?.some(item => item.id===selected);
+  const current = selected || resource.value?.[0]?.id;
+  const project = projects.find(item => item.id === current);
+  const member = resource.value?.some(item => item.id===current);
+  const manageable = managed.value?.some(item => item.id===current);
   const threads = useResource<Thread[]>(api, project && member ? 'conversations'+query({project_id:project.id}) : '');
   return <Screen title="Projects" description="Workspaces and shared conversations."
     action={admin && <Button className="primary" onClick={() => setCreating(true)}><Plus size={16}/>New project</Button>}>
+    {host && createPortal(<nav className="hy-local" aria-label="Project shortcuts">
+      <button onClick={()=>{setSearch('');setSelected('all')}}>All projects</button>
+      {projects.map(item=><button key={item.id} aria-pressed={item.id===current} onClick={()=>setSelected(item.id)}><Folder size={16}/>{item.name}</button>)}
+    </nav>,host)}
     <div className="split-view project-workspace">
       <section className="data-panel"><label className="search-field"><Search size={15}/><input aria-label="Filter projects" placeholder="Filter projects…" value={search} onChange={event => setSearch(event.target.value)}/></label>
         <ResourceStatus resource={resource}/>
         {projects.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item =>
-          <Button className="data-row" key={item.id} aria-pressed={selected===item.id} onClick={() => setSelected(item.id)}><Folder size={16}/>{item.name}</Button>)}
+          <Button className="data-row" key={item.id} aria-pressed={current===item.id} onClick={() => setSelected(item.id)}><Folder size={16}/>{item.name}</Button>)}
         {resource.value && projects.length === 0 && <EmptyState title="No projects in your workspace." hint={admin ? "Create a project to share chats and files." : "Projects appear here when you join them."}/>}
         {admin && (managedOffset>0 || managed.value?.length===50) && <div className="command-row px-3 py-2">
           <Button disabled={managedOffset===0} onClick={() => setManagedOffset(managedOffset-50)}>Previous managed projects</Button>
@@ -152,6 +161,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
   const [folderDialog,setFolderDialog] = useState<'create'|'rename'|'delete'>();
   const folderName=folders.value?.find(item=>item.id===folder)?.name;
   const [batch,setBatch] = useState<{action:keyof typeof batchLabels;id:string}>();
+  const host=useContext(SettingsHost);
   const [renaming,setRenaming] = useState<SavedFile>();
   const [offset,setOffset] = useState(0);
   const [removing,setRemoving] = useState<SavedFile>();
@@ -211,11 +221,17 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
         setTask(retry);setFailure('');setRetry('');
       } catch (error) {setFailure(errorText(error));}
     }}>Retry file task</Button>}
+    {host && createPortal(<nav className="hy-local" aria-label="Locations">
+      {[{id:'all',name:'All files'},{id:'',name:'Unfiled'},...folders.value??[]].map(item=>
+        <button key={item.id} aria-pressed={folder===item.id} onClick={()=>{setFolder(item.id);setOffset(0);setSelected([])}}><Folder size={16}/>{item.name}</button>)}
+    </nav>,host)}
     <Field name="Folder"><select value={folder} onChange={event=>setFolder(event.target.value)}>
       <option value="all">All files</option><option value="">Unfiled</option>
       {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
     </select></Field>
     <ResourceStatus resource={folders}/>
+    {!!folders.value?.length && <div className="folder-strip">{folders.value.map(item=>
+      <Button key={item.id} aria-pressed={folder===item.id} onClick={()=>{setFolder(item.id);setOffset(0);setSelected([])}}><Folder size={18}/>{item.name}</Button>)}</div>}
     {writable && <div className="command-row">
       <Button className="primary" onClick={()=>setUpload(true)}>Upload to library</Button>
       <Button onClick={()=>setFolderDialog('create')}>New folder</Button>
@@ -342,6 +358,7 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
       <Field name="File library"><select value={sort} onChange={event=>setSort(event.target.value)}>
         <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
       </select></Field>
+      {visible.length>0 && <div className="library-head"><strong>Files</strong><span>Modified</span><span>Size</span></div>}
       {visible.map(file=><div className="library-item" key={file.id}>
         {writable && <input type="checkbox" aria-label={'Select '+file.name} checked={selected.includes(file.id)}
           onChange={event=>setSelected(event.target.checked?[...selected,file.id]:selected.filter(id=>id!==file.id))}/>}
@@ -349,6 +366,8 @@ function SavedFiles({api,scope,filter,writable,clearFilter}:{api:Api;scope:strin
           <small className="block muted">{file.size.toLocaleString()} bytes · Created {new Date(file.created_at*1000).toLocaleString()}
           {file.modified_at!==file.created_at && ' · Modified '+new Date(file.modified_at*1000).toLocaleString()}
           {folder==='all' && file.folder_id && ' · '+(folders.value?.find(item=>item.id===file.folder_id)?.name ?? '')}</small></a>
+        <span className="library-meta">{new Date(file.modified_at*1000).toLocaleDateString()}</span>
+        <span className="library-meta">{file.size.toLocaleString()} B</span>
         <DocumentPreview api={api} path={'library/'+file.id} name={file.name} size={file.size}/>
         {writable && <ActionMenu label={'Manage '+file.name}>
         <Button aria-label={'Rename '+file.name} onClick={()=>setRenaming(file)}>Rename</Button>

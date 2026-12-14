@@ -67,7 +67,7 @@ def verify_rail(page, width):
         page.get_by_role("button", name="Open navigation").click()
     else:
         page.get_by_role("button", name="Collapse sidebar").click()
-    rail = page.get_by_role("navigation", name="Workspace", exact=True)
+    rail = page.locator("#atlas-nav")
     rail.get_by_role("button", name="Administration").click()
     expect(page.get_by_role("link", name="Cognition")).to_have_count(0)
     page.get_by_role("link", name="Team", exact=True).click()
@@ -81,14 +81,12 @@ def verify_rail(page, width):
     expect(options).to_be_focused()
     if compact:
         page.get_by_role("button", name="Open navigation").click()
-    rail.get_by_role("link", name="Chat", exact=True).click()
-    expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
     if compact:
-        page.get_by_role("button", name="Open navigation").click()
-    rail.get_by_role("button", name="Assistant", exact=True).click()
-    expect(page.get_by_role("link", name="Approvals")).to_be_visible()
-    rail.get_by_role("link", name="Chat", exact=True).click()
-    page.get_by_role("button", name="New chat", exact=True).click()
+        rail.get_by_role("button", name="New chat", exact=True).click()
+    else:
+        rail.get_by_role("link", name="Chat", exact=True).click()
+    expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
+    expect(page.get_by_role("link", name="Pending actions")).to_be_visible()
     expect(page.get_by_label("Message", exact=True)).to_be_visible()
 
 
@@ -101,7 +99,7 @@ def exercise(browser, url, token, width):
     try:
         sign_in(page,url,token)
         verify_rail(page, width)
-        page.get_by_role("button", name="Open command palette").click()
+        page.keyboard.press("Control+k")
         search = page.get_by_label("Find a page")
         expect(page.get_by_role("option", name="Cognition")).to_have_count(0)
         search.fill("Cognition")
@@ -162,7 +160,7 @@ def exercise(browser, url, token, width):
             expect(member_page.get_by_role("button", name="Administration")).to_have_count(0)
             if width < 1100:
                 member_page.keyboard.press("Escape")
-            member_page.get_by_role("button", name="Open command palette").click()
+            member_page.keyboard.press("Control+k")
             search = member_page.get_by_label("Find a page")
             search.fill("Discord")
             expect(member_page.get_by_text("No matching pages.")).to_be_visible()
@@ -181,7 +179,7 @@ def exercise(browser, url, token, width):
             operator.evaluate("location.hash = 'integrations?section=skills'")
             expect(operator.get_by_role("heading",name="Discord")).to_be_visible()
             expect(operator.get_by_role("link",name="Skills")).to_have_count(0)
-            operator.get_by_role("button",name="Open command palette").click()
+            operator.keyboard.press("Control+k")
             operator.get_by_label("Find a page").fill("MCP")
             expect(operator.get_by_text("No matching pages.")).to_be_visible()
         finally:

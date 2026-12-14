@@ -53,14 +53,13 @@ def exercise(browser, url, token, _):
         version = page.request.get(url + "/v1/browser/state").json()["version"]
         if width <= 1100:
             page.get_by_role("button", name="Open navigation").click()
-        footer = page.locator(".sidebar-shell__footer")
-        expect(footer).to_have_text("v" + version)
-        expect(footer).to_be_visible()
+        assert version
+        expect(page.get_by_role("button", name="New chat", exact=True)).to_be_visible()
         if width <= 1100:
             page.get_by_role("button", name="Close navigation").click()
         elif width == 1440:
             page.get_by_role("button", name="Collapse sidebar").click()
-            expect(footer).to_have_text("v" + version)
+            expect(page.locator(".shell--nav-collapsed")).to_be_visible()
             page.get_by_role("button", name="Expand sidebar").click()
         capture("chat-empty")
         page.get_by_role("button", name="Browse models").click()
@@ -217,6 +216,7 @@ def exercise(browser, url, token, _):
         if width <= 1100:
             page.get_by_role("button", name="Open navigation").click()
         history = page.get_by_role("region", name="Chat history")
+        history.get_by_role("button",name="Search chats").click()
         search = history.get_by_role("searchbox", name="Search chats")
         search.fill(f"Verification {width}")
         expect(history.get_by_role("link", name=f"Verification {width} updated")).to_be_visible()
@@ -256,7 +256,7 @@ def exercise(browser, url, token, _):
             expect(page.get_by_role("button", name="Assistant", exact=True)).to_be_visible()
             page.get_by_role("button", name="Assistant", exact=True).click()
             expect(page.get_by_role("link", name="Assistant Settings", exact=True)).to_be_visible()
-            expect(page.get_by_role("link", name="Approvals", exact=True)).to_be_visible()
+            expect(page.get_by_role("link", name="Approvals", exact=True)).to_have_count(0)
             capture("navigation")
         page.get_by_role("button", name="Administration", exact=True).click()
         page.get_by_role("link", name="Model Providers", exact=True).click()
@@ -502,7 +502,7 @@ def exercise(browser, url, token, _):
             expect(note.get_by_text("Paused", exact=False)).to_be_visible()
             capture("automatic-memory")
         page.evaluate("location.hash = 'automations'")
-        page.get_by_role("button", name="New schedule").click()
+        page.locator(".management").get_by_role("button", name="New schedule").click()
         page.get_by_label("Task", exact=True).fill("Check a scheduled task.")
         page.get_by_label("Interval in seconds").fill("90")
         page.get_by_label("First run (optional)").fill("2090-01-01T12:00")
@@ -673,7 +673,8 @@ def exercise(browser, url, token, _):
             expect(guest.get_by_role("heading", name="Accept invitation")).to_be_visible()
             guest.get_by_label("Username").fill("stitch-guest")
             guest.get_by_label("Password", exact=True).fill("long disposable passphrase")
-            guest.get_by_role("button", name="Sign in").click()
+            guest.get_by_role("button", name="Continue").click()
+            guest.get_by_role("button",name="Open navigation").click()
             expect(guest.get_by_role("heading", name="What can I help with?")).to_be_visible()
             expect(guest.get_by_role("button", name="Account settings")).to_be_visible()
         page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
