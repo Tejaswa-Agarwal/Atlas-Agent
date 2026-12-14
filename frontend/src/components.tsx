@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react';
+import { SurfaceTitle } from './shell';
 import { Ellipsis, SquareTerminal, X } from 'lucide-react';
 
 export function Brand() {
@@ -34,6 +35,7 @@ export function Modal({title, children, close, preview=false, editor}: {editor?:
     };
   }, [editor]);
   return <dialog ref={ref} aria-label={title} onCancel={close} onKeyDown={event => { if (event.key === "Escape") {event.preventDefault(); close();} }} className={preview?"modal document-reader":editor?"modal hy-editor":"modal"}>
+    {editor && <SurfaceTitle><IconButton label="Close" onClick={close}><X size={18}/></IconButton></SurfaceTitle>}
     {editor && <button type="button" className="hy-parent" aria-label="Close" onClick={close}>‹　{editor}</button>}
     <header><h2>{title}</h2>{editor ? null : preview?<Button onClick={close}>Close</Button>:<IconButton label="Close" onClick={close}><X size={16}/></IconButton>}</header>{children}
   </dialog>;

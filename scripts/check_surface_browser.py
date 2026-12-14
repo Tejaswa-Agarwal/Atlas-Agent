@@ -65,6 +65,11 @@ def check_view(browser, url, token, width, height, theme):
         expect(page.locator(".loading-line").first).not_to_be_visible()
         # Allow the drawer transition and nested lazy panels to settle.
         page.wait_for_timeout(350)
+        if hybrid and name in ("memory","automations","invitation","schedule","team","infrastructure","integrations"):
+            heading = page.locator(".management h1:visible,.hy-editor h2:visible").bounding_box()
+            x, y = (418, 107) if width==1440 else (18, 90)
+            if not heading or abs(heading["x"]-x)>4 or abs(heading["y"]-y)>4:
+                errors.append((name, "heading anchor", heading))
         if destination:
             folder = destination / theme if hybrid else destination
             folder.mkdir(exist_ok=True, parents=True)
@@ -104,7 +109,10 @@ def check_view(browser, url, token, width, height, theme):
             expect(dialog).to_be_visible()
             expect(dialog.get_by_text("24 hours" if route=="team" else "Protected actions pause for approval.")).to_be_visible()
             capture(filename)
-            page.keyboard.press("Escape")
+            if route=="team":
+                page.get_by_role("button", name="Close", exact=True).click()
+            else:
+                page.keyboard.press("Escape")
             expect(button).to_be_focused()
     page.close()
     print(width, theme, errors or "surface checks passed", flush=True)

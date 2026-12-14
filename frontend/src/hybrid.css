@@ -493,9 +493,9 @@ body,button,input,textarea,select {font-family:var(--font-body)}
   & > .hy-editor {
     position:static;inset:auto;margin:0;padding:0;box-shadow:none;border:0;border-radius:0;
     width:100%;max-width:728px;max-height:none;background:var(--canvas);color:var(--text);overflow:visible;
-    & .hy-parent {display:block;background:none;padding:0;margin:-10px 0 25px;min-height:44px;
+    & .hy-parent {display:block;background:none;padding:0;margin:-3px 0 34px;min-height:44px;
       font:400 14px/20px var(--font-body);color:var(--muted);border:0;cursor:pointer}
-    & header {margin-bottom:8px}
+    & header {margin-bottom:9px}
     & header h2 {font:600 32px/44px var(--font-body);letter-spacing:-.025em}
     & .stack {gap:16px}
     & p {margin:0;font:400 16px/22px var(--font-body)}
@@ -510,7 +510,7 @@ body,button,input,textarea,select {font-family:var(--font-body)}
 @media(max-width:767px) {
  .shell .management:has(>.hy-editor[open]) > .hy-editor {
    & header h2 {font:600 23px/32px var(--font-body)}
-   & .hy-parent {margin-bottom:0}
+   & .hy-parent {display:none}
    & button[type=submit] {width:100%}
  }
 }
@@ -519,4 +519,23 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .shell .management[aria-label="Team"] .screen-heading .action-menu {position:absolute;right:18px;top:14px}
  .shell .management[aria-label="Team"] {position:relative}
  .shell .management[aria-label="Team"] h1 {padding-right:48px}
+}
+
+/* Shared parent link and title anchors from the native Hybrid frames. */
+@media(min-width:1200px) {
+ .shell .management:is([aria-label="Memory"],[aria-label="Team"],[aria-label="Automations"],[aria-label="System"],:has(.hy-services))::before {
+   height:22px;flex:none;margin-top:8px;margin-bottom:45px;line-height:22px
+ }
+ .shell .management:is([aria-label="Memory"],[aria-label="Team"],[aria-label="Automations"])::before {margin-bottom:27px}
+}
+@media(max-width:767px) {
+ .shell .management:is([aria-label="Memory"],[aria-label="Team"],[aria-label="Automations"],[aria-label="System"],:has(.hy-services)) {padding-top:24px}
+ .shell:has(.hy-editor[open]) .topnav-shell {
+   & .hy-close-screen {display:none}
+   & .surface-title {display:block;order:2;flex:0 0 46px}
+   & .surface-title button {display:grid;place-items:center;width:46px;height:46px;padding:0;color:var(--muted);background:none}
+ }
+}
+@media(min-width:768px) {
+ .shell:has(.hy-editor[open]) .surface-title {display:none}
 }

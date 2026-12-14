@@ -112,3 +112,5 @@ The service index uses role-filtered links and the existing owner email editor. 
 WIP editor pass adds phone dialogs for invitations, note changes and job creation. Invitation expiry matches the 86400-second API. Preserve required names, memory kind and numeric intervals. Schedule data has no independent timezone or assistant field. Verify both themes with check_surface_browser.py --hybrid and review_hybrid.py --editors.
 
 The initial centered editor pass differed from the desktop PNGs. Rechecking inline editing with the parent list hidden, focus restored on close and destructive confirmation still modal.
+
+Native size checks found desktop list headings at y=52 or 70, editor headings at 91 and phone editor headings at 122. Align to y=107 and 90 respectively, with explicit ±4 px regression checks. Validate close in the phone header and Escape in schedules.

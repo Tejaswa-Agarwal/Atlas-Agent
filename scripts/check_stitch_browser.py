@@ -682,7 +682,7 @@ def exercise(browser, url, token, _):
             guest.get_by_role("button",name="Open navigation").click()
             expect(guest.get_by_role("heading", name="What can I help with?")).to_be_visible()
             expect(guest.get_by_role("button", name="Account settings")).to_be_visible()
-        page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
+        page.get_by_role("button", name="Close", exact=True).click()
         expect(page.get_by_text(f"Member {width}", exact=True)).to_be_visible()
         if width == 390:
             linked = page.request.post(url + "/v1/users", headers={"Authorization": "Bearer " + token},
