@@ -1,11 +1,11 @@
 import {SurfaceTitle} from './shell';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, RefreshCw, ArrowDown, ArrowUp, Ellipsis, Download, FileText, Paperclip, SlidersHorizontal, Clock, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { Terminal, ShieldCheck, Pencil, RefreshCw, ArrowDown, ArrowUp, Ellipsis, Download, FileText, Paperclip, SlidersHorizontal, Clock, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
-import { ActionForm, useResource } from './management';
+import { ActionForm, ResourceStatus, useResource } from './management';
 import type {AgentProfile, Directory} from './managed-agents';
 import { ChatModelBrowser, type ChatModel } from './chat-models';
 
@@ -434,7 +434,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
                 </div>{writable && turn.author === user.id && <div className="message-actions"><IconButton label="Edit and resend" onClick={() => {setSource(turn.id);setFile(undefined);setStored(turn.file_id ?? '');setDraft(turn.prompt);input.current?.focus();}}><Pencil size={15}/></IconButton>
                     <IconButton label="Regenerate" disabled={active || sending} onClick={() => void send(turn.prompt,turn.id,turn.file_id ?? '',null)}><RefreshCw size={15}/></IconButton></div>}
                 </div></div>,
-                <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
+                <div className="assistant-message chat-group assistant" key={turn.id + 'assistant'}><div className="chat-group-messages"><span className="speaker"><Terminal aria-hidden="true" size={16}/>{assistantName}</span><div className="chat-bubble"><MessageMarkdown>{turn.reply}</MessageMarkdown></div>
                   {turn.run_id && turn.artifacts?.map(item =>
                     <Artifact key={item.id} run={turn.run_id!} item={item} api={api} project={Boolean(project)}
                       writable={writable} revise={thread && !routeBusy && !stored && !file && source===undefined &&
@@ -445,18 +445,18 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
                           setDraft(previous=>previous || 'Revise the attached file and return a new version. Changes: ');
                           input.current?.focus();
                         } : undefined}/>)}
-                  {run && run.id === turn.run_id && !active && <><InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>
+                  {run && run.id === turn.run_id && !active && <><InlineApprovals onChange={approvals.reload} api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>
                     {(run.warning || task?.progress === 'Completed with warnings') && <p role="status">Completed with warnings. See execution details.</p>}</>}
-                  <div className="message-actions"><CopyText label="Copy response" text={turn.reply}/></div>
+                  <div className="message-actions"><CopyText compact label="Copy response" text={turn.reply}/></div>
                   {turn.run_id && <RunDetails api={api} id={turn.run_id} scope={approvalScope}/>}</div></div>,
               ])}
               {active && <>
                 <div className="chat-group user"><div className="chat-group-messages"><div className="chat-bubble user-message">{run.prompt}</div></div></div>
                 <div className="assistant-message chat-group assistant">
-                  <div className="chat-group-messages"><span className="speaker">{assistantName}</span><div className="chat-bubble streaming" aria-busy="true">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{durableRun ? task?.progress ?? 'Queued' : fileProgress || runningMessage}</span>}</div>
+                  <div className="chat-group-messages"><span className="speaker"><Terminal aria-hidden="true" size={16}/>{assistantName}</span><div className="chat-bubble streaming" aria-busy="true">{output ? <MessageMarkdown>{output}</MessageMarkdown> : <span role="status">{durableRun ? task?.progress ?? 'Queued' : fileProgress || runningMessage}</span>}</div>
                     {output && fileProgress && <p className="muted" role="status">{fileProgress}</p>}
                     {task && <TaskProgress task={task} runId={run.id} control={control} active/>}
-                    {events.some(event => event.kind === 'approval') && <InlineApprovals api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
+                    {events.some(event => event.kind === 'approval') && <InlineApprovals onChange={approvals.reload} api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
                 </div></>}
             </div>
             {showLatest && <div className="chat-latest-control"><Button onClick={jumpToLatest}>
@@ -586,43 +586,68 @@ function TaskProgress({task, runId, control, active}: {task: Task; runId: string
 
 type Review = {id: string; name: string; content: string; original_content: string | null; status: string; kind?: 'file' | 'tool'; reusable?: boolean};
 
-function InlineApprovals({api, runId, revision, writable}: {api: Api; runId: string; revision: number; writable: boolean}) {
-  const pending = useResource<Pick<Review, 'id' | 'name' | 'kind'>[]>(api, 'write-proposals' + query({request_id: runId}), revision);
+function InlineApprovals({api, runId, revision, writable, onChange}: {onChange:()=>void; api: Api; runId: string; revision: number; writable: boolean}) {
+  const pending = useResource<(Pick<Review, 'id' | 'name' | 'kind'> & {project_id:string|null;expires:number})[]>(api, 'write-proposals' + query({request_id: runId}), revision);
   const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const review = useResource<Review>(api, selected ? 'write-proposals/' + selected : '');
-  async function decide(approve: boolean, remember = false) {
+  const expires = pending.value?.reduce((earliest,item)=>Math.min(earliest,item.expires),Infinity);
+  useEffect(()=>{
+    if (!expires || !Number.isFinite(expires)) return;
+    const timer = window.setTimeout(()=>{
+      pending.reload();
+      onChange();
+    },Math.min(2147483647,Math.max(30000,expires*1000-Date.now()+250)));
+    return ()=>window.clearTimeout(timer);
+  },[expires,pending.value]);
+  async function decide(id:string, approve: boolean, remember = false) {
+    if (busy || !writable) return;
+    const proposal=pending.value?.find(item=>item.id===id);
+    if (!proposal) return;
+    if (approve && (id!==selected || review.value?.status!=='pending')) return;
     setBusy(true); setError('');
     try {
-      await api('write-proposals/' + selected + '/decision', 'POST', {approve, remember, confirm: true});
-      const subject = review.value?.kind === 'tool' ? 'Operation' : 'Change';
+      await api('write-proposals/' + id + '/decision', 'POST', {approve, remember, confirm: true});
+      const subject = proposal.kind === 'tool' ? 'Operation' : 'Change';
       setNotice(remember ? 'Exact operation approved for 24 hours.' : subject + (approve ? ' approved.' : ' denied.'));
-      setSelected(''); pending.reload();
-    } catch (failure) {setError(errorText(failure));}
-    finally {setBusy(false);}
+      setSelected('');
+    } catch (failure) {setError(errorText(failure));setSelected('');}
+    finally {setBusy(false);pending.reload();onChange();}
   }
-  if (!pending.value?.length && !notice && !pending.error) return null;
+  if (!pending.value?.length && !notice && !pending.error && !error) return null;
   return <section className="chat-approval" aria-label="Task approval">
-    <ErrorNotice message={pending.error}/>
+    <ErrorNotice message={pending.error || error}/>
+    {pending.error && <Button onClick={pending.reload}>Refresh requests</Button>}
     {notice && <p role="status">{notice}</p>}
-    {pending.value?.map(item => <div key={item.id}>
-      <p><strong>Approval needed</strong> · {item.kind === 'tool' ? 'External operation' : item.name}</p>
-      <Button aria-expanded={selected === item.id} onClick={() => {setSelected(selected === item.id ? '' : item.id); setError('');}}>{item.kind === 'tool' ? 'Review operation' : 'Review change'}</Button>
-      {selected === item.id && <div className="chat-approval__review">
-        <ErrorNotice message={review.error || error}/>
-        {review.value && <>
-          {review.value.original_content !== null && <><h3>Original</h3><pre>{review.value.original_content}</pre></>}
-          <h3>{review.value.kind === 'tool' ? 'Requested operation' : review.value.original_content === null ? 'New file' : 'Proposed change'}</h3><pre>{review.value.content}</pre>
-          {writable && review.value.status === 'pending' && <div className="command-row">
-            <Button disabled={busy} onClick={() => void decide(false)}>Deny</Button>
-            {review.value.reusable && <Button disabled={busy} onClick={() => void decide(true,true)}>Approve exact call for 24 hours</Button>}
-            <Button className="primary" disabled={busy} onClick={() => void decide(true)}>Approve once</Button>
-          </div>}
-        </>}
-      </div>}
-    </div>)}
+    {pending.value?.map(item => {
+      const expanded=selected===item.id;
+      const tool=item.kind==='tool';
+      const ready=expanded && review.value?.status==='pending';
+      function inspect() {setSelected(item.id);setError('');setNotice('');}
+      return <div className="decision-card" key={item.id}>
+        <strong><ShieldCheck size={20} aria-hidden="true"/>{tool ? 'Allow this operation?' : item.project_id ? 'Save to the shared project?' : 'Save to your workspace?'}</strong>
+        <p className="muted">{item.name} · {item.project_id ? 'Project scope' : 'Personal scope'}</p>
+        {expanded && <div className="chat-approval__review">
+          <ResourceStatus resource={review}/>
+          {review.error && <Button onClick={review.reload}>Retry details</Button>}
+          {review.value && <>
+            {review.value.original_content !== null && <><h3>Original</h3><pre>{review.value.original_content}</pre></>}
+            <h3>{tool ? 'Requested operation' : review.value.original_content === null ? 'New file' : 'Proposed change'}</h3><pre>{review.value.content}</pre>
+            {!ready && <p role="status">This request is no longer pending.</p>}
+            {writable && ready && review.value.reusable && <Button disabled={busy} onClick={() => void decide(item.id,true,true)}>Approve exact call for 24 hours</Button>}
+          </>}
+        </div>}
+        <div className="decision-actions">
+          <Button aria-expanded={expanded} disabled={busy} onClick={()=>expanded ? setSelected('') : inspect()}>{expanded?'Hide details':'Details'}</Button>
+          {writable && <>
+            <Button disabled={busy || (expanded && !!review.value && !ready)} onClick={()=>void decide(item.id,false)}>Deny</Button>
+            <Button className="primary" disabled={busy || (expanded && !ready)} onClick={()=>ready ? void decide(item.id,true) : inspect()}>{expanded?'Approve once':'Review & approve'}</Button>
+          </>}
+        </div>
+      </div>;
+    })}
   </section>;
 }
 

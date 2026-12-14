@@ -1,3 +1,4 @@
+import {Copy} from 'lucide-react';
 import { useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -14,12 +15,12 @@ for (const [name, language] of Object.entries({bash,javascript,json,python,sql,t
   highlight.registerLanguage(name, language);
 }
 
-export function CopyText({text, label = 'Copy'}: {text: string; label?: string}) {
+export function CopyText({text, compact=false, label = 'Copy'}: {text: string; compact?:boolean; label?: string}) {
   const [status, setStatus] = useState('');
-  return <Button onClick={async () => {
+  return <Button title={label} aria-label={status || label} onClick={async () => {
     try {await navigator.clipboard.writeText(text);setStatus('Copied');}
     catch {setStatus('Copy unavailable');}
-  }}>{status || label}</Button>;
+  }}>{status || (compact ? <Copy size={18} aria-hidden="true"/> : label)}</Button>;
 }
 
 function CodeBlock({language, text}: {language: string; text: string}) {

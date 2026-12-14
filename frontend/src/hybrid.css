@@ -364,3 +364,29 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .shell .file-workbench .library-item>a {min-width:100px}
  .shell .file-workbench .library-item>a>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* Conversation, 16:2561 and 16:2763 */
+.chat .feed .assistant-message .speaker {display:flex;gap:11px;align-items:center;font:600 16px/24px var(--font-body);margin-bottom:12px}
+.chat .feed .speaker svg {background:#ff6058;color:#202127;width:26px;height:26px;padding:5px;border-radius:7px}
+.chat .feed .assistant-message .message-actions .button {min-width:44px;min-height:44px;padding:0 8px;background:none;color:var(--muted)}
+.chat .feed .chat-artifact {padding:10px;gap:6px}
+.chat .feed .chat-artifact > :is(a,button) {flex:none;min-height:44px}
+.chat .feed .chat-artifact > .icon-button {order:1}
+.chat .feed .chat-artifact > span:nth-child(2) {font-weight:600;min-width:70px}
+.chat .feed .chat-artifact small {font:400 13px/18px var(--font-body)}
+.chat .feed .chat-approval {border:0;padding:0;min-width:0}
+.decision-card {border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0;overflow-wrap:anywhere}
+.decision-card strong {display:flex;gap:10px;align-items:center}
+.decision-card strong svg {flex:none;color:var(--warning)}
+.decision-card p {font-size:14px;margin:10px 0 20px}
+.decision-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.chat .decision-actions .button {min-height:44px;padding-inline:12px}
+.chat .decision-actions .button:first-child {margin-right:auto;background:none}
+@media(max-width:767px){
+ .chat .chat-thread.feed {padding-inline:18px}
+ .chat .feed .chat-artifact {gap:4px;padding:8px}
+ .chat .feed .chat-artifact > button {padding-inline:8px}
+ .chat .feed .chat-artifact > .icon-button {width:44px}
+ .decision-card {padding:14px}
+ .chat .decision-actions .button {padding-inline:8px;font-size:14px}
+}

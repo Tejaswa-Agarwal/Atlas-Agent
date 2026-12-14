@@ -77,3 +77,5 @@ Phone comparison WIP places workspace selection in the Files header, moves searc
 The 320 px visual check caught a wrapping Select button even though the outer page passed overflow checks. The toolbar now uses one grid. Test individual control bounds as well as search in both screens.
 
 A reload during slide rendering timed out once. A separate controlled fixture reproduced a missed publication when the list loaded before the active-job lookup. Read the queue snapshot first, then load files even if the lookup fails. Retry only the lookup without submitting another job. This ordering addresses the reproduced race. The original timeout has no trace proving its cause.
+
+Active chat WIP applies the assistant mark and compact copy control. Approval cards show the target and scope, direct denial and a review step before Approve once. This deliberately keeps a positive decision behind the exact change or operation preview. Stale decisions refresh the list without replaying the call.
