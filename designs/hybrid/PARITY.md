@@ -38,6 +38,6 @@ Stage 7 WIP checks first found a hidden focus target, old login and approval sel
 
 ### Offline comparison
 
-Run `python scripts/review_hybrid.py /tmp/refhy /tmp/h7surf /tmp/review.html` after capturing the Hybrid surface suite into /tmp/h7surf. Open the resulting standalone page locally. It pairs 31 screens in both sizes and themes by manifest ID and checks PNG dimensions. Only use disposable accounts. The closest matching workflow can differ in state, particularly the empty file library, invite, password recovery and assistant directory. This is a review tool, not an automatic visual pass.
+Run `python scripts/review_hybrid.py /tmp/refhy /tmp/h7surf /tmp/review.html` after capturing the Hybrid surface suite into /tmp/h7surf. Open the resulting standalone page locally. It pairs 32 screens in both sizes and themes by manifest ID and checks PNG dimensions. Only use disposable accounts. The closest matching workflow can differ in state, particularly the empty file library, invite, password recovery and assistant directory. This is a review tool, not an automatic visual pass.
 
 Tablet WIP restores the 64 px rail between 768 and 1199 px with overlay navigation. Files and Providers now use the shorter handoff titles. The provider list retains explicit per-provider configuration because saved credentials, model selection and enablement are independent.

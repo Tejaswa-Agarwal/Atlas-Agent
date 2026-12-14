@@ -9,7 +9,7 @@ import check_chat_browser as fixture
 
 ROUTES = (
     "chat projects files memory agent-directory agents manage-agents agent-documents "
-    "automations tools providers integrations team infrastructure account"
+    "automations tools administration providers integrations team infrastructure account"
 ).split() + [
     "account?section=" + section for section in ("account", "security", "sessions", "preferences", "privacy", "connected")
 ] + [

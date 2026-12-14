@@ -8,6 +8,7 @@ import struct
 from pathlib import Path
 
 SCREENS = {
+    "administration": "Administration",
     "login": "Sign in closed", "chat": "New chat", "files": "Files",
     "projects": "Projects", "account-preferences": "Settings", "providers": "Providers",
     "memory": "Memory", "agents": "Assistant preferences", "agent-documents": "Identity documents",

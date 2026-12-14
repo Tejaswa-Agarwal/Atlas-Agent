@@ -167,6 +167,11 @@ def exercise(browser, url, token, width):
             search.fill("account appearance")
             expect(member_page.get_by_role("option", name="Settings", exact=False)).to_be_visible()
             member_page.keyboard.press("Escape")
+            member_page.evaluate("location.hash = 'administration'")
+            expect(member_page.get_by_role("heading", name="Page unavailable")).to_be_visible()
+            expect(member_page.locator(".controller-summary")).to_have_count(0)
+            member_page.evaluate("location.hash = 'chat'")
+            expect(member_page.locator('[data-screen="chat"]')).to_be_visible()
             member_page.evaluate("location.hash = 'providers'")
             expect(member_page.get_by_role("heading", name="Page unavailable")).to_be_visible()
         finally:
@@ -176,6 +181,8 @@ def exercise(browser, url, token, width):
         operator = browser.new_page(viewport={"width":width,"height":850})
         try:
             sign_in(operator,url,administrator["token"])
+            operator.evaluate("location.hash = 'administration'")
+            expect(operator.locator(".controller-summary")).to_contain_text("Controller online")
             operator.evaluate("location.hash = 'integrations?section=skills'")
             expect(operator.get_by_role("heading",name="Discord")).to_be_visible()
             expect(operator.get_by_role("link",name="Skills")).to_have_count(0)

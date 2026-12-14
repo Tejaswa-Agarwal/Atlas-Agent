@@ -15,6 +15,9 @@ def test_named_conversation_lifecycle(team):
     assert client.get("/v1/session").json() == []
     assert client.get(url, headers=other).status_code == 404
     assert client.get("/v1/conversations", headers=other).json() == []
+    assert "last_turn" not in client.get("/v1/conversations").json()[0]
+    assert client.get("/v1/conversations?activity=true").json()[0]["last_turn"] > 0
+    assert client.get("/v1/conversations?activity=true", headers=other).json() == []
     assert client.post("/v1/session", headers=other, json=prompt).status_code == 404
     assert client.get("/v1/conversations?q=unrelated").json() == []
     assert client.get("/v1/conversations?q=VIEW").json()[0]["id"] == cid
