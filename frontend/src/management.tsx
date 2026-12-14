@@ -4,7 +4,7 @@ import {SettingsHost} from './shell';
 import {Disclosure} from './components';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, FileText, Folder, FolderPlus, Upload, Plus, Search, Server, Users } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, FileText, Folder, FolderPlus, Upload, Plus, Search, Server, Users } from 'lucide-react';
 import { errorText, query, type Api, type Project, type Thread, type User } from './api';
 import { ActionMenu, EmptyState, Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { hordeAvailability, type ModelAvailability } from './model-availability';
@@ -98,28 +98,38 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
   const [selected, setSelected] = useState('');
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
-  const [access, setAccess] = useState(false);
+  const [access, setAccess] = useState<Project>();
   const admin = user.role==='owner' || user.role==='admin';
   const [managedOffset, setManagedOffset] = useState(0);
   const managed = useResource<Project[]>(api, admin ? 'admin/projects'+query({offset:String(managedOffset)}) : '');
   const host=useContext(SettingsHost);
   const projects = [...new Map([...(resource.value ?? []), ...(managed.value ?? [])].map(item => [item.id,item])).values()];
   const current = selected || resource.value?.[0]?.id;
+  const joined = new Set(resource.value?.map(item=>item.id));
+  const operated = new Set(managed.value?.map(item=>item.id));
+  const matches = projects.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase()));
   const project = projects.find(item => item.id === current);
   const member = resource.value?.some(item => item.id===current);
   const manageable = managed.value?.some(item => item.id===current);
-  const threads = useResource<Thread[]>(api, project && member ? 'conversations'+query({project_id:project.id}) : '');
-  return <Screen title="Projects" description="Workspaces and shared conversations."
+  const threads = useResource<Thread[]>(api, project && member ? 'conversations'+query({project_id:project.id,recent:'true'}) : '');
+  return <Screen title="Projects"
     action={admin && <Button className="primary" onClick={() => setCreating(true)}><Plus size={16}/>New project</Button>}>
     {host && createPortal(<nav className="hy-local" aria-label="Project shortcuts">
-      <button onClick={()=>{setSearch('');setSelected('all')}}>All projects</button>
+      <button aria-pressed={current==='all'} onClick={()=>{setSearch('');setSelected('all')}}>All projects</button>
       {projects.map(item=><button key={item.id} aria-pressed={item.id===current} onClick={()=>setSelected(item.id)}><Folder size={16}/>{item.name}</button>)}
     </nav>,host)}
     <div className="split-view project-workspace">
-      <section className="data-panel"><label className="search-field"><Search size={15}/><input aria-label="Filter projects" placeholder="Filter projects…" value={search} onChange={event => setSearch(event.target.value)}/></label>
+      <section className="data-panel">
+        <div className="project-filter"><h2>{project ? 'More projects' : 'All projects'}</h2>
+          <label className="search-field"><Search size={16}/><input type="search" aria-label="Filter projects" placeholder="Filter projects" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        </div>
         <ResourceStatus resource={resource}/>
-        {projects.filter(item => item.name.toLowerCase().includes(search.toLowerCase())).map(item =>
-          <Button className="data-row" key={item.id} aria-pressed={current===item.id} onClick={() => setSelected(item.id)}><Folder size={16}/>{item.name}</Button>)}
+        {matches.map(item => <div className="project-line" key={item.id}>
+          <Button className="project-name" aria-pressed={current===item.id} onClick={() => setSelected(item.id)}><Folder size={19}/><span>{item.name}</span><ArrowRight size={17}/></Button>
+          {joined.has(item.id) && <a className="button" aria-label={'Files in '+item.name} href={'#files'+query({project:item.id})}><Folder size={16}/>Files</a>}
+          {operated.has(item.id) && <Button aria-label={'Access for '+item.name} onClick={()=>setAccess(item)}><Users size={16}/>Access</Button>}
+        </div>)}
+        {!!projects.length && !matches.length && <p role="status">No matching projects.</p>}
         {resource.value && projects.length === 0 && <EmptyState title="No projects in your workspace." hint={admin ? "Create a project to share chats and files." : "Projects appear here when you join them."}/>}
         {admin && (managedOffset>0 || managed.value?.length===50) && <div className="command-row px-3 py-2">
           <Button disabled={managedOffset===0} onClick={() => setManagedOffset(managedOffset-50)}>Previous managed projects</Button>
@@ -127,20 +137,21 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
         </div>}
         {managed.error && <ErrorNotice message={managed.error}/>}
       </section>
-      <section hidden={!project} className="detail-panel"><h2>{project?.name}</h2>
-        {project ? <><div className="command-row mb-3">
-          {member && <><Button className="primary" onClick={() => openChat(project.id)}>Open workspace</Button>
-            <a className="button" href={'#files'+query({project:project.id})}>Project files</a></>}
-          {manageable && <Button onClick={() => setAccess(true)}><Users size={15}/>Manage access</Button>}
-        </div>
-          {member && <><h3>Shared chats</h3><ResourceStatus resource={threads}/>
-          {threads.value?.map(thread => <Button className="data-row" key={thread.id} onClick={() => openChat(project.id,thread.id)}>{thread.name}</Button>)}
-          {threads.value?.length === 0 && <p className="resource-empty">No shared chats yet.</p>}</>}
+      <section hidden={!project} className="detail-panel">
+        {project ? <><h2>{project.name}</h2>
+          <div className="command-row">
+            {member && <a className="button" aria-label="Project files" href={'#files'+query({project:project.id})}><Folder size={16}/>Files</a>}
+            {manageable && <Button aria-label="Manage access" onClick={() => setAccess(project)}><Users size={15}/>Access</Button>}
+            {member && <Button className="primary" onClick={() => openChat(project.id)}>{user.role==='viewer'?'Open workspace':'New chat'}</Button>}
+          </div>
+          {member && <div className="shared-threads"><h3>Shared conversations</h3><ResourceStatus resource={threads}/>
+          {threads.value?.map(thread => <Button className="data-row" key={thread.id} onClick={() => openChat(project.id,thread.id)}>{thread.name}<ArrowRight size={17}/></Button>)}
+          {threads.value?.length === 0 && <p className="resource-empty">No shared chats yet.</p>}</div>}
           {!member && <p className="muted">Workspace and conversation access require project membership.</p>}</>
           : <p className="muted">Select a project to view shared conversations.</p>}
       </section>
     </div>
-    {access && project && <ProjectAccess api={api} project={project} actorId={user.id} close={() => setAccess(false)}/>}
+    {access && operated.has(access.id) && <ProjectAccess api={api} project={access} actorId={user.id} close={() => setAccess(undefined)}/>}
     {creating && <Modal title="New project" close={() => setCreating(false)}>
       <ActionForm action="Create project" onSubmit={async data => {
         const item = await api<Project>('projects','POST',{name:data.get('name'),discord_channel:data.get('channel') || null,confirm:true});

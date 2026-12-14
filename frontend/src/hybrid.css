@@ -301,3 +301,31 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .shell .library-location select {max-width:100%;flex:1}
  .shell .folder-strip .button {flex-basis:calc(50% - 6px);min-height:64px;gap:9px}
 }
+
+/* Hybrid Projects, 6:1157 and 6:1402 */
+.shell .project-workspace {align-items:stretch}
+.shell .project-workspace .detail-panel {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;border:none;padding:28px;align-items:end}
+.shell .project-workspace .detail-panel h2 {grid-column:1/-1;font-size:26px;margin:0;overflow-wrap:anywhere}
+.shell .project-workspace .detail-panel .command-row {grid-area:2/2}
+.shell .project-workspace .detail-panel .button:not(.primary,.data-row) {background:var(--canvas)}
+.shared-threads {min-width:0;max-height:220px;overflow:auto}
+.shared-threads h3 {font-size:14px;color:var(--muted);margin:0}
+.shell .shared-threads .button.data-row {justify-content:space-between;background:none;border:none;text-align:left;overflow-wrap:anywhere;padding:8px 0}
+.project-filter,.project-line {display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.project-filter .search-field {max-width:240px;min-width:0}
+.shell .project-line {min-height:72px;border-bottom:1px solid var(--line)}
+.shell .project-line .project-name {display:flex;flex:1;min-width:0;justify-content:flex-start;text-align:left;gap:12px;padding:0}
+.project-name span {overflow-wrap:anywhere;white-space:normal}
+.project-name svg {flex:none}
+.project-name svg:last-child {margin-left:auto}
+.shell .file-workbench .library-item>a {color:var(--text)}
+.shell .hy-local button {min-width:0}
+.shell .hy-local svg {flex:none}
+@media(max-width:960px){
+ .shell .project-workspace .detail-panel {grid-template-columns:minmax(0,1fr);padding:18px;gap:18px}
+ .shell .project-workspace .detail-panel .command-row {grid-area:auto;order:1;justify-content:start;gap:6px}
+ .shell .project-workspace .detail-panel .command-row .button {flex:auto;min-height:44px;padding-inline:7px}
+ .shell .project-line>.button:not(.project-name) {display:none}
+ .project-filter {flex-wrap:wrap}
+ .project-filter .search-field {flex:1;min-width:132px}
+}

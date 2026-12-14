@@ -69,3 +69,5 @@ Run in a disposable environment with existing optional test extras, Playwright a
 [Tracked examples](../../docs/dashboard/hybrid/README.md) are disposable captures. Full local review HTML pairs 128 images and checks dimensions. Some are closest workflow matches. No full 628-state geometry sign-off. Outstanding checks include populated file and project operations, all nested editors, pending/revoked decisions, role-specific drawer variants, slow and interrupted flows, translated labels, physical keyboards and touch, 200% zoom, screen readers, Firefox and WebKit. The ZIP references take precedence over historical Phase 2 decisions.
 
 Files WIP moves upload and folder creation into the heading, makes bulk selection optional, groups folder changes under Folder actions and separates text notes. Workspace scope stays explicit for personal and shared storage.
+
+Projects WIP expands the selected project to the full work area. Reads shared conversations in recent order, reuses the scoped project list for Files and the managed page for Access. Membership counts remain unavailable on the list without additional queries.
