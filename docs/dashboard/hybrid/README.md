@@ -15,12 +15,36 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Login is signe
 | Files | [6:670](light-files-1440.png) | [6:1519](dark-files-1440.png) | [6:962](light-files-390.png) | [6:1811](dark-files-390.png) |
 | Providers | [16:1787](light-providers-1440.png) | [16:3249](dark-providers-1440.png) | [16:2050](light-providers-390.png) | [16:3512](dark-providers-390.png) |
 | Administration | [16:2176](light-administration-1440.png) | [16:3638](dark-administration-1440.png) | [16:2442](light-administration-390.png) | [16:3904](dark-administration-390.png) |
+| Memory | [30:15194](light-memory-1440.png) | [30:15330](dark-memory-1440.png) | [30:15293](light-memory-390.png) | [30:15429](dark-memory-390.png) |
+| Edit memory | [30:15466](light-edit-memory-1440.png) | [30:15580](dark-edit-memory-1440.png) | [30:15553](light-edit-memory-390.png) | [30:15667](dark-edit-memory-390.png) |
+| Delete memory | [30:15694](light-delete-memory-1440.png) | [30:15800](dark-delete-memory-1440.png) | [30:15777](light-delete-memory-390.png) | [30:15883](dark-delete-memory-390.png) |
 | Automations | [30:12746](light-automations-1440.png) | [30:12851](dark-automations-1440.png) | [30:12812](light-automations-390.png) | [30:12917](dark-automations-390.png) |
+| Create schedule | [30:12956](light-schedule-1440.png) | [30:13051](dark-schedule-1440.png) | [30:13017](light-schedule-390.png) | [30:13112](dark-schedule-390.png) |
+| Team | [30:30410](light-team-1440.png) | [30:30545](dark-team-1440.png) | [30:30503](light-team-390.png) | [30:30638](dark-team-390.png) |
+| Invite teammate | [30:31540](light-invitation-1440.png) | [30:31641](dark-invitation-1440.png) | [30:31616](light-invitation-390.png) | [30:31717](dark-invitation-390.png) |
+| Integrations | [30:24932](light-integrations-1440.png) | [30:25065](dark-integrations-1440.png) | [30:25024](light-integrations-390.png) | [30:25157](dark-integrations-390.png) |
+| System | [30:32614](light-infrastructure-1440.png) | [30:32749](dark-infrastructure-1440.png) | [30:32707](light-infrastructure-390.png) | [30:32842](dark-infrastructure-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |
 
+## Workspace comparisons
+
+The before images use the saved pre-Hybrid fixture. The matching approved IDs appear above. Blank forms contain no credentials or invitation links.
+
+| Screen | Desktop light | Desktop dark | Phone light | Phone dark |
+|---|---|---|---|---|
+| Memory | [Before](before-light-memory-1440.png) · [After](light-memory-1440.png) | [Before](before-dark-memory-1440.png) · [After](dark-memory-1440.png) | [Before](before-light-memory-390.png) · [After](light-memory-390.png) | [Before](before-dark-memory-390.png) · [After](dark-memory-390.png) |
+| Automations | [Before](before-light-automations-1440.png) · [After](light-automations-1440.png) | [Before](before-dark-automations-1440.png) · [After](dark-automations-1440.png) | [Before](before-light-automations-390.png) · [After](light-automations-390.png) | [Before](before-dark-automations-390.png) · [After](dark-automations-390.png) |
+| Team | [Before](before-light-team-1440.png) · [After](light-team-1440.png) | [Before](before-dark-team-1440.png) · [After](dark-team-1440.png) | [Before](before-light-team-390.png) · [After](light-team-390.png) | [Before](before-dark-team-390.png) · [After](dark-team-390.png) |
+| Integrations | [Before](before-light-integrations-1440.png) · [After](light-integrations-1440.png) | [Before](before-dark-integrations-1440.png) · [After](dark-integrations-1440.png) | [Before](before-light-integrations-390.png) · [After](light-integrations-390.png) | [Before](before-dark-integrations-390.png) · [After](dark-integrations-390.png) |
+| System | [Before](before-light-infrastructure-1440.png) · [After](light-infrastructure-1440.png) | [Before](before-dark-infrastructure-1440.png) · [After](dark-infrastructure-1440.png) | [Before](before-light-infrastructure-390.png) · [After](light-infrastructure-390.png) | [Before](before-dark-infrastructure-390.png) · [After](dark-infrastructure-390.png) |
+
 ## Findings
+
+The five lists and two creation screens have heading coordinate checks at 1440 × 920 and 390 × 844. The service index groups Discord, GitHub and SearXNG behind one route. SMTP keeps its existing owner-only form. System reports the database mode and real uptime. There is no reset-all action. Team retains the account status filter and invitation name and delivery fields.
+
+The schedule form shows the supported fixed interval and local first run. Memory exposes kind and scope because notes have no title field. Deletion is modal for keyboard isolation and cancellation restores unsaved edits. The phone schedule header still uses the workspace category. These are differences from the references, including Create schedule, Edit memory and Delete memory. The approved menu and confirmation variants require further review.
 
 Compact login follows the centered reference with empty password fields. The phone chat composer and starters follow the primary layout. The pending link and separate model browser remain visible and differ from the new-chat frame. Phone settings groups assistant links under one disclosure and retains a licence link. Account initials replace the sample avatar. Files and Projects use a shared fixture with long names, scoped folders and a real shared conversation. Scope selection stays visible in the Files heading. Counts and snippets for other projects are omitted because the existing list API provides only IDs and names. Open the selected project to see its authorized conversations. Providers shows all configured rows and real routing data. Quota details depend on provider support. Administration and schedules reflect the available fixture data, including zero activity. Do not infer approval of secondary dialogs or job states from these landing pages.
 

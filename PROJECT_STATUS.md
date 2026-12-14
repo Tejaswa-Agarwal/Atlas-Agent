@@ -2,11 +2,15 @@
 
 ## Atlas Hybrid · in progress · 2026-12-14
 
+History and Archive now have scoped search, direct private restore and draft recovery checks. Shared restore stays in conversation settings. Memory, Automations, Team, Integrations and System use the Hybrid lists. Notes, schedules and invitations open inline. Cancelling deletion preserves unsaved edits. No controller change, migration or new dependency.
+
+Disposable Chromium passed search, restoration and scope checks in both themes at 390 and 1440. Editor coverage includes forced colors, a reduced height, a long unbroken note, keyboard save, reload, Escape, cancel and confirmed deletion. Operator tests passed for owner, administrator and member visibility. The seven-width workflow and initial owner setup passed at 52ff87f before the note confirmation refinement. The separate approvals run returned success at both widths and logged an APScheduler Queue.tick cancellation during shutdown. No live provider, mail or device qualification.
+
 Populated project and file screens, scoped toolbar and selection, reload recovery and active conversation review cards are implemented. The populated Chromium fixture passed at 320, 390, 768 and 1440 px in light and dark modes, including viewer revocation and a forced queue lookup failure. Library job and batch suites passed 19 tests. A focused chat, recovery and project selection passed 11 tests with 17 deselected. Approval and cross-account browser checks passed at 1280 and 390. A mobile slide timeout did not recur on subsequent retries. The controlled library race has independent regression coverage. No live services were used.
 
 v0.9.3, schema 57. The [offline package and coverage map](designs/hybrid/PARITY.md) supersede the Stage 0 access blocker. Branch atlas-hybrid-ui now includes the shell, compact access, composer and history, workspace navigation, personal preferences, operator overview and document reader. No data migration. Advanced editors and interaction variants still require individual alignment and qualification. Keep the release gate closed.
 
-The production frontend build passed with a 584.59 kB entry chunk (182.15 kB gzip, previously 572.86 and 178.36). Vite still warns above 500 kB. The earlier backend suite passed 319 tests with 10 opt-in live checks skipped and two deprecation warnings. The new activity assertions passed in a separate four-test conversation run. See [review evidence](UI_REVIEW.md) for browser coverage and limits.
+The production frontend build passed with a 588.14 kB entry chunk (182.82 kB gzip, previously 584.59 and 182.15). Vite still warns above 500 kB. The backend suite passed 319 tests with 10 opt-in live checks skipped and two deprecation warnings. The new activity assertions passed in a separate four-test conversation run. See [review evidence](UI_REVIEW.md) for browser coverage and limits.
 
 ## Phase 2 · pending owner review · 2026-12-13
 

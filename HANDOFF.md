@@ -4,9 +4,11 @@
 
 Work on atlas-hybrid-ui from fbd062a. Use the checked-in ZIP exclusively, extracted outside the repository. Do not reconnect to Figma. The original Stage 0 blocker is resolved. Start with [parity and commands](designs/hybrid/PARITY.md) and [review evidence](UI_REVIEW.md). Keep main, production, Milestone 5 and autonomy untouched.
 
-Latest application checkpoint 6fc9072, with capture support at acca5dd. Populated project and file workflows are in frontend/src/management.tsx and hybrid.css. The queue snapshot now precedes listing after a controlled reproduction of missed file publication. The original slide timeout was intermittent. A palette-only override produced invalid mixed-theme screenshots. Use the System appearance capture workflow in designs/hybrid/PARITY.md. Run npm run build --prefix frontend before the browser scripts.
+Latest application checkpoint 8e384fd. See frontend/src/chat-history.tsx, components.tsx, operations.tsx and hybrid.css. Scoped history, service selection, diagnostics and note, invitation and scheduling editors use existing APIs. The original centered editors failed layout review and the first delete confirmation lost the draft. Editors now use the content column and deletion keeps the form mounted. Use scripts/check_hybrid_editors.py and scripts/check_surface_browser.py --hybrid with Chromium.
 
-Next compare long mobile history and archive states, including focus, dates, drawer geometry and project switching against the ZIP. Then handle nested editors, failure states and cross-browser accessibility. Use the current status and parity record for verification. Older checkpoints below are historical.
+Earlier work at 6fc9072, with capture support at acca5dd. Populated project and file workflows are in frontend/src/management.tsx and hybrid.css. The queue snapshot now precedes listing after a controlled reproduction of missed file publication. The original slide timeout was intermittent. A palette-only override produced invalid mixed-theme screenshots. Use the System appearance capture workflow in designs/hybrid/PARITY.md. Run npm run build --prefix frontend before the browser scripts.
+
+Next use designs/hybrid/COVERAGE.md to qualify pending frames, starting with upload failure, response error, offline recovery and nested operator forms. Keep the shell keyboard checks and include physical mobile input and secondary browsers when available. Use the current status and parity record for verification. Older checkpoints below are historical.
 
 ## Current checkpoint
 

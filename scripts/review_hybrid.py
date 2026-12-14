@@ -39,9 +39,11 @@ def main():
     parser.add_argument("--history", type=Path, help="Populated check_hybrid_history captures")
     parser.add_argument("--editors", action="store_true", help="Include schedule and invitation dialogs")
     parser.add_argument("--memory", type=Path, help="Populated check_hybrid_editors captures")
+    parser.add_argument("--coverage", type=Path, help="Write screen comparison inventory as Markdown")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
+    compared = {}
     sources = [(route, name, args.library if args.library and route in ("files", "projects")
                 else args.captures) for route, name in SCREENS.items()]
     if args.editors:
@@ -63,6 +65,7 @@ def main():
             for theme in ["Light", "Dark"]:
                 frame, = [f for f in manifest.values() if f.get("name") == name
                           and f.get("theme") == theme and f["width"] == width]
+                compared.setdefault(frame["id"], []).append(route)
                 pairs.append([
                     f'{name} ({route}) · {theme} · {width} · {frame["id"]}',
                     image(args.references / frame["png"], width, height),
@@ -94,6 +97,23 @@ document.querySelector('#overlay').onchange=compare;
 document.querySelector('#alpha').oninput=compare;
 menu.onchange=()=>show(0);show(0)</script>""")
     print(f"Validated {len(pairs)} pairs")
+    if args.coverage:
+        frames = [f for f in manifest.values() if (f["width"], f["height"]) in {(1440, 920), (390, 844)}]
+        lines = [
+            "# Offline Hybrid comparison inventory", "",
+            f"{len(pairs)} pairs include {len(compared)} distinct screen IDs out of {len(frames)}. "
+            f"{len(frames)-len(compared)} have no capture in this run. "
+            f"{len(manifest)-len(frames)} component exports are outside this screen inventory.", "",
+            "A capture means the viewer checked image dimensions and paired it with the listed reference. "
+            "Visual acceptance requires separate review. Some references cover more than one fixture. "
+            "See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.", "",
+            "| Frame in offline ZIP | Theme | Width | Reference | Capture |", "|---|---|---|---|---|",
+        ]
+        for frame in sorted(frames, key=lambda f: (f["name"], -f["width"], f["theme"])):
+            identifier = frame["id"]
+            captures = ", ".join(compared.get(identifier, [])) or "Pending"
+            lines.append(f'| {frame["name"]} | {frame["theme"]} | {frame["width"]} | {identifier} | {captures} |')
+        args.coverage.write_text("\n".join(lines)+"\n")
 
 
 if __name__ == "__main__":

@@ -92,7 +92,9 @@ After building, run these with Playwright, Chromium and the optional document de
 python scripts/check_surface_browser.py --hybrid --screenshots /tmp/hybrid-landing
 python scripts/check_hybrid_library.py --screenshots /tmp/hybrid-library
 ATLAS_CHAT_SCREENSHOTS=/tmp/hybrid-chat python scripts/check_chat_browser.py
-python scripts/review_hybrid.py /tmp/refhy /tmp/hybrid-landing /tmp/review.html --library /tmp/hybrid-library --chat /tmp/hybrid-chat
+python scripts/check_hybrid_history.py --screenshots /tmp/hybrid-history
+python scripts/check_hybrid_editors.py --screenshots /tmp/hybrid-notes
+python scripts/review_hybrid.py /tmp/refhy /tmp/hybrid-landing /tmp/review.html --library /tmp/hybrid-library --chat /tmp/hybrid-chat --history /tmp/hybrid-history --memory /tmp/hybrid-notes --editors --coverage designs/hybrid/COVERAGE.md
 ```
 
 The chat capture uses the Ember palette and System preference. Emulated OS changes switch the palette and appearance together. A previous palette-only attempt left light surfaces in dark captures and was discarded. Compare artifacts and pending requests to Chat, expanded review to Prototype / Review write. The examples use a protected personal text change, not the shared PDF in the export. The user sees an additional review step before an affirmative decision. Original and proposed contents remain visible during confirmation. Approval expiry is enforced by the backend. Offline devices, real external tool calls and the full editor state matrix remain unqualified.
@@ -103,11 +105,11 @@ History WIP adds scoped Chat history and Archive views under the existing chat r
 
 Private archive rows now use existing conversation detail and settings calls for restore. Shared project rows keep restoration in creator-only conversation settings.
 
-History and archive add 12 captures through --history /tmp/h22. The local review now validates 152 pairs. Private restore uses existing confirmation and project archives keep their normal permission checks. Rail return from history awaits retest.
+History and archive add 12 captures through --history /tmp/h22. The local review now validates 152 pairs. Private restore uses existing confirmation and project archives keep their normal permission checks. Rail return from history passed with a retained draft.
 
-Memory, Automations and Team now use the approved concise titles, contextual actions and stacked phone filters. Retained scope and account-status selectors for permission clarity. WIP pending visual and functional checks.
+Memory, Automations and Team now use the approved concise titles, contextual actions and stacked phone filters. Retained scope and account-status selectors for permission clarity. Both theme pairs and the save flows passed in Chromium.
 
-The service index uses role-filtered links and the existing owner email editor. System groups current overview readings and loads runtime records when expanded. Phone category headers return to chat. No synthetic telemetry or reset operation. Browser qualification pending.
+The service index uses role-filtered links and the existing owner email editor. System groups current overview readings and loads runtime records when expanded. Phone category headers return to chat. No synthetic telemetry or reset operation. Owner and administrator service visibility passed on desktop and phone.
 
 WIP editor pass adds phone dialogs for invitations, note changes and job creation. Invitation expiry matches the 86400-second API. Preserve required names, memory kind and numeric intervals. Schedule data has no independent timezone or assistant field. Verify both themes with check_surface_browser.py --hybrid and review_hybrid.py --editors.
 
@@ -116,3 +118,13 @@ The initial centered editor pass differed from the desktop PNGs. Rechecking inli
 Native size checks found desktop list headings at y=52 or 70, editor headings at 91 and phone editor headings at 122. Align to y=107 and 90 respectively, with explicit ±4 px regression checks. Validate close in the phone header and Escape in schedules.
 
 Both native viewport sizes passed the seven heading checks in both themes. Memory deletion now keeps the underlying form mounted during confirmation. WIP cancellation and unsaved draft regression in check_hybrid_editors.py.
+
+## Verification through 8e384fd
+
+[Screen inventory](COVERAGE.md) tracks 168 image comparisons covering 164 of 628 screen IDs. The viewer switched pairs and decoded images with 50% overlay. This inventory includes earlier populated library, conversation and drawer fixtures. The 54 standalone components still need independent treatment. Compare native screenshots in [the review](../../docs/dashboard/hybrid/README.md). The inventory records comparison availability only.
+
+- The full pytest run passed 319, skipped 10 opt-in live cases and reported two dependency deprecations. No backend change. The isolated browser fixture initially omitted migrations and failed before controller startup. Recreating it with tracked migrations fixed startup.
+- Surface checks passed 34 screens in both themes at 1440 × 920 and 390 × 844. Memory, Team, Automations, System, Integrations, Invite teammate and Create schedule met the 4 px title anchor check. Color measurements for muted text were 6.26 and 9.08. These checks do not cover all controls.
+- Memory save and reload, forced colors with 390 px available height, long content, keyboard focus, preserved drafts on both Escape and Cancel, and confirmed deletion passed in both themes. Navigation, history, libraries and approvals passed. The approval runner logged cancellation during scheduler shutdown after both successful viewport results. No database lock observed.
+- Navigation recorded 18 browser requests, 72,136 KiB controller RSS at readiness and 75,428 KiB high-water RSS. Entry chunk 588.14 kB and 182.82 kB gzip. Chromium, inference and office conversion memory excluded. This is a disposable measurement.
+- Remaining gaps include non-Chromium engines, physical touch keyboard behavior, true browser zoom at 200%, unpaired interaction states, control geometry and assistive technology. No production deployment or live provider verification.
