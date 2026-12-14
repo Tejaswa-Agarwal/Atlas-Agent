@@ -23,3 +23,5 @@ Each row applies to all IDs in its named Appendix A groups, including correspond
 ## Baseline
 
 Run `npm run build --prefix frontend` then `python scripts/check_surface_browser.py --hybrid --screenshots /tmp/atlas-hybrid-baseline` on this checkpoint. Use disposable Chromium only. The 31 existing access and owner surfaces at 1440 × 920 and 390 × 844 in both modes are starting views. Nested operations, other roles, long histories and Figma comparisons need separate coverage. Keep raw fixture images outside the production bundle.
+
+Stage 2 WIP uses compact sign-in and secondary bearer and invitation screens. The real email-first enrollment and factor challenge remain server-driven. Compared initial 390 and 1440 light access captures and 390 drawer to the package. Empty history and account controls still differ. Full matrix pending.

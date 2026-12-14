@@ -64,3 +64,32 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .drawer-footer .drawer-account {height:46px;margin:0}
  .shell .sidebar-shell__header {height:46px}
 }
+
+/* Compact access family 30:3602 and closed registration 38:11418 */
+.login-gate {display:flex;flex-direction:column;justify-content:safe center;align-items:center;height:100dvh;padding:24px}
+.login-gate .login-gate__card {width:min(360px,100%);padding:0;margin:auto;flex:none}
+.login-gate .login-gate__header {display:grid;justify-items:center;gap:14px;margin:0 0 18px;text-align:center}
+.login-gate .login-gate__title {font:600 23px/32px var(--font-body);margin:0;letter-spacing:-.02em}
+.hy-mark {display:grid;place-items:center;background:#ff595b;color:#202127;width:34px;height:34px;border-radius:8px}
+.login-gate .login-gate__form {display:grid;gap:0}
+.login-gate .login-gate__form .field {display:grid;gap:6px;margin:0}
+.login-gate .login-gate__form .field span {font:600 14px/20px var(--font-body)}
+.login-gate .login-gate__form input:not([type=checkbox]) {height:46px;width:100%;border:1px solid var(--line);background:var(--canvas);border-radius:9px;padding:0 12px;font:400 16px/22px var(--font-body)}
+.login-gate .login-gate__form :is(.field,.hy-password)+:is(.field,.hy-password) {margin-top:11px}
+.hy-password {position:relative}
+.login-gate .hy-password input:not([type=checkbox]) {padding-right:48px}
+.hy-password button {position:absolute;right:1px;bottom:1px;height:44px;width:44px;display:grid;place-items:center;border:none;background:none;cursor:pointer;color:var(--muted)}
+.hy-password svg {width:20px}
+.hy-utility,.hy-utility label {display:flex;align-items:center;justify-content:space-between}
+.hy-utility {margin:1px 0 4px}
+.hy-utility label {height:46px;width:min(150px,48%);gap:8px;justify-content:flex-start;font:400 16px/22px var(--font-body)}
+.hy-utility input {width:16px;height:16px;margin:0}
+.login-gate .login-gate__form .button {height:46px;font:600 16px/22px var(--font-body);border:0;background:none;color:var(--ink);padding:0;border-radius:10px;box-shadow:none}
+.login-gate .login-gate__form .primary,.shell .button.primary {color:var(--canvas);background:var(--ink)}
+.login-gate .login-gate__form .primary {margin-bottom:3px}
+.login-gate .login-gate__form :is(.field,.hy-password)+.primary {margin-top:18px}
+.login-gate .login-gate__form .quiet {color:var(--muted)}
+.login-gate .login-gate__form .signup {color:var(--accent)}
+.login-gate .button:not(.primary):hover {text-decoration:underline}
+@media(max-width:767px){.login-gate .login-gate__card{width:min(342px,100%)}}
+@media(max-width:365px){.hy-utility{flex-wrap:wrap}.hy-utility label{width:auto}}

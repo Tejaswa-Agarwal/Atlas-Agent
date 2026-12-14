@@ -39,13 +39,14 @@ def exercise(browser, url, token, _):
         page.on("console", console_message)
         page.on("response", check_response)
         page.goto(url + "/dashboard/")
-        expect(page.get_by_role("heading", name="Sign in to Atlas")).to_be_visible()
+        expect(page.get_by_role("heading", name="Sign in")).to_be_visible()
         def capture(screen):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (screen, width)
             if screenshots:
                 page.screenshot(path=screenshots / f"{screen}-{width}.png", animations="disabled")
         capture("access")
-        page.get_by_label("Access method").select_option("token")
+        page.get_by_role("button", name="Other sign-in options").click()
+        page.get_by_role("button", name="Use a bearer token").click()
         page.get_by_label("Bearer token", exact=True).fill(token)
         page.get_by_role("button", name="Continue").click()
         expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
@@ -672,7 +673,7 @@ def exercise(browser, url, token, _):
             expect(guest.get_by_role("heading", name="Accept invitation")).to_be_visible()
             guest.get_by_label("Username").fill("stitch-guest")
             guest.get_by_label("Password").fill("long disposable passphrase")
-            guest.get_by_role("button", name="Continue").click()
+            guest.get_by_role("button", name="Sign in").click()
             expect(guest.get_by_role("heading", name="Start a conversation")).to_be_visible()
             expect(guest.get_by_role("button", name="Account settings")).to_be_visible()
         page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
@@ -779,7 +780,8 @@ def exercise(browser, url, token, _):
             if width == 390:
                 member = browser.new_page(viewport={"width": width, "height": 900})
                 member.goto(url + "/dashboard/#agent-directory")
-                member.get_by_label("Access method").select_option("token")
+                member.get_by_role("button", name="Other sign-in options").click()
+                member.get_by_role("button", name="Use a bearer token").click()
                 member.get_by_label("Bearer token", exact=True).fill(bearer)
                 member.get_by_role("button", name="Continue").click()
                 member.goto(url + "/dashboard/#agent-directory")
@@ -892,7 +894,7 @@ def exercise(browser, url, token, _):
                 page.screenshot(path=screenshots / "provider-rate-limits-390.png")
         page.get_by_role("button", name="Account settings").click()
         page.get_by_role("button", name="Sign out").click()
-        expect(page.get_by_role("heading", name="Sign in to Atlas")).to_be_visible()
+        expect(page.get_by_role("heading", name="Sign in")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
         assert not errors, errors
         assert not network_errors, network_errors

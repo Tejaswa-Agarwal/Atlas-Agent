@@ -8,7 +8,8 @@ import check_chat_browser as fixture
 
 def sign_in(page, url, token):
     page.goto(url + "/dashboard/")
-    page.get_by_label("Access method").select_option("token")
+    page.get_by_role("button", name="Other sign-in options").click()
+    page.get_by_role("button", name="Use a bearer token").click()
     page.get_by_label("Bearer token", exact=True).fill(token)
     page.get_by_role("button", name="Continue").click()
     expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()

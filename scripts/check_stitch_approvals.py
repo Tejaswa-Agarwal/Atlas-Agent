@@ -62,7 +62,8 @@ def exercise(browser, url, token, width):
     outsider_auth = {"Authorization": "Bearer " + outsider.json()["token"]}
 
     page.goto(url + "/dashboard/next/")
-    page.get_by_label("Access method").select_option("token")
+    page.get_by_role("button", name="Other sign-in options").click()
+    page.get_by_role("button", name="Use a bearer token").click()
     page.get_by_label("Bearer token", exact=True).fill(token)
     page.get_by_role("button", name="Continue").click()
     expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
