@@ -4,6 +4,10 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Login is signe
 
 | Screen | Desktop light | Desktop dark | Phone light | Phone dark |
 |---|---|---|---|---|
+| Conversation history | [30:4628](light-history-1440.png) | [30:4731](dark-history-1440.png) | [30:4693](light-history-390.png) | [30:4796](dark-history-390.png) |
+| Archive | [30:4834](light-archive-1440.png) | [30:4915](dark-archive-1440.png) | [30:4887](light-archive-390.png) | [30:4968](dark-archive-390.png) |
+| Prototype / Menu | — | — | [19:2665](light-drawer-390.png) | [19:2887](dark-drawer-390.png) |
+| Drawer / Search chats | — | — | [25:3397](light-quick-search-390.png) | [25:3698](dark-quick-search-390.png) |
 | Sign in closed | [38:11418](light-login-1440.png) | [38:12032](dark-login-1440.png) | [38:11725](light-login-390.png) | [38:12339](dark-login-390.png) |
 | New chat | [30:7780](light-chat-1440.png) | [30:7901](dark-chat-1440.png) | [30:7850](light-chat-390.png) | [30:7971](dark-chat-390.png) |
 | Settings | [16:1399](light-account-preferences-1440.png) | [16:2861](dark-account-preferences-1440.png) | [16:1663](light-account-preferences-390.png) | [16:3125](dark-account-preferences-390.png) |

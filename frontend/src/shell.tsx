@@ -51,7 +51,7 @@ export function Shell({displayName,role, active, title, groups, version, navigat
   }
 
   function railPage(page: string) {
-    if (page === 'chat' && active === 'chat') {
+    if (page === 'chat' && active === 'chat' && !new URLSearchParams(location.hash.split('?')[1]).has('history')) {
       setPanel('');
       if (compact && !open) setDrawer(true);
       if (collapsed && !compact) {

@@ -36,6 +36,7 @@ def main():
         parser.add_argument(arg, type=Path)
     parser.add_argument("--library", type=Path, help="Populated check_hybrid_library captures")
     parser.add_argument("--chat", type=Path, help="ATLAS_CHAT_SCREENSHOTS captures")
+    parser.add_argument("--history", type=Path, help="Populated check_hybrid_history captures")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
@@ -44,8 +45,13 @@ def main():
     if args.chat:
         sources.extend([("artifact", "Chat", args.chat), ("approval", "Chat", args.chat),
                         ("details", "Prototype / Review write", args.chat)])
+    if args.history:
+        sources.extend([("history", "Conversation history", args.history), ("archive", "Archive", args.history),
+                        ("drawer", "Prototype / Menu", args.history), ("quick-search", "Drawer / Search chats", args.history)])
     for route, name, folder in sources:
         for width, height in [(1440, 920), (390, 844)]:
+            if width == 1440 and route in ("drawer", "quick-search"):
+                continue
             for theme in ["Light", "Dark"]:
                 frame, = [f for f in manifest.values() if f.get("name") == name
                           and f.get("theme") == theme and f["width"] == width]

@@ -102,3 +102,5 @@ The final active chat capture passed both 1440 and 390 px in Chromium, including
 History WIP adds scoped Chat history and Archive views under the existing chat route. Search stays in the drawer on smaller viewports. Archived conversations open read-only with existing creator controls. The drawer archive shortcut scrolls with history, preserving footer space.
 
 Private archive rows now use existing conversation detail and settings calls for restore. Shared project rows keep restoration in creator-only conversation settings.
+
+History and archive add 12 captures through --history /tmp/h22. The local review now validates 152 pairs. Private restore uses existing confirmation and project archives keep their normal permission checks. Rail return from history awaits retest.
