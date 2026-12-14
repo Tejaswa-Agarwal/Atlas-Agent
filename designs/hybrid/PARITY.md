@@ -2,7 +2,7 @@
 
 Branch `atlas-hybrid-ui` starts at `76d510a`. Only the three handoff files changed since reviewed application `80f55ab`. [Frame links by size and mode](Atlas-Hybrid-Spec.md#appendix-a--direct-figma-frame-index) and [node lookup](Atlas-Hybrid-Index.json) cover 628 frames and 54 component variants. All 682 URLs occur in the spec. This checks the handoff only.
 
-## Stage 0 · access pending
+## Stage 0 · offline references available
 
 The offline package at fbd062a supersedes online access. Extract it outside the repo. Its prompt and specification match the adjacent documents byte for byte. Stage 1 WIP covers default tokens, local font, drawer, rail and opt-in last turn metadata. Visual checks pending.
 
@@ -35,3 +35,7 @@ Stage 5 WIP introduces local personal navigation, linked profile and security ac
 Stage 6 WIP adds an operator-only overview backed by existing team and controller endpoints, live routing order, activity bars and an assistant index. Admin and owner guards remain on each route. No live calls to providers or changes to cognition.
 
 Stage 7 WIP checks first found a hidden focus target, old login and approval selectors and ambiguous project selectors. Switched focus to Close, scoped workflow assertions to their intended regions and fixed the invitation dialog type. Preview reader uses explicit safe existing text or image endpoints. Desktop pane is modal and cannot reproduce native page rendering.
+
+### Offline comparison
+
+Run `python scripts/review_hybrid.py /tmp/refhy /tmp/h7surf /tmp/review.html` after capturing the Hybrid surface suite into /tmp/h7surf. Open the resulting standalone page locally. It pairs 31 screens in both sizes and themes by manifest ID and checks PNG dimensions. Only use disposable accounts. The closest matching workflow can differ in state, particularly the empty file library, invite, password recovery and assistant directory. This is a review tool, not an automatic visual pass.

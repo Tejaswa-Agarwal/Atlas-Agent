@@ -1,0 +1,68 @@
+"""Build a local comparison from trusted offline exports and disposable browser captures."""
+
+import argparse
+import base64
+import html
+import json
+import struct
+from pathlib import Path
+
+SCREENS = {
+    "login": "Sign in closed", "chat": "New chat", "files": "Files",
+    "projects": "Projects", "account-preferences": "Settings", "providers": "Providers",
+    "memory": "Memory", "agents": "Assistant preferences", "agent-documents": "Identity documents",
+    "manage-agents": "Assistants", "account": "Profile", "account-account": "Account",
+    "account-security": "Security", "account-sessions": "Devices", "account-privacy": "Privacy and data",
+    "account-connected": "Connections", "integrations": "Integrations", "integrations-mcp": "MCP servers",
+    "integrations-http": "HTTP tools", "integrations-skills": "Skills", "integrations-sandbox": "Sandbox",
+    "integrations-capabilities": "Capability access", "tools": "Pending actions", "team": "Team",
+    "infrastructure": "System", "automations": "Automations", "invite": "Invitation",
+    "register": "Register", "forgot": "Forgot password", "reset": "Reset password",
+    "agent-directory": "Choose assistant",
+}
+
+
+def image(path, width, height):
+    data = path.read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", data[16:24]) != (width, height):
+        raise ValueError(path)
+    return "data:image/png;base64," + base64.b64encode(data).decode()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ["references", "captures", "output"]:
+        parser.add_argument(arg, type=Path)
+    args = parser.parse_args()
+    manifest = json.loads((args.references / "manifest.json").read_text())
+    pairs = []
+    for route, name in SCREENS.items():
+        for width, height in [(1440, 920), (390, 844)]:
+            for theme in ["Light", "Dark"]:
+                frame, = [f for f in manifest.values() if f.get("name") == name
+                          and f.get("theme") == theme and f["width"] == width]
+                pairs.append([
+                    f'{name} · {theme} · {width} · {frame["id"]}',
+                    image(args.references / frame["png"], width, height),
+                    image(args.captures / theme.lower() / f"{route}-{width}.png", width, height),
+                ])
+    options = "".join(f"<option>{html.escape(p[0])}</option>" for p in pairs)
+    args.output.write_text("""<!doctype html><meta charset=utf-8>
+<title>Atlas Hybrid review</title><style>body{font:16px system-ui;background:#eee;color:#202327}
+main{display:flex;gap:10px}section{width:49%;text-align:center}img{max-width:100%;max-height:85vh}
+button,select{padding:8px;max-width:100%}</style>
+<select aria-label="Screen">""" + options + """</select>
+<button onclick="show(-1)">Previous</button><button onclick="show(1)">Next</button>
+<p>Fixture content and permissions vary. Matching viewport sizes do not establish visual parity.</p>
+<main><section>Approved reference<br><img alt="Reference"></section>
+<section>Atlas fixture<br><img alt="Implementation"></section></main>
+<script>const pairs=""" + json.dumps(pairs).replace("<", "\\u003c") + """;
+const menu=document.querySelector('select');
+function show(step){menu.selectedIndex=(menu.selectedIndex+step+pairs.length)%pairs.length;
+document.querySelectorAll('img').forEach((img,i)=>img.src=pairs[menu.selectedIndex][i+1])}
+menu.onchange=()=>show(0);show(0)</script>""")
+    print(f"Validated {len(pairs)} pairs")
+
+
+if __name__ == "__main__":
+    main()
