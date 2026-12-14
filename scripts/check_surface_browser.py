@@ -89,7 +89,7 @@ def check_view(browser, url, token, width, height, theme):
     page.get_by_role("button", name="Use a bearer token").click()
     page.get_by_label("Bearer token", exact=True).fill(token)
     page.get_by_role("button", name="Continue").click()
-    expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
     check_palette(page)
     for route in ROUTES:
         page.evaluate("route => location.hash = route", route)

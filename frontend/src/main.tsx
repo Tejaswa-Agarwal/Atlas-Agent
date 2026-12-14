@@ -31,6 +31,7 @@ const Memory = lazy(() => import('./operations').then(module => ({default: modul
 const Team = lazy(() => import('./operations').then(module => ({default: module.Team})));
 
 function App() {
+  const [drafts] = useState(()=>new Map<string,import('./chat').ChatDraft>());
   const [session, setSession] = useState<Session>();
   const [error, setError] = useState('');
   const [theme, setTheme] = useState<ThemeMode>(() => parseThemeSelection(null, localStorage.getItem('atlas.appearance')).mode);
@@ -89,6 +90,7 @@ function App() {
   }, [session?.user]);
   if (!session) return <div className="boot"><Brand/><ErrorNotice message={error}/>{!error && <span role="status">Loading workspace…</span>}</div>;
   function signedOut() {
+    drafts.clear();
     setSession({setup:false,user:null});
     client()<Session>('browser/state').then(setSession).catch(failure=>setError(errorText(failure)));
   }
@@ -114,7 +116,7 @@ function App() {
         thread={params.get('thread') ?? ''} earlier={params.get('earlier') === '1'} writable={user.role !== 'viewer'} revision={historyRevision} open={open}/> }>
       <div className="view" data-screen={screen}>
       <Suspense fallback={<div className="loading-feed" role="status">Loading {label}…</div>}>
-      {screen === 'chat' ? <Chat key={page} api={api} user={user} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}
+      {screen === 'chat' ? <Chat drafts={drafts} key={page} api={api} user={user} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}
         earlierHistory={params.get('earlier') === '1'} historyChanged={refreshHistory}/> :
        screen === 'projects' ? <Projects api={api} user={user} openChat={(project,thread) => navigate('chat?'+new URLSearchParams({project,thread:thread ?? ''}))}/> :
        screen === 'files' ? <Files key={page} api={api} user={user} initialProject={params.get("project") ?? ""}/> :

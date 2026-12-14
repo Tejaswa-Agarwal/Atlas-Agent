@@ -1,7 +1,7 @@
 import {SurfaceTitle} from './shell';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState } from 'react';
-import { Pencil, RefreshCw, ArrowDown, ArrowUp, Ellipsis, Download, FileText, Paperclip, Plus, Search, Settings2, Square, Workflow } from 'lucide-react';
+import { Pencil, RefreshCw, ArrowDown, ArrowUp, Ellipsis, Download, FileText, Paperclip, SlidersHorizontal, Clock, Search, Settings2, Square, Workflow } from 'lucide-react';
 import { CopyText, MessageMarkdown } from './markdown';
 import { errorText, query, type Api, type Project, type Thread, type Run, type RunEvent, type Turn, type User } from './api';
 import { Button, ErrorNotice, Field, IconButton, Modal } from './components';
@@ -44,8 +44,10 @@ function titleFrom(prompt: string) {
   return (prefix.replace(/\s+\S*$/, '') || prefix) + '…';
 }
 
-export function Chat({api, user, initialProject, initialThread, earlierHistory, historyChanged}: {
-  api: Api; user: User; initialProject: string; initialThread: string; earlierHistory: boolean; historyChanged: () => void;
+export type ChatDraft = {draft:string;file?:File;agent?:string};
+
+export function Chat({drafts,api, user, initialProject, initialThread, earlierHistory, historyChanged}: {
+  drafts: Map<string,ChatDraft>; api: Api; user: User; initialProject: string; initialThread: string; earlierHistory: boolean; historyChanged: () => void;
 }) {
   const project = initialProject;
   const thread = initialThread;
@@ -57,13 +59,19 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const [output, setOutput] = useState('');
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [canStop, setCanStop] = useState(false);
-  const [draft, setDraft] = useState('');
+  const draftKey=JSON.stringify([user.id,project,thread,earlierHistory]);
+  const [draft,setDraft]=useState(drafts.get(draftKey)?.draft ?? '');
+  const [agent,setAgent]=useState(drafts.get(draftKey)?.agent);
   const [source, setSource] = useState<number>();
   const [toolMode, setToolMode] = useState<'auto'|'on'|'off'>('auto');
   const [skill, setSkill] = useState('');
   const [background, setBackground] = useState(false);
   const [task, setTask] = useState<Task>();
-  const [file, setFile] = useState<File>();
+  const [file, setFile] = useState<File|undefined>(drafts.get(draftKey)?.file);
+  useEffect(()=>{
+    drafts.delete(draftKey);
+    if(draft || file) drafts.set(draftKey,{draft,file,agent});
+  },[draftKey,drafts,draft,file,agent]);
   const [stored, setStored] = useState('');
   const [files, setFiles] = useState<Attachment[]>([]);
   const [savedRoutes, setRoutes] = useState<RouteOptions>();
@@ -94,7 +102,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
   const approvalScope = {project, thread};
   const identity = useResource<{name: string}>(api, 'agent-settings/identity' + managementQuery);
   const directory = useResource<Directory>(api, !project && !savedChat ? 'agents' : '');
-  const platformAgent = directory.value?.default ?? 'atlas';
+  const platformAgent = agent ?? directory.value?.default ?? 'atlas';
   const landingAgent = !project && !savedChat && !turns.length
     ? directory.value?.agents.find(agent => agent.id === platformAgent && agent.id !== 'atlas') : undefined;
   const skillAgent = detail?.agent ?? landingAgent;
@@ -287,7 +295,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
       setSkill('');
       if (target !== thread) {select(target); return;}
       follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
-      setRun({...started, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');setBackground(false);
+      drafts.delete(draftKey); setRun({...started, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');setBackground(false);
     } catch (failure) { setError(errorText(failure)); }
     finally { setSending(false); }
   }
@@ -355,7 +363,15 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
     <div className="composer-actions chat-compose__actions">
       <IconButton label="Attachments" disabled={loading || sending || (!project && !savedChat && !directory.value && !directory.error)} onClick={() => setDialog('attachments')}><Paperclip size={17}/></IconButton>
       {(permitted || !earlierHistory) && <Button className="tool-toggle" aria-label="Chat options" aria-pressed={background || !!effectiveSkill || toolMode!=='auto'} title="Chat options" aria-haspopup="dialog"
-        onClick={() => setDialog('options')}><Workflow size={16}/><span>{background ? 'Background' : effectiveSkill || (toolMode==='off' ? 'Tools off' : 'Options')}</span></Button>}
+        onClick={() => setDialog('options')}><SlidersHorizontal size={19}/><span>{background ? 'Background' : effectiveSkill || (toolMode==='off' ? 'Tools off' : 'Options')}</span></Button>}
+      {!project && !savedChat && directory.value ?
+        <select className="agent-picker" aria-label="Choose assistant" value={platformAgent}
+          disabled={routeBusy || !!uploadThread.current} onChange={event=>{
+            setAgent(event.target.value);setSkill('');setLocalRoute(undefined);setToolMode('auto');
+          }}>
+          {directory.value.agents.map(item=><option key={item.id} value={item.id} disabled={item.paused || item.available===false}>{item.name}</option>)}
+        </select> :
+        <a className="agent-picker" href="#agent-directory" title="Assistant details">{assistantName}</a>}
       {routes ? <select aria-label="Inference route" title={canSaveRoute ? 'Conversation route' : 'Route for your messages in this chat'}
         disabled={routeBusy} value={JSON.stringify(selectedRoute)} onChange={event => routeChange(event.target.value)}>
         <option value={'["",""]'}>{routes.managed ? 'Default' : 'Auto'}</option>
@@ -397,7 +413,7 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
         {turns.length || active ? <h1 className="session-name">{title}</h1> : <span className="session-name">{title}</span>}
         {detail?.archived && <span className="session-archive">Archived</span>}
       </div>
-      <div>{writable && savedChat && <IconButton label="New conversation" disabled={sending} onClick={() => select('')}><Plus size={16}/></IconButton>}
+      <div><a href="#tools" aria-label="Pending actions" title="Pending actions" className="pending-link"><Clock size={19}/></a>
       {((detail?.creator===user.id && user.role!=='viewer') || (earlierHistory && !project && writable)) &&
         <IconButton label={detail ? "Conversation settings" : "Clear history"} disabled={!detail && active} onClick={() => setDialog(detail ? 'settings' : 'clear')}><Settings2 size={16}/></IconButton>}
       {savedChat && <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton>}</div>
@@ -445,9 +461,10 @@ export function Chat({api, user, initialProject, initialThread, earlierHistory, 
               <ArrowDown size={15} aria-hidden="true"/>Jump to latest
             </Button></div>}
             <div className="pinned-composer">{composer}</div>
-          </> : <div className="empty-chat"><div className="welcome"><h1>{writable ? 'Start a conversation' : 'No messages yet'}</h1>
+          </> : <div className="empty-chat"><div className="welcome"><h1>{writable ? 'What can I help with?' : 'No messages yet'}</h1>
+            {writable && <p className="muted">{project ? title : 'Private chat'}　·　{assistantName}</p>}
             {writable && !draft && !file && !stored && <div className="suggestions">
-              {['Draft a message','Compare ideas','Plan a project'].map(text =>
+              {['Summarize a document','Plan a project'].map(text =>
                 <Button key={text} onClick={() => {setDraft(text + ': ');input.current?.focus();}}>{text}</Button>)}
             </div>}</div>
             {composer}

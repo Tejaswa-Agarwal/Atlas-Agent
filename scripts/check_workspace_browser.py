@@ -12,7 +12,7 @@ def sign_in(page, url, token):
     page.get_by_role("button", name="Use a bearer token").click()
     page.get_by_label("Bearer token", exact=True).fill(token)
     page.get_by_role("button", name="Continue").click()
-    expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
 
 
 
@@ -82,7 +82,7 @@ def verify_rail(page, width):
     if compact:
         page.get_by_role("button", name="Open navigation").click()
     rail.get_by_role("link", name="Chat", exact=True).click()
-    expect(page.get_by_role("heading", name="Start a conversation")).to_be_visible()
+    expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
     if compact:
         page.get_by_role("button", name="Open navigation").click()
     rail.get_by_role("button", name="Assistant", exact=True).click()
