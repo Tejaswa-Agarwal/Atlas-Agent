@@ -79,3 +79,7 @@ The 320 px visual check caught a wrapping Select button even though the outer pa
 A reload during slide rendering timed out once. A separate controlled fixture reproduced a missed publication when the list loaded before the active-job lookup. Read the queue snapshot first, then load files even if the lookup fails. Retry only the lookup without submitting another job. This ordering addresses the reproduced race. The original timeout has no trace proving its cause.
 
 Active chat WIP applies the assistant mark and compact copy control. Approval cards show the target and scope, direct denial and a review step before Approve once. This deliberately keeps a positive decision behind the exact change or operation preview. Stale decisions refresh the list without replaying the call.
+
+### Populated project and library checks
+
+Run `python scripts/check_hybrid_library.py --screenshots /tmp/h18`. Passed in Chromium at 320, 390, 768 and 1440 px in both themes. Scope changes, filter clearing, long names, explicit selection and toolbar geometry exercised. Independent viewer session verified 404 before membership, download after admission, no mutation controls, and both listing and direct download blocked after revocation. Controlled publication at the queue boundary failed before the recovery change and passed afterward, including a simulated 503 on task lookup. The real disposable slide cancel, retry, reload and image decode flow subsequently passed on desktop and phone. See refreshed [project and library images](../../docs/dashboard/hybrid/README.md).
