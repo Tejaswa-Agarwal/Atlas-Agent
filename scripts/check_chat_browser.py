@@ -377,6 +377,12 @@ def exercise(browser, url, token, width):
     expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
 
     if width == 390:
+        shortcuts = page.get_by_role("navigation", name="Settings shortcuts")
+        expect(shortcuts).to_be_visible()
+        expect(page.get_by_role("link", name="Behavior and instructions")).to_have_count(0)
+        shortcuts.locator("summary").click()
+        shortcuts.get_by_role("link", name="Memory").click()
+        expect(page.locator('[data-screen="memory"]')).to_be_visible()
         page.evaluate("location.hash = 'agents?scope=installation'")
         page.get_by_role("button", name="Tools & limits").click()
         page.get_by_text("Controller execution limits", exact=True).click()

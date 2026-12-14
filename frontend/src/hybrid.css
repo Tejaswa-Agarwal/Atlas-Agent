@@ -251,8 +251,11 @@ body,button,input,textarea,select {font-family:var(--font-body)}
 @media(max-width:767px){
  .management:has(.phone-preferences) .screen-heading,
  .personal-settings:has(.phone-preferences) > :is(.section-picker,.personal-settings-nav),
- .appearance-layout aside,.appearance-layout nav ~ :is(h2,a) {display:none}
+ .appearance-layout aside,.shell .personal-settings-content .appearance-layout nav ~ :is(h2,a) {display:none}
  .phone-preferences {display:block}
+ .shell:has(.phone-preferences) .topnav-shell .mobile-utilities {display:flex;margin-left:auto}
+ .shell:has(.phone-preferences) .mobile-utilities button:first-child {display:none}
+ .chat-center .empty-chat .welcome {padding-bottom:10vh}
  .appearance-layout {gap:32px}
  .shell .phone-preferences .setting-link {min-height:76px;padding:12px 0;border:none;font-size:16px}
  .shell div.phone-preferences .setting-link {min-height:44px;padding:0}

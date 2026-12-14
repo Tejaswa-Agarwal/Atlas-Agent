@@ -49,3 +49,5 @@ Navigation check `python scripts/check_hybrid_navigation.py` passed with 51 disp
 Settings mobile WIP follows 16:1663. Profile opens the full account area including Sign out. Appearance, palette and grouped links replace the repeated heading and section picker on this landing view. Assistant and memory expands to existing destinations.
 
 The offline viewer supports side-by-side and adjustable overlay. Chromium 156 verified switching pairs, image decoding and 50% overlay. With the disposable FastAPI fixture, Linux /proc reported 71,768 KiB controller RSS at readiness and a 75,088 KiB high-water mark after the navigation run. Playwright counted 18 browser requests from sign-in through nine sizes, excluding fixture creation. This excludes Chromium memory, actual inference and document workers.
+
+The first phone comparison found desktop assistant links below the grouped destinations due to selector specificity. Hide those duplicates, expose account access in the preferences header and align the empty chat heading closer to 30:7780's phone counterpart.
