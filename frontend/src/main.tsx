@@ -137,7 +137,7 @@ function App() {
        screen === 'agents' ? <Agents key={page} api={api} initialProject={params.get('scope') === 'installation' ? 'installation' : params.get('project') ?? ''} approvals={() => navigate('tools')}/> : screen === 'account' ?
         <AccountSettings api={api} user={user} section={params.get('section') ?? ''}
           signedOut={signedOut} preferences={
-            <section className="policy-panel"><h2>Appearance</h2><p className="muted">Choose a theme for this browser.</p>
+            <section className="policy-panel"><h2>Appearance</h2>
               <div className="appearance-choices">{themeModes.map(mode => <Button data-mode={mode} key={mode} aria-pressed={theme === mode} onClick={() => setTheme(mode)}><span className="theme-sample" aria-hidden="true"/>{mode}</Button>)}</div>
               <h3>Palette</h3>
               <div className="palette-choices" role="group" aria-label="Palette">

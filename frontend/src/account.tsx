@@ -60,7 +60,21 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
         </section>}{profile.value?.login && <TwoFactor api={api} status={factor}/>}{profile.value && factor.value && <Ownership api={api} requiresCode={factor.value.enabled} profile={profile.value} signedOut={signedOut}/>}</>}
         {active==='sessions' && <BrowserSessions api={api} signedOut={signedOut}/>}
         {active==='preferences' && <div className="appearance-layout">
+          <div className="phone-preferences">
+            <a className="setting-link" href="#account?section=profile"><UserRound/><span>{profile.value?.name ?? 'Profile'}<small>Profile and account</small></span></a>
+          </div>
           <div>{preferences}
+            <nav className="phone-preferences" aria-label="Settings shortcuts">
+              <details>
+                <summary className="setting-link"><Settings2/><span>Assistant &amp; memory<small>Behavior and saved context</small></span></summary>
+                <a className="setting-link" href="#agents">Assistant preferences</a>
+                <a className="setting-link" href="#memory">Memory</a>
+                <a className="setting-link" href="#agent-directory">Assistant directory</a>
+              </details>
+              <a className="setting-link" href="#account?section=security"><Shield/><span>Security &amp; devices<small>Password, 2FA and sessions</small></span></a>
+              <a className="setting-link" href="#account?section=connected"><Link2/><span>Connected accounts<small>Manage linked services</small></span></a>
+              <a className="setting-link" href="#account?section=privacy"><KeyRound/><span>Privacy &amp; data<small>Export or delete account</small></span></a>
+            </nav>
             <h2>Assistant preferences</h2>
             <a className="setting-link" href="#agents"><Settings2/>Behavior and instructions</a>
             <a className="setting-link" href="#memory"><Link2/>Memory</a>

@@ -373,7 +373,7 @@ def exercise(browser, url, token, width):
     page.get_by_role("button", name="light", exact=True).click()
     expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
     page.reload()
-    expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
+    expect(page.get_by_role("heading", name="Appearance")).to_be_visible()
     expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
 
     if width == 390:

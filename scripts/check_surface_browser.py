@@ -93,7 +93,7 @@ def check_view(browser, url, token, width, height, theme):
     check_palette(page)
     for route in ROUTES:
         page.evaluate("route => location.hash = route", route)
-        page.locator('[data-screen="' + route.split("?")[0] + '"] h1').first.wait_for()
+        page.locator('[data-screen="' + route.split("?")[0] + '"] ' + (".appearance-layout" if route == "account?section=preferences" else "h1")).first.wait_for()
         capture(route.replace("?section=", "-"))
     page.close()
     print(width, theme, errors or "surface checks passed", flush=True)
