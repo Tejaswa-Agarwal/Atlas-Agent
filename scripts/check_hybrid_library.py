@@ -51,11 +51,27 @@ def exercise(browser, url, token, width):
             page.locator(".project-workspace").get_by_role("button", name="Readly", exact=True).click()
             expect(page.get_by_text("Launch planning", exact=True)).to_be_visible()
             capture("projects")
+            if width < 768:
+                page.get_by_role("button", name="Search projects").click()
+            page.get_by_label("Filter projects").fill("unmatched")
+            expect(page.get_by_text("No matching projects.")).to_be_visible()
+            page.get_by_label("Filter projects").fill("")
             page.get_by_role("link", name="Project files").click()
             expect(page.get_by_label("Workspace scope")).to_have_value(pid)
             file = page.get_by_role("link", name="Download Reader survey.csv")
             expect(file).to_be_visible()
             capture("files")
+            if width < 768:
+                controls = [page.get_by_label("Folder", exact=True), page.get_by_label("File library"),
+                            page.get_by_role("button", name="Select files", exact=True)]
+                boxes = [control.bounding_box() for control in controls]
+                assert max(b["y"] for b in boxes) - min(b["y"] for b in boxes) < 5, boxes
+                assert all(a["x"]+a["width"] <= b["x"] for a,b in zip(boxes, boxes[1:])), boxes
+                page.get_by_role("button", name="Search files").click()
+            page.get_by_label("Filter files").fill("Launch")
+            expect(file).to_have_count(0)
+            page.get_by_label("Filter files").fill("")
+            expect(file).to_be_visible()
             page.get_by_role("button", name="Select files", exact=True).click()
             page.get_by_label("Select Reader survey.csv").check()
             expect(page.get_by_text("1 selected", exact=True)).to_be_visible()

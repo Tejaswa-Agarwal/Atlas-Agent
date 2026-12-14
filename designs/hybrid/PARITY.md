@@ -73,3 +73,5 @@ Files WIP moves upload and folder creation into the heading, makes bulk selectio
 Projects WIP expands the selected project to the full work area. Reads shared conversations in recent order, reuses the scoped project list for Files and the managed page for Access. Membership counts remain unavailable on the list without additional queries.
 
 Phone comparison WIP places workspace selection in the Files header, moves search to the top bar, puts folders first, and keeps the Unfiled filter available beside sorting.
+
+The 320 px visual check caught a wrapping Select button even though the outer page passed overflow checks. The toolbar now uses one grid. Test individual control bounds as well as search in both screens.

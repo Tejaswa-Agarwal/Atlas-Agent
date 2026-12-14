@@ -250,8 +250,10 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
       <Button onClick={()=>setFolderDialog('create')}><FolderPlus size={17}/>New folder</Button>
       <Button className="primary" aria-label="Upload to library" onClick={()=>setUpload(true)}><Upload size={17}/>Upload</Button>
     </>}</>,actions)}
-    <div className="library-location">
-      {(!host || folder!=='all') && <select data-all={folder==='all'} aria-label="Folder" value={folder} onChange={event=>setFolder(event.target.value)}>
+    <ResourceStatus resource={folders}/>
+    <div className="library-toolbar" data-search={showSearch || !!filter}>{search}
+    <div className="library-location" data-all={folder==='all'}>
+      {(!host || folder!=='all') && <select aria-label="Folder" value={folder} onChange={event=>setFolder(event.target.value)}>
         <option value="all">All files</option><option value="">Unfiled</option>
         {folders.value?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
       </select>}
@@ -260,9 +262,6 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
         <Button onClick={()=>setFolderDialog('delete')}>Delete folder</Button>
       </ActionMenu>}
     </div>
-    <ResourceStatus resource={folders}/>
-    <div className="library-toolbar" data-search={showSearch || !!filter}>{search}
-      <h2>Files</h2>
       <select aria-label="File library" value={sort} onChange={event=>setSort(event.target.value)}>
         <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
       </select>
