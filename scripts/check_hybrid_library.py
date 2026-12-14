@@ -1,0 +1,76 @@
+"""Exercise populated project libraries on the disposable browser fixture."""
+import argparse
+from pathlib import Path
+
+from playwright.sync_api import expect
+
+import check_chat_browser as fixture
+from check_workspace_browser import sign_in
+
+
+def exercise(browser, url, token, width):
+    page = browser.new_page()
+    headers = {"Authorization": "Bearer " + token}
+
+    def post(path, **kwargs):
+        response = page.request.post(url + "/v1/" + path, headers=headers, **kwargs)
+        assert response.ok, (path, response.status)
+        return response.json()
+
+    pid = post("projects", data={"name": "Readly", "confirm": True})["id"]
+    post("projects", data={"name": "Coursework", "confirm": True})
+    post("conversations", data={"name": "Launch planning", "project_id": pid})
+    for name in ["Research", "Deliverables", "Screenshots", "Long folder " + "x"*55]:
+        post("library-folders", params={"project_id": pid}, data={"name": name, "confirm": True})
+    for name in ["Reader survey.csv", "Launch notes.md", "Long filename " + "x"*72 + ".txt"]:
+        post("library", params={"name": name, "project_id": pid}, data=b"Sample text")
+    page.close()
+    for width, height in [(1440, 920), (390, 844), (320, 640), (768, 1024)]:
+        for theme in ("light", "dark"):
+            page = browser.new_page(viewport={"width": width, "height": height},
+                                    color_scheme=theme, reduced_motion="reduce")
+            page.set_default_timeout(6000)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+
+            def capture(name):
+                page.evaluate("document.fonts.ready")
+                page.wait_for_timeout(300)
+                if destination:
+                    folder = destination / theme
+                    folder.mkdir(exist_ok=True, parents=True)
+                    page.screenshot(path=folder / f"{name}-{width}.png")
+                assert not errors, errors
+                overflow = page.evaluate("""() => [...document.querySelectorAll(
+                    'html,.management,.project-workspace,.library-toolbar,.library-location,.library-item'
+                )].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.className)""")
+                assert not overflow, (name, width, overflow)
+
+            sign_in(page, url, token)
+            page.evaluate("location.hash='projects'")
+            page.locator(".project-workspace").get_by_role("button", name="Readly", exact=True).click()
+            expect(page.get_by_text("Launch planning", exact=True)).to_be_visible()
+            capture("projects")
+            page.get_by_role("link", name="Project files").click()
+            expect(page.get_by_label("Workspace scope")).to_have_value(pid)
+            file = page.get_by_role("link", name="Download Reader survey.csv")
+            expect(file).to_be_visible()
+            capture("files")
+            page.get_by_role("button", name="Select files", exact=True).click()
+            page.get_by_label("Select Reader survey.csv").check()
+            expect(page.get_by_text("1 selected", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Done", exact=True).click()
+            expect(page.get_by_text("1 selected", exact=True)).to_have_count(0)
+            page.get_by_label("Workspace scope").select_option("")
+            expect(file).to_have_count(0)
+            expect(page.locator(".folder-strip")).to_have_count(0)
+            page.close()
+            print(width, theme, "passed", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--screenshots", type=Path)
+    destination = parser.parse_args().screenshots
+    fixture.exercise = exercise
+    fixture.browser_check((1440,))
