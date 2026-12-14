@@ -1,5 +1,7 @@
 # Project Atlas
 
+In the Hybrid preview, open **Projects** to choose a shared conversation or its files. In **Files**, check the workspace selector before uploading. Use **Select files** for bulk operations and the folder menu to rename or remove an empty folder. If the task lookup fails, **Retry task lookup** checks for existing work without launching another job. In chat, **Review & approve** opens the proposed operation. **Approve once** confirms it.
+
 On the **atlas-hybrid-ui** preview branch, run `npm ci --prefix frontend` and `npm run build --prefix frontend` before starting FastAPI. The static bundle includes local fonts. No design archive, separate frontend server, new environment variable or database migration is required at runtime. For rollback, restore the previous matching application and frontend build. See [Hybrid verification](designs/hybrid/PARITY.md).
 
 **Atlas is an experimental self-hosted, multi-user AI agent platform.** It is not yet a stable production release.

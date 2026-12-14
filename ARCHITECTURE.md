@@ -1,5 +1,11 @@
 # Atlas web control panel architecture
 
+## Hybrid library recovery and review
+
+The project switch remounts SavedFiles by scope. Resolve the scoped active-job lookup before listing files. A worker can finish while either request is in flight. If the lookup sees a job, Atlas follows its status and checks the queue again before refreshing the listing. If the job already finished, its published files are visible to the subsequent listing. Lookup failure offers an explicit retry and leaves file browsing available. This does not discover changes made by other sessions after the snapshot.
+
+Project access controls use separate membership and managed-project lists. The inline approval card requests the original and proposed contents on demand, binds approval to the reviewed proposal ID, and refreshes after decisions. Only server-eligible operations may request reusable authorization. No new endpoint, role, SQL migration or worker.
+
 ## Hybrid branch
 
 React mounts page content and local navigation into the existing Lit shell. Tablet navigation reuses the rail with an overlay and phone navigation uses a modal drawer. Chat drafts remain in process-local browser memory and clear on sign-out. The existing scoped conversation query accepts optional `activity=true` to include the last turn epoch when available. It uses the same user, agent and project predicates. No schema, permission or worker changes. Administration reads existing overview and team endpoints. Offline design exports and browser evidence stay outside the runtime bundle.

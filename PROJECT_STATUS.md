@@ -2,9 +2,11 @@
 
 ## Atlas Hybrid · in progress · 2026-12-14
 
+Populated project and file screens, scoped toolbar and selection, reload recovery and active conversation review cards are implemented. The populated Chromium fixture passed at 320, 390, 768 and 1440 px in light and dark modes, including viewer revocation and a forced queue lookup failure. Library job and batch suites passed 19 tests. A focused chat, recovery and project selection passed 11 tests with 17 deselected. Approval and cross-account browser checks passed at 1280 and 390. A mobile slide timeout did not recur on subsequent retries. The controlled library race has independent regression coverage. No live services were used.
+
 v0.9.3, schema 57. The [offline package and coverage map](designs/hybrid/PARITY.md) supersede the Stage 0 access blocker. Branch atlas-hybrid-ui now includes the shell, compact access, composer and history, workspace navigation, personal preferences, operator overview and document reader. No data migration. Advanced editors and interaction variants still require individual alignment and qualification. Keep the release gate closed.
 
-The production frontend build passed with a 580.01 kB entry chunk (180.78 kB gzip, previously 572.86 and 178.36). Vite still warns above 500 kB. The backend suite passed 319 tests with 10 opt-in live checks skipped and two deprecation warnings. The new activity assertions passed in a separate four-test conversation run. See [review evidence](UI_REVIEW.md) for browser coverage and limits.
+The production frontend build passed with a 584.59 kB entry chunk (182.15 kB gzip, previously 572.86 and 178.36). Vite still warns above 500 kB. The earlier backend suite passed 319 tests with 10 opt-in live checks skipped and two deprecation warnings. The new activity assertions passed in a separate four-test conversation run. See [review evidence](UI_REVIEW.md) for browser coverage and limits.
 
 ## Phase 2 · pending owner review · 2026-12-13
 

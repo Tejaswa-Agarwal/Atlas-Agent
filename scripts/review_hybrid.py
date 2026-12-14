@@ -34,18 +34,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ["references", "captures", "output"]:
         parser.add_argument(arg, type=Path)
+    parser.add_argument("--library", type=Path, help="Populated check_hybrid_library captures")
+    parser.add_argument("--chat", type=Path, help="ATLAS_CHAT_SCREENSHOTS captures")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
-    for route, name in SCREENS.items():
+    sources = [(route, name, args.library if args.library and route in ("files", "projects")
+                else args.captures) for route, name in SCREENS.items()]
+    if args.chat:
+        sources.extend([("artifact", "Chat", args.chat), ("approval", "Chat", args.chat),
+                        ("details", "Prototype / Review write", args.chat)])
+    for route, name, folder in sources:
         for width, height in [(1440, 920), (390, 844)]:
             for theme in ["Light", "Dark"]:
                 frame, = [f for f in manifest.values() if f.get("name") == name
                           and f.get("theme") == theme and f["width"] == width]
                 pairs.append([
-                    f'{name} · {theme} · {width} · {frame["id"]}',
+                    f'{name} ({route}) · {theme} · {width} · {frame["id"]}',
                     image(args.references / frame["png"], width, height),
-                    image(args.captures / theme.lower() / f"{route}-{width}.png", width, height),
+                    image(folder / theme.lower() / f"{route}-{width}.png", width, height),
                 ])
     options = "".join(f"<option>{html.escape(p[0])}</option>" for p in pairs)
     args.output.write_text("""<!doctype html><meta charset=utf-8>

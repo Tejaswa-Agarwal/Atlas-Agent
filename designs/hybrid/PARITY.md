@@ -83,3 +83,16 @@ Active chat WIP applies the assistant mark and compact copy control. Approval ca
 ### Populated project and library checks
 
 Run `python scripts/check_hybrid_library.py --screenshots /tmp/h18`. Passed in Chromium at 320, 390, 768 and 1440 px in both themes. Scope changes, filter clearing, long names, explicit selection and toolbar geometry exercised. Independent viewer session verified 404 before membership, download after admission, no mutation controls, and both listing and direct download blocked after revocation. Controlled publication at the queue boundary failed before the recovery change and passed afterward, including a simulated 503 on task lookup. The real disposable slide cancel, retry, reload and image decode flow subsequently passed on desktop and phone. See refreshed [project and library images](../../docs/dashboard/hybrid/README.md).
+
+### Active conversation evidence
+
+After building, run these with Playwright, Chromium and the optional document dependencies installed. Use only disposable fixtures.
+
+```sh
+python scripts/check_surface_browser.py --hybrid --screenshots /tmp/hybrid-landing
+python scripts/check_hybrid_library.py --screenshots /tmp/hybrid-library
+ATLAS_CHAT_SCREENSHOTS=/tmp/hybrid-chat python scripts/check_chat_browser.py
+python scripts/review_hybrid.py /tmp/refhy /tmp/hybrid-landing /tmp/review.html --library /tmp/hybrid-library --chat /tmp/hybrid-chat
+```
+
+The chat capture uses the Ember palette and System preference. Emulated OS changes switch the palette and appearance together. A previous palette-only attempt left light surfaces in dark captures and was discarded. Compare artifacts and pending requests to Chat, expanded review to Prototype / Review write. The examples use a protected personal text change, not the shared PDF in the export. The user sees an additional review step before an affirmative decision. Original and proposed contents remain visible during confirmation. Approval expiry is enforced by the backend. Offline devices, real external tool calls and the full editor state matrix remain unqualified.

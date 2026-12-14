@@ -1,5 +1,9 @@
 # Atlas changelog
 
+## 2026-12-14 · Project libraries and active chat
+
+Moved uploads and folders into the library heading, added selection mode and grouped shared project controls. Fixed a missed file publication during reload. Active chat now labels the assistant, displays compact copy and file actions and shows the approval target and scope before confirmation.
+
 ## 2026-12-14 · Hybrid preview branch
 
 Introduced responsive navigation and scoped chat activity, compact sign-in, per-chat drafts, assistant selection, contextual project and file navigation, document preview, personal preferences and an operator overview. Fixed stale provider selection immediately after saving. Added offline reference comparisons, long-history checks and account-role browser tests.

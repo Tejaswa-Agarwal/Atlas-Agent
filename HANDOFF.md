@@ -4,7 +4,9 @@
 
 Work on atlas-hybrid-ui from fbd062a. Use the checked-in ZIP exclusively, extracted outside the repository. Do not reconnect to Figma. The original Stage 0 blocker is resolved. Start with [parity and commands](designs/hybrid/PARITY.md) and [review evidence](UI_REVIEW.md). Keep main, production, Milestone 5 and autonomy untouched.
 
-Most recent checkpoint 1aa6271 fixes mobile preferences and tests the grouped Memory shortcut. Previous checks caught hidden focus targets, ambiguous project links and reopening a stale provider after save. The provider list now invalidates while reloading. Next match populated Libraries and Projects against the exact frames with personal, shared and revoked fixtures. Check the file toolbar, mobile operations, upload progress and empty states. Then qualify active chat, pending decisions, settings and operator editor states. Preserve each WIP on the remote branch before slow tests. Earlier context below is historical.
+Latest application checkpoint 6fc9072, with capture support at acca5dd. Populated project and file workflows are in frontend/src/management.tsx and hybrid.css. The queue snapshot now precedes listing after a controlled reproduction of missed file publication. The original slide timeout was intermittent. A palette-only override produced invalid mixed-theme screenshots. Use the System appearance capture workflow in designs/hybrid/PARITY.md. Run npm run build --prefix frontend before the browser scripts.
+
+Next compare long mobile history and archive states, including focus, dates, drawer geometry and project switching against the ZIP. Then handle nested editors, failure states and cross-browser accessibility. Use the current status and parity record for verification. Older checkpoints below are historical.
 
 ## Current checkpoint
 

@@ -1,6 +1,6 @@
 # Atlas development roadmap
 
-Current priority on atlas-hybrid-ui is the [Hybrid redesign](designs/hybrid/PARITY.md). Offline sources verified. Stages 1–6 have implementation checkpoints. Stage 7 remains open for detailed geometry, interaction, accessibility and device testing. Finish populated project and library workflows, then qualify the remaining state matrix before owner review. Milestone 5 and autonomy remain paused.
+Current priority on atlas-hybrid-ui is the [Hybrid redesign](designs/hybrid/PARITY.md). Offline sources verified. Stages 1–6 have implementation checkpoints. Stage 7 remains open for detailed geometry, interaction, accessibility and device testing. Populated projects, file libraries and active response actions have fixture coverage. Next qualify history and archive interactions, then the remaining editor, error and accessibility matrix before owner review. Milestone 5 and autonomy remain paused.
 
 Atlas is working toward a stable v1.0 as a reliable, lightweight, multi-user AI assistant. Keep one controller process, SQLite WAL, static web assets and an approximately 1 GB RAM deployment target. Run expensive optional workloads on isolated workers as needed. Develop one usable slice at a time, starting with long-running execution. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the current baseline and verification.
 
