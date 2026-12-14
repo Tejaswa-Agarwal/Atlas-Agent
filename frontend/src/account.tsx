@@ -22,7 +22,7 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
 }) {
   const active = sections.find(([id])=>id===section)?.[0] ?? 'profile';
   const factor = useResource<{enabled:boolean;available:boolean}>(api,active==='security' ? 'account/factor' : '');
-  const profile = useResource<Profile>(api,active==='profile' || active==='security' ? 'account' : '');
+  const profile = useResource<Profile>(api,active==='profile' || active==='security' || active==='preferences' ? 'account' : '');
   const [error,setError] = useState('');
   const [profileSaved,setProfileSaved] = useState(false);
   async function logout() {
@@ -33,6 +33,8 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
   const navigation = <nav className="personal-settings-nav" aria-label="Personal settings">
         {sections.map(([id,label,Icon])=><a key={id} href={'#account'+query({section:id})}
           aria-current={active===id ? 'page' : undefined}><Icon size={17} aria-hidden="true"/>{label}</a>)}
+        <a href="#agents"><Settings2 size={17}/>Assistant</a>
+        <a href="#memory"><Link2 size={17}/>Memory</a>
       </nav>;
   return <Screen title="Account Settings"  action={<Button onClick={() => void logout()}>Sign out</Button>}>
     <ErrorNotice message={error}/>
@@ -57,7 +59,23 @@ export function AccountSettings({api,user,section,signedOut,preferences}: {
           </ActionForm> : <p className="muted">This account signs in with a bearer token.</p>}
         </section>}{profile.value?.login && <TwoFactor api={api} status={factor}/>}{profile.value && factor.value && <Ownership api={api} requiresCode={factor.value.enabled} profile={profile.value} signedOut={signedOut}/>}</>}
         {active==='sessions' && <BrowserSessions api={api} signedOut={signedOut}/>}
-        {active==='preferences' && <>{preferences}<a href="/dashboard/next/licenses/clawui.txt">Third-party licence</a></>}
+        {active==='preferences' && <div className="appearance-layout">
+          <div>{preferences}
+            <h2>Assistant preferences</h2>
+            <a className="setting-link" href="#agents"><Settings2/>Behavior and instructions</a>
+            <a className="setting-link" href="#memory"><Link2/>Memory</a>
+            <a className="setting-link" href="#agent-directory"><UserRound/>Assistant directory</a>
+          </div>
+          <aside>
+            <ResourceStatus resource={profile}/>
+            <a className="setting-link profile-summary" href="#account?section=profile"><UserRound/>{profile.value?.name ?? 'Profile'}</a>
+            <a className="setting-link" href="#account?section=security"><KeyRound/>Password and two-factor authentication</a>
+            <a className="setting-link" href="#account?section=sessions"><Laptop/>Active sessions</a>
+            <a className="setting-link" href="#account?section=connected"><Link2/>Connected accounts</a>
+            <a className="setting-link" href="#account?section=privacy"><Shield/>Privacy and data</a>
+          </aside>
+          <a href="/dashboard/next/licenses/clawui.txt">Third-party licence</a>
+        </div>}
         {active==='privacy' && <PrivacySettings api={api} user={user} signedOut={signedOut}/>}
         {active==='connected' && <DiscordAccountLink api={api} user={user}/>}
       </div>

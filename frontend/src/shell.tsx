@@ -92,7 +92,7 @@ export function Shell({role, active, title, groups, version, navigate, search, h
     const back = () => closeDrawer();
     window.addEventListener('popstate',back);
     const nav = host.current?.querySelector('#atlas-nav');
-    (nav?.querySelector<HTMLElement>('[aria-current="page"]') ?? nav?.querySelector<HTMLElement>('.nav-collapse-toggle'))?.focus();
+    nav?.querySelector<HTMLElement>('.nav-collapse-toggle')?.focus();
     function trap(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();

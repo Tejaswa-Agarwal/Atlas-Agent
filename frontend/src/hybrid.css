@@ -160,3 +160,24 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .shell .management .screen-heading h1 {font:600 23px/32px var(--font-body)}
  .shell .project-workspace .detail-panel {padding:16px}
 }
+
+/* Personal preferences */
+.shell .personal-settings-content[data-section=preferences] {width:100%;max-width:none}
+.appearance-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,364px);gap:36px;align-items:start}
+.appearance-layout aside {background:var(--rail);border-radius:16px;padding:12px 20px}
+.appearance-layout .policy-panel {padding-top:0}
+.appearance-layout h3 {margin:22px 0 10px}
+.setting-link {display:flex;gap:13px;align-items:center;padding:16px 4px;min-height:68px;color:var(--text);font-weight:600;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.setting-link svg {width:19px;flex:none;color:var(--muted)}
+.setting-link:after {content:"›";margin-inline-start:auto;color:var(--muted)}
+.setting-link:hover {color:var(--accent)}
+.appearance-choices,.palette-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.shell .appearance-choices .button {display:grid;text-transform:capitalize;gap:8px;padding:0;justify-items:start;background:none;border:0;width:100%;grid-template-columns:1fr;min-width:0}
+.theme-sample {height:clamp(74px,8vw,118px);width:100%;border-radius:12px;border:1px solid var(--line);background:linear-gradient(90deg,#e8edf2 22%,transparent 22%),linear-gradient(#acb3bd 12%,transparent 12% 48%,#e8edf2 48%) center right / 68% 80% no-repeat,#fff;background-clip:content-box;padding:9px}
+[data-mode=dark] .theme-sample {filter:invert(.91)}
+[data-mode=system] .theme-sample {background:linear-gradient(90deg,#e8edf2 20%,white 20% 50%,#404852 50%);background-clip:content-box}
+.appearance-choices .button[aria-pressed=true] {color:var(--accent)}
+.appearance-choices [aria-pressed=true] .theme-sample {outline:2px solid var(--accent);outline-offset:1px}
+.shell .palette-choices button {background:var(--rail);border:none}
+.shell .palette-choices [aria-pressed=true] {background:var(--accent-subtle);color:var(--accent)}
+@media(max-width:960px){.appearance-layout{grid-template-columns:minmax(0,1fr);gap:16px}}

@@ -29,3 +29,5 @@ Stage 2 WIP uses compact sign-in and secondary bearer and invitation screens. Th
 Stage 3 WIP adds in-memory drafts, direct assistant selection, task starters and pending actions access. No persisted files or draft text in browser storage. Pending actions currently link to the existing scoped review queue. Indicator counts and explicit preview behavior need review.
 
 Stage 4 WIP adds scoped project and location panels, folder shortcuts, file columns and scheduling shortcuts. Tests now follow the secondary pending actions path. Timestamp and file size remain visible inline on phones.
+
+Stage 5 WIP introduces local personal navigation, linked profile and security actions and selectable theme samples. Settings links use existing account routes. Fixed drawer focus targeting a hidden rail item. Retest with keyboard and both roles.

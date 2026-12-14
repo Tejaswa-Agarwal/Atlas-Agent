@@ -369,7 +369,7 @@ def exercise(browser, url, token, width):
     search.press("Enter")
     expect(page.get_by_role("heading", name="Account Settings")).to_be_visible()
     personal_section(page, "Preferences")
-    page.get_by_label("Palette", exact=True).select_option("slate")
+    page.get_by_role("button", name="Slate", exact=True).click()
     page.get_by_role("button", name="light", exact=True).click()
     expect(page.locator("html")).to_have_attribute("data-theme", "slate-light")
     page.reload()

@@ -253,9 +253,7 @@ def exercise(browser, url, token, _):
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         if width <= 1100:
             page.get_by_role("button", name="Open navigation").click()
-            expect(page.get_by_role("button", name="Assistant", exact=True)).to_be_visible()
-            page.get_by_role("button", name="Assistant", exact=True).click()
-            expect(page.get_by_role("link", name="Assistant Settings", exact=True)).to_be_visible()
+            expect(page.get_by_role("button", name="Settings", exact=True)).to_be_visible()
             expect(page.get_by_role("link", name="Approvals", exact=True)).to_have_count(0)
             capture("navigation")
         page.get_by_role("button", name="Administration", exact=True).click()
@@ -893,6 +891,8 @@ def exercise(browser, url, token, _):
             expect(rate_limits.get_by_text("Atlas cooldown", exact=False)).to_be_visible()
             if screenshots:
                 page.screenshot(path=screenshots / "provider-rate-limits-390.png")
+        if page.get_by_role("button",name="Open navigation").is_visible():
+            page.get_by_role("button",name="Open navigation").click()
         page.get_by_role("button", name="Account settings").click()
         page.get_by_role("button", name="Sign out").click()
         expect(page.get_by_role("heading", name="Sign in")).to_be_visible()
