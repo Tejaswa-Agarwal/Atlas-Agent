@@ -16,19 +16,26 @@ export function Field({name, children}: {name: string; children: ReactNode}) {
 export function ErrorNotice({message}: {message: string}) {
   return message ? <p className="error" role="alert">{message}</p> : null;
 }
-export function Modal({title, children, close, preview=false}: {preview?:boolean;title: string; children: ReactNode; close: () => void}) {
+export function Modal({title, children, close, preview=false, editor}: {editor?:string;preview?:boolean;title: string; children: ReactNode; close: () => void}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const previous = document.activeElement;
     const dialog = ref.current;
-    dialog?.showModal();
+    const container = editor ? dialog?.parentElement : undefined;
+    const scroll = container?.scrollTop ?? 0;
+    if (container) {
+      dialog?.show();
+      container.scrollTop = 0;
+    } else dialog?.showModal();
     return () => {
       dialog?.close();
+      if (container) container.scrollTop = scroll;
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true});
     };
-  }, []);
-  return <dialog ref={ref} aria-label={title} onCancel={close} onKeyDown={event => { if (event.key === "Escape") {event.preventDefault(); close();} }} className={preview?"modal document-reader":"modal"}>
-    <header><h2>{title}</h2>{preview?<Button onClick={close}>Close</Button>:<IconButton label="Close" onClick={close}><X size={16}/></IconButton>}</header>{children}
+  }, [editor]);
+  return <dialog ref={ref} aria-label={title} onCancel={close} onKeyDown={event => { if (event.key === "Escape") {event.preventDefault(); close();} }} className={preview?"modal document-reader":editor?"modal hy-editor":"modal"}>
+    {editor && <button type="button" className="hy-parent" aria-label="Close" onClick={close}>‹　{editor}</button>}
+    <header><h2>{title}</h2>{editor ? null : preview?<Button onClick={close}>Close</Button>:<IconButton label="Close" onClick={close}><X size={16}/></IconButton>}</header>{children}
   </dialog>;
 }
 

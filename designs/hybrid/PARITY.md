@@ -110,3 +110,5 @@ Memory, Automations and Team now use the approved concise titles, contextual act
 The service index uses role-filtered links and the existing owner email editor. System groups current overview readings and loads runtime records when expanded. Phone category headers return to chat. No synthetic telemetry or reset operation. Browser qualification pending.
 
 WIP editor pass adds phone dialogs for invitations, note changes and job creation. Invitation expiry matches the 86400-second API. Preserve required names, memory kind and numeric intervals. Schedule data has no independent timezone or assistant field. Verify both themes with check_surface_browser.py --hybrid and review_hybrid.py --editors.
+
+The initial centered editor pass differed from the desktop PNGs. Rechecking inline editing with the parent list hidden, focus restored on close and destructive confirmation still modal.

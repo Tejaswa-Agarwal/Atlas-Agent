@@ -89,7 +89,7 @@ export function Memory({api,user}: Props) {
       {user.role !== 'viewer' && <Button onClick={() => setShowSettings(true)}>Memory settings</Button>}
     </div>
     {writable && <Button className="primary hy-create" onClick={() => setSelected('new')}>Add memory</Button>}
-    {selected && <Modal title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'Add memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
+    {selected && <Modal editor={deleting || selected==='import' ? undefined : 'Settings'} title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'Add memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
       <ErrorNotice message={memoryError}/>
       <ActionForm action={deleting ? 'Confirm deletion' : selected==='import' ? 'Import' : 'Save memory'} onSubmit={async data => {
         if (selected==='import') {
@@ -242,7 +242,7 @@ export function Automations({api,user}: Props) {
       <Button className="data-row" key={job.id} onClick={() => setSelected(job.id)}><strong>{job.kind.replaceAll("_"," ")}</strong><span className="state-label">{job.status.replaceAll("_"," ")}</span><span className="muted">{job.progress}</span></Button>)}
       {jobs.value?.length===0 && <p className="resource-empty">No jobs.</p>}</div>
     {writable && <Button className="hy-task" onClick={() => setMode('job')}>Run a task now <span aria-hidden="true">›</span></Button>}
-    {mode && <Modal title={mode==='job' ? 'Queue task' : 'Create schedule'} close={() => setMode(undefined)}>
+    {mode && <Modal editor="Automations" title={mode==='job' ? 'Queue task' : 'Create schedule'} close={() => setMode(undefined)}>
       <ActionForm action={mode==='job' ? 'Queue' : 'Save schedule'} onSubmit={async data => {
         const start = data.get('start');
         const payload={prompt:data.get('prompt'),kind:'agent',use_tools:data.has('tools'),
@@ -402,7 +402,7 @@ export function Team({api,user,invite}: Props & {invite:boolean}) {
         members.reload();
       }}><p>Disconnect Discord for {revokeDiscord.name}?</p></ActionForm>
     </Modal>}
-    {mode && <Modal title={mode==='invite' ? 'Invite teammate' : mode==='token' ? 'Add bearer member' : 'Change role'} close={() => {setMode(undefined);setInvitation('');setToken('');}}>
+    {mode && <Modal editor={mode==='invite' ? 'Team' : undefined} title={mode==='invite' ? 'Invite teammate' : mode==='token' ? 'Add bearer member' : 'Change role'} close={() => {setMode(undefined);setInvitation('');setToken('');}}>
       {invitation ? <><p>Share this single-use invitation privately.</p>{invitationDelivery && <p role="status">{invitationDelivery}</p>}<input aria-label="Invitation link" value={invitation} readOnly onFocus={event => event.currentTarget.select()}/></> :
         token ? <><p>Share this bearer token privately. Atlas displays it once.</p>
           <input aria-label="Generated bearer token" value={token} readOnly onFocus={event => event.currentTarget.select()}/></> :
