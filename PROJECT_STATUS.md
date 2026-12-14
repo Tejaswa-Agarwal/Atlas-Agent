@@ -1,6 +1,10 @@
 # Atlas project status
 
-Hybrid Stage 0 · [reference checklist](designs/hybrid/PARITY.md). The approved handoff is on atlas-hybrid-ui. Baseline build passed with the existing 572.86 kB main chunk warning (178.36 kB gzip). Chromium baseline checks passed on 31 surfaces in each of four viewport and theme combinations. All 124 PNG dimensions were verified. Visual implementation and qualification are blocked pending Figma read access. No application or schema change.
+## Atlas Hybrid · in progress · 2026-12-14
+
+v0.9.3, schema 57. The [offline package and coverage map](designs/hybrid/PARITY.md) supersede the Stage 0 access blocker. Branch atlas-hybrid-ui now includes the shell, compact access, composer and history, workspace navigation, personal preferences, operator overview and document reader. No data migration. Advanced editors and interaction variants still require individual alignment and qualification. Keep the release gate closed.
+
+The production frontend build passed with a 580.01 kB entry chunk (180.78 kB gzip, previously 572.86 and 178.36). Vite still warns above 500 kB. The backend suite passed 319 tests with 10 opt-in live checks skipped and two deprecation warnings. The new activity assertions passed in a separate four-test conversation run. See [review evidence](UI_REVIEW.md) for browser coverage and limits.
 
 ## Phase 2 · pending owner review · 2026-12-13
 

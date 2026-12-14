@@ -51,3 +51,19 @@ Settings mobile WIP follows 16:1663. Profile opens the full account area includi
 The offline viewer supports side-by-side and adjustable overlay. Chromium 156 verified switching pairs, image decoding and 50% overlay. With the disposable FastAPI fixture, Linux /proc reported 71,768 KiB controller RSS at readiness and a 75,088 KiB high-water mark after the navigation run. Playwright counted 18 browser requests from sign-in through nine sizes, excluding fixture creation. This excludes Chromium memory, actual inference and document workers.
 
 The first phone comparison found desktop assistant links below the grouped destinations due to selector specificity. Hide those duplicates, expose account access in the preferences header and align the empty chat heading closer to 30:7780's phone counterpart.
+
+### 2026-12-14 qualification record
+
+Run in a disposable environment with existing optional test extras, Playwright and Chromium. Use `npm ci --prefix frontend` for a clean install. Keep the ZIP outside runtime assets. The locked frontend production build passed with the existing chunk size warning.
+
+| Command | Observed scope |
+|---|---|
+| `python -m pytest -q` | 319 passed, 10 live opt-ins skipped, two deprecation warnings (Starlette test client and discord audioop). No live provider qualification. |
+| `python -m pytest -q tests/test_conversations.py` | 4 passed after adding scoped activity assertions. |
+| `python scripts/check_surface_browser.py --hybrid --screenshots /tmp/h10surf` | 32 landing states × light/dark × 1440/390 passed overflow, button naming and base contrast checks. Smallest tested base contrast 6.26. Repeated access, chat and appearance after the final CSS adjustment. |
+| `python scripts/check_stitch_browser.py --screenshots /tmp/h9flow` | Passed at 360, 390, 430, 768, 1024, 1440 and 1920 plus owner setup. Provider fixture exercised immediate model reselection following the stale editor fix. This run spanned the phone preferences update. |
+| `python scripts/check_workspace_browser.py` | Member denied administration, administrator overview available, keyboard navigation, transcript and integration checks passed at 1280 and 390. |
+| `python scripts/check_account_browser.py` and `python scripts/check_stitch_approvals.py` | Account lifecycle, transfer, approval, rejection and cross-account denial passed at 1280 and 390. |
+| `python scripts/check_chat_browser.py` | Chat, generation, pause/resume, reconnect, approvals and history at 1280 and 390. |
+
+[Tracked examples](../../docs/dashboard/hybrid/README.md) are disposable captures. Full local review HTML pairs 128 images and checks dimensions. Some are closest workflow matches. No full 628-state geometry sign-off. Outstanding checks include populated file and project operations, all nested editors, pending/revoked decisions, role-specific drawer variants, slow and interrupted flows, translated labels, physical keyboards and touch, 200% zoom, screen readers, Firefox and WebKit. The ZIP references take precedence over historical Phase 2 decisions.

@@ -1,5 +1,9 @@
 # Atlas web control panel architecture
 
+## Hybrid branch
+
+React mounts page content and local navigation into the existing Lit shell. Tablet navigation reuses the rail with an overlay and phone navigation uses a modal drawer. Chat drafts remain in process-local browser memory and clear on sign-out. The existing scoped conversation query accepts optional `activity=true` to include the last turn epoch when available. It uses the same user, agent and project predicates. No schema, permission or worker changes. Administration reads existing overview and team endpoints. Offline design exports and browser evidence stay outside the runtime bundle.
+
 ## Phase 2 dashboard and queue resilience
 
 React keeps existing deep links, role checks and scoped APIs. Chat options use local state. Prompt cues, an attachment or a selected skill can request existing tool discovery. The controller retains policy, approval and execution authority. Project file navigation selects the project scope through the existing library. Shared content styling lives in frontend/src/surfaces.css.

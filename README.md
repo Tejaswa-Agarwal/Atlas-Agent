@@ -1,5 +1,7 @@
 # Project Atlas
 
+On the **atlas-hybrid-ui** preview branch, run `npm ci --prefix frontend` and `npm run build --prefix frontend` before starting FastAPI. The static bundle includes local fonts. No design archive, separate frontend server, new environment variable or database migration is required at runtime. For rollback, restore the previous matching application and frontend build. See [Hybrid verification](designs/hybrid/PARITY.md).
+
 **Atlas is an experimental self-hosted, multi-user AI agent platform.** It is not yet a stable production release.
 
 Licensed under [AGPL-3.0-only](LICENSE). Third-party components retain their respective licences; see [Third-party notices](THIRD_PARTY_NOTICES.md). See [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md) before submitting changes or reporting vulnerabilities.

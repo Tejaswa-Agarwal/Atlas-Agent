@@ -1,5 +1,9 @@
 # Atlas web console
 
+## Hybrid branch
+
+Use [the bundled handoff](designs/hybrid/Atlas-Hybrid-Spec.md) and the offline ZIP as the design authority. The local Instrument Sans font and semantic light/dark tokens live in frontend/src/hybrid.css and the entry module. The 64 px rail keeps its 244 px companion panel from 1200 px upwards. At 768–1199 px use the secondary overlay. Phones use a drawer capped at 310 px. Compare both themes at 1440 × 920 and 390 × 844 before signing off.
+
 ## Phase 2 content
 
 Use frontend/src/surfaces.css for the shared reading width, headings, labeled fields and compact management rows. Put frequent actions next to the relevant item, secondary changes in disclosures and sensitive actions in explicit review flows. Keep mobile forms in one column. See [paired examples](docs/dashboard/phase-2/README.md) and [contrast checks](UI_REVIEW.md).

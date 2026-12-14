@@ -1,5 +1,11 @@
 # Control UI review
 
+## Hybrid review · in progress
+
+[32 native screenshots with reference IDs and observations](docs/dashboard/hybrid/README.md) · [Reproduction and open checks](designs/hybrid/PARITY.md)
+
+The earlier Phase 2 layouts below are historical. The offline package replaces live design access. Matching dimensions and passing navigation tests do not establish visual parity.
+
 [Phase 2 visual review with 42 desktop and phone comparisons](docs/dashboard/phase-2/README.md) · [Qualification](PROJECT_STATUS.md)
 
 ## Earlier shell review

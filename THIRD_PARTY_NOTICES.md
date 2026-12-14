@@ -1,5 +1,9 @@
 # Third-party notices
 
+## Instrument Sans
+
+Copyright 2022 The Instrument Sans Project Authors. Distributed locally via @fontsource/instrument-sans under the [SIL Open Font License 1.1](frontend/Instrument-Sans-LICENSE.txt).
+
 ## ClawUI and OpenClaw
 
 Atlas adapts ClawUI revision `af3b080d659c6c90300d5141b1bbcb3f4a42d338`. ClawUI declares MIT in its README and identifies OpenClaw as its upstream. The distribution includes the upstream MIT text and OpenClaw Foundation copyright notice. [ClawUI source and licence declaration](https://github.com/imphillip/clawui/tree/af3b080d659c6c90300d5141b1bbcb3f4a42d338) · [OpenClaw licence](https://github.com/openclaw/openclaw/blob/main/LICENSE)

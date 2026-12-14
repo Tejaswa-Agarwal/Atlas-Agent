@@ -1,6 +1,10 @@
 # Atlas handoff for Codex Cloud
 
-Hybrid Stage 0 on atlas-hybrid-ui · v0.9.3 schema 57. Branch base 76d510a has the same application as 80f55ab. See [coverage map and capture command](designs/hybrid/PARITY.md) at e0530c4. Next verify read-only Figma access to EZVAbWvjWmleBER8VP4Psm page 6:668 and inspect Stage 1 frames. Cloud CONNECT returned 403 and the confirmed plugin installation did not complete. No UI edits until references are available. Keep production, main, Milestone 5 and autonomy untouched.
+## Hybrid WIP · 2026-12-14 · v0.9.3 schema 57
+
+Work on atlas-hybrid-ui from fbd062a. Use the checked-in ZIP exclusively, extracted outside the repository. Do not reconnect to Figma. The original Stage 0 blocker is resolved. Start with [parity and commands](designs/hybrid/PARITY.md) and [review evidence](UI_REVIEW.md). Keep main, production, Milestone 5 and autonomy untouched.
+
+Most recent checkpoint 1aa6271 fixes mobile preferences and tests the grouped Memory shortcut. Previous checks caught hidden focus targets, ambiguous project links and reopening a stale provider after save. The provider list now invalidates while reloading. Next match populated Libraries and Projects against the exact frames with personal, shared and revoked fixtures. Check the file toolbar, mobile operations, upload progress and empty states. Then qualify active chat, pending decisions, settings and operator editor states. Preserve each WIP on the remote branch before slow tests. Earlier context below is historical.
 
 ## Current checkpoint
 

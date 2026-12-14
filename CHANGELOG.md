@@ -1,6 +1,8 @@
 # Atlas changelog
 
-Hybrid preparation on atlas-hybrid-ui adds a 1440 × 920 and 390 × 844 light and dark baseline mode to the disposable browser checks. No user-facing changes.
+## 2026-12-14 · Hybrid preview branch
+
+Introduced responsive navigation and scoped chat activity, compact sign-in, per-chat drafts, assistant selection, contextual project and file navigation, document preview, personal preferences and an operator overview. Fixed stale provider selection immediately after saving. Added offline reference comparisons, long-history checks and account-role browser tests.
 
 ## Unreleased
 
