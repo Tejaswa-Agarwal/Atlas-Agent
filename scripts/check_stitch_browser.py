@@ -473,7 +473,7 @@ def exercise(browser, url, token, _):
         expect(page.locator(".file-content")).to_have_text("Verified Atlas workspace file.")
         capture("files")
         page.evaluate("location.hash = 'memory'")
-        page.get_by_role("button", name="New memory").click()
+        page.get_by_role("button", name="Add memory").click()
         page.get_by_label("Memory text").fill(f"Memory at {width} pixels")
         page.get_by_role("button", name="Save memory").click()
         expect(page.get_by_text(f"Memory at {width} pixels", exact=True)).to_be_visible()

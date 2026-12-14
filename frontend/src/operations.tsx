@@ -62,16 +62,13 @@ export function Memory({api,user}: Props) {
   const suffix = query(values);
   const notes = useResource<MemoryNote[]>(api,'memories'+query({...values,q:search,offset:String(offset)}));
   const writable = user.role !== 'viewer' && (scope !== 'team' || admin(user));
-  return <Screen title="Memory & Knowledge" description="Search and maintain memory in your current scope."
-    action={<div className="command-row">
-      {user.role !== 'viewer' && <Button onClick={() => setShowSettings(true)}>Memory settings</Button>}
-      {writable && <Button className="primary" onClick={() => setSelected('new')}>New memory</Button>}
-    </div>}>
+  return <Screen title="Memory" description={project ? 'Review what Atlas can recall in this project.' :
+    scope==='team' ? 'Review shared team knowledge.' : 'Review what Atlas can recall in your private chats.'}>
     {showSettings && <MemorySettings api={api} close={() => setShowSettings(false)}/>}
-    <div className="command-row"><Field name="Scope"><select value={scope} onChange={event => {setScope(event.target.value);setOffset(0);}}>
+      <Field name="Search memory"><input placeholder="Search notes" type="search" value={search} maxLength={512} onChange={event => {setSearch(event.target.value);setOffset(0);}}/></Field>
+    <div className="memory-scope"><Field name="Scope"><select value={scope} onChange={event => {setScope(event.target.value);setOffset(0);}}>
       <option value="personal">Personal</option><option value="team">Team</option>{projects.value?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-      <Field name="Search memory"><input type="search" value={search} maxLength={512} onChange={event => {setSearch(event.target.value);setOffset(0);}}/></Field>
-      <ActionMenu label="Memory transfer">      <a className="button" href={'/v1/memories/export'+suffix}>Export JSON</a>{writable && <Button onClick={() => setSelected('import')}>Import JSON</Button>}</ActionMenu></div>
+    </div>
     <ResourceStatus resource={notes}/>
     <div className="data-panel">{notes.value?.map(note => <article className="note-row" key={note.id}>
       <div><span className="mono muted">{note.category ? note.category + ' · automatic' : note.kind}</span>
@@ -86,6 +83,12 @@ export function Memory({api,user}: Props) {
     </article>)}{notes.value?.length===0 && <EmptyState title={search ? 'No matching memories.' : 'No memories yet'} hint={search ? 'Try another search.' : 'Saved preferences and facts appear here.'}/>}</div>
     {(offset>0 || notes.value?.length===20) && <div className="command-row"><Button disabled={!offset} onClick={() => setOffset(offset-20)}>Previous</Button>
       <Button disabled={notes.value?.length!==20} onClick={() => setOffset(offset+20)}>Next</Button></div>}
+    <div className="hy-list-actions">
+      <details><summary>Import or export</summary><a className="button" href={'/v1/memories/export'+suffix}>Export JSON</a>
+        {writable && <Button onClick={() => setSelected('import')}>Import JSON</Button>}</details>
+      {user.role !== 'viewer' && <Button onClick={() => setShowSettings(true)}>Memory settings</Button>}
+    </div>
+    {writable && <Button className="primary hy-create" onClick={() => setSelected('new')}>Add memory</Button>}
     {selected && <Modal title={deleting ? 'Delete memory' : selected==='import' ? 'Import memories' : selected==='new' ? 'New memory' : 'Edit memory'} close={() => {setSelected(undefined);setDeleting(false);}}>
       <ErrorNotice message={memoryError}/>
       <ActionForm action={deleting ? 'Confirm deletion' : selected==='import' ? 'Import' : 'Save memory'} onSubmit={async data => {
@@ -220,8 +223,9 @@ export function Automations({api,user}: Props) {
   const [action,setAction]=useState<{path:string;label:string}>();
   const detail=useResource<JobDetail>(api,selected ? 'jobs/'+selected : '');
   const writable=user.role!=='viewer';
-  return <Screen title="Automations & Scheduled Tasks" description="Queue runs and manage recurring tasks."
-    action={writable && <div className="command-row"><Button onClick={() => setMode('job')}>Queue task</Button><Button className="primary" onClick={() => setMode('schedule')}>New schedule</Button></div>}>
+  const scheduleButton = writable && <Button className="primary hy-create" onClick={() => setMode('schedule')}>New schedule</Button>;
+  return <Screen title="Automations" description="Run tasks in the background or on a schedule."
+    action={scheduleButton}>
     {host && createPortal(<nav className="hy-local" aria-label="Automation shortcuts">
       <button onClick={()=>document.getElementById('schedule-list')?.scrollIntoView()}>Overview</button>
       {writable && <><button onClick={()=>setMode('schedule')}>New schedule</button><button onClick={()=>setMode('job')}>Queue task</button></>}
@@ -235,6 +239,7 @@ export function Automations({api,user}: Props) {
     <h2 id="run-list">Job queue</h2><ResourceStatus resource={jobs}/><div className="data-panel">{jobs.value?.map(job =>
       <Button className="data-row" key={job.id} onClick={() => setSelected(job.id)}><strong>{job.kind.replaceAll("_"," ")}</strong><span className="state-label">{job.status.replaceAll("_"," ")}</span><span className="muted">{job.progress}</span></Button>)}
       {jobs.value?.length===0 && <p className="resource-empty">No jobs.</p>}</div>
+    {writable && <Button className="hy-task" onClick={() => setMode('job')}>Run a task now <span aria-hidden="true">›</span></Button>}
     {mode && <Modal title={mode==='job' ? 'Queue task' : 'New schedule'} close={() => setMode(undefined)}>
       <ActionForm action={mode==='job' ? 'Queue' : 'Create schedule'} onSubmit={async data => {
         const start = data.get('start');
@@ -323,7 +328,7 @@ export function Team({api,user,invite}: Props & {invite:boolean}) {
   const [token,setToken]=useState('');
   const [revokeDiscord, setRevokeDiscord] = useState<Member>();
   const roles=user.role==='owner' ? ['member','viewer','admin'] : ['member','viewer'];
-  return <Screen title="Team & Access Control" description="Invite operators and manage member roles."
+  return <Screen title="Team" description="Filter people by role or account status."
     action={<div className="command-row">
       <Button className="primary" onClick={() => {setInvitation('');setInvitationDelivery('');setMode('invite');}}>Invite teammate</Button>
       <ActionMenu label="Team options">
@@ -334,10 +339,10 @@ export function Team({api,user,invite}: Props & {invite:boolean}) {
         <Button onClick={() => {setToken('');setMode('token');}}>Add bearer member</Button>
       </ActionMenu>
     </div>}>
-    <div className="command-row">
-      <Field name="Search users"><input type="search" value={search} maxLength={100}
+    <div className="team-filters">
+      <Field name="Search members"><input placeholder="Name or email" type="search" value={search} maxLength={100}
         onChange={event=>{setSearch(event.target.value);setOffset(0);}}/></Field>
-      <Field name="Filter by role"><select value={roleFilter} onChange={event=>{setRoleFilter(event.target.value);setOffset(0);}}>
+      <Field name="Role"><select value={roleFilter} onChange={event=>{setRoleFilter(event.target.value);setOffset(0);}}>
         <option value="">All roles</option>{['owner','admin','member','viewer'].map(item=><option key={item}>{item}</option>)}
       </select></Field>
       <Field name="Account status"><select aria-label="Account status" value={statusFilter} onChange={event=>{setStatusFilter(event.target.value);setOffset(0);}}>

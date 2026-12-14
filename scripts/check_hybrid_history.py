@@ -68,7 +68,10 @@ def exercise(browser, url, token, width):
         expect(view.get_by_role("link",name="Reader feedback")).to_be_visible()
         capture("archive")
         view.get_by_role("button",name="Back to history").click()
-        view.get_by_role("button",name="Back",exact=True).click()
+        if width == 1440:
+            page.locator(".atlas-rail").get_by_role("link", name="Chat", exact=True).click()
+        else:
+            view.get_by_role("button",name="Back",exact=True).click()
         expect(draft).to_have_value("Keep this private draft")
         if width == 390:
             menu.click()

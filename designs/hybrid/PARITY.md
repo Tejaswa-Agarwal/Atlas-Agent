@@ -104,3 +104,5 @@ History WIP adds scoped Chat history and Archive views under the existing chat r
 Private archive rows now use existing conversation detail and settings calls for restore. Shared project rows keep restoration in creator-only conversation settings.
 
 History and archive add 12 captures through --history /tmp/h22. The local review now validates 152 pairs. Private restore uses existing confirmation and project archives keep their normal permission checks. Rail return from history awaits retest.
+
+Memory, Automations and Team now use the approved concise titles, contextual actions and stacked phone filters. Retained scope and account-status selectors for permission clarity. WIP pending visual and functional checks.

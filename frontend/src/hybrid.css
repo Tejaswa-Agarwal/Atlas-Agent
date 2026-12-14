@@ -431,3 +431,29 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .history-column .history-entry:has(button) {display:grid;gap:0}
  .history-column .history-entry .button {justify-content:flex-start;padding-inline:0}
 }
+
+/* Hybrid settings lists and scheduled work */
+.shell .management:is([aria-label="Memory"],[aria-label="Team"],[aria-label="Automations"]) {
+  gap:18px;
+  & .screen-heading p {display:block;font:400 16px/22px var(--font-body);margin:8px 0 0}
+  & .field {min-width:0;gap:8px;color:var(--muted);font:400 14px/20px var(--font-body)}
+  & .field :is(select,input) {width:100%;height:46px;font:400 16px/22px var(--font-body);color:var(--text)}
+  & .data-panel, & .field, & .hy-list-actions, & .hy-task {max-width:728px}
+  & .hy-create {width:min(224px,100%)}
+  & h2 {font:600 16px/22px var(--font-body);color:var(--muted)}
+  & .hy-task, & .hy-list-actions>button, & .hy-list-actions summary {
+    display:flex;align-items:center;justify-content:space-between;width:100%;cursor:pointer;
+    padding:0;min-height:54px;border-radius:0;border-bottom:1px solid var(--line);font:600 16px/22px var(--font-body)
+  }
+  & .hy-list-actions summary::after {content:"›"}
+  & .hy-list-actions details[open] summary::after {transform:rotate(90deg)}
+  & .team-filters {display:grid;gap:16px;grid-template-columns:2fr 1fr 1fr}
+}
+@media(max-width:767px) {
+ .shell .management:is([aria-label="Memory"],[aria-label="Team"],[aria-label="Automations"]) {
+   & .team-filters {grid-template-columns:minmax(0,1fr)}
+   & .screen-heading, & .screen-heading>.command-row {display:contents}
+   & .primary {order:1;width:100%}
+   & .screen-heading .action-menu {align-self:flex-end}
+ }
+}

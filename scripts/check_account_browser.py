@@ -156,7 +156,7 @@ def exercise(browser,url,token,width):
         second.reload()
         expect(second.get_by_text("Verified address · "+email)).to_be_visible()
 
-        operator.get_by_label("Search users").fill(username+"-new")
+        operator.get_by_label("Search members").fill(username+"-new")
         operator.get_by_role("button",name="Manage Updated fixture profile").click()
         operator.get_by_label("Action").select_option("recover")
         operator.get_by_role("button",name="Apply account action").click()
@@ -216,7 +216,7 @@ def exercise(browser,url,token,width):
         dialog.get_by_label("Authenticator or recovery code").fill(recovery_codes[2])
         dialog.get_by_role("button",name="Delete account permanently").click()
         expect(page.get_by_role("heading",name="Sign in")).to_be_visible()
-        operator.get_by_label("Search users").fill("")
+        operator.get_by_label("Search members").fill("")
         operator.get_by_label("Account status",exact=True).select_option("deleted")
         expect(operator.get_by_text("Deleted account",exact=True)).to_be_visible()
 
