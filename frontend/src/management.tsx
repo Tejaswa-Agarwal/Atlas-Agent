@@ -5,7 +5,7 @@ import {Disclosure} from './components';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, Download, FileText, Folder, FolderPlus, Upload, Plus, Search, Server, Users } from 'lucide-react';
-import { errorText, query, type Api, type Project, type Thread, type User } from './api';
+import { errorText, UploadError, query, type Api, type Project, type Thread, type User } from './api';
 import { ActionMenu, EmptyState, Button, ErrorNotice, Field, IconButton, Modal } from './components';
 import { hordeAvailability, type ModelAvailability } from './model-availability';
 
@@ -172,6 +172,62 @@ export function Projects({api,user,openChat}: Props & {openChat: (project: strin
 
 const batchLabels = {move:'Move files',copy:'Copy files',delete:'Delete permanently',zip:'Create ZIP',extract:'Extract ZIP',pdf:'Assemble PDF',edit:'Save edited copy',convert:'Convert to PDF',slide:'Render slide',illustrate:'Append image',resize:'Save image copy'};
 type SavedFile = {id:string;name:string;size:number;created_at:number;modified_at:number;folder_id:string|null};
+function LibraryUpload({api,scope,folder,close}:{api:Api;scope:string;folder:string;close:()=>void}) {
+  const transfer = useRef<AbortController|null>(null);
+  const [progress,setProgress] = useState('');
+  const [failure,setFailure] = useState<{remaining:File[];message:string;uncertain:boolean}>();
+  useEffect(()=>()=>transfer.current?.abort(),[]);
+  function cancel() {
+    transfer.current?.abort();
+    close();
+  }
+  async function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (transfer.current) return;
+    const pending = failure?.remaining ?? new FormData(event.currentTarget).getAll('files')
+      .filter((value):value is File=>value instanceof File);
+    const controller = new AbortController();
+    transfer.current = controller;
+    const params = new URLSearchParams(scope);
+    if (folder && folder!=='all') params.set('folder_id',folder);
+    try {
+      for (const [index,file] of pending.entries()) {
+        const label=(index+1)+' of '+pending.length+' · '+file.name;
+        setProgress('Uploading '+label);
+        params.set('name',file.name);
+        try {
+          await api('library?'+params,'POST',file,controller.signal,percent=>{
+            if (!controller.signal.aborted) setProgress((percent===100?'Saving':percent+'%')+' · '+label);
+          });
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          const uncertain = !(error instanceof UploadError) || error.status<400 || error.status>=500 || error.status===408;
+          setFailure({remaining:pending.slice(index), message:errorText(error), uncertain});
+          setProgress('');
+          return;
+        }
+        if (controller.signal.aborted) return;
+      }
+      close();
+    } finally {transfer.current=null;}
+  }
+  return <Modal title={failure?'Upload failed':'Upload to library'} close={cancel}>
+    <form className="stack" onSubmit={submit}>
+      {failure ? <>
+        <p>Your remaining selection is still available.</p>
+        <p role="alert" className="upload-warning">{failure.message}</p>
+        <ul className="upload-remaining">{failure.remaining.map((file,index)=>
+          <li key={index}><span>{file.name}</span><span>{file.size.toLocaleString()} bytes</span></li>)}</ul>
+        {failure.uncertain && <label><input type="checkbox" required key={failure.remaining.length} disabled={!!progress}/>
+          The first file may already be saved. I understand retrying could create a duplicate.</label>}
+        <Button onClick={cancel}>Cancel</Button>
+      </> : <Field name="Choose files"><input type="file" name="files" multiple required disabled={!!progress}/></Field>}
+      {progress && <p role="status">{progress}</p>}
+      <Button className="primary" type="submit" disabled={!!progress}>{failure?'Retry upload':'Upload'}</Button>
+    </form>
+  </Modal>;
+}
+
 function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,location}:{actions:HTMLElement|null;search:ReactNode;location:ReactNode;api:Api;scope:string;filter:string;writable:boolean;clearFilter:()=>void}) {
   const folders = useResource<{id:string;name:string}[]>(api,'library-folders'+scope);
   const [folder,setFolder] = useState('all');
@@ -187,10 +243,6 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
   const [selecting,setSelecting] = useState(false);
   const [sort,setSort] = useState('recent');
   const [upload,setUpload] = useState(false);
-  const [progress,setProgress] = useState('');
-  const [selection,setSelection] = useState(0);
-  const uploading = useRef<AbortController|null>(null);
-  useEffect(()=>()=>uploading.current?.abort(),[]);
   useEffect(()=>setOffset(0),[filter,sort,folder]);
   useEffect(()=>setSelected([]),[filter,sort,folder,offset]);
   const options = new URLSearchParams(scope);
@@ -366,31 +418,8 @@ function SavedFiles({api,scope,filter,writable,clearFilter,actions,search,locati
           </select></Field>}
       </ActionForm>
     </Modal>}
-    {upload && <Modal title="Upload to library" close={()=>{uploading.current?.abort();setUpload(false);setProgress('');files.reload();}}>
-      <ActionForm action="Upload" onSubmit={async form=>{
-        const controller = new AbortController();
-        uploading.current = controller;
-        const selected = form.getAll('files').filter((value):value is File=>value instanceof File);
-        for (const [index,file] of selected.entries()) {
-          const label=(index+1)+' of '+selected.length+' · '+file.name;
-          setProgress('Uploading '+label);
-          try {
-            await api('library'+scope+(scope?'&':'?')+(folder && folder!=='all'?'folder_id='+folder+'&':'')+'name='+encodeURIComponent(file.name),'POST',file,controller.signal,
-              percent=>setProgress((percent===100?'Saving':percent+'%')+' · '+label));
-          } catch (error) {
-            if (controller.signal.aborted) return;
-            setSelection(value=>value+1);
-            setProgress(index+' saved. Select the remaining files to retry.');
-            files.reload();
-            throw error;
-          }
-        }
-        files.reload();setUpload(false);setProgress('');
-      }}>
-        <Field name="Choose files"><input key={selection} type="file" name="files" multiple required/></Field>
-        {progress && <p role="status">{progress}</p>}
-      </ActionForm>
-    </Modal>}
+    {upload && writable && <LibraryUpload api={api} scope={scope} folder={folder}
+      close={()=>{setUpload(false);files.reload();}}/>}
     <ResourceStatus resource={files}/>
     {(!!files.value?.length || offset>0 || filter) && <>
       {visible.length>0 && <><h2 className="library-label">Files</h2><div className="library-head"><strong>Name</strong><span>Modified</span><span>Size</span></div></>}

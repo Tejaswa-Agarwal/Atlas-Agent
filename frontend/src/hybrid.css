@@ -556,3 +556,16 @@ body,button,input,textarea,select {font-family:var(--font-body)}
    & button[type=submit] {width:100%}
  }
 }
+
+.shell .modal[aria-label="Upload failed"] {
+  & .upload-warning {background:var(--warm);color:var(--warning);padding:12px;border-radius:10px}
+  & .upload-remaining {list-style:none;padding:0;margin:0;max-height:35dvh;overflow:auto}
+  & li {display:flex;gap:14px;justify-content:space-between;align-items:center;min-height:54px;border-bottom:1px solid var(--line)}
+  & li span:first-child {overflow-wrap:anywhere}
+  & li span:last-child {flex:none;color:var(--muted)}
+  & button[type=submit] {width:100%}
+}
+@media(max-width:767px) {
+ .shell .modal[aria-label="Upload failed"] {inset:0;width:100%;max-width:100vw;height:100dvh;max-height:100dvh;
+  padding:18px;border:0;border-radius:0;background:var(--canvas)}
+}

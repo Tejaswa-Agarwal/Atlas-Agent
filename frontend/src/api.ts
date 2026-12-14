@@ -10,6 +10,9 @@ export const query = (values: Record<string, string>) => {
   const params = new URLSearchParams(Object.entries(values).filter(([, value]) => value));
   return params.size ? '?' + params.toString() : '';
 };
+export class UploadError extends Error {
+  constructor(message:string, readonly status:number) { super(message); }
+}
 export function client(csrf = '') {
   return async function request<T>(path: string, method = 'GET', data?: unknown, signal?: AbortSignal,
                                    progress?: (percent:number)=>void): Promise<T> {
@@ -26,10 +29,10 @@ export function client(csrf = '') {
       };
       transfer.onload=()=>{
         if (transfer.status>=200 && transfer.status<300 && transfer.response) resolve(transfer.response);
-        else reject(new Error(typeof transfer.response?.detail==='string'?transfer.response.detail:
-          'Upload failed ('+transfer.status+'). Check the file type and size.'));
+        else reject(new UploadError(typeof transfer.response?.detail==='string'?transfer.response.detail:
+          'Upload failed ('+transfer.status+'). Check the file type and size.',transfer.status));
       };
-      transfer.onerror=()=>reject(new Error('Connection lost. Check saved files before retrying.'));
+      transfer.onerror=()=>reject(new UploadError('Connection lost. Check saved files before retrying.',0));
       transfer.onabort=()=>reject(new Error('Upload cancelled.'));
       transfer.onloadend=()=>signal?.removeEventListener('abort',abort);
       signal?.addEventListener('abort',abort,{once:true});
