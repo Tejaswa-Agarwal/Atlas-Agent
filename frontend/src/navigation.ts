@@ -19,7 +19,7 @@ const destinations = [
   {id:'manage-agents', label:'Manage Agents', group:'Administration', icon:'wrench', Icon:Bot, description:'Configure managed agents and access', keywords:'publish configure bots', roles:owners},
   {id:'agent-documents', label:'Agent Documents', group:'Administration', icon:'fileText', Icon:FolderOpen, description:'Edit assistant identity documents', keywords:'soul identity instructions', roles:owners},
   {id:'cognition', label:'Cognition', group:'Administration', icon:'brain', Icon:Brain, description:'Review experimental agent activity', keywords:'autonomy goals', roles:owners},
-  {id:'providers', label:'Model Providers', group:'Administration', icon:'radio', Icon:Server, description:'Configure models and routing', keywords:'api key inference fallback nvidia openrouter', roles:operators},
+  {id:'providers', label:'Providers', group:'Administration', icon:'radio', Icon:Server, description:'Configure models and routing', keywords:'api key inference fallback nvidia openrouter', roles:operators},
   {id:'integrations', label:'Integrations', group:'Administration', icon:'link', Icon:Cable, description:'Manage connected services and tools', keywords:'connections services extensions', roles:operators},
   {id:'team', label:'Team', group:'Administration', icon:'globe', Icon:Users, description:'Manage users and invitations', keywords:'people member invite access', roles:operators},
   {id:'infrastructure', label:'Infrastructure', group:'Administration', icon:'barChart', Icon:Activity, description:'Review system health and activity', keywords:'logs diagnostics monitoring audit', roles:operators},

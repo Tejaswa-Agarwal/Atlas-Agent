@@ -235,3 +235,9 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .modal.document-reader {width:100vw;background:var(--canvas)}
  .modal.document-reader header {position:sticky;top:-18px;padding:8px 0;background:var(--canvas)}
 }
+
+@media (min-width:768px) and (max-width:1199px) {
+ .shell > .atlas-rail {display:flex;position:fixed;inset:0 auto 0 0;width:64px}
+ .shell > :is(.topbar,.atlas-content) {margin-inline-start:64px;width:auto;min-width:0}
+ .shell > .atlas-rail .atlas-brand-mark {width:30px;height:30px}
+}

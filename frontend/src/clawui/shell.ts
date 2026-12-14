@@ -51,8 +51,17 @@ export function renderShell(state: ShellState) {
   const avatar=html`<span class="account-mark">${initials || icons.terminal}</span>`;
   const account = html`<button type="button" aria-label="Account settings" title="Account settings" aria-pressed=${state.active === 'account'}
     @click=${() => state.navigate('account')}>${avatar}</button>`;
+  const rail = html`<nav class="atlas-rail" aria-label="Workspace">
+            <span class="atlas-brand-mark" title="Atlas" aria-label="Atlas">${icons.terminal}</span>
+            ${workspace?.items.map(item => renderTab(item,state))}
+            <div class="rail-space"></div>
+            ${admin ? groupLink(admin.label) : nothing}
+            ${groupLink('Assistant')}${account}
+            ${state.collapsed ? toggle : nothing}
+          </nav>`;
   return html`
     <div data-page=${state.active} class="shell ${chat ? 'shell--chat' : ''} ${state.collapsed ? 'shell--nav-collapsed' : ''} ${drawer ? 'shell--nav-drawer-open' : ''}">
+      ${state.compact && !drawer ? rail : nothing}
       <button type="button" class="shell-nav-backdrop" aria-label="Dismiss navigation" tabindex="-1"
         ?disabled=${!drawer} @click=${state.closeDrawer}></button>
       <header class="topbar" ?inert=${drawer}>
@@ -69,14 +78,7 @@ export function renderShell(state: ShellState) {
       <div class="shell-nav" id="atlas-nav" ?inert=${state.compact && !drawer}>
         <aside class="sidebar ${state.collapsed ? 'sidebar--collapsed' : ''}" role=${drawer ? 'dialog' : 'complementary'}
           aria-label="Navigation" aria-modal=${drawer ? 'true' : nothing}>
-          <nav class="atlas-rail" aria-label="Workspace">
-            <span class="atlas-brand-mark" title="Atlas" aria-label="Atlas">${icons.terminal}</span>
-            ${workspace?.items.map(item => renderTab(item,state))}
-            <div class="rail-space"></div>
-            ${admin ? groupLink(admin.label) : nothing}
-            ${groupLink('Assistant')}${account}
-            ${state.collapsed ? toggle : nothing}
-          </nav>
+          ${!state.compact ? rail : nothing}
           <div class="sidebar-shell" id="atlas-context" ?hidden=${state.collapsed}>
             <div class="sidebar-shell__header">
               <strong>${drawer ? html`<span class="atlas-brand-mark">${icons.terminal}</span> Atlas` : panel?.label ?? ({account:'Personal',projects:'Projects',files:'Locations',automations:'Automations'}[state.active] ?? 'Chats')}</strong>

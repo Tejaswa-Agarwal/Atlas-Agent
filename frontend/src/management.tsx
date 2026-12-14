@@ -406,7 +406,7 @@ export function Files({api,user,initialProject}: Props & {initialProject:string}
   const files = useResource<string[]>(api,'workspace'+scope);
   const file = useResource<WorkspaceFile>(api,selected ? 'workspace/'+encodeURIComponent(selected)+scope : '');
   const writable = user.role !== 'viewer';
-  return <Screen title="Workspace Files & Artifacts" description="Manage saved files and editable workspace notes."
+  return <Screen title="Files"
     action={writable && <div className="command-row"><Button onClick={() => setMode('create')}>New file</Button><Button onClick={() => setMode('upload')}>Import text</Button></div>}>
     <div className="file-workbench">
       <section className="detail-panel"><ProjectPicker project={project} setProject={value => {setSelected('');setProject(value);}} list={projects.value ?? []}/>
@@ -608,10 +608,10 @@ export function Providers({api}: Props) {
     : [...new Set([editing?.model ?? '', model, ...catalogModels].filter(Boolean))];
   const unavailableHordeModel = horde && Boolean(model) && !modelChoices.includes(model);
   const selectedAvailability = horde ? discovery?.availability?.[model] : undefined;
-  return <Screen title="Model Providers" description="Manage approved gateways and the execution fallback sequence.">
+  return <Screen title="Providers">
     <ResourceStatus resource={providers}/><ResourceStatus resource={overview}/>
     {overview.value && <section className="route-overview" aria-label="Automatic routing">
-      <h2>Automatic routing</h2>
+      <h2>Automatic routing</h2><p className="muted">Atlas tries each available provider in order.</p>
       <ol>{overview.value.providers.map((route,i)=><li key={route.name}>
         <small>{i?'Fallback '+i:'Primary'}</small>
         <strong>{providerName(route.name)}</strong><span>{route.model}</span>

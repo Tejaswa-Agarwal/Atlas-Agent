@@ -53,6 +53,7 @@ export function Shell({displayName,role, active, title, groups, version, navigat
   function railPage(page: string) {
     if (page === 'chat' && active === 'chat') {
       setPanel('');
+      if (compact && !open) setDrawer(true);
       if (collapsed && !compact) {
         setCollapsed(false);
         localStorage.setItem('atlas.navigation.collapsed', 'false');
@@ -68,6 +69,7 @@ export function Shell({displayName,role, active, title, groups, version, navigat
       active, title, groups, role, displayName, panel, panelRef, collapsed: !compact && collapsed, compact, drawer, version,
       navigate: railPage,
       toggleGroup: label => {
+        if (compact && !open) {setDrawer(true);setPanel(label);return;}
         setPanel(previous => previous === label && !collapsed ? '' : label);
         if (collapsed) {
           setCollapsed(false);
