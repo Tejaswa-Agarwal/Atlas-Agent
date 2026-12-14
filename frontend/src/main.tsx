@@ -121,7 +121,7 @@ function App() {
       <Suspense fallback={<div className="loading-feed" role="status">Loading {label}…</div>}>
       {screen === 'chat' && (historyMode==='history'||historyMode==='archive') ?
         <ChatHistory key={page} mode={historyMode} api={api} project={params.get('project') ?? ''}
-          initialScope={params.get('scope')==='private'?'':params.get('scope') ?? undefined}
+          restored={refreshHistory} initialScope={params.get('scope')==='private'?'':params.get('scope') ?? undefined}
           thread={params.get('thread') ?? ''} earlier={params.get('earlier')==='1'}
           writable={user.role!=='viewer'} revision={historyRevision} open={navigate}/> :
        screen === 'chat' ? <Chat drafts={drafts} key={page} api={api} user={user} initialProject={params.get('project') ?? ''} initialThread={params.get('thread') ?? ''}

@@ -100,3 +100,5 @@ The chat capture uses the Ember palette and System preference. Emulated OS chang
 The final active chat capture passed both 1440 and 390 px in Chromium, including the protected write after reload, continued generation, PDF download, document task cancellation, retry, image preview and SSE reconnection. The offline viewer passed an image decoding and overlay check with 140 pairs, using previously captured landing screens plus populated library and active chat overrides. This verifies the review workflow, not every frame's visual alignment.
 
 History WIP adds scoped Chat history and Archive views under the existing chat route. Search stays in the drawer on smaller viewports. Archived conversations open read-only with existing creator controls. The drawer archive shortcut scrolls with history, preserving footer space.
+
+Private archive rows now use existing conversation detail and settings calls for restore. Shared project rows keep restoration in creator-only conversation settings.

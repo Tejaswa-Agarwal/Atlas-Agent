@@ -424,3 +424,10 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .history-column h1 {font-size:23px;line-height:32px}
  .history-column .button {flex:1}
 }
+.history-column .history-entry {display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.history-column .history-entry .recent-chat {border:0;min-width:0}
+.history-column .history-entry .button {flex:none}
+@media(max-width:767px){
+ .history-column .history-entry:has(button) {display:grid;gap:0}
+ .history-column .history-entry .button {justify-content:flex-start;padding-inline:0}
+}

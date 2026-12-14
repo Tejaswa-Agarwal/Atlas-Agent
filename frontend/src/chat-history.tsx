@@ -1,18 +1,32 @@
 import {useEffect, useRef, useState} from 'react';
 import {Archive, ChevronRight, X, SquarePen, Search, Folder, Files, Clock} from 'lucide-react';
-import {type Api, type Project, type Thread, query} from './api';
+import {type Api, type Project, type Thread, errorText, query} from './api';
 import {SurfaceTitle} from './shell';
 import {Button, ErrorNotice, IconButton} from './components';
 import {useResource} from './management';
 
-export function ChatHistory({api, project, thread, earlier, revision, writable, open, mode, initialScope}: {
-  mode?: "history"|"archive"; initialScope?:string;
+export function ChatHistory({api, project, thread, earlier, revision, writable, open, mode, initialScope, restored}: {
+  mode?: "history"|"archive"; initialScope?:string; restored?:()=>void;
   api: Api; project: string; thread: string; earlier: boolean; revision: number; writable: boolean;
   open: (page: string) => void;
 }) {
   const [searching,setSearching]=useState(false);
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
+  const [restoring,setRestoring]=useState('');
+  const [failure,setFailure]=useState('');
+  async function restore(item:Thread) {
+    if(restoring || !writable || scopeProject) return;
+    setRestoring(item.id);setFailure('');
+    try {
+      const path='conversations/'+item.id;
+      const current=await api<Thread & {archived:boolean}>(path);
+      if(current.archived) await api(path,'PUT',{name:current.name,archived:false,confirm:true});
+      restored?.();
+      open(route(item.id));
+    } catch (err) {setFailure(errorText(err));threads.reload();}
+    finally {setRestoring('');}
+  }
   const archived = mode === 'archive';
   const list = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -58,17 +72,20 @@ export function ChatHistory({api, project, thread, earlier, revision, writable, 
     onChange={e=>setSearch(e.target.value)} maxLength={100}/>;
   const archiveLink=<button className="archives" onClick={()=>open(view('archive'))}><Archive/>Archived chats</button>;
   const results=<div className="chat-history__list" ref={list}>
-    {!!projects.value?.length && <select className="chat-history__scope" aria-label="Chat history scope" value={scopeProject}
+    {!!projects.value?.length && <select className="chat-history__scope" aria-label="Chat history scope" value={scopeProject} disabled={!!restoring}
       onChange={event => {setScopeProject(event.target.value); setOffset(0);}}>
       <option value="">Private chats</option>
       {projects.value.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
     </select>}
-    <ErrorNotice message={threads.error || previous.error || projects.error}/>
+    <ErrorNotice message={failure || threads.error || previous.error || projects.error}/>
       {!threads.value && !threads.error && <p role="status">Loading chats…</p>}
       {searching && term && !!threads.value?.length && <p role="status">{threads.value.length} {threads.value.length===1?'result':'results'} on this page</p>}
       {threads.value?.map((item,i,all) => <div key={item.id}>
         {(!i || day(item.last_turn)!==day(all[i-1].last_turn)) && <strong className="day">{day(item.last_turn)}</strong>}
-        {link(item.name,route(item.id),item.id===thread)}</div>)}
+        <div className="history-entry">{link(item.name,route(item.id),item.id===thread)}
+          {archived && writable && !scopeProject && <Button disabled={!!restoring} aria-label={'Restore '+item.name} onClick={()=>void restore(item)}>
+            {restoring===item.id?'Restoring…':'Restore chat'}</Button>}
+        </div></div>)}
       {previous.value?.available && link('Earlier chats', route('', '1'), earlier && project === scopeProject)}
       {threads.value?.length === 0 && previous.value?.available !== true && <p className="muted">{term ? 'No matching chats' : archived ? 'No archived chats' : 'No chats yet'}</p>}
       {(offset > 0 || threads.value?.length === 50) && <div className="chat-history__pages">
