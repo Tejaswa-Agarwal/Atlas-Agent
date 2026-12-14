@@ -217,6 +217,8 @@ def exercise(browser, url, token, _):
             page.get_by_role("button", name="Open navigation").click()
         history = page.get_by_role("region", name="Chat history")
         history.get_by_role("button",name="Search chats").click()
+        if width >= 1200:
+            history = page.get_by_role("region", name="Conversation browser")
         search = history.get_by_role("searchbox", name="Search chats")
         search.fill(f"Verification {width}")
         expect(history.get_by_role("link", name=f"Verification {width} updated")).to_be_visible()

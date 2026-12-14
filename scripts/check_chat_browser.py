@@ -708,7 +708,7 @@ def exercise(browser, url, token, width):
         page.get_by_role("button", name="Open navigation").click()
     history = page.get_by_role("region", name="Chat history")
     history.get_by_role("button", name="Archived chats").click()
-    history.get_by_role("link", name=name).click()
+    page.get_by_role("region", name="Conversation browser").get_by_role("link", name=name).click()
     expect(page.locator(".session-name")).to_have_text(name)
     page.get_by_role("button", name="Conversation settings").click()
     page.get_by_role("button", name="Clear history").click()

@@ -390,3 +390,37 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .decision-card {padding:14px}
  .chat .decision-actions .button {padding-inline:8px;font-size:14px}
 }
+
+/* Conversation history and archive */
+.drawer-archive {display:none}
+.shell .sidebar-history .chat-history__list {max-height:none}
+.shell .chat-history .recent-chat[aria-current=page] {font-weight:600}
+.history-title {display:flex;align-items:center;justify-content:space-between;font:600 19px/26px var(--font-body)}
+.history-page {flex:1;min-width:0;overflow:auto}
+.history-column {max-width:730px;margin:28px 60px 48px}
+.history-column h1 {font:600 32px/42px var(--font-body);margin:0}
+.history-column p {margin:10px 0 26px}
+.history-column label {display:block;color:var(--muted);font-size:14px}
+.history-column input,.history-column select {width:100%;height:46px;margin:8px 0 14px;padding-inline:12px;border-radius:10px;border:1px solid var(--line);background:var(--canvas);color:var(--text)}
+.history-column .chat-history__list {max-height:none;overflow:visible}
+.history-column .day {display:block;font-weight:600;color:var(--muted);margin:18px 0 8px}
+.history-column .recent-chat,.history-column .archives {display:flex;align-items:center;justify-content:space-between;padding:12px 0;min-height:52px;border:none;border-bottom:1px solid var(--line);background:none;color:var(--text);font:600 16px/23px var(--font-body);text-decoration:none;width:100%;overflow-wrap:anywhere;text-align:left}
+.history-column .archives {justify-content:flex-start;gap:10px}
+.history-column .recent-chat svg {flex:none}
+.history-column :is(.archives,.recent-chat):hover {color:var(--accent)}
+.history-column .command-row,.history-column .chat-history__pages {margin-top:22px;display:flex;gap:12px}
+.history-column .button,.history-column .chat-history__pages button {min-height:46px;padding-inline:22px}
+.shell .chat-history .chat-history__pages {display:flex}
+@media(max-width:1199px){
+ .desktop-archive {display:none}
+ .drawer-archive {display:block}
+ .shell .sidebar-shell__body:has(.chat-history) {overflow:hidden;min-height:0;flex:1}
+ .shell .chat-history .fixed-links input {padding:0 12px;background:var(--rail);border:1px solid var(--line);border-radius:10px}
+ .shell .chat-history .recent-chat {padding-inline:13px}
+ .shell .chat-history .day {padding-top:16px;padding-bottom:10px}
+}
+@media(max-width:767px){
+ .history-column {margin:24px 18px 40px}
+ .history-column h1 {font-size:23px;line-height:32px}
+ .history-column .button {flex:1}
+}
