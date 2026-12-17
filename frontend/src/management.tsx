@@ -228,11 +228,11 @@ function LibraryUpload({api,scope,folder,destination,close}:{api:Api;scope:strin
         {failure ? <>
           <p>Your remaining selection is still available.</p>
           <p role="alert" className="upload-warning">{failure.message}</p>
-        </> : <Field name="Choose files"><input type="file" multiple onChange={event=>{
+        </> : <label className="choose-local-files">Choose files <span aria-hidden="true">›</span><input type="file" multiple onChange={event=>{
           const added=Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value='';
           setSelection(previous=>[...previous,...added]);
-        }}/></Field>}
+        }}/></label>}
         <ul className="upload-remaining">{(failure?.remaining ?? selection).map((file,index)=>
           <li key={index}>
             <span>{file.name}</span><span>{file.size.toLocaleString()} bytes</span>
@@ -275,6 +275,7 @@ function SavedFiles({api,scope,libraryName,filter,writable,clearFilter,actions,s
   const pending = useResource<{id:string|null}>(api,'library-jobs'+scope,0,true);
   const files = useResource<SavedFile[]>(api,pending.value || pending.error ? 'library?'+options : '');
   const visible = files.value?.slice(0,50) ?? [];
+  const emptyFolder = files.value?.length===0 && !offset && !filter;
   const selected = checkedIds.filter(id=>visible.some(file=>file.id===id));
   const template = visible.find(file=>selected.includes(file.id) && /[.](docx|pptx)$/i.test(file.name));
   const [task,setTask] = useState('');
@@ -339,11 +340,11 @@ function SavedFiles({api,scope,libraryName,filter,writable,clearFilter,actions,s
         <Button onClick={()=>setFolderDialog('delete')}>Delete folder</Button>
       </ActionMenu>}
     </div>
-      <select aria-label="File library" value={sort} onChange={event=>setSort(event.target.value)}>
+      {!emptyFolder && <><select aria-label="File library" value={sort} onChange={event=>setSort(event.target.value)}>
         <option value="recent">Newest first</option><option value="name">Name</option><option value="size">Largest first</option>
       </select>
       {writable && <Button aria-pressed={selecting} aria-label={selecting?'Done':'Select files'} onClick={()=>{setSelected([]);setSelecting(!selecting)}}>
-        {selecting ? 'Done' : <>Select<span>files</span></>}</Button>}
+        {selecting ? 'Done' : <>Select<span>files</span></>}</Button>}</>}
     </div>
     {!!folders.value?.length && folder==='all' && !filter && <section className="library-folders"><h2>Folders</h2>
       <div className="folder-strip">{folders.value.map(item=>
@@ -441,7 +442,14 @@ function SavedFiles({api,scope,libraryName,filter,writable,clearFilter,actions,s
     {upload && writable && <LibraryUpload api={api} scope={scope} folder={folder}
       destination={libraryName+' / '+(folderName ?? (folder && folder!=='all' ? 'Selected folder' : 'Unfiled'))}
       close={()=>{setUpload(false);files.reload();}}/>}
-    <ResourceStatus resource={files}/>
+    {files.error ? <div className="command-row">
+      <ErrorNotice message={files.error}/><Button onClick={files.reload}>Retry listing</Button>
+    </div> : !files.value ? <div role="status" className="library-wait loading-line">
+      Retrieving your authorized files…<progress aria-label="Loading files"/>
+    </div> : emptyFolder && <div className="library-empty">
+      <h2>Empty files</h2>
+      <p className="muted">{folder==='all' ? 'No saved files in this library yet.' : 'This folder has no saved files yet.'}</p>
+    </div>}
     {(!!files.value?.length || offset>0 || filter) && <>
       {visible.length>0 && <><h2 className="library-label">Files</h2><div className="library-head"><strong>Name</strong><span>Modified</span><span>Size</span></div></>}
       {visible.map(file=><div className="library-item" key={file.id}>
@@ -507,7 +515,7 @@ export function Files({api,user,initialProject}: Props & {initialProject:string}
           {writable && <><Button onClick={() => setMode('create')}>New file</Button><Button onClick={() => setMode('upload')}>Import text</Button></>}</div>}
         {files.value?.filter(item => item.toLowerCase().includes(filter.toLowerCase())).map(item =>
           <Button className="data-row" key={item} aria-pressed={selected===item} onClick={() => setSelected(item)}><FileText size={16}/>{item}</Button>)}
-        {writable && files.value?.length === 0 && !filter && <p className="resource-empty">Create a note with New file or add documents to the library.</p>}</section>
+      </section>
       <section hidden={!selected} ref={preview} className="detail-panel">
         <div className="command-row"><h2>{selected}</h2><Button onClick={()=>setSelected('')}>Close preview</Button></div>
         {selected && <ResourceStatus resource={file}/>}

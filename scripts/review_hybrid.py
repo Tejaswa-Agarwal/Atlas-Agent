@@ -52,7 +52,9 @@ def main():
         sources.extend([("invitation", "Invite teammate", args.captures),
                         ("schedule", "Create schedule", args.captures)])
     if args.upload:
-        sources.append(("upload-failed", "Upload failed", args.upload))
+        sources.extend([("upload-failed", "Upload failed", args.upload), ("upload-files", "Upload files", args.upload),
+                        ("upload-progress", "Upload progress", args.upload), ("empty-files", "Empty files", args.upload),
+                        ("loading-files", "Loading files", args.upload)])
     if args.recovery:
         sources.extend([("streaming", "Streaming", args.recovery), ("stopped", "Stopped", args.recovery),
                         ("response-error", "Response error", args.recovery)])

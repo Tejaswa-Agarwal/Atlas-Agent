@@ -16,6 +16,7 @@ def exercise(browser, url, token, width):
         page.set_default_timeout(8000)
         attempts = []
         held = []
+        listings = []
 
         def capture(name):
             if destination:
@@ -28,7 +29,9 @@ def exercise(browser, url, token, width):
 
         def intercept(route):
             if route.request.method != "POST":
-                route.continue_()
+                listings.append(route)
+                if len(listings)>1:
+                    route.continue_()
                 return
             name = parse_qs(urlsplit(route.request.url).query)["name"][0]
             attempts.append(name)
@@ -55,9 +58,20 @@ def exercise(browser, url, token, width):
             form.get_by_role("button",name="Upload",exact=True).click()
 
         try:
-            sign_in(page,url,token)
+            user=page.request.post(url+"/v1/users", headers={"Authorization":"Bearer "+token},
+                                   data={"name":f"Reader {width} {theme}", "role":"member","confirm":True})
+            assert user.ok
+            sign_in(page,url,user.json()["token"])
             page.route("**/v1/library?*",intercept)
             page.evaluate("location.hash='files'")
+            expect(page.get_by_role("progressbar", name="Loading files")).to_be_visible()
+            page.wait_for_timeout(300)
+            capture("loading-files")
+            assert listings
+            listings[0].fulfill(status=503,json={"detail":"Temporary listing failure"})
+            page.get_by_role("button",name="Retry listing").click()
+            expect(page.get_by_role("heading",name="Empty files")).to_be_visible()
+            capture("empty-files")
             names = ["Accepted.txt","Reader survey.csv","Notes.md"]
             select(names)
             progress = page.get_by_role("dialog",name="Upload progress")
@@ -75,7 +89,7 @@ def exercise(browser, url, token, width):
             retry = failure.get_by_role("button",name="Retry upload")
             retry.click()
             expect(page.get_by_role("link",name="Download Notes.md").first).to_be_visible()
-            expect(failure).to_be_hidden()
+            expect(page.get_by_role("dialog")).to_have_count(0)
             assert attempts==names[:2]+names[1:], attempts
             select(["Uncertain.txt"])
             expect(failure.get_by_role("checkbox")).not_to_be_checked()

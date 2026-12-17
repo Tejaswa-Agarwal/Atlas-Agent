@@ -591,3 +591,16 @@ body,button,input,textarea,select {font-family:var(--font-body)}
 @media(max-height:600px){
   .chat .pinned-composer .restore-draft {margin-bottom:6px}
 }
+
+.library-transfer .choose-local-files {
+  display:flex;align-items:center;justify-content:space-between;position:relative;
+  min-height:54px;font-weight:600;cursor:pointer;border-bottom:1px solid var(--line)
+}
+.library-transfer .choose-local-files input {
+  position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0
+}
+.library-transfer .choose-local-files:focus-within {outline:2px solid var(--accent);outline-offset:2px}
+.shell .library-empty,.shell .library-wait {display:grid;gap:10px;margin:16px 0 22px}
+.shell .library-wait progress {width:min(100%,728px);height:8px;accent-color:var(--accent)}
+.shell .management .library-empty h2 {font:600 23px/32px var(--font-body);color:var(--text)}
+.shell .management:has(.library-empty) .library-toolbar {grid-template-columns:1fr}
