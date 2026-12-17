@@ -57,6 +57,7 @@ def main():
                         ("schedule", "Create schedule", args.captures)])
     if args.pickers:
         sources.extend((route, name, args.pickers) for route, name in (
+            ("conversation-settings", "Conversation settings"), ("delete-conversation", "Delete conversation"),
             ("tool-preferences", "Tool preferences"), ("attachments", "Attachments"),
             ("choose-model", "Choose model"), ("custom-model", "Custom model"), ("choose-skill", "Choose skill")))
     if args.denied:

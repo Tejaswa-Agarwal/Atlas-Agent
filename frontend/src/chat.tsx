@@ -86,6 +86,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [attachmentNotice, setAttachmentNotice] = useState('');
+  const [settingsDirty, setSettingsDirty] = useState(false);
   const [dialog, setDialog] = useState<'settings' | 'clear' | 'delete' | 'attachments' | 'model' | 'catalog' | 'skill' | 'options'>();
   const [inspector, setInspector] = useState(false);
   const [older, setOlder] = useState(true);
@@ -428,7 +429,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
       </div>
       <div><a href="#tools" aria-label="Pending actions" title="Pending actions" className="pending-link" data-pending={!!approvals.value?.length}><Clock size={19}/></a>
       {((detail?.creator===user.id && user.role!=='viewer') || (earlierHistory && !project && writable)) &&
-        <IconButton label={detail ? "Conversation settings" : "Clear history"} disabled={!detail && active} onClick={() => setDialog(detail ? 'settings' : 'clear')}><Settings2 size={16}/></IconButton>}
+        <IconButton label={detail ? "Conversation settings" : "Clear history"} disabled={!detail && active} onClick={() => {setSettingsDirty(false);setDialog(detail ? 'settings' : 'clear');}}><Settings2 size={16}/></IconButton>}
       {savedChat && <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton>}</div>
     </div></SurfaceTitle>
     <div className={inspector ? 'chat-body with-inspector' : 'chat-body'}>
@@ -601,20 +602,42 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
         <div className="hy-caution">Provider availability and quotas apply.</div>
       </ActionForm>
     </Modal>}
-    {dialog === 'settings' && detail && <Modal title="Conversation settings" close={() => setDialog(undefined)}>
-      <ActionForm action="Save conversation" onSubmit={async data => {
+    {dialog === 'settings' && detail && <Modal key="settings" editor="Chat" title="Conversation settings" close={() => setDialog(undefined)}>
+      <p className="muted">{detail.name} · {project ? projects.find(item=>item.id===project)?.name || 'Project' : 'Private'}</p>
+      <ActionForm action="Save changes" onSubmit={async data => {
         await api('conversations/'+thread,'PUT',{name:data.get('name'),archived:data.has('archive'),confirm:true});
         setDialog(undefined);setRevision(value=>value+1);historyChanged();
       }}>
-        <Field name="Conversation name"><input required maxLength={100} name="name" defaultValue={detail.name}/></Field>
-        <label><input type="checkbox" name="archive" defaultChecked={detail.archived}/> Archived</label>
-        {!project && <Button disabled={active} onClick={() => setDialog('clear')}>Clear history</Button>}
-        <Button disabled={active} onClick={() => setDialog('delete')}>Delete conversation</Button>
+        <Field name="Title"><input required maxLength={100} name="name" defaultValue={detail.name}
+          onChange={()=>setSettingsDirty(true)}/></Field>
+        <div className="hy-chat-settings">
+          {!settingsDirty && <>
+            <a className="button chat-model-choice" href="#agent-directory">Assistant · {assistantName} <span>›</span></a>
+            {writable && Boolean(routes?.choices.length) && <Button className="chat-model-choice" disabled={routeBusy}
+              onClick={()=>setDialog('catalog')}>Model <span>›</span></Button>}
+            {writable && permitted && <Button className="chat-model-choice" onClick={()=>setDialog('options')}>Tool preferences <span>›</span></Button>}
+            <Button className="chat-model-choice" onClick={()=>{setDialog(undefined);setInspector(true);}}>Execution history <span>›</span></Button>
+          </>}
+          <label className="account-checkbox">Archive conversation<input type="checkbox" name="archive"
+            defaultChecked={detail.archived} onChange={()=>setSettingsDirty(true)}/></label>
+          {settingsDirty ? <p className="muted">Save changes before opening other settings.</p> :
+            <Button className="chat-model-choice" disabled={active} onClick={()=>setDialog('delete')}>
+              {project ? 'Delete conversation' : 'Clear or delete'} <span>›</span>
+            </Button>}
+        </div>
       </ActionForm></Modal>}
-    {dialog === 'delete' && detail && <Modal title="Delete conversation" close={() => setDialog(undefined)}>
-      <ActionForm action="Delete permanently" onSubmit={async () => {
+    {dialog === 'delete' && detail && <Modal key="delete" editor="Chat" title="Delete conversation" close={() => setDialog(undefined)}>
+      <p className="muted">Review the conversation before deleting it.</p>
+      <ActionForm action="Delete chat" onSubmit={async () => {
         await api('conversations/'+thread,'DELETE',{confirm:true});historyChanged();select('');
-      }}><p>Permanently delete {detail.name} and its conversation history?</p></ActionForm></Modal>}
+      }}>
+        <div className="hy-caution">Deleting {detail.name} cannot be undone.</div>
+        <div>
+          <p className="hy-scope">Scope <span className="muted">{project ? projects.find(item=>item.id===project)?.name || 'Shared project' : 'Private'}</span></p>
+          {!project && <Button className="chat-model-choice" disabled={active} onClick={()=>setDialog('clear')}>Clear messages only <span>›</span></Button>}
+          <Button className="chat-model-choice" onClick={()=>setDialog(undefined)}>Cancel <span>›</span></Button>
+        </div>
+      </ActionForm></Modal>}
     {dialog === 'clear' && <Modal title="Clear history" close={() => setDialog(undefined)}>
       <ActionForm action="Clear permanently" onSubmit={async () => {
         await api('conversations/clear-history' + query({conversation_id:thread}), 'POST', {confirm:true});
