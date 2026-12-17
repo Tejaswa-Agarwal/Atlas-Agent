@@ -1,3 +1,4 @@
+import {ChatLibrary} from './chat-library';
 import {SurfaceTitle} from './shell';
 import {DocumentPreview} from './document-preview';
 import { useEffect, useRef, useState } from 'react';
@@ -544,6 +545,9 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
           setDialog(undefined);
         }}/></label>
         <small className="muted">Documents, ZIP, PNG or JPEG up to {displayLimit}</small>
+        <ChatLibrary key={project+':'+thread} api={api} project={project} limit={uploadLimit} attach={upload=>{
+          setFile(upload);setStored('');setError('');setAttachmentNotice('');setDialog(undefined);
+        }}/>
         <strong>This conversation</strong>
         {!files.length && <p className="muted">No saved attachments in this conversation.</p>}
         {files.map(item=><div className="command-row" key={item.id}>

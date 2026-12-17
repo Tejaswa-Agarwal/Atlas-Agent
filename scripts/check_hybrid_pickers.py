@@ -72,6 +72,16 @@ def exercise(browser, url, token, width):
             remove.click()
             expect(message).to_have_value("Keep this draft")
             expect(page.get_by_role("button", name="Save to chat")).to_have_count(0)
+            saved = page.request.post(url + "/v1/library?name=brief.csv",
+                                      headers={"Authorization": "Bearer " + token,
+                                               "Content-Type": "application/octet-stream"}, data=b"year,count\n2026,1\n")
+            assert saved.ok, saved.status
+            attachments.click()
+            page.get_by_role("button", name="Browse personal files").click()
+            page.get_by_role("button", name="brief.csv").first.click()
+            expect(page.get_by_role("button", name="Save to chat")).to_be_visible()
+            expect(message).to_have_value("Keep this draft")
+            page.get_by_role("button", name="Remove attachment").click()
             print(width, theme, "passed", flush=True)
         finally:
             page.close()
