@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-234 pairs include 230 distinct screen IDs out of 628. 398 have no capture in this run. 54 component exports are outside this screen inventory.
+246 pairs include 242 distinct screen IDs out of 628. 386 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -82,14 +82,14 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Choose assistant | Light | 1440 | 30:4996 | agent-directory |
 | Choose assistant | Dark | 390 | 30:5145 | agent-directory |
 | Choose assistant | Light | 390 | 30:5054 | agent-directory |
-| Choose model | Dark | 1440 | 30:5447 | Pending |
-| Choose model | Light | 1440 | 30:5348 | Pending |
-| Choose model | Dark | 390 | 30:5509 | Pending |
-| Choose model | Light | 390 | 30:5410 | Pending |
-| Choose skill | Dark | 1440 | 30:5959 | Pending |
-| Choose skill | Light | 1440 | 30:5878 | Pending |
-| Choose skill | Dark | 390 | 30:6012 | Pending |
-| Choose skill | Light | 390 | 30:5931 | Pending |
+| Choose model | Dark | 1440 | 30:5447 | choose-model |
+| Choose model | Light | 1440 | 30:5348 | choose-model |
+| Choose model | Dark | 390 | 30:5509 | choose-model |
+| Choose model | Light | 390 | 30:5410 | choose-model |
+| Choose skill | Dark | 1440 | 30:5959 | choose-skill |
+| Choose skill | Light | 1440 | 30:5878 | choose-skill |
+| Choose skill | Dark | 390 | 30:6012 | choose-skill |
+| Choose skill | Light | 390 | 30:5931 | choose-skill |
 | Confirm deletion | Dark | 1440 | 30:34544 | Pending |
 | Confirm deletion | Light | 1440 | 30:34424 | Pending |
 | Confirm deletion | Dark | 390 | 30:34635 | Pending |
@@ -122,10 +122,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Create schedule | Light | 1440 | 30:12956 | schedule |
 | Create schedule | Dark | 390 | 30:13112 | schedule |
 | Create schedule | Light | 390 | 30:13017 | schedule |
-| Custom model | Dark | 1440 | 30:5617 | Pending |
-| Custom model | Light | 1440 | 30:5546 | Pending |
-| Custom model | Dark | 390 | 30:5666 | Pending |
-| Custom model | Light | 390 | 30:5595 | Pending |
+| Custom model | Dark | 1440 | 30:5617 | custom-model |
+| Custom model | Light | 1440 | 30:5546 | custom-model |
+| Custom model | Dark | 390 | 30:5666 | custom-model |
+| Custom model | Light | 390 | 30:5595 | custom-model |
 | Data export | Dark | 1440 | 30:19436 | Pending |
 | Data export | Light | 1440 | 30:19332 | Pending |
 | Data export | Dark | 390 | 30:19518 | Pending |

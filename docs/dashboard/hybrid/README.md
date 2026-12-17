@@ -45,6 +45,9 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Access screens
 | Drawer / Member | — | — | [25:3396](light-drawer-member-390.png) | [25:3697](dark-drawer-member-390.png) |
 | Drawer / Account | — | — | [25:3398](light-drawer-profile-390.png) | [25:3699](dark-drawer-profile-390.png) |
 | Access denied | [30:35370](light-denied-1440.png) | [30:35457](dark-denied-1440.png) | [30:35438](light-denied-390.png) | [30:35525](dark-denied-390.png) |
+| Choose model | [30:5348](light-choose-model-1440.png) | [30:5447](dark-choose-model-1440.png) | [30:5410](light-choose-model-390.png) | [30:5509](dark-choose-model-390.png) |
+| Custom model | [30:5546](light-custom-model-1440.png) | [30:5617](dark-custom-model-1440.png) | [30:5595](light-custom-model-390.png) | [30:5666](dark-custom-model-390.png) |
+| Choose skill | [30:5878](light-choose-skill-1440.png) | [30:5959](dark-choose-skill-1440.png) | [30:5931](light-choose-skill-390.png) | [30:6012](dark-choose-skill-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |
