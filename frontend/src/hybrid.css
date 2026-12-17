@@ -647,3 +647,12 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .shell .chat:has(>.hy-editor[open]) .primary {width:100%}
  .shell:has(.chat>.hy-editor[open]) .surface-title::before {content:'Chat';position:absolute;left:60px;top:24px;font-weight:600}
 }
+
+.shell .chat .hy-editor > p + form {margin-top:26px}
+.shell .chat .hy-editor .chat-model-choice svg {flex:none}
+.shell .chat .hy-editor .chat-model-group {gap:0;margin-top:-16px}
+@media(min-width:1200px) {
+ .shell:has(.chat>.hy-editor[open]) {grid-template-rows:0 minmax(0,1fr)}
+ .shell:has(.chat>.hy-editor[open]) .topbar {display:none}
+ .shell .chat:has(>.hy-editor[open]) {padding-top:58px}
+}

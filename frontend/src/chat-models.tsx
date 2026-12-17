@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { errorText, type Api } from './api';
 import { Button, ErrorNotice, Field, Modal } from './components';
 import { ResourceStatus, useResource } from './management';
@@ -63,8 +63,8 @@ export function ChatModelBrowser({api, path, selected, close, onSelect, managed,
         {term ? 'No matching models.' : 'No models available for this chat.'}
       </p>}
       {groups?.map(({provider, label, status, models}) => <section key={provider} className="chat-model-group">
-        <h3>{label}</h3>
-        {status === 'unavailable' && <p className="muted">Live catalog unavailable</p>}
+        {!models.length && <h3>{label}</h3>}
+        {status === 'unavailable' && <p className="muted">{label} · Live catalog unavailable</p>}
         {provider === 'aihorde' && status === 'live' && !models.length &&
           <p className="muted">No approved models have active chat workers.</p>}
         {models.map(model => {
@@ -79,8 +79,8 @@ export function ChatModelBrowser({api, path, selected, close, onSelect, managed,
           ].filter(Boolean).join(' · ');
           return <Button key={model.id} className="chat-model-choice" disabled={busy} aria-pressed={current}
             onClick={() => void choose(provider, model)}>
-            <span><strong>{model.id}</strong>{details && <small className="muted">{details}</small>}</span>
-            {current && <Check size={16} aria-label="Selected"/>}
+            <span><strong>{label} · {model.id}</strong>{details && <small className="muted">{details}</small>}</span>
+            {current ? <Check size={16} aria-label="Selected"/> : <ChevronRight size={16} aria-hidden="true"/>}
           </Button>;
         })}
       </section>)}

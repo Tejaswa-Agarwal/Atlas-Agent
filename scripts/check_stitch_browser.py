@@ -68,7 +68,7 @@ def exercise(browser, url, token, _):
         expect(model_catalog.get_by_role("button", name="example/paid", exact=False)).to_have_count(0)
         assert model_catalog.evaluate("node => node.scrollWidth <= node.clientWidth")
         capture("chat-model-catalog")
-        model_catalog.get_by_role("button", name="Close", exact=True).click()
+        page.get_by_role("button", name="Close", exact=True).click()
         if width in (390, 1440):
             page.get_by_role("button", name="Attachments", exact=True).click()
             page.get_by_label("Attach file").set_input_files({
@@ -439,7 +439,7 @@ def exercise(browser, url, token, _):
             expect(browser_catalog.get_by_role("button", name="koboldcpp/Another-Available-Chat", exact=False)).to_contain_text(
                 "2 workers · Queue: 4 jobs · Queue ETA: 1m 35s")
             expect(browser_catalog.get_by_role("button", name="koboldcpp/Offline-Chat", exact=False)).to_have_count(0)
-            browser_catalog.get_by_role("button", name="Close", exact=True).click()
+            page.get_by_role("button", name="Close", exact=True).click()
             page.get_by_label("Inference route").select_option(label="koboldcpp/Another-Available-Chat")
             page.get_by_label("Message", exact=True).fill("Confirm queued chat")
             page.get_by_role("button", name="Send message").click()
