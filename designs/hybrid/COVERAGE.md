@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-172 pairs include 168 distinct screen IDs out of 628. 460 have no capture in this run. 54 component exports are outside this screen inventory.
+184 pairs include 180 distinct screen IDs out of 628. 448 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -486,10 +486,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Reset password | Light | 1440 | 30:4222 | reset |
 | Reset password | Dark | 390 | 30:4287 | reset |
 | Reset password | Light | 390 | 30:4244 | reset |
-| Response error | Dark | 1440 | 30:9187 | Pending |
-| Response error | Light | 1440 | 30:9058 | Pending |
-| Response error | Dark | 390 | 30:9261 | Pending |
-| Response error | Light | 390 | 30:9132 | Pending |
+| Response error | Dark | 1440 | 30:9187 | response-error |
+| Response error | Light | 1440 | 30:9058 | response-error |
+| Response error | Dark | 390 | 30:9261 | response-error |
+| Response error | Light | 390 | 30:9132 | response-error |
 | Restore defaults | Dark | 1440 | 30:34329 | Pending |
 | Restore defaults | Light | 1440 | 30:34234 | Pending |
 | Restore defaults | Dark | 390 | 30:34401 | Pending |
@@ -558,14 +558,14 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Skills | Light | 1440 | 30:27240 | integrations-skills |
 | Skills | Dark | 390 | 30:27438 | integrations-skills |
 | Skills | Light | 390 | 30:27323 | integrations-skills |
-| Stopped | Dark | 1440 | 30:8665 | Pending |
-| Stopped | Light | 1440 | 30:8534 | Pending |
-| Stopped | Dark | 390 | 30:8740 | Pending |
-| Stopped | Light | 390 | 30:8609 | Pending |
-| Streaming | Dark | 1440 | 30:8403 | Pending |
-| Streaming | Light | 1440 | 30:8272 | Pending |
-| Streaming | Dark | 390 | 30:8478 | Pending |
-| Streaming | Light | 390 | 30:8347 | Pending |
+| Stopped | Dark | 1440 | 30:8665 | stopped |
+| Stopped | Light | 1440 | 30:8534 | stopped |
+| Stopped | Dark | 390 | 30:8740 | stopped |
+| Stopped | Light | 390 | 30:8609 | stopped |
+| Streaming | Dark | 1440 | 30:8403 | streaming |
+| Streaming | Light | 1440 | 30:8272 | streaming |
+| Streaming | Dark | 390 | 30:8478 | streaming |
+| Streaming | Light | 390 | 30:8347 | streaming |
 | Suspend account | Dark | 1440 | 30:31217 | Pending |
 | Suspend account | Light | 1440 | 30:31120 | Pending |
 | Suspend account | Dark | 390 | 30:31291 | Pending |

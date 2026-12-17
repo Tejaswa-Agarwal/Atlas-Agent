@@ -25,6 +25,9 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Login is signe
 | Integrations | [30:24932](light-integrations-1440.png) | [30:25065](dark-integrations-1440.png) | [30:25024](light-integrations-390.png) | [30:25157](dark-integrations-390.png) |
 | System | [30:32614](light-infrastructure-1440.png) | [30:32749](dark-infrastructure-1440.png) | [30:32707](light-infrastructure-390.png) | [30:32842](dark-infrastructure-390.png) |
 | Upload failed | [30:10744](light-upload-failed-1440.png) | [30:10826](dark-upload-failed-1440.png) | [30:10800](light-upload-failed-390.png) | [30:10882](dark-upload-failed-390.png) |
+| Streaming | [30:8272](light-streaming-1440.png) | [30:8403](dark-streaming-1440.png) | [30:8347](light-streaming-390.png) | [30:8478](dark-streaming-390.png) |
+| Stopped | [30:8534](light-stopped-1440.png) | [30:8665](dark-stopped-1440.png) | [30:8609](light-stopped-390.png) | [30:8740](dark-stopped-390.png) |
+| Response error | [30:9058](light-response-error-1440.png) | [30:9187](dark-response-error-1440.png) | [30:9132](light-response-error-390.png) | [30:9261](dark-response-error-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |

@@ -2,6 +2,8 @@
 
 ## Atlas Hybrid · in progress · 2026-12-14
 
+Interrupted responses remain in the transcript. Local draft restoration, cancellation, partial response inspection and explicit provider throttling passed on disposable controllers at 390 and 1440. Reload removes the retry draft.
+
 Library uploads retain unfinished files after failure. A deterministic 429 on file two and a committed upload with a lost success response passed in Chromium at 390 and 1440 in both themes. A user-confirmed replay of an uncertain request can still duplicate a file.
 
 History and Archive now have scoped search, direct private restore and draft recovery checks. Shared restore stays in conversation settings. Memory, Automations, Team, Integrations and System use the Hybrid lists. Notes, schedules and invitations open inline. Cancelling deletion preserves unsaved edits. No controller change, migration or new dependency.
@@ -12,7 +14,7 @@ Populated project and file screens, scoped toolbar and selection, reload recover
 
 v0.9.3, schema 57. The [offline package and coverage map](designs/hybrid/PARITY.md) supersede the Stage 0 access blocker. Branch atlas-hybrid-ui now includes the shell, compact access, composer and history, workspace navigation, personal preferences, operator overview and document reader. No data migration. Advanced editors and interaction variants still require individual alignment and qualification. Keep the release gate closed.
 
-The production frontend build passed with a 589.22 kB entry chunk (183.08 kB gzip, previously 584.59 and 182.15). Vite still warns above 500 kB. The backend suite passed 319 tests with 10 opt-in live checks skipped and two deprecation warnings. The new activity assertions passed in a separate four-test conversation run. See [review evidence](UI_REVIEW.md) for browser coverage and limits.
+The production frontend build passed with a 590.18 kB entry chunk (183.34 kB gzip, previously 584.59 and 182.15). Vite still warns above 500 kB. The backend suite passed 319 tests with 10 opt-in live checks skipped and two deprecation warnings. The new activity assertions passed in a separate four-test conversation run. See [review evidence](UI_REVIEW.md) for browser coverage and limits.
 
 ## Phase 2 · pending owner review · 2026-12-13
 
