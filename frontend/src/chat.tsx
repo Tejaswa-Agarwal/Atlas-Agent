@@ -507,25 +507,32 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
         {run ? <><p className="mono muted">{run.status}</p>{events.map(event => <p key={event.id} className="mono">{event.kind} · {event.value}</p>)}{events.some(event => event.kind==='approval') && <a className="button" href={'#tools'+query({run:run.id,...approvalScope})}>Review workspace approvals</a>}{!active && <RunDetails api={api} id={run.id} scope={approvalScope}/>}</>
           : <p className="muted">Run activity will appear here.</p>}<JobActivity api={api}/></aside>}
     </div>
-    {dialog==='options' && <Modal title="Chat options" close={() => setDialog(undefined)}>
+    {dialog==='options' && <Modal editor="Chat" title={permitted ? "Tool preferences" : "Chat options"} close={() => setDialog(undefined)}>
       <div className="stack">
-        {permitted && <Field name="Tool use"><select aria-label="Tool use" value={toolMode} disabled={active || sending}
-          onChange={e => {setToolMode(e.target.value as typeof toolMode); setSkill('');}}>
-          <option value="auto">Automatic</option><option value="on">Always offer permitted tools</option><option value="off">No tools</option>
-        </select></Field>}
-        {permitted && toolMode==='auto' && <p className="muted">Atlas offers permitted tools for attachments and common task requests. Protected actions still need approval.</p>}
-        <ErrorNotice message={skills.error}/>
-        {canChooseSkill && Boolean(skills.value?.length) && <Button disabled={active || sending}
-          onClick={() => setDialog('skill')}>Choose skill · {effectiveSkill || 'Match automatically'}</Button>}
+        {permitted && <>
+          <p className="muted">Automatic matching respects your permissions.</p>
+          <div role="group" aria-label="Tool selection">
+            {([['auto','Automatic'], ['on','Always offer permitted tools'], ['off','Disable tools for this chat']] as const).map(([value, label]) =>
+              <Button className="chat-model-choice" key={value} disabled={active || sending}
+                aria-pressed={toolMode===value} onClick={()=>{setToolMode(value);setSkill('');}}>
+                {label}{toolMode===value ? <small className="muted">Selected</small> : '›'}
+              </Button>)}
+          </div>
+          <ErrorNotice message={skills.error}/>
+          {canChooseSkill && Boolean(skills.value?.length) && <Button className="chat-model-choice" disabled={active || sending}
+            onClick={() => setDialog('skill')}>Choose a skill <span>{effectiveSkill || '›'}</span></Button>}
+          {toolMode!=='off' && <div className="hy-caution">Protected operations still need approval.</div>}
+        </>}
         {!earlierHistory && <label className="account-checkbox"><input type="checkbox" checked={background}
           disabled={active || sending} onChange={event => setBackground(event.target.checked)}/> Run in background</label>}
         <Button className="primary" onClick={() => setDialog(undefined)}>Done</Button>
       </div>
     </Modal>}
-    {dialog==='attachments' && <Modal title="Conversation attachments" close={() => setDialog(undefined)}>
+    {dialog==='attachments' && <Modal editor="Chat" title="Attachments" close={() => setDialog(undefined)}>
       <div className="stack">
-        <p className="muted">Upload a document, ZIP archive, PNG or JPEG up to {displayLimit}. Use Save to chat to store the original.</p>
-        <Field name="Attach file"><input type="file" accept=".txt,.md,.csv,.tsv,.xml,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.docx,.xlsx,.pptx,.zip,.pdf,.png,.jpeg,.jpg" onChange={event=>{
+        <p className="muted">Add a file from your device or reuse a saved attachment.</p>
+        <label className="hy-file-source">Upload from device <span aria-hidden="true">›</span>
+          <input aria-label="Attach file" type="file" accept=".txt,.md,.csv,.tsv,.xml,.json,.py,.js,.ts,.jsx,.tsx,.go,.rs,.java,.sql,.yaml,.yml,.toml,.html,.css,.sh,.c,.cpp,.h,.docx,.xlsx,.pptx,.zip,.pdf,.png,.jpeg,.jpg" onChange={event=>{
           const upload=event.target.files?.[0];
           if (!upload) return;
           if (upload.size > uploadLimit) {
@@ -535,7 +542,9 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
           }
           setError('');setAttachmentNotice('');setFile(upload);setStored('');
           setDialog(undefined);
-        }}/></Field>
+        }}/></label>
+        <small className="muted">Documents, ZIP, PNG or JPEG up to {displayLimit}</small>
+        <strong>This conversation</strong>
         {!files.length && <p className="muted">No saved attachments in this conversation.</p>}
         {files.map(item=><div className="command-row" key={item.id}>
           <div><a href={'/v1/conversations/'+(thread || uploadThread.current)+'/files/'+item.id+managementQuery}>{item.name}</a>
@@ -544,6 +553,9 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
             <span className="muted">Download only</span> :
             <Button aria-label={'Use '+item.name} onClick={()=>{setFile(undefined);setStored(item.id);setDialog(undefined);}}>Use</Button>}
         </div>)}
+        {selectedAttachment && <Button className="chat-model-choice" disabled={sending} onClick={()=>{
+          setFile(undefined);setStored('');setDialog(undefined);
+        }}>Remove attachment <span>›</span></Button>}
       </div>
     </Modal>}
     {dialog==='skill' && <Modal editor="Chat" title="Choose skill" close={()=>setDialog(undefined)}>

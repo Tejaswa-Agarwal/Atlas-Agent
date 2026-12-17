@@ -656,3 +656,9 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .shell:has(.chat>.hy-editor[open]) .topbar {display:none}
  .shell .chat:has(>.hy-editor[open]) {padding-top:58px}
 }
+
+.hy-file-source {display:flex;justify-content:space-between;align-items:center;min-height:54px;
+  position:relative;cursor:pointer;border-bottom:1px solid var(--line);font-weight:600}
+.hy-file-source input[type=file] {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.hy-file-source:focus-within {outline:2px solid var(--accent);outline-offset:2px}
+.shell .chat .hy-editor .command-row a {overflow-wrap:anywhere}

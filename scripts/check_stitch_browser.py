@@ -714,7 +714,7 @@ def exercise(browser, url, token, _):
             route_picker = guest.get_by_label("Inference route")
             guest.get_by_role("button", name="Browse models").click()
             catalog = guest.get_by_role("dialog", name="Choose model")
-            expect(catalog.get_by_role("heading", name="OpenRouter")).to_be_visible()
+            expect(catalog.get_by_role("button", name="OpenRouter · example/vision:free")).to_be_visible()
             catalog.get_by_label("Search models").fill("vision")
             expect(catalog.get_by_role("button", name="openrouter/free", exact=False)).to_have_count(0)
             catalog.get_by_role("button", name="example/vision:free", exact=False).click()

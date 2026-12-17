@@ -357,13 +357,15 @@ def exercise(browser, url, token, width):
     expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
     options = page.get_by_role("button", name="Chat options")
     options.click()
-    mode = page.get_by_label("Tool use", exact=True)
-    expect(mode).to_have_value("auto")
-    mode.select_option("off")
+    mode = page.get_by_role("group", name="Tool selection")
+    automatic = mode.get_by_role("button", name="Automatic")
+    disabled = mode.get_by_role("button", name="Disable tools for this chat")
+    expect(automatic).to_have_attribute("aria-pressed", "true")
+    disabled.click()
     page.get_by_role("button", name="Done").click()
     options.click()
-    expect(mode).to_have_value("off")
-    mode.select_option("auto")
+    expect(disabled).to_have_attribute("aria-pressed", "true")
+    automatic.click()
     page.get_by_role("button", name="Done").click()
 
     if width <= 1100:
@@ -483,7 +485,7 @@ def exercise(browser, url, token, width):
     with page.expect_download() as transfer:
         uploaded.click()
     assert transfer.value.path().read_bytes()==payload
-    page.get_by_role("dialog",name="Conversation attachments").get_by_role("button",name="Close").click()
+    page.get_by_role("button",name="Close",exact=True).click()
     library = browser.new_page(storage_state=page.context.storage_state())
     try:
         library.on("pageerror", lambda error: errors.append(str(error)))
