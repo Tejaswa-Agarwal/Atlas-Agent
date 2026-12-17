@@ -151,3 +151,5 @@ Mobile light review of Other options, Invitation code and Token access confirmed
 
 ### Mobile selection · 2bbbcbb
 Run `DRAWER_IMAGES=/tmp/drawer python scripts/check_hybrid_drawer.py` and pass `--drawer /tmp/drawer` to the review script. The 390 × 844 Chromium fixture passed 24 route checks across owner and member, both themes. Providers highlights Administration. Members have no Administration entry. Escape restores focus. The 51-chat check passed all nine sizes (controller high water 75,180 KiB, disposable Linux fixture). Build passed with the existing chunk warning. Overlay checked 228 pairs, 224 distinct screens. Fixture dates, archive access, focus rings and the page behind the scrim differ from the export.
+
+Account menu ca7f83f · The ellipsis opens the nested Account view and focuses Account settings. The name retains direct navigation. Chromium checked both roles in both themes, plus account lifecycle at 1280 and 390. Member history uses real empty threads grouped under No messages. Offline overlay passed for 230 pairs (226 unique).

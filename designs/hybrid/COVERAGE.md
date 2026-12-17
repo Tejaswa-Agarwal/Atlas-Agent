@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-228 pairs include 224 distinct screen IDs out of 628. 404 have no capture in this run. 54 component exports are outside this screen inventory.
+230 pairs include 226 distinct screen IDs out of 628. 402 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -166,8 +166,8 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Draft with file | Light | 1440 | 30:8022 | Pending |
 | Draft with file | Dark | 390 | 30:8219 | Pending |
 | Draft with file | Light | 390 | 30:8094 | Pending |
-| Drawer / Account | Dark | 390 | 25:3699 | Pending |
-| Drawer / Account | Light | 390 | 25:3398 | Pending |
+| Drawer / Account | Dark | 390 | 25:3699 | drawer-profile |
+| Drawer / Account | Light | 390 | 25:3398 | drawer-profile |
 | Drawer / Automations | Dark | 390 | 25:3700 | Pending |
 | Drawer / Automations | Light | 390 | 25:3399 | Pending |
 | Drawer / Member | Dark | 390 | 25:3697 | drawer-member |

@@ -43,6 +43,7 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Access screens
 | Drawer active / New chat | — | — | [25:4338](light-drawer-chat-390.png) | [25:4746](dark-drawer-chat-390.png) |
 | Drawer active / Automations | — | — | [31:11627](light-drawer-automations-390.png) | [31:11738](dark-drawer-automations-390.png) |
 | Drawer / Member | — | — | [25:3396](light-drawer-member-390.png) | [25:3697](dark-drawer-member-390.png) |
+| Drawer / Account | — | — | [25:3398](light-drawer-profile-390.png) | [25:3699](dark-drawer-profile-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |
