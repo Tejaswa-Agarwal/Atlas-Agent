@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-254 pairs include 250 distinct screen IDs out of 628. 378 have no capture in this run. 54 component exports are outside this screen inventory.
+262 pairs include 258 distinct screen IDs out of 628. 370 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -106,10 +106,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Conversation history | Light | 1440 | 30:4628 | history |
 | Conversation history | Dark | 390 | 30:4796 | history |
 | Conversation history | Light | 390 | 30:4693 | history |
-| Conversation settings | Dark | 1440 | 30:6355 | Pending |
-| Conversation settings | Light | 1440 | 30:6242 | Pending |
-| Conversation settings | Dark | 390 | 30:6424 | Pending |
-| Conversation settings | Light | 390 | 30:6311 | Pending |
+| Conversation settings | Dark | 1440 | 30:6355 | conversation-settings |
+| Conversation settings | Light | 1440 | 30:6242 | conversation-settings |
+| Conversation settings | Dark | 390 | 30:6424 | conversation-settings |
+| Conversation settings | Light | 390 | 30:6311 | conversation-settings |
 | Create assistant | Dark | 1440 | 30:20717 | Pending |
 | Create assistant | Light | 1440 | 30:20608 | Pending |
 | Create assistant | Dark | 390 | 30:20797 | Pending |
@@ -134,10 +134,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Delete account | Light | 1440 | 30:19760 | Pending |
 | Delete account | Dark | 390 | 30:19961 | Pending |
 | Delete account | Light | 390 | 30:19847 | Pending |
-| Delete conversation | Dark | 1440 | 30:6555 | Pending |
-| Delete conversation | Light | 1440 | 30:6468 | Pending |
-| Delete conversation | Dark | 390 | 30:6612 | Pending |
-| Delete conversation | Light | 390 | 30:6525 | Pending |
+| Delete conversation | Dark | 1440 | 30:6555 | delete-conversation |
+| Delete conversation | Light | 1440 | 30:6468 | delete-conversation |
+| Delete conversation | Dark | 390 | 30:6612 | delete-conversation |
+| Delete conversation | Light | 390 | 30:6525 | delete-conversation |
 | Delete file | Dark | 1440 | 30:11500 | Pending |
 | Delete file | Light | 1440 | 30:11424 | Pending |
 | Delete file | Dark | 390 | 30:11553 | Pending |

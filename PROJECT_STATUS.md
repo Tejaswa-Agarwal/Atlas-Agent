@@ -1,6 +1,6 @@
 # Atlas project status
 
-**Hybrid access review (67748c4)** · Manual invitations and bearer sign-in passed mobile and desktop Chromium checks. The offline viewer pairs 254 images with 250 distinct screens. Drawer selection and role checks passed. Account menu ca7f83f passed for both roles. Restricted routes a76ee59 checked separately from missing pages. Chat picker checks passed at f1563d7. Preferences and attachment removal passed. Scoped attachment selection 111b0b4 passed personal file staging and project revocation tests. Check remaining chat dialogs. See designs/hybrid/PARITY.md.
+Hybrid WIP through 0181a92 · Manual invitations, bearer access, drawer roles, denied deep links, chat pickers and project revocation passed focused Chromium checks. The viewer pairs 262 captures with 258 distinct screen references. 370 screens remain unpaired. See [coverage](designs/hybrid/COVERAGE.md) and [verification notes](designs/hybrid/PARITY.md). No production qualification.
 
 ## Atlas Hybrid · in progress · 2026-12-14
 

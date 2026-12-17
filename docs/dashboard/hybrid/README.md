@@ -50,6 +50,8 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Access screens
 | Choose skill | [30:5878](light-choose-skill-1440.png) | [30:5959](dark-choose-skill-1440.png) | [30:5931](light-choose-skill-390.png) | [30:6012](dark-choose-skill-390.png) |
 | Tool preferences | [30:5688](light-tool-preferences-1440.png) | [30:5783](dark-tool-preferences-1440.png) | [30:5748](light-tool-preferences-390.png) | [30:5843](dark-tool-preferences-390.png) |
 | Attachments | [30:6040](light-attachments-1440.png) | [30:6141](dark-attachments-1440.png) | [30:6104](light-attachments-390.png) | [30:6205](dark-attachments-390.png) |
+| Conversation settings | [30:6242](light-conversation-settings-1440.png) | [30:6355](dark-conversation-settings-1440.png) | [30:6311](light-conversation-settings-390.png) | [30:6424](dark-conversation-settings-390.png) |
+| Delete conversation | [30:6468](light-delete-conversation-1440.png) | [30:6555](dark-delete-conversation-1440.png) | [30:6525](light-delete-conversation-390.png) | [30:6612](dark-delete-conversation-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |

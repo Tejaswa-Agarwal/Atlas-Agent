@@ -98,7 +98,11 @@ python scripts/check_hybrid_history.py --screenshots /tmp/hybrid-history
 python scripts/check_hybrid_editors.py --screenshots /tmp/hybrid-notes
 python scripts/check_hybrid_recovery.py --screenshots /tmp/hybrid-recovery
 python scripts/check_hybrid_upload.py --screenshots /tmp/hybrid-upload
-python scripts/review_hybrid.py /tmp/refhy /tmp/hybrid-landing /tmp/review.html --library /tmp/hybrid-library --chat /tmp/hybrid-chat --history /tmp/hybrid-history --memory /tmp/hybrid-notes --upload /tmp/hybrid-upload --recovery /tmp/hybrid-recovery --editors --coverage designs/hybrid/COVERAGE.md
+DRAWER_IMAGES=/tmp/hybrid-drawer python scripts/check_hybrid_drawer.py
+DENIED_IMAGES=/tmp/hybrid-denied python scripts/check_hybrid_denied.py
+PICKER_IMAGES=/tmp/hybrid-pickers python scripts/check_hybrid_pickers.py
+python scripts/check_hybrid_library_chat.py
+python scripts/review_hybrid.py /tmp/refhy /tmp/hybrid-landing /tmp/review.html --library /tmp/hybrid-library --chat /tmp/hybrid-chat --history /tmp/hybrid-history --memory /tmp/hybrid-notes --upload /tmp/hybrid-upload --recovery /tmp/hybrid-recovery --drawer /tmp/hybrid-drawer --denied /tmp/hybrid-denied --pickers /tmp/hybrid-pickers --editors --coverage designs/hybrid/COVERAGE.md
 ```
 
 The chat capture uses the Ember palette and System preference. Emulated OS changes switch the palette and appearance together. A previous palette-only attempt left light surfaces in dark captures and was discarded. Compare artifacts and pending requests to Chat, expanded review to Prototype / Review write. The examples use a protected personal text change, not the shared PDF in the export. The user sees an additional review step before an affirmative decision. Original and proposed contents remain visible during confirmation. Approval expiry is enforced by the backend. Offline devices, real external tool calls and the full editor state matrix remain unqualified.
@@ -164,3 +168,7 @@ Tool preferences and Attachments · 1befe97 passed picker checks at both sizes a
 
 ### Library attachment selection · 111b0b4
 The picker opens the current scope on demand, supports search and 50-row paging and stages a single file without sending it. Updated four attachment captures. Personal staging passed in check_hybrid_pickers.py. In check_hybrid_library_chat.py a separate member saw project files without personal files, then received 404 after losing membership between listing and download at 390 and 1440. The test uses bearer auth for fixture creation and the normal browser cookie for download. The 390 upload smoke needed the shell Close selector for two former dialogs. The picker intentionally closes immediately on selection. Save to chat and Send retain their existing behavior.
+
+### Conversation editors · 0181a92
+
+The private chat fixture exercises cancel from Delete conversation with an unsent draft. The editor links to the assistant directory without rebinding existing history. Archive stays a checkbox until Save changes. Private message clearing retains a second confirmation. Project chats do not offer private clearing. Selection and cancellation passed at both reference sizes and themes. The viewer decoded 262 pairs covering 258 distinct screens. The 390 light comparison showed the expected title, scope, review message, cancel row and separate destructive action. Fixture titles, the real assistant name and checkbox differ from sample data. The earlier seven-width run passed after updating the two legacy attachment close locators.
