@@ -153,6 +153,7 @@ function App() {
             </section>
           }/> : isKnownDestination(page.split('?')[0]) ?
           <section className="hy-denied" aria-labelledby="denied-title">
+            <a href="#chat">‹ Chat</a>
             <h1 id="denied-title">Access denied</h1>
             <p role="alert">You don’t have access. No protected data is shown.</p>
             <div>Return to the workspace or ask an owner about access.</div>

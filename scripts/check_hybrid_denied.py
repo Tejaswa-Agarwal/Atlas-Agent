@@ -18,7 +18,7 @@ def exercise(browser, url, token, width):
             assert result.ok
             sign_in(page, url, result.json()["token"])
             restricted = []
-            page.on("request", lambda r: restricted.append(r.method) if "/v1/providers" in r.url else None)
+            page.on("request", lambda r: restricted.append(r.method) if any(path in r.url for path in ("/v1/provider-setup", "/v1/admin/overview")) else None)
             page.evaluate("location.hash = 'providers'")
             expect(page.get_by_role("heading", name="Access denied")).to_be_visible()
             expect(page.locator('a[href="#providers"]')).to_have_count(0)

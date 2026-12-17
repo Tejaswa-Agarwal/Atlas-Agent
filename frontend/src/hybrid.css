@@ -619,13 +619,15 @@ body,button,input,textarea,select {font-family:var(--font-body)}
 .drawer-profile .group-link {margin-left:-12px}
 .drawer-profile svg {width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none}
 
-.shell .hy-denied {margin:42px clamp(24px,7vw,116px);max-width:728px}
+.shell .hy-denied {margin:30px min(8vw,116px);width:min(728px,calc(100% - 16vw));flex-shrink:0}
+.shell .hy-denied a {display:flex;align-items:center;min-height:44px;margin-bottom:32px;color:var(--muted);text-decoration:none}
 .shell .hy-denied h1 {font:600 32px/40px var(--font-body);letter-spacing:-.03em;margin:0}
 .shell .hy-denied p {color:var(--muted);font-size:16px;margin:10px 0 22px}
 .shell .hy-denied div {color:var(--warning);background:var(--warm);padding:12px;border-radius:10px;font-size:14px}
 .shell .hy-denied .button {width:224px;min-height:46px;margin-top:32px}
 @media(max-width:767px) {
- .shell .hy-denied {margin:24px}
+ .shell .hy-denied {margin:24px;width:calc(100% - 48px)}
+ .shell .hy-denied a {display:none}
  .shell .hy-denied h1 {font-size:22px;line-height:30px}
  .shell .hy-denied p {font-size:15px}
  .shell .hy-denied .button {width:100%}
