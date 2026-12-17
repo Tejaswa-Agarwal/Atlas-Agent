@@ -15,6 +15,7 @@ function Password({label,name,current=false}:{label:string;name:string;current?:
 
 export function Access({setup, invite, recovery, recovered, verification, verified, enrollment, publicRegistration, signedIn}: {setup: boolean; invite: string; recovery:string; recovered:()=>void; verification:string; verified:()=>void; enrollment:string; publicRegistration:boolean; signedIn: (session: Session) => void}) {
   const [mode, setMode] = useState(setup ? 'claim' : recovery ? 'reset' : verification ? 'verify' : enrollment ? 'register' : invite ? 'accept' : 'login');
+  const [manualCode,setManualCode] = useState('');
   const [token, setToken] = useState(false);
   const [error, setError] = useState('');
   const [notice,setNotice] = useState('');
@@ -28,6 +29,10 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
     if (busy) return;
     const form = new FormData(event.currentTarget);
     const {remember, repeat, ...fields} = Object.fromEntries(form);
+    if (mode==='code') {
+      setManualCode(String(fields.code));setMode('accept');setError('');
+      return;
+    }
     setBusy(true); setError('');
     try {
       if (mode === 'verify') {
@@ -62,24 +67,25 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
     finally { setBusy(false); }
   }
   function change(next:string,bearer=false) {
-    setMode(next); setToken(bearer); setFactorRequired(false); setNotice(''); setError('');
+    setManualCode('');setMode(next); setToken(bearer); setFactorRequired(false); setNotice(''); setError('');
   }
   const ordinary = mode==='login' && !token;
   return <div className="login-gate" data-step={mode}>
     <section className="login-gate__card">
       <header className="login-gate__header"><span className="hy-mark" aria-label="Atlas"><Terminal size={22}/></span>
-      <h1 className="login-gate__title">{mode === 'claim' ? 'Set up Atlas' : mode === 'accept' ? 'Accept invitation' : mode === 'reset' ? 'Reset password' : mode === 'forgot' ? 'Recover your account' : mode==='verify' ? 'Verify your email' : mode==='signup' || mode==='register' ? 'Create your Atlas account' : mode==='options'?'Other sign-in options':token?'Bearer token':factorRequired?'Two-factor challenge':'Sign in'}</h1>
+      <h1 className="login-gate__title">{mode==='code' ? 'Enter invitation code' : mode === 'claim' ? 'Set up Atlas' : mode === 'accept' ? 'Accept invitation' : mode === 'reset' ? 'Reset password' : mode === 'forgot' ? 'Recover your account' : mode==='verify' ? 'Verify your email' : mode==='signup' || mode==='register' ? 'Create your Atlas account' : mode==='options'?'Other sign-in options':token?'Bearer token':factorRequired?'Two-factor challenge':'Sign in'}</h1>
       {mode === 'claim' && <p className="login-gate__sub">Create the first owner account using your setup code.</p>}
       {mode === 'accept' && <p className="login-gate__sub">Choose your username and password to join this workspace.</p>}
       </header>
       {notice && <p role="status">{notice}</p>}
       {mode==='options' ? <section className="login-gate__form">
         <Button className="primary" onClick={()=>change('login',true)}>Use a bearer token</Button>
-        <Button onClick={()=>change('accept')}>Enter invitation code</Button>
+        <Button onClick={()=>change('code')}>Enter invitation code</Button>
         <Button className="quiet" onClick={()=>change('login')}>Back to sign in</Button>
       </section> :
       <form onSubmit={submit} key={mode+String(token)} className="login-gate__form">
-        {mode==='verify' ? <p>Confirm this email address for your Atlas account.</p> :
+        {mode==='code' ? <Field name="Invitation code"><input type="password" name="code" minLength={20} maxLength={256} required autoComplete="off"/></Field> :
+          mode==='verify' ? <p>Confirm this email address for your Atlas account.</p> :
           mode==='signup' ? <Field name="Email address"><input type="email" name="email" required maxLength={254} autoComplete="email"/></Field> :
           mode==='forgot' ? <><Field name="Verified email address"><input type="email" name="email" required maxLength={254} autoComplete="email"/></Field>
             <p className="muted">If the installation has no email relay, contact its owner for a private recovery link.</p></> :
@@ -90,7 +96,7 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
           {mode==='register' && <Field name="Display name"><input name="name" required maxLength={100} autoComplete="name"/></Field>}
           <Field name="Username"><input aria-label="Username" name="login" required autoComplete="username" maxLength={64}/></Field>
           <Password label="Password" name="password" current={mode==='login'}/>
-          {(mode==='claim' || mode==='accept') && <Field name={mode === 'claim' ? 'Owner setup code' : 'Invitation code'}><input type="password" name="code" defaultValue={mode === 'accept' ? invite : ''} required autoComplete="off"/></Field>}
+          {(mode==='claim' || mode==='accept') && <Field name={mode === 'claim' ? 'Owner setup code' : 'Invitation code'}><input type="password" name="code" defaultValue={mode === 'accept' ? manualCode || invite : ''} required autoComplete="off"/></Field>}
         </>}
         {mode === 'login' && factorRequired && <Field name="Authenticator or recovery code"><input name="factor" required
           maxLength={32} autoFocus autoComplete="one-time-code"/></Field>}
@@ -99,7 +105,7 @@ export function Access({setup, invite, recovery, recovered, verification, verifi
           {ordinary && <Button disabled={busy} onClick={()=>change('forgot')}>Forgot password?</Button>}
         </div>}
         <ErrorNotice message={error}/>
-        <Button className="primary" type="submit" disabled={busy}>{busy ? 'Connecting…' : mode === 'claim' ? 'Create workspace' : mode==='reset' ? 'Reset password' : mode==='verify' ? 'Verify email' : mode==='forgot' ? 'Send recovery link' : mode==='signup' ? 'Send registration link' : mode==='register' ? 'Create account' : ordinary?'Sign in':'Continue'}</Button>
+        <Button className="primary" type="submit" disabled={busy}>{busy ? 'Connecting…' : mode === 'claim' ? 'Create workspace' : mode==='reset' ? 'Reset password' : mode==='verify' ? 'Verify email' : mode==='forgot' ? 'Send recovery link' : mode==='signup' ? 'Send registration link' : mode==='register' ? 'Create account' : mode==='login'?'Sign in':'Continue'}</Button>
         {ordinary && publicRegistration && <Button className="signup" disabled={busy} onClick={()=>change('signup')}>Create account</Button>}
         {ordinary ? <Button className="quiet" disabled={busy} onClick={()=>change('options')}>Other sign-in options</Button> :
           !setup && <Button className="quiet" disabled={busy} onClick={()=>{

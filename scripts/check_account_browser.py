@@ -40,7 +40,15 @@ def exercise(browser,url,token,width):
         invite=page.request.post(url+"/v1/browser/invitations",headers={"Authorization":"Bearer "+token},
                                  data={"name":"Fixture","confirm":True}).json()
         username=f"account-fixture-{width}"
-        page.goto(url+"/dashboard/#invite="+invite["code"])
+        if width < 1200:
+            page.goto(url+"/dashboard/")
+            page.get_by_role("button", name="Other sign-in options").click()
+            page.get_by_role("button", name="Enter invitation code").click()
+            page.get_by_label("Invitation code").fill(invite["code"])
+            page.get_by_role("button",name="Continue").click()
+            assert invite["code"] not in page.url
+        else:
+            page.goto(url+"/dashboard/#invite="+invite["code"])
         expect(page.get_by_role("heading",name="Accept invitation")).to_be_visible()
         page.get_by_label("Username").fill(username)
         page.get_by_label("Password", exact=True).fill(PASSWORD)
@@ -89,7 +97,7 @@ def exercise(browser,url,token,width):
         operator.get_by_role("button", name="Other sign-in options").click()
         operator.get_by_role("button", name="Use a bearer token").click()
         operator.get_by_label("Bearer token",exact=True).fill(token)
-        operator.get_by_role("button",name="Continue").click()
+        operator.get_by_role("button",name="Sign in", exact=True).click()
         expect(operator.get_by_role("heading",name="What can I help with?")).to_be_visible()
         operator.evaluate("location.hash='team'")
         operator.get_by_label("Team options").click()

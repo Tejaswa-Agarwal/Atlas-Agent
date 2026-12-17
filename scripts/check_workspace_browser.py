@@ -11,7 +11,7 @@ def sign_in(page, url, token, *, viewer=False):
     page.get_by_role("button", name="Other sign-in options").click()
     page.get_by_role("button", name="Use a bearer token").click()
     page.get_by_label("Bearer token", exact=True).fill(token)
-    page.get_by_role("button", name="Continue").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     expect(page.get_by_role("heading", name="No messages yet" if viewer else "What can I help with?")).to_be_visible()
 
 

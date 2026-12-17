@@ -144,3 +144,5 @@ Upload selection shows the scoped destination, supports adding and removing indi
 Library listing recovery adds indeterminate progress, scoped empty state and explicit retry. Test each viewport and theme with an independent member and hold the listing and upload responses separately.
 
 Library controls passed member loading, listing retry, empty state, file removal, upload progress, retry and lost-response checks at both native sizes and themes. The initial retry check raced the last upload because the title switched during transfer. Now it waits for dialog dismissal. The server reports no list progress percentage. The listing shows an indeterminate indicator and retains location and note controls. The 34-surface suite, chat and library checks passed. The seven-width workflow passed after updating the Horde error locator.
+
+Manual invitation entry WIP uses a separate masked field before acceptance. Direct links still open the account form. Bearer login keeps Remember me since the session endpoint honors it. Access captures precede all credential entry.

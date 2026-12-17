@@ -49,7 +49,8 @@ def main():
     sources = [(route, name, args.library if args.library and route in ("files", "projects")
                 else args.captures) for route, name in SCREENS.items()]
     if args.editors:
-        sources.extend([("invitation", "Invite teammate", args.captures),
+        sources.extend([("options", "Other options", args.captures), ("invite-code", "Invitation code", args.captures),
+                        ("token-access", "Token access", args.captures), ("invitation", "Invite teammate", args.captures),
                         ("schedule", "Create schedule", args.captures)])
     if args.upload:
         sources.extend([("upload-failed", "Upload failed", args.upload), ("upload-files", "Upload files", args.upload),

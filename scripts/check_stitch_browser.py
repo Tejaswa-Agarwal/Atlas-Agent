@@ -48,7 +48,7 @@ def exercise(browser, url, token, _):
         page.get_by_role("button", name="Other sign-in options").click()
         page.get_by_role("button", name="Use a bearer token").click()
         page.get_by_label("Bearer token", exact=True).fill(token)
-        page.get_by_role("button", name="Continue").click()
+        page.get_by_role("button", name="Sign in", exact=True).click()
         expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
         version = page.request.get(url + "/v1/browser/state").json()["version"]
         if width <= 1100:
@@ -789,7 +789,7 @@ def exercise(browser, url, token, _):
                 member.get_by_role("button", name="Other sign-in options").click()
                 member.get_by_role("button", name="Use a bearer token").click()
                 member.get_by_label("Bearer token", exact=True).fill(bearer)
-                member.get_by_role("button", name="Continue").click()
+                member.get_by_role("button", name="Sign in", exact=True).click()
                 member.goto(url + "/dashboard/#agent-directory")
                 expect(member.get_by_role("heading", name="Agent Directory")).to_be_visible()
                 expect(member.locator("article").filter(has_text=title)).to_be_visible()

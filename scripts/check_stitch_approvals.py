@@ -65,7 +65,7 @@ def exercise(browser, url, token, width):
     page.get_by_role("button", name="Other sign-in options").click()
     page.get_by_role("button", name="Use a bearer token").click()
     page.get_by_label("Bearer token", exact=True).fill(token)
-    page.get_by_role("button", name="Continue").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     expect(page.get_by_role("heading", name="What can I help with?")).to_be_visible()
 
     conversation = page.request.post(url + "/v1/conversations", headers=owner_auth,
