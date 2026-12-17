@@ -138,3 +138,5 @@ Verified upload recovery keeps unfinished File objects in the current library di
 WIP interrupted response checks cover controlled throttling on an explicit route, cancellation, partial text, preservation of newer drafts and no automatic replay. The Auto route successfully fell back during the initial throttling experiment. The first Horde assertion used the old notice selector. Rechecking the status in its new location.
 
 Recovery passed at 390 and 1440 in Chromium including both theme captures. The existing run API omits completed and interrupted prompts after reload. Restore draft is limited to the current account’s latest matching local submission. It does not replay tools, change models or submit the restored draft. A cancelled stream exposes actual partial text in execution details. The reference's progress percentage is unavailable and is omitted.
+
+Upload selection WIP shows the scoped destination, supports adding and removing individual files, and renders measured XHR progress while retaining cancellation. Tests pause a real batch request before rejection.

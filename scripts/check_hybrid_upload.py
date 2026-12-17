@@ -15,6 +15,14 @@ def exercise(browser, url, token, width):
                                 color_scheme=theme, reduced_motion="reduce")
         page.set_default_timeout(8000)
         attempts = []
+        held = []
+
+        def capture(name):
+            if destination:
+                folder = destination / theme
+                folder.mkdir(exist_ok=True, parents=True)
+                page.screenshot(path=folder / f"{name}-{width}.png")
+
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
 
@@ -25,7 +33,7 @@ def exercise(browser, url, token, width):
             name = parse_qs(urlsplit(route.request.url).query)["name"][0]
             attempts.append(name)
             if len(attempts)==2:
-                route.fulfill(status=429, json={"detail":"Please wait before retrying."})
+                held.append(route)
             elif name=="Uncertain.txt":
                 assert route.fetch().status==201
                 route.abort("failed")
@@ -37,6 +45,13 @@ def exercise(browser, url, token, width):
             form = page.get_by_role("dialog",name="Upload to library")
             form.get_by_label("Choose files").set_input_files([
                 {"name":name,"mimeType":"text/plain","buffer":b"Survey data"} for name in names])
+            if len(names)>1:
+                form.get_by_label("Choose files").set_input_files({
+                    "name":"Remove.txt","mimeType":"text/plain","buffer":b"Do not send"})
+                form.get_by_role("button",name="Remove Remove.txt").click()
+                expect(form.get_by_role("listitem")).to_have_count(len(names))
+                expect(form.get_by_text("Personal / Unfiled")).to_be_visible()
+                capture("upload-files")
             form.get_by_role("button",name="Upload",exact=True).click()
 
         try:
@@ -45,14 +60,18 @@ def exercise(browser, url, token, width):
             page.evaluate("location.hash='files'")
             names = ["Accepted.txt","Reader survey.csv","Notes.md"]
             select(names)
+            progress = page.get_by_role("dialog",name="Upload progress")
+            expect(progress.get_by_role("status")).to_contain_text("Reader survey.csv")
+            expect(progress.get_by_role("progressbar")).to_be_visible()
+            expect(progress.get_by_role("button", name="Cancel upload")).to_be_visible()
+            capture("upload-progress")
+            assert held
+            held.pop().fulfill(status=429, json={"detail":"Please wait before retrying."})
             failure = page.get_by_role("dialog",name="Upload failed")
             expect(failure.get_by_role("listitem")).to_have_count(2)
             expect(failure.get_by_text(names[0])).to_have_count(0)
             expect(failure.get_by_role("alert")).to_have_text("Please wait before retrying.")
-            if destination:
-                folder = destination / theme
-                folder.mkdir(exist_ok=True, parents=True)
-                page.screenshot(path=folder / f"upload-failed-{width}.png")
+            capture("upload-failed")
             retry = failure.get_by_role("button",name="Retry upload")
             retry.click()
             expect(page.get_by_role("link",name="Download Notes.md").first).to_be_visible()
