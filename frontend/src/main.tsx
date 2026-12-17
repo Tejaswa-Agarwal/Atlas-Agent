@@ -12,7 +12,7 @@ import '@fontsource/instrument-sans/latin-600.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import { Shell } from './shell';
 import { palettes, parseThemeSelection, resolveTheme, themeModes, type ThemeName, type ThemeMode } from './clawui/theme';
-import { availableDestinations, findDestinations } from './navigation';
+import { availableDestinations, findDestinations, isKnownDestination } from './navigation';
 import './styles.css';
 import './surfaces.css';
 import './hybrid.css';
@@ -151,7 +151,13 @@ function App() {
                   onClick={()=>setPalette(parseThemeSelection(value,null).name)}>{name}</Button>)}
               </div>
             </section>
-          }/> : <section className="settings-page"><h1>Page unavailable</h1><Button onClick={() => navigate('chat')}>Return to chat</Button></section>}
+          }/> : isKnownDestination(page.split('?')[0]) ?
+          <section className="hy-denied" aria-labelledby="denied-title">
+            <h1 id="denied-title">Access denied</h1>
+            <p role="alert">You don’t have access. No protected data is shown.</p>
+            <div>Return to the workspace or ask an owner about access.</div>
+            <Button className="primary" onClick={() => navigate('chat')}>Back to chat</Button>
+          </section> : <section className="settings-page"><h1>Page unavailable</h1><Button onClick={() => navigate('chat')}>Return to chat</Button></section>}
       </Suspense>
       </div>
     </Shell>

@@ -25,6 +25,10 @@ const destinations = [
   {id:'infrastructure', label:'Infrastructure', group:'Administration', icon:'barChart', Icon:Activity, description:'Review system health and activity', keywords:'logs diagnostics monitoring audit', roles:operators},
 ] satisfies (NavigationItem & {group:string; Icon:typeof Bot; description:string; keywords:string; roles?:readonly User['role'][]})[];
 
+export function isKnownDestination(id: string) {
+  return destinations.some(item => item.id === id);
+}
+
 export function availableDestinations(role: User['role']) {
   return destinations.filter(page => !page.roles || (page.roles as readonly User['role'][]).includes(role));
 }

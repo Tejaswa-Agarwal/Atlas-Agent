@@ -179,12 +179,12 @@ def exercise(browser, url, token, width):
             expect(member_page.get_by_role("option", name="Settings", exact=False)).to_be_visible()
             member_page.keyboard.press("Escape")
             member_page.evaluate("location.hash = 'administration'")
-            expect(member_page.get_by_role("heading", name="Page unavailable")).to_be_visible()
+            expect(member_page.get_by_role("heading", name="Access denied")).to_be_visible()
             expect(member_page.locator(".controller-summary")).to_have_count(0)
             member_page.evaluate("location.hash = 'chat'")
             expect(member_page.locator('[data-screen="chat"]')).to_be_visible()
             member_page.evaluate("location.hash = 'providers'")
-            expect(member_page.get_by_role("heading", name="Page unavailable")).to_be_visible()
+            expect(member_page.get_by_role("heading", name="Access denied")).to_be_visible()
         finally:
             member_page.close()
         administrator = page.request.post(url + "/v1/users",headers={"Authorization":"Bearer "+token},

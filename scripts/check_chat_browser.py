@@ -754,7 +754,7 @@ def exercise(browser, url, token, width):
             expect(navigation.get_by_role("button", name="Administration")).to_have_count(0)
             member.keyboard.press("Escape")
             member.evaluate("location.hash = 'providers'")
-            expect(member.get_by_role("heading", name="Page unavailable")).to_be_visible()
+            expect(member.get_by_role("heading", name="Access denied")).to_be_visible()
         finally:
             member.close()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

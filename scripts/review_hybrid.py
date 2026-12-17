@@ -43,6 +43,7 @@ def main():
     parser.add_argument("--upload", type=Path, help="Interrupted check_hybrid_upload captures")
     parser.add_argument("--recovery", type=Path, help="Interrupted check_hybrid_recovery captures")
     parser.add_argument("--drawer", type=Path, help="DRAWER_IMAGES from check_hybrid_drawer")
+    parser.add_argument("--denied", type=Path, help="DENIED_IMAGES from check_hybrid_denied")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
@@ -53,6 +54,8 @@ def main():
         sources.extend([("options", "Other options", args.captures), ("invite-code", "Invitation code", args.captures),
                         ("token-access", "Token access", args.captures), ("invitation", "Invite teammate", args.captures),
                         ("schedule", "Create schedule", args.captures)])
+    if args.denied:
+        sources.append(("denied", "Access denied", args.denied))
     if args.drawer:
         for route in ("projects", "files", "automations", "account", "administration", "providers", "chat"):
             label = {"account": "Settings", "chat": "New chat"}.get(route, route.title())
