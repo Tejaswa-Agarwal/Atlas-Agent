@@ -446,7 +446,7 @@ def exercise(browser, url, token, _):
             expect(page.locator(".markdown")).to_contain_text("AI Horde queued reply")
             page.get_by_label("Message", exact=True).fill("Horde worker unavailable")
             page.get_by_role("button", name="Send message").click()
-            expect(page.locator(".run-notice")).to_contain_text("AI Horde has no eligible worker")
+            expect(page.locator(".interrupted-response [role=status]").first).to_contain_text("AI Horde has no eligible worker")
             page.evaluate("location.hash = 'providers'")
             horde.get_by_role("button", name="Configure").click()
             editor.get_by_role("button", name="Remove saved provider").click()

@@ -575,6 +575,12 @@ body,button,input,textarea,select {font-family:var(--font-body)}
   & .failed-response {color:var(--accent);background:var(--accent-subtle);border-radius:10px;padding:12px 16px}
   & .stopped-response, & .failed-response {font:600 16px/22px var(--font-body);margin:0;overflow-wrap:anywhere;max-width:100%}
   & details {width:100%;overflow-wrap:anywhere}
-  & .command-row {width:100%;display:flex;gap:12px;flex-wrap:wrap}
-  & .primary {margin-left:auto}
+  & .button {background:var(--rail);min-height:46px;border-radius:10px}
+}
+.chat .pinned-composer .restore-draft {
+  display:flex;margin:0 0 28px auto;width:154px;min-height:46px;border-radius:10px;
+  font:600 16px/22px var(--font-body)
+}
+@media(max-height:600px){
+  .chat .pinned-composer .restore-draft {margin-bottom:6px}
 }

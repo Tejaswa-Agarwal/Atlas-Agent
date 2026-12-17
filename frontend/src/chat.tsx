@@ -478,21 +478,21 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
                     {run.error || 'Generation ' + run.status}
                   </p>
                   {task && <TaskProgress task={task} runId={run.id} control={control} active={false}/>}
-                  <RunDetails api={api} id={run.id} scope={approvalScope} showPartial/>
-                  {canRestore && <div className="command-row">
-                    {run.status==='failed' && Boolean(routes?.choices.length) &&
-                      <Button onClick={()=>setDialog('catalog')}>Choose model</Button>}
-                    <Button className="primary" onClick={()=>{
-                      setSource(undefined);setStored(recoverFile || '');setDraft(recover.draft);input.current?.focus();
-                    }}>Restore draft</Button>
-                  </div>}
+                  <RunDetails key={run.id} api={api} id={run.id} scope={approvalScope} showPartial/>
+                  {canRestore && run.status==='failed' && Boolean(routes?.choices.length) &&
+                    <Button onClick={()=>setDialog('catalog')}>Choose model</Button>}
                 </div></div>
               </>}
             </div>
             {showLatest && <div className="chat-latest-control"><Button onClick={jumpToLatest}>
               <ArrowDown size={15} aria-hidden="true"/>Jump to latest
             </Button></div>}
-            <div className="pinned-composer">{composer}</div>
+            <div className="pinned-composer">
+              {canRestore && <Button className="primary restore-draft" onClick={()=>{
+                setSource(undefined);setStored(recoverFile || '');setDraft(recover.draft);input.current?.focus();
+              }}>Restore draft</Button>}
+              {composer}
+            </div>
           </> : <div className="empty-chat"><div className="welcome"><h1>{writable ? 'What can I help with?' : 'No messages yet'}</h1>
             {writable && <p className="muted">{project ? title : 'Private chat'}　·　{assistantName}</p>}
             {writable && !draft && !file && !stored && <div className="suggestions">

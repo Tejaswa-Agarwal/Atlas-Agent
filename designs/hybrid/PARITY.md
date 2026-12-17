@@ -132,3 +132,5 @@ Both native viewport sizes passed the seven heading checks in both themes. Memor
 - Remaining gaps include non-Chromium engines, physical touch keyboard behavior, true browser zoom at 200%, unpaired interaction states, control geometry and assistive technology. No production deployment or live provider verification.
 
 Verified upload recovery keeps unfinished File objects in the current library dialog. A confirmed prior upload leaves the retry list. Ambiguous failures require explicit acknowledgement and never automatically replay. Closing aborts the local transfer.
+
+WIP interrupted response checks cover controlled throttling on an explicit route, cancellation, partial text, preservation of newer drafts and no automatic replay. The Auto route successfully fell back during the initial throttling experiment. The first Horde assertion used the old notice selector. Rechecking the status in its new location.
