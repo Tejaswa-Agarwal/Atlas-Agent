@@ -43,6 +43,11 @@ export const icons = {
   zap: html`
     <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
   `,
+  shield: html`
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 2 3.5 5.5v6c0 5 4.5 8.5 8.5 10.5 4-2 8.5-5.5 8.5-10.5v-6Z"/>
+    </svg>
+  `,
   monitor: html`
     <svg viewBox="0 0 24 24">
       <rect width="20" height="14" x="2" y="3" rx="2" />

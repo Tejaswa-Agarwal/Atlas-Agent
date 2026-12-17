@@ -41,7 +41,7 @@ export function renderShell(state: ShellState) {
     aria-current=${drawer && !panel && sections.some(group => group.label === label && group.items.some(item => item.id === state.active)) ? 'page' : nothing}
     aria-expanded=${label==='Assistant'?nothing:panel?.label===label}
     @click=${()=>label==='Assistant'?state.navigate('account?section=preferences'):state.toggleGroup(label)}>
-    ${label==='Administration' ? icons.monitor : icons.settings}<span>${label==='Assistant'?'Settings':label}</span></button>`;
+    ${label==='Administration' ? icons.shield : icons.settings}<span>${label==='Assistant'?'Settings':label}</span></button>`;
   const toggle = html`<button type="button" class="nav-collapse-toggle" aria-controls="atlas-nav"
     aria-label=${drawer ? 'Close navigation' : state.collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
     title=${drawer ? 'Close navigation' : state.collapsed ? 'Expand sidebar' : 'Collapse sidebar'} @click=${state.toggleNav}>

@@ -26,12 +26,22 @@ def exercise(browser, url, token, width):
                                                 data={"name": "Reader " + theme, "role": "member", "confirm": True})
                     assert account.ok
                     credential = account.json()["token"]
+                titles = ("Review slides", "Compare hosting plans", "Project notes", "Weekly summary", "Launch brief")
+                if member or theme == "light":
+                    for title in titles:
+                        result = page.request.post(url + "/v1/conversations",
+                                                   headers={"Authorization": "Bearer " + credential},
+                                                   data={"name": title})
+                        assert result.ok
+                        thread = result.json()["id"]
                 sign_in(page, url, credential)
                 trigger = page.get_by_role("button", name="Open navigation")
                 drawer = page.get_by_role("dialog", name="Navigation")
                 for route, name in ROUTES.items():
                     if member and name in ("Administration", "Providers"):
                         continue
+                    if member and route == "chat":
+                        route, name = "chat?thread=" + thread, "Launch brief"
                     page.evaluate("route => {location.hash = route}", route)
                     expect(page.locator(".view")).to_have_attribute("data-screen", route.split("?")[0])
                     trigger.click()
@@ -41,6 +51,7 @@ def exercise(browser, url, token, width):
                     expect(selected).to_be_in_viewport()
                     expect(drawer.get_by_role("button", name="Administration")).to_have_count(0 if member else 1)
                     assert drawer.evaluate("e => e.scrollWidth <= e.clientWidth")
+                    expect(drawer.locator(".recent-chat")).to_have_count(len(titles))
                     if os.getenv("DRAWER_IMAGES") and (not member or route == "chat"):
                         folder = Path(os.environ["DRAWER_IMAGES"]) / theme
                         folder.mkdir(parents=True, exist_ok=True)

@@ -42,6 +42,7 @@ def main():
     parser.add_argument("--coverage", type=Path, help="Write screen comparison inventory as Markdown")
     parser.add_argument("--upload", type=Path, help="Interrupted check_hybrid_upload captures")
     parser.add_argument("--recovery", type=Path, help="Interrupted check_hybrid_recovery captures")
+    parser.add_argument("--drawer", type=Path, help="DRAWER_IMAGES from check_hybrid_drawer")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
@@ -52,6 +53,11 @@ def main():
         sources.extend([("options", "Other options", args.captures), ("invite-code", "Invitation code", args.captures),
                         ("token-access", "Token access", args.captures), ("invitation", "Invite teammate", args.captures),
                         ("schedule", "Create schedule", args.captures)])
+    if args.drawer:
+        for route in ("projects", "files", "automations", "account", "administration", "providers", "chat"):
+            label = {"account": "Settings", "chat": "New chat"}.get(route, route.title())
+            sources.append(("drawer-" + route, "Drawer active / " + label, args.drawer))
+        sources.append(("drawer-member", "Drawer / Member", args.drawer))
     if args.upload:
         sources.extend([("upload-failed", "Upload failed", args.upload), ("upload-files", "Upload files", args.upload),
                         ("upload-progress", "Upload progress", args.upload), ("empty-files", "Empty files", args.upload),
@@ -70,7 +76,7 @@ def main():
                         ("drawer", "Prototype / Menu", args.history), ("quick-search", "Drawer / Search chats", args.history)])
     for route, name, folder in sources:
         for width, height in [(1440, 920), (390, 844)]:
-            if width == 1440 and route in ("drawer", "quick-search"):
+            if width == 1440 and (route in ("drawer", "quick-search") or route.startswith("drawer-")):
                 continue
             for theme in ["Light", "Dark"]:
                 frame, = [f for f in manifest.values() if f.get("name") == name
