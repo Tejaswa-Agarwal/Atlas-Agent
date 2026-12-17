@@ -1,15 +1,15 @@
 # Offline Hybrid comparison inventory
 
-230 pairs include 226 distinct screen IDs out of 628. 402 have no capture in this run. 54 component exports are outside this screen inventory.
+234 pairs include 230 distinct screen IDs out of 628. 398 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
 | Frame in offline ZIP | Theme | Width | Reference | Capture |
 |---|---|---|---|---|
-| Access denied | Dark | 1440 | 30:35457 | Pending |
-| Access denied | Light | 1440 | 30:35370 | Pending |
-| Access denied | Dark | 390 | 30:35525 | Pending |
-| Access denied | Light | 390 | 30:35438 | Pending |
+| Access denied | Dark | 1440 | 30:35457 | denied |
+| Access denied | Light | 1440 | 30:35370 | denied |
+| Access denied | Dark | 390 | 30:35525 | denied |
+| Access denied | Light | 390 | 30:35438 | denied |
 | Account | Dark | 1440 | 30:14776 | account-account |
 | Account | Light | 1440 | 30:14642 | account-account |
 | Account | Dark | 390 | 30:14873 | account-account |
