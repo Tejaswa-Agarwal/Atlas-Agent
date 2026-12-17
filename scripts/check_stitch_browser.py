@@ -94,7 +94,7 @@ def exercise(browser, url, token, _):
                 image = b"\x89PNG\r\n\x1a\n" + b"fixture" * 160000
                 paperclip = page.get_by_role("button", name="Attachments", exact=True)
                 paperclip.click()
-                expect(page.get_by_text("Upload a document, ZIP archive, PNG or JPEG up to 50 MB.", exact=False)).to_be_visible()
+                expect(page.get_by_text("Documents, ZIP, PNG or JPEG up to 50 MB", exact=False)).to_be_visible()
                 page.get_by_label("Attach file").set_input_files({
                     "name": "large-image.png", "mimeType": "image/png", "buffer": image,
                 })

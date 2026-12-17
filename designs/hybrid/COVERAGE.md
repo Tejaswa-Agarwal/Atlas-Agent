@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-246 pairs include 242 distinct screen IDs out of 628. 386 have no capture in this run. 54 component exports are outside this screen inventory.
+254 pairs include 250 distinct screen IDs out of 628. 378 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -38,10 +38,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Assistants | Light | 1440 | 30:20362 | manage-agents |
 | Assistants | Dark | 390 | 30:20572 | manage-agents |
 | Assistants | Light | 390 | 30:20449 | manage-agents |
-| Attachments | Dark | 1440 | 30:6141 | Pending |
-| Attachments | Light | 1440 | 30:6040 | Pending |
-| Attachments | Dark | 390 | 30:6205 | Pending |
-| Attachments | Light | 390 | 30:6104 | Pending |
+| Attachments | Dark | 1440 | 30:6141 | attachments |
+| Attachments | Light | 1440 | 30:6040 | attachments |
+| Attachments | Dark | 390 | 30:6205 | attachments |
+| Attachments | Light | 390 | 30:6104 | attachments |
 | Auth email / Reset | Dark | 1440 | 38:12690 | Pending |
 | Auth email / Reset | Light | 1440 | 38:12640 | Pending |
 | Auth email / Reset | Dark | 390 | 38:12715 | Pending |
@@ -598,10 +598,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Tool grant | Light | 1440 | 30:26384 | Pending |
 | Tool grant | Dark | 390 | 30:26584 | Pending |
 | Tool grant | Light | 390 | 30:26467 | Pending |
-| Tool preferences | Dark | 1440 | 30:5783 | Pending |
-| Tool preferences | Light | 1440 | 30:5688 | Pending |
-| Tool preferences | Dark | 390 | 30:5843 | Pending |
-| Tool preferences | Light | 390 | 30:5748 | Pending |
+| Tool preferences | Dark | 1440 | 30:5783 | tool-preferences |
+| Tool preferences | Light | 1440 | 30:5688 | tool-preferences |
+| Tool preferences | Dark | 390 | 30:5843 | tool-preferences |
+| Tool preferences | Light | 390 | 30:5748 | tool-preferences |
 | Tools and access | Dark | 1440 | 30:25551 | Pending |
 | Tools and access | Light | 1440 | 30:25420 | Pending |
 | Tools and access | Dark | 390 | 30:25641 | Pending |

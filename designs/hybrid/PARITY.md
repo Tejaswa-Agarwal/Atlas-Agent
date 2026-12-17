@@ -159,3 +159,5 @@ Run `DENIED_IMAGES=/tmp/denied python scripts/check_hybrid_denied.py` and supply
 
 ### Chat pickers · f1563d7
 Run `PICKER_IMAGES=/tmp/pickers python scripts/check_hybrid_pickers.py` and include `--pickers /tmp/pickers` in review_hybrid.py. Select a model, return to automatic, save a custom free model and choose a granted skill with draft retention passed at 390 and 1440 in both themes. Build and overlay passed (246 pairs, 242 distinct). Scoped catalog data, provider warnings and worker details take precedence over sample labels. The compact native route shortcut remains. The original smoke locator targeted the old modal close button. Narrow screens use the shell close button and wide screens the Chat breadcrumb. Selection uses the existing route API and local per-message override. These checks exercise fixture providers, not live generation.
+
+Tool preferences and Attachments · 1befe97 passed picker checks at both sizes and themes. Protected approvals and background selection remain visible. Overlay passed 254 comparisons (250 unique). The smoke assertion expected older size guidance. Retest with updated copy. Saved library browsing still outstanding.

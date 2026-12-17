@@ -1,6 +1,6 @@
 # Atlas changelog
 
-**Hybrid access review (67748c4)** · Manual invitations and bearer sign-in passed mobile and desktop Chromium checks. The offline viewer pairs 246 images with 242 distinct screens. Drawer selection and role checks passed. Account menu ca7f83f passed for both roles. Restricted routes a76ee59 checked separately from missing pages. Chat picker checks passed at f1563d7. Next compare tool preferences and attachments. See designs/hybrid/PARITY.md.
+**Hybrid access review (67748c4)** · Manual invitations and bearer sign-in passed mobile and desktop Chromium checks. The offline viewer pairs 254 images with 250 distinct screens. Drawer selection and role checks passed. Account menu ca7f83f passed for both roles. Restricted routes a76ee59 checked separately from missing pages. Chat picker checks passed at f1563d7. Preferences and attachment removal passed. Recheck upload guidance and scope library selection. See designs/hybrid/PARITY.md.
 
 ## 2026-12-14 · Hybrid history and operator workflows
 
