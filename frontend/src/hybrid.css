@@ -672,3 +672,24 @@ body,button,input,textarea,select {font-family:var(--font-body)}
 .shell .chat .hy-editor[aria-label="Delete conversation"] .primary {
   background:var(--accent-subtle);color:var(--accent)
 }
+
+.shell .management[aria-label="Pending actions"] {
+  gap:20px;
+  & .screen-heading p {display:block;font:400 16px/22px var(--font-body);margin:8px 0 0}
+  & .hy-queue, & details, & .hy-queue-actions {max-width:728px}
+  & .hy-queue h2 {font:600 16px/24px var(--font-body);color:var(--muted);margin-bottom:8px}
+  & .data-panel, & details {padding:0;border:0}
+  & summary, & .proposal-row {display:flex;align-items:center;justify-content:space-between;min-height:54px;
+    width:100%;padding:0;cursor:pointer;border-bottom:1px solid var(--line);font:600 16px/22px var(--font-body)}
+  & summary::after {content:'›'}
+  & details[open] summary::after {transform:rotate(90deg)}
+  & .proposal-row span {overflow-wrap:anywhere;font:400 14px/20px var(--font-body)}
+  & .hy-queue-actions {display:flex;flex-wrap:wrap;gap:10px}
+  & .hy-queue-actions a {display:flex;justify-content:center;align-items:center;text-decoration:none;width:min(224px,100%)}
+  & .review-comparison {grid-template-columns:minmax(0,1fr)}
+  & .review-summary, & .file-content {overflow-wrap:anywhere;white-space:pre-wrap}
+}
+@media(max-width:767px) {
+ .shell .management[aria-label="Pending actions"] {padding:24px}
+ .shell .management[aria-label="Pending actions"] .hy-queue-actions>* {width:100%}
+}

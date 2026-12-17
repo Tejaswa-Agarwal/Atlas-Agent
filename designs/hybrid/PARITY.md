@@ -172,3 +172,5 @@ The picker opens the current scope on demand, supports search and 50-row paging 
 ### Conversation editors · 0181a92
 
 The private chat fixture exercises cancel from Delete conversation with an unsent draft. The editor links to the assistant directory without rebinding existing history. Archive stays a checkbox until Save changes. Private message clearing retains a second confirmation. Project chats do not offer private clearing. Selection and cancellation passed at both reference sizes and themes. The viewer decoded 262 pairs covering 258 distinct screens. The 390 light comparison showed the expected title, scope, review message, cancel row and separate destructive action. Fixture titles, the real assistant name and checkbox differ from sample data. The earlier seven-width run passed after updating the two legacy attachment close locators.
+
+Verification of 0181a92 passed the production build, 390 and 1280 chat workflow, seven-width smoke and setup, interrupted runs, history, project revocation, picker and nine-size navigation. Fixture controller peak 75,632 KiB. Vite entry 598.65 kB (185.70 gzip) retains the chunk warning.

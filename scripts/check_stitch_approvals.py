@@ -40,7 +40,7 @@ def serve(fd):
 
 def exercise(browser, url, token, width):
     from playwright.sync_api import expect
-    page = browser.new_page(viewport={"width": width, "height": 900}, color_scheme="dark")
+    page = browser.new_page(viewport={"width": width, "height": 844 if width==390 else 920}, color_scheme="dark")
     page.set_default_timeout(10000)
     owner_auth = {"Authorization": "Bearer " + token}
     path = url + "/v1/workspace/sample.txt"
@@ -83,7 +83,16 @@ def exercise(browser, url, token, width):
         page.get_by_role("link", name="Pending actions", exact=True).click()
         page.reload()
         name = "sample.txt" if approve else "declined.txt"
-        page.get_by_role("button", name=name, exact=False).click()
+        request = page.get_by_role("button", name=name, exact=False)
+        expect(request).to_be_visible()
+        if screenshots and approve:
+            for theme in ("light","dark"):
+                page.emulate_media(color_scheme=theme, reduced_motion="reduce")
+                folder = screenshots / theme
+                folder.mkdir(parents=True, exist_ok=True)
+                page.wait_for_timeout(250)
+                page.screenshot(path=folder / f"tools-{width}.png")
+        request.click()
         expect(page.get_by_text("Original workspace text." if approve else "Keep this text.", exact=True)).to_be_visible()
         expect(page.get_by_text("Revised workspace text." if approve else "Discard this change.", exact=True)).to_be_visible()
         if screenshots and approve:
@@ -102,7 +111,7 @@ def exercise(browser, url, token, width):
             assert file.ok and file.json()["content"] == "Revised workspace text."
         else:
             assert file.ok and file.json()["content"] == "Keep this text."
-        page.evaluate("(route) => location.hash = route", chat_route)
+        page.get_by_role("link", name="Back to chat", exact=True).click()
         expect(page.locator(".session-name")).to_have_text(f"Approval verification {width}")
 
         expect(page.get_by_role("region", name="Task approval")).to_have_count(0)
@@ -132,4 +141,4 @@ if __name__ == "__main__":
             screenshots.mkdir(parents=True, exist_ok=True)
         fixture.__file__ = str(Path(__file__).resolve())
         fixture.exercise = exercise
-        fixture.browser_check()
+        fixture.browser_check((1440,390))

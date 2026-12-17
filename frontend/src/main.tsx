@@ -130,7 +130,7 @@ function App() {
        screen === 'files' ? <Files key={page} api={api} user={user} initialProject={params.get("project") ?? ""}/> :
        screen === 'providers' ? <Providers api={api} user={user}/> :
        screen === 'memory' ? <Memory api={api} user={user}/> :
-       screen === 'tools' ? <Approvals key={page} api={api} user={user} requestId={params.get('run') ?? undefined} returnTo={'#chat'+query({project:params.get('project') ?? '',thread:params.get('thread') ?? ''})}/> :
+       screen === 'tools' ? <Approvals key={page} api={api} user={user} requestId={params.get('run') ?? undefined} returnTo={'#chat'+query({project:params.get('project') ?? '',thread:params.get('thread') ?? '',earlier:params.get('earlier')==='1'?'1':''})}/> :
        screen === 'automations' ? <Automations api={api} user={user}/> :
        screen === 'integrations' ? <Integrations api={api} user={user} section={params.get('section') ?? ''}/> :
        screen === 'administration' ? <Administration api={api} user={user}/> :

@@ -427,7 +427,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
         {turns.length || active ? <h1 className="session-name">{title}</h1> : <span className="session-name">{title}</span>}
         {detail?.archived && <span className="session-archive">Archived</span>}
       </div>
-      <div><a href="#tools" aria-label="Pending actions" title="Pending actions" className="pending-link" data-pending={!!approvals.value?.length}><Clock size={19}/></a>
+      <div><a href={'#tools'+query({...approvalScope,earlier:earlierHistory?'1':''})} aria-label="Pending actions" title="Pending actions" className="pending-link" data-pending={!!approvals.value?.length}><Clock size={19}/></a>
       {((detail?.creator===user.id && user.role!=='viewer') || (earlierHistory && !project && writable)) &&
         <IconButton label={detail ? "Conversation settings" : "Clear history"} disabled={!detail && active} onClick={() => {setSettingsDirty(false);setDialog(detail ? 'settings' : 'clear');}}><Settings2 size={16}/></IconButton>}
       {savedChat && <IconButton label="Execution inspector" aria-pressed={inspector} onClick={() => setInspector(!inspector)}><Workflow size={16}/></IconButton>}</div>

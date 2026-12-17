@@ -45,12 +45,13 @@ def main():
     parser.add_argument("--drawer", type=Path, help="DRAWER_IMAGES from check_hybrid_drawer")
     parser.add_argument("--denied", type=Path, help="DENIED_IMAGES from check_hybrid_denied")
     parser.add_argument("--pickers", type=Path, help="PICKER_IMAGES from check_hybrid_pickers")
+    parser.add_argument("--pending", type=Path, help="Populated check_stitch_approvals screenshots")
     args = parser.parse_args()
     manifest = json.loads((args.references / "manifest.json").read_text())
     pairs = []
     compared = {}
     sources = [(route, name, args.library if args.library and route in ("files", "projects")
-                else args.captures) for route, name in SCREENS.items()]
+                else args.pending if args.pending and route == "tools" else args.captures) for route, name in SCREENS.items()]
     if args.editors:
         sources.extend([("options", "Other options", args.captures), ("invite-code", "Invitation code", args.captures),
                         ("token-access", "Token access", args.captures), ("invitation", "Invite teammate", args.captures),

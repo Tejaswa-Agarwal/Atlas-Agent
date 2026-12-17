@@ -137,7 +137,7 @@ function ReusableApprovals({api}: {api: Api}) {
   const [open,setOpen] = useState(false);
   const reviews = useResource<{id:string; user:string; label:string; expires:number}[]>(api,open ? 'write-proposals/reusable' : '');
   return <details className="policy-panel" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Reusable approvals</summary>
+    <summary>Saved approvals</summary>
     {open && <ResourceStatus resource={reviews}/>}
     {reviews.value?.length === 0 && <p>No saved approvals.</p>}
     {reviews.value?.map(item => <div key={item.id} className="note-row">
@@ -174,13 +174,11 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
     setSelected(id);setError('');setNotice('');setConfirmation(undefined);
   }
 
-  return <Screen title="Approvals" description="Review workspace changes proposed by Atlas."
-    action={<Button onClick={proposals.reload}>Refresh queue</Button>}>
+  return <Screen title="Pending actions" description="Review a request here or return to the original conversation.">
     {requestId && <p className="mono muted">Showing approvals for the selected run. <a href={returnTo}>Back to conversation</a> · <a href="#tools">Show all</a></p>}
     {notice && <p role="status" className="notice">{notice}</p>}
-    <div className="review-layout">
-      <section className="policy-panel">
-        <h2>Pending approvals</h2>
+    <section className="hy-queue">
+        <h2>Needs your review</h2>
         <ResourceStatus resource={proposals}/>
         <div className="data-panel">{visible?.map(item => <Button className="data-row proposal-row" key={item.id}
           aria-pressed={item.id===selected} onClick={() => open(item.id)}>
@@ -188,10 +186,9 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
           <span className="mono muted">{timestamp(item.expires)}</span>
         </Button>)}
         {visible?.length===0 && <EmptyState title="No pending approvals." hint="You can also review actions directly in chat."/>}</div>
-      </section>
-      <section hidden={!selected} className="policy-panel">
-        <h2>Workspace change review</h2>
-        {!selected ? <p className="muted">Select a request to review its file changes.</p> : <>
+    </section>
+    {selected && <Modal editor="Pending actions" title="Review request" close={()=>{if (!busy) open('');}}>
+        <div className="stack">
           <ResourceStatus resource={review}/>
           {review.value && <>
             <div className="review-summary"><strong>{review.value.name}</strong><span className="mono muted">{review.value.status}</span></div>
@@ -207,10 +204,13 @@ export function Approvals({api,user,requestId,returnTo}: Props & {requestId?: st
               <Button className="primary" disabled={busy || user.role==='viewer'} onClick={() => setConfirmation(true)}>Approve</Button>
             </div>}
           </>}
-        </>}
-      </section>
-    </div>
+        </div>
+    </Modal>}
     {user.role !== 'viewer' && <ReusableApprovals api={api}/>}
+    <div className="hy-queue-actions">
+      <a className="button primary" href={returnTo}>Back to chat</a>
+      <Button onClick={proposals.reload}>Refresh queue</Button>
+    </div>
     {confirmation!==undefined && review.value && <Modal title={review.value.kind === 'tool' ? 'Review tool operation' : confirmation ? 'Approve workspace change' : 'Reject workspace change'}
       close={() => {if (!busy) setConfirmation(undefined);}}>
       <p>{review.value.kind === 'tool' ? `${confirmation ? 'Approve' : 'Reject'} ${review.value.name}?` : confirmation ? `Apply the proposed change to ${review.value.name}?` : `Reject the proposed change to ${review.value.name}?`}</p>

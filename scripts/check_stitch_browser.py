@@ -538,7 +538,7 @@ def exercise(browser, url, token, _):
             capture("agent-documents")
         for route, title, evidence in (
             ("agents", "Assistant Settings", "Effective settings"),
-            ("tools", "Approvals", "No pending approvals."),
+            ("tools", "Pending actions", "No pending approvals."),
             ("integrations", "Integrations", "Discord, GitHub and SearXNG"),
             ("infrastructure", "System", "Diagnostics"),
         ):
