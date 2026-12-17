@@ -44,7 +44,7 @@ function titleFrom(prompt: string) {
   return (prefix.replace(/\s+\S*$/, '') || prefix) + '…';
 }
 
-export type ChatDraft = {draft:string;file?:File;agent?:string};
+export type ChatDraft = {draft:string;file?:File;agent?:string;submitted?:{runId:string;fileId:string}};
 
 export function Chat({drafts,api, user, initialProject, initialThread, earlierHistory, historyChanged}: {
   drafts: Map<string,ChatDraft>; api: Api; user: User; initialProject: string; initialThread: string; earlierHistory: boolean; historyChanged: () => void;
@@ -60,6 +60,8 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [canStop, setCanStop] = useState(false);
   const draftKey=JSON.stringify([user.id,project,thread,earlierHistory]);
+  // Only the most recent local submission is recoverable. Never persist prompts to browser storage.
+  const submittedKey = JSON.stringify(['submitted',user.id]);
   const [draft,setDraft]=useState(drafts.get(draftKey)?.draft ?? '');
   const [agent,setAgent]=useState(drafts.get(draftKey)?.agent);
   const [source, setSource] = useState<number>();
@@ -162,6 +164,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
         if (scopeChanged || !history.length) return history;
         return [...current.filter(turn => turn.id < history[0].id), ...history];
       });
+      if (runs[0]?.status==='completed' && drafts.get(submittedKey)?.submitted?.runId===runs[0].id) drafts.delete(submittedKey);
       setRun(runs[0]); setDetail(meta); setRoutes(options);setFiles(attachments);
     }).catch(failure => {
       if (signal.aborted) return;
@@ -293,6 +296,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
         ...(localRoute ? {route: {provider: localRoute[0], model: localRoute[1]}} : {}),
       });
       setSkill('');
+      drafts.set(submittedKey,{draft:prompt,submitted:{runId:started.id,fileId}});
       if (target !== thread) {select(target); return;}
       follow.current = true; setOutput(''); setEvents([]); setCanStop(false);
       drafts.delete(draftKey); setRun({...started, status: 'running', prompt}); setDraft(''); setSource(undefined); setFile(undefined);setStored('');setBackground(false);
@@ -358,6 +362,12 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
     pair?.[0] && pair[1] && !routes?.choices.some(choice => choice[0] === pair[0] && choice[1] === pair[1])
     && !all.slice(0, index).some(other => other?.[0] === pair[0] && other?.[1] === pair[1]));
   const routeBusy = active || sending || loading || savingRoute;
+  const interrupted = run && !active && run.status!=='completed';
+  const previous = drafts.get(submittedKey);
+  const recover = interrupted && previous?.submitted?.runId===run.id ? previous : undefined;
+  const recoverFile = recover?.submitted?.fileId;
+  const canRestore = writable && recover && !durableRun && !draft && !file && !stored && !routeBusy &&
+    (!recoverFile || files.some(item=>item.id===recoverFile));
   const composer = writable && <form className="composer chat-compose" onSubmit={event => {event.preventDefault(); void send();}}>
     <div className="chat-compose__field"><textarea aria-label="Message" placeholder={`Message ${assistantName}…`} ref={input} value={draft}
       onChange={event => setDraft(event.target.value)} maxLength={16000}
@@ -424,7 +434,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
       <section className="chat-center">
         <ErrorNotice message={error}/>
         {loading ? <div className="loading-feed" role="status">Loading conversation…</div> :
-          turns.length || active ? <>
+          turns.length || active || interrupted ? <>
             <div className="feed chat-thread" ref={feed} role="region" aria-label="Conversation transcript" tabIndex={-1}
               onScroll={event => followTranscript(event.currentTarget)}>
               {older && turns.length>=15 && <Button onClick={() => void earlier()} disabled={fetchingHistory}>Load earlier messages</Button>}
@@ -458,6 +468,26 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
                     {task && <TaskProgress task={task} runId={run.id} control={control} active/>}
                     {events.some(event => event.kind === 'approval') && <InlineApprovals onChange={approvals.reload} api={api} runId={run.id} revision={events.length} writable={user.role !== 'viewer'}/>}</div>
                 </div></>}
+              {interrupted && <>
+                {recover && <div className="chat-group user"><div className="chat-group-messages">
+                  <div className="chat-bubble user-message">{recover.draft}</div>
+                </div></div>}
+                <div className="chat-group assistant"><div className="chat-group-messages interrupted-response">
+                  <span className="speaker">{assistantName}</span>
+                  <p role="status" className={run.status==='cancelled' ? 'stopped-response' : 'failed-response'}>
+                    {run.error || 'Generation ' + run.status}
+                  </p>
+                  {task && <TaskProgress task={task} runId={run.id} control={control} active={false}/>}
+                  <RunDetails api={api} id={run.id} scope={approvalScope} showPartial/>
+                  {canRestore && <div className="command-row">
+                    {run.status==='failed' && Boolean(routes?.choices.length) &&
+                      <Button onClick={()=>setDialog('catalog')}>Choose model</Button>}
+                    <Button className="primary" onClick={()=>{
+                      setSource(undefined);setStored(recoverFile || '');setDraft(recover.draft);input.current?.focus();
+                    }}>Restore draft</Button>
+                  </div>}
+                </div></div>
+              </>}
             </div>
             {showLatest && <div className="chat-latest-control"><Button onClick={jumpToLatest}>
               <ArrowDown size={15} aria-hidden="true"/>Jump to latest
@@ -471,11 +501,6 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
             </div>}</div>
             {composer}
           </div>}
-        {run && !active && run.status !== 'completed' && <div className="run-notice">
-          <p role="status">{run.error || 'Generation ' + run.status}</p>
-          {task && <TaskProgress task={task} runId={run.id} control={control} active={false}/>}
-          {run.background && <RunDetails api={api} id={run.id} scope={approvalScope} showPartial/>}
-        </div>}
       </section>
       {inspector && <aside className="inspector"><div><h2>Execution inspector</h2><Button onClick={() => setInspector(false)}>Close</Button></div>
         <a className="button" href={'#agents' + query({project})}>Assistant settings</a>
