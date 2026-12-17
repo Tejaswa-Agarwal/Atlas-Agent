@@ -85,7 +85,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [attachmentNotice, setAttachmentNotice] = useState('');
-  const [dialog, setDialog] = useState<'settings' | 'clear' | 'delete' | 'attachments' | 'model' | 'catalog' | 'options'>();
+  const [dialog, setDialog] = useState<'settings' | 'clear' | 'delete' | 'attachments' | 'model' | 'catalog' | 'skill' | 'options'>();
   const [inspector, setInspector] = useState(false);
   const [older, setOlder] = useState(true);
   const [showLatest, setShowLatest] = useState(false);
@@ -111,7 +111,7 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
   const permitted = !skillAgent || skillAgent.capabilities.includes('tools');
   const canChooseSkill = permitted && toolMode !== 'off' && !(thread && !detail);
   const skills = useResource<{id: string; description: string}[]>(api,
-    canChooseSkill && (dialog==='options' || skill) ? 'skills' + query({project_id: project, agent_id: skillAgent?.id ?? ''}) : '');
+    canChooseSkill && (dialog==='options' || dialog==='skill' || skill) ? 'skills' + query({project_id: project, agent_id: skillAgent?.id ?? ''}) : '');
   const effectiveSkill = canChooseSkill && skills.value?.some(item => item.id === skill) ? skill : '';
   const assistantName = detail?.agent?.name ?? landingAgent?.name ?? identity.value?.name ?? 'Atlas';
   const capabilities = useResource<{image_resize: boolean; upload_limit_bytes: number}>(api, 'conversations/attachment-capabilities');
@@ -515,13 +515,8 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
         </select></Field>}
         {permitted && toolMode==='auto' && <p className="muted">Atlas offers permitted tools for attachments and common task requests. Protected actions still need approval.</p>}
         <ErrorNotice message={skills.error}/>
-    {canChooseSkill && Boolean(skills.value?.length) && <label className="chat-skill muted">
-      <span>Skill</span>
-      <select aria-label="Select a skill" value={effectiveSkill} onChange={event => setSkill(event.target.value)} disabled={active || sending}>
-        <option value="">Match automatically</option>
-        {skills.value?.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
-      </select>
-    </label>}
+        {canChooseSkill && Boolean(skills.value?.length) && <Button disabled={active || sending}
+          onClick={() => setDialog('skill')}>Choose skill · {effectiveSkill || 'Match automatically'}</Button>}
         {!earlierHistory && <label className="account-checkbox"><input type="checkbox" checked={background}
           disabled={active || sending} onChange={event => setBackground(event.target.checked)}/> Run in background</label>}
         <Button className="primary" onClick={() => setDialog(undefined)}>Done</Button>
@@ -551,20 +546,43 @@ export function Chat({drafts,api, user, initialProject, initialThread, earlierHi
         </div>)}
       </div>
     </Modal>}
+    {dialog==='skill' && <Modal editor="Chat" title="Choose skill" close={()=>setDialog(undefined)}>
+      <div className="stack">
+        <p className="muted">Use a granted skill or let Atlas choose.</p>
+        <ErrorNotice message={skills.error}/>
+        <div>
+          {[{id:'', description:''}, ...(canChooseSkill ? skills.value ?? [] : [])].map(item =>
+            <Button className="chat-model-choice" key={item.id} disabled={active || sending || !canChooseSkill}
+              title={item.description} aria-pressed={effectiveSkill===item.id} onClick={()=>setSkill(item.id)}>
+              <span>{item.id || 'Match automatically'}</span>
+              {effectiveSkill===item.id ? <small className="muted">Selected</small> : '›'}
+            </Button>)}
+        </div>
+        <Button className="primary" onClick={()=>setDialog(undefined)}>Done</Button>
+      </div>
+    </Modal>}
     {dialog==='catalog' && <ChatModelBrowser api={api} selected={selectedRoute} close={() => setDialog(undefined)}
       path={'conversations/model-catalog' + query({...scope, agent_id: !thread && !project && platformAgent !== 'atlas' ? platformAgent : ''})}
+      reset={async () => {
+        await applyRoute('', '');
+        setCatalogModel(undefined);
+        setDialog(undefined);
+      }}
+      managed={Boolean(routes?.managed)}
       onSelect={async (provider, model) => {
         await applyRoute(provider, model.id);
         setCatalogModel({provider, model});
         setDialog(undefined);
       }}/>}
-    {dialog==='model' && <Modal title="Custom free OpenRouter model" close={()=>setDialog(undefined)}>
-      <ActionForm action="Save model" onSubmit={async data=>{
+    {dialog==='model' && <Modal editor="Chat" title="Custom model" close={()=>setDialog(undefined)}>
+      <p className="muted">Choose a supported free OpenRouter model.</p>
+      <ActionForm action="Use model" onSubmit={async data=>{
         const model=String(data.get('model')).trim();
         await api('conversations/'+thread+'/routes'+managementQuery,'PUT',{provider:'openrouter',model});
         setRoutes(current=>current&&({...current,preferred:['openrouter',model]}));setDialog(undefined);
       }}>
-        <Field name="Free model ID"><input name="model" placeholder="provider/model:free" maxLength={160} required/></Field>
+        <Field name="Model identifier"><input name="model" placeholder="provider/model:free" maxLength={160} required/></Field>
+        <div className="hy-caution">Provider availability and quotas apply.</div>
       </ActionForm>
     </Modal>}
     {dialog === 'settings' && detail && <Modal title="Conversation settings" close={() => setDialog(undefined)}>

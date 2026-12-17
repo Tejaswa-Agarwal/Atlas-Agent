@@ -488,7 +488,7 @@ body,button,input,textarea,select {font-family:var(--font-body)}
 }
 .shell .management[aria-label="Automations"] .hy-task:not(:hover) {background:none}
 
-.shell .management:has(>.hy-editor[open]) {
+.shell :is(.management,.chat):has(>.hy-editor[open]) {
   &::before, & > :not(.hy-editor,dialog:modal) {display:none}
   & > .hy-editor {
     position:static;inset:auto;margin:0;padding:0;box-shadow:none;border:0;border-radius:0;
@@ -508,7 +508,7 @@ body,button,input,textarea,select {font-family:var(--font-body)}
   }
 }
 @media(max-width:767px) {
- .shell .management:has(>.hy-editor[open]) > .hy-editor {
+ .shell :is(.management,.chat):has(>.hy-editor[open]) > .hy-editor {
    & header h2 {font:600 23px/32px var(--font-body)}
    & .hy-parent {display:none}
    & button[type=submit] {width:100%}
@@ -631,4 +631,19 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .shell .hy-denied h1 {font-size:22px;line-height:30px}
  .shell .hy-denied p {font-size:15px}
  .shell .hy-denied .button {width:100%}
+}
+
+.shell .chat:has(>.hy-editor[open]) {
+  overflow:auto;padding:30px min(8vw,116px);
+  & .chat-model-choice {display:flex;justify-content:space-between;align-items:center;gap:12px;
+    min-height:54px;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:8px 0;background:none}
+  & .chat-model-choice:hover {background:var(--hover)}
+  & .chat-model-choice small {font-weight:400;font-size:14px}
+  & .primary {width:min(224px,100%);min-height:46px;margin-top:12px}
+}
+.shell:has(.chat>.hy-editor[open]) .chat-header {display:none}
+@media(max-width:767px) {
+ .shell .chat:has(>.hy-editor[open]) {padding:24px}
+ .shell .chat:has(>.hy-editor[open]) .primary {width:100%}
+ .shell:has(.chat>.hy-editor[open]) .surface-title::before {content:'Chat';position:absolute;left:60px;top:24px;font-weight:600}
 }
