@@ -609,3 +609,12 @@ body,button,input,textarea,select {font-family:var(--font-body)}
  .shell .chat-history .fixed-links button[aria-current="page"],
  .shell .drawer-footer .group-link[aria-current="page"] {background:var(--hover)}
 }
+
+.drawer-identity {display:flex;align-items:center}
+.drawer-identity .drawer-account {min-width:0;flex:1}
+.drawer-identity .drawer-options {flex:0 0 44px;justify-content:center}
+.drawer-profile {padding:24px 12px;overflow-wrap:anywhere}
+.drawer-profile strong {font:600 18px/26px var(--font-body)}
+.drawer-profile small {display:block;color:var(--muted);margin:4px 0 32px;font-size:14px}
+.drawer-profile .group-link {margin-left:-12px}
+.drawer-profile svg {width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none}

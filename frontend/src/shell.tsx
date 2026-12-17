@@ -89,6 +89,12 @@ export function Shell({displayName,role, active, title, groups, version, navigat
   });
 
   useLayoutEffect(() => {
+    if (open && panel === 'Account') {
+      host.current?.querySelector<HTMLElement>('.drawer-profile button')?.focus();
+    }
+  }, [open, panel]);
+
+  useLayoutEffect(() => {
     if (!open) return;
     window.history.pushState({...window.history.state,atlasDrawer:true}, '');
     const back = () => closeDrawer();

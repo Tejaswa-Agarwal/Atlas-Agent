@@ -60,6 +60,16 @@ def exercise(browser, url, token, width):
                     page.keyboard.press("Escape")
                     expect(trigger).to_be_focused()
                     page.wait_for_function("!history.state?.atlasDrawer")
+                trigger.click()
+                drawer.get_by_role("button", name="Account options").click()
+                settings = drawer.get_by_role("button", name="Account settings")
+                expect(settings).to_be_focused()
+                expect(drawer.get_by_text("Personal account")).to_be_visible()
+                if os.getenv("DRAWER_IMAGES") and not member:
+                    page.screenshot(path=folder / f"drawer-profile-{width}.png")
+                settings.click()
+                expect(drawer).to_be_hidden()
+                expect(page.locator(".view")).to_have_attribute("data-screen", "account")
                 print(theme, "member" if member else "owner", "passed", flush=True)
             finally:
                 page.close()

@@ -57,6 +57,7 @@ def main():
         for route in ("projects", "files", "automations", "account", "administration", "providers", "chat"):
             label = {"account": "Settings", "chat": "New chat"}.get(route, route.title())
             sources.append(("drawer-" + route, "Drawer active / " + label, args.drawer))
+        sources.append(("drawer-profile", "Drawer / Account", args.drawer))
         sources.append(("drawer-member", "Drawer / Member", args.drawer))
     if args.upload:
         sources.extend([("upload-failed", "Upload failed", args.upload), ("upload-files", "Upload files", args.upload),

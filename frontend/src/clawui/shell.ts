@@ -32,6 +32,7 @@ function renderTab(item: NavigationItem, state: ShellState) {
 
 export function renderShell(state: ShellState) {
   const drawer = state.compact && state.drawer;
+  const accountOpen = drawer && state.panel === 'Account';
   const chat = state.active === 'chat';
   const workspace = state.groups.find(group => group.label === 'Workspace');
   const sections = state.groups.filter(group => group !== workspace);
@@ -86,18 +87,24 @@ export function renderShell(state: ShellState) {
           ${!state.compact ? rail : nothing}
           <div class="sidebar-shell" id="atlas-context" ?hidden=${state.collapsed}>
             <div class="sidebar-shell__header">
-              <strong>${drawer ? html`<span class="atlas-brand-mark">${icons.terminal}</span> Atlas` : panel?.label ?? ({account:'Personal',projects:'Projects',files:'Locations',automations:'Automations'}[state.active] ?? 'Chats')}</strong>
+              <strong>${accountOpen ? 'Account' : drawer ? html`<span class="atlas-brand-mark">${icons.terminal}</span> Atlas` : panel?.label ?? ({account:'Personal',projects:'Projects',files:'Locations',automations:'Automations'}[state.active] ?? 'Chats')}</strong>
               ${!state.collapsed ? toggle : nothing}
             </div>
             <div class="sidebar-shell__body">
-              <div class="sidebar-history" ?hidden=${!!panel} ${ref(state.historyRef)}></div>
+              <div class="sidebar-history" ?hidden=${!!panel || accountOpen} ${ref(state.historyRef)}></div>
+              ${accountOpen ? html`<div class="drawer-profile">
+                <strong>${state.displayName || 'Account'}</strong>
+                <small>Personal account</small>
+                <button class="group-link" @click=${()=>state.navigate('account')}>${icons.settings} Account settings</button>
+              </div>` : nothing}
               ${panel ? html`<nav class="context-links" aria-label=${panel.label}>
                 ${drawer ? html`<button class="group-link" @click=${()=>state.toggleGroup(panel.label)}>← Chats</button>` : nothing}
                 ${panel.items.map(item => renderTab(item,state))}
               </nav>` : nothing}
             </div>
-            ${drawer ? html`<div class="drawer-footer">${admin ? groupLink(admin.label) : nothing}${groupLink('Assistant')}
-            <button class="drawer-account" aria-label="Account settings" @click=${()=>state.navigate('account')}>${avatar}<span>${state.displayName || 'Account'}<br><small>${state.role}</small></span>⋯</button></div>` : nothing}
+            ${drawer && !accountOpen ? html`<div class="drawer-footer">${admin ? groupLink(admin.label) : nothing}${groupLink('Assistant')}
+            <div class="drawer-identity"><button class="drawer-account" aria-label="Account settings" @click=${()=>state.navigate('account')}>${avatar}<span>${state.displayName || 'Account'}<br><small>${state.role}</small></span></button>
+            <button class="drawer-options" aria-label="Account options" @click=${()=>state.toggleGroup('Account')}>⋯</button></div></div>` : nothing}
           </div>
         </aside>
       </div>
