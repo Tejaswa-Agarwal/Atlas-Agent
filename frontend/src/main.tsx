@@ -115,7 +115,7 @@ function App() {
   return <>
     <Shell key={user.id} displayName={profile.value?.name} role={user.role} active={screen ?? ''} title={label} groups={groups} version={session.version}
       navigate={navigate} search={() => setSearch(true)}
-      history={open => <ChatHistory key={params.get('project') ?? ''} api={api} project={params.get('project') ?? ''}
+      history={open => <ChatHistory activePage={historyMode ? '' : screen} key={params.get('project') ?? ''} api={api} project={params.get('project') ?? ''}
         thread={params.get('thread') ?? ''} earlier={params.get('earlier') === '1'} writable={user.role !== 'viewer'} revision={historyRevision} open={open}/> }>
       <div className="view" data-screen={screen}>
       <Suspense fallback={<div className="loading-feed" role="status">Loading {label}…</div>}>

@@ -5,8 +5,8 @@ import {SurfaceTitle} from './shell';
 import {Button, ErrorNotice, IconButton} from './components';
 import {useResource} from './management';
 
-export function ChatHistory({api, project, thread, earlier, revision, writable, open, mode, initialScope, restored}: {
-  mode?: "history"|"archive"; initialScope?:string; restored?:()=>void;
+export function ChatHistory({api, project, thread, earlier, revision, writable, open, mode, activePage, initialScope, restored}: {
+  activePage?: string; mode?: "history"|"archive"; initialScope?:string; restored?:()=>void;
   api: Api; project: string; thread: string; earlier: boolean; revision: number; writable: boolean;
   open: (page: string) => void;
 }) {
@@ -117,14 +117,14 @@ export function ChatHistory({api, project, thread, earlier, revision, writable, 
         {searchBox}
         <button onClick={()=>open(view('history'))}>Conversation history<ChevronRight/></button>
       </> : <>
-        {writable && <button className="start-chat" onClick={() => open(route())}><SquarePen/>New chat</button>}
+        {writable && <button className="start-chat" aria-current={activePage==='chat' && !thread && !earlier ? 'page' : undefined} onClick={() => open(route())}><SquarePen/>New chat</button>}
         <button ref={toggle} onClick={()=>{
           if(matchMedia('(min-width:1200px)').matches) open(view('history'));
           else setSearching(true);
         }}><Search/>Search chats</button>
-        <div className="phone-routes"><button onClick={()=>open('projects')}><Folder/>Projects</button>
-        <button onClick={()=>open('files')}><Files/>Files</button>
-        <button onClick={()=>open('automations')}><Clock/>Automations</button></div>
+        <div className="phone-routes"><button aria-current={activePage==='projects' ? 'page' : undefined} onClick={()=>open('projects')}><Folder/>Projects</button>
+        <button aria-current={activePage==='files' ? 'page' : undefined} onClick={()=>open('files')}><Files/>Files</button>
+        <button aria-current={activePage==='automations' ? 'page' : undefined} onClick={()=>open('automations')}><Clock/>Automations</button></div>
       </>}
     </div>
     {results}

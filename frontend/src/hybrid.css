@@ -604,3 +604,8 @@ body,button,input,textarea,select {font-family:var(--font-body)}
 .shell .library-wait progress {width:min(100%,728px);height:8px;accent-color:var(--accent)}
 .shell .management .library-empty h2 {font:600 23px/32px var(--font-body);color:var(--text)}
 .shell .management:has(.library-empty) .library-toolbar {grid-template-columns:1fr}
+
+@media (max-width:1199px) {
+ .shell .chat-history .fixed-links button[aria-current="page"],
+ .shell .drawer-footer .group-link[aria-current="page"] {background:var(--hover)}
+}

@@ -38,6 +38,7 @@ export function renderShell(state: ShellState) {
   const panel = sections.find(group => group.label === state.panel);
   const admin = sections.find(group=>group.label==='Administration');
   const groupLink = (label:string) => html`<button class="group-link" aria-label=${label==='Assistant'?'Settings':label} title=${label==='Assistant'?'Settings':label}
+    aria-current=${drawer && !panel && sections.some(group => group.label === label && group.items.some(item => item.id === state.active)) ? 'page' : nothing}
     aria-expanded=${label==='Assistant'?nothing:panel?.label===label}
     @click=${()=>label==='Assistant'?state.navigate('account?section=preferences'):state.toggleGroup(label)}>
     ${label==='Administration' ? icons.monitor : icons.settings}<span>${label==='Assistant'?'Settings':label}</span></button>`;
