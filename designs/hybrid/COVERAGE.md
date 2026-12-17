@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-200 pairs include 196 distinct screen IDs out of 628. 432 have no capture in this run. 54 component exports are outside this screen inventory.
+212 pairs include 208 distinct screen IDs out of 628. 420 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -282,10 +282,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Invitation | Light | 1440 | 30:3956 | invite |
 | Invitation | Dark | 390 | 30:4036 | invite |
 | Invitation | Light | 390 | 30:3983 | invite |
-| Invitation code | Dark | 1440 | 38:12028 | Pending |
-| Invitation code | Light | 1440 | 38:11414 | Pending |
-| Invitation code | Dark | 390 | 38:12335 | Pending |
-| Invitation code | Light | 390 | 38:11721 | Pending |
+| Invitation code | Dark | 1440 | 38:12028 | invite-code |
+| Invitation code | Light | 1440 | 38:11414 | invite-code |
+| Invitation code | Dark | 390 | 38:12335 | invite-code |
+| Invitation code | Light | 390 | 38:11721 | invite-code |
 | Invitation created | Dark | 1440 | 30:31847 | Pending |
 | Invitation created | Light | 1440 | 30:31742 | Pending |
 | Invitation created | Dark | 390 | 30:31925 | Pending |
@@ -366,10 +366,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | New folder | Light | 1440 | 30:10908 | Pending |
 | New folder | Dark | 390 | 30:11033 | Pending |
 | New folder | Light | 390 | 30:10959 | Pending |
-| Other options | Dark | 1440 | 38:12026 | Pending |
-| Other options | Light | 1440 | 38:11412 | Pending |
-| Other options | Dark | 390 | 38:12333 | Pending |
-| Other options | Light | 390 | 38:11719 | Pending |
+| Other options | Dark | 1440 | 38:12026 | options |
+| Other options | Light | 1440 | 38:11412 | options |
+| Other options | Dark | 390 | 38:12333 | options |
+| Other options | Light | 390 | 38:11719 | options |
 | Owner setup | Dark | 1440 | 30:3905 | Pending |
 | Owner setup | Light | 1440 | 30:3854 | Pending |
 | Owner setup | Dark | 390 | 30:3931 | Pending |
@@ -590,10 +590,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Text editor | Light | 1440 | 30:12374 | Pending |
 | Text editor | Dark | 390 | 30:12520 | Pending |
 | Text editor | Light | 390 | 30:12432 | Pending |
-| Token access | Dark | 1440 | 30:4587 | Pending |
-| Token access | Light | 1440 | 30:4546 | Pending |
-| Token access | Dark | 390 | 30:4608 | Pending |
-| Token access | Light | 390 | 30:4567 | Pending |
+| Token access | Dark | 1440 | 30:4587 | token-access |
+| Token access | Light | 1440 | 30:4546 | token-access |
+| Token access | Dark | 390 | 30:4608 | token-access |
+| Token access | Light | 390 | 30:4567 | token-access |
 | Tool grant | Dark | 1440 | 30:26501 | Pending |
 | Tool grant | Light | 1440 | 30:26384 | Pending |
 | Tool grant | Dark | 390 | 30:26584 | Pending |

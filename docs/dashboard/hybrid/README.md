@@ -1,6 +1,6 @@
 # Hybrid review · 2026-12-14
 
-Chromium 156, 100% zoom, reduced motion and disposable test data. Login is signed out and the other examples use an owner session. Each link identifies the comparison frame in the offline manifest. Images show Atlas. References remain inside the approved ZIP.
+Chromium 156, 100% zoom, reduced motion and disposable test data. Access screens are signed out. Authenticated examples use disposable owner and member sessions. Each link identifies the comparison frame in the offline manifest. Images show Atlas. References remain inside the approved ZIP.
 
 | Screen | Desktop light | Desktop dark | Phone light | Phone dark |
 |---|---|---|---|---|
@@ -32,6 +32,9 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Login is signe
 | Upload progress | [30:10560](light-upload-progress-1440.png) | [30:10652](dark-upload-progress-1440.png) | [30:10621](light-upload-progress-390.png) | [30:10713](dark-upload-progress-390.png) |
 | Empty files | [30:35058](light-empty-files-1440.png) | [30:35138](dark-empty-files-1440.png) | [30:35113](light-empty-files-390.png) | [30:35193](dark-empty-files-390.png) |
 | Loading files | [30:35218](light-loading-files-1440.png) | [30:35294](dark-loading-files-1440.png) | [30:35270](light-loading-files-390.png) | [30:35346](dark-loading-files-390.png) |
+| Other options | [38:11412](light-options-1440.png) | [38:12026](dark-options-1440.png) | [38:11719](light-options-390.png) | [38:12333](dark-options-390.png) |
+| Invitation code | [38:11414](light-invite-code-1440.png) | [38:12028](dark-invite-code-1440.png) | [38:11721](light-invite-code-390.png) | [38:12335](dark-invite-code-390.png) |
+| Token access | [30:4546](light-token-access-1440.png) | [30:4587](dark-token-access-1440.png) | [30:4567](light-token-access-390.png) | [30:4608](dark-token-access-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |

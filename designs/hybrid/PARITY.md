@@ -123,12 +123,12 @@ Native size checks found desktop list headings at y=52 or 70, editor headings at
 
 Both native viewport sizes passed the seven heading checks in both themes. Memory deletion now keeps the underlying form mounted during confirmation. WIP cancellation and unsaved draft regression in check_hybrid_editors.py.
 
-## Verification through 8e384fd
+## Verification through 67748c4
 
-[Screen inventory](COVERAGE.md) tracks 200 image comparisons covering 196 of 628 screen IDs. The viewer switched pairs and decoded images with 50% overlay. This inventory includes earlier populated library, conversation and drawer fixtures. The 54 standalone components still need independent treatment. Compare native screenshots in [the review](../../docs/dashboard/hybrid/README.md). The inventory records comparison availability only.
+[Screen inventory](COVERAGE.md) tracks 212 image comparisons covering 208 of 628 screen IDs. The viewer switched pairs and decoded images with 50% overlay. This inventory includes earlier populated library, conversation and drawer fixtures. The 54 standalone components still need independent treatment. Compare native screenshots in [the review](../../docs/dashboard/hybrid/README.md). The inventory records comparison availability only.
 
 - The full pytest run passed 319, skipped 10 opt-in live cases and reported two dependency deprecations. No backend change. The isolated browser fixture initially omitted migrations and failed before controller startup. Recreating it with tracked migrations fixed startup.
-- Surface checks passed 34 screens in both themes at 1440 × 920 and 390 × 844. Memory, Team, Automations, System, Integrations, Invite teammate and Create schedule met the 4 px title anchor check. Color measurements for muted text were 6.26 and 9.08. These checks do not cover all controls.
+- Surface checks passed 37 screens in both themes at 1440 × 920 and 390 × 844. Memory, Team, Automations, System, Integrations, Invite teammate and Create schedule met the 4 px title anchor check. Color measurements for muted text were 6.26 and 9.08. These checks do not cover all controls.
 - Memory save and reload, forced colors with 390 px available height, long content, keyboard focus, preserved drafts on both Escape and Cancel, and confirmed deletion passed in both themes. Navigation, history, libraries and approvals passed. The approval runner logged cancellation during scheduler shutdown after both successful viewport results. No database lock observed.
 - Navigation recorded 18 browser requests, 72,136 KiB controller RSS at readiness and 75,428 KiB high-water RSS. Entry chunk 588.14 kB and 182.82 kB gzip. Chromium, inference and office conversion memory excluded. This is a disposable measurement.
 - Remaining gaps include non-Chromium engines, physical touch keyboard behavior, true browser zoom at 200%, unpaired interaction states, control geometry and assistive technology. No production deployment or live provider verification.
@@ -146,3 +146,5 @@ Library listing recovery adds indeterminate progress, scoped empty state and exp
 Library controls passed member loading, listing retry, empty state, file removal, upload progress, retry and lost-response checks at both native sizes and themes. The initial retry check raced the last upload because the title switched during transfer. Now it waits for dialog dismissal. The server reports no list progress percentage. The listing shows an indeterminate indicator and retains location and note controls. The 34-surface suite, chat and library checks passed. The seven-width workflow passed after updating the Horde error locator.
 
 Manual invitation entry WIP uses a separate masked field before acceptance. Direct links still open the account form. Bearer login keeps Remember me since the session endpoint honors it. Access captures precede all credential entry.
+
+Mobile light review of Other options, Invitation code and Token access confirmed the stacked actions and masked fields. Fixtures leave secrets blank. Remember me remains available on bearer sign-in for existing session duration control, shifting the action below its reference position. Account browser checked invitation links at 1280 and manual entry at 390.

@@ -1,5 +1,7 @@
 # Atlas handoff for Codex Cloud
 
+**Hybrid access review (67748c4)** · Manual invitations and bearer sign-in passed mobile and desktop Chromium checks. The offline viewer pairs 212 images with 208 distinct screens. Continue drawer selection and role checks. See designs/hybrid/PARITY.md.
+
 ## Hybrid WIP · 2026-12-14 · v0.9.3 schema 57
 
 Work on atlas-hybrid-ui from fbd062a. Use the checked-in ZIP exclusively, extracted outside the repository. Do not reconnect to Figma. The original Stage 0 blocker is resolved. Start with [parity and commands](designs/hybrid/PARITY.md) and [review evidence](UI_REVIEW.md). Keep main, production, Milestone 5 and autonomy untouched.

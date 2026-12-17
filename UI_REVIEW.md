@@ -2,7 +2,7 @@
 
 ## Hybrid review · in progress
 
-[140 native screenshots with reference IDs and observations](docs/dashboard/hybrid/README.md) · [Reproduction and open checks](designs/hybrid/PARITY.md)
+[152 native screenshots with reference IDs and observations](docs/dashboard/hybrid/README.md) · [Reproduction and open checks](designs/hybrid/PARITY.md)
 
 The earlier Phase 2 layouts below are historical. The offline package replaces live design access. Matching dimensions and passing navigation tests do not establish visual parity.
 

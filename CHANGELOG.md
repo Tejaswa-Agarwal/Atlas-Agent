@@ -1,5 +1,7 @@
 # Atlas changelog
 
+**Hybrid access review (67748c4)** · Manual invitations and bearer sign-in passed mobile and desktop Chromium checks. The offline viewer pairs 212 images with 208 distinct screens. Continue drawer selection and role checks. See designs/hybrid/PARITY.md.
+
 ## 2026-12-14 · Hybrid history and operator workflows
 
 - Show stopped and failed responses above the composer, including partial output and a manual draft restore when available.

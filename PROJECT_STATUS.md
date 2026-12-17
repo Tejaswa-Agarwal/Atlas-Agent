@@ -1,5 +1,7 @@
 # Atlas project status
 
+**Hybrid access review (67748c4)** · Manual invitations and bearer sign-in passed mobile and desktop Chromium checks. The offline viewer pairs 212 images with 208 distinct screens. Continue drawer selection and role checks. See designs/hybrid/PARITY.md.
+
 ## Atlas Hybrid · in progress · 2026-12-14
 
 Interrupted responses remain in the transcript. Local draft restoration, cancellation, partial response inspection and explicit provider throttling passed on disposable controllers at 390 and 1440. Reload removes the retry draft.
