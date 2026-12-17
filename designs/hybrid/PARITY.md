@@ -125,7 +125,7 @@ Both native viewport sizes passed the seven heading checks in both themes. Memor
 
 ## Verification through 8e384fd
 
-[Screen inventory](COVERAGE.md) tracks 184 image comparisons covering 180 of 628 screen IDs. The viewer switched pairs and decoded images with 50% overlay. This inventory includes earlier populated library, conversation and drawer fixtures. The 54 standalone components still need independent treatment. Compare native screenshots in [the review](../../docs/dashboard/hybrid/README.md). The inventory records comparison availability only.
+[Screen inventory](COVERAGE.md) tracks 200 image comparisons covering 196 of 628 screen IDs. The viewer switched pairs and decoded images with 50% overlay. This inventory includes earlier populated library, conversation and drawer fixtures. The 54 standalone components still need independent treatment. Compare native screenshots in [the review](../../docs/dashboard/hybrid/README.md). The inventory records comparison availability only.
 
 - The full pytest run passed 319, skipped 10 opt-in live cases and reported two dependency deprecations. No backend change. The isolated browser fixture initially omitted migrations and failed before controller startup. Recreating it with tracked migrations fixed startup.
 - Surface checks passed 34 screens in both themes at 1440 × 920 and 390 × 844. Memory, Team, Automations, System, Integrations, Invite teammate and Create schedule met the 4 px title anchor check. Color measurements for muted text were 6.26 and 9.08. These checks do not cover all controls.
@@ -139,6 +139,8 @@ WIP interrupted response checks cover controlled throttling on an explicit route
 
 Recovery passed at 390 and 1440 in Chromium including both theme captures. The existing run API omits completed and interrupted prompts after reload. Restore draft is limited to the current account’s latest matching local submission. It does not replay tools, change models or submit the restored draft. A cancelled stream exposes actual partial text in execution details. The reference's progress percentage is unavailable and is omitted.
 
-Upload selection WIP shows the scoped destination, supports adding and removing individual files, and renders measured XHR progress while retaining cancellation. Tests pause a real batch request before rejection.
+Upload selection shows the scoped destination, supports adding and removing individual files, and renders measured XHR progress while retaining cancellation. Tests pause a real batch request before rejection.
 
-WIP library listing recovery adds indeterminate progress, scoped empty state and explicit retry. Test each viewport and theme with an independent member and hold the listing and upload responses separately.
+Library listing recovery adds indeterminate progress, scoped empty state and explicit retry. Test each viewport and theme with an independent member and hold the listing and upload responses separately.
+
+Library controls passed member loading, listing retry, empty state, file removal, upload progress, retry and lost-response checks at both native sizes and themes. The initial retry check raced the last upload because the title switched during transfer. Now it waits for dialog dismissal. The server reports no list progress percentage. The listing shows an indeterminate indicator and retains location and note controls. The 34-surface suite, chat and library checks passed. The seven-width workflow passed after updating the Horde error locator.

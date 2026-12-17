@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-184 pairs include 180 distinct screen IDs out of 628. 448 have no capture in this run. 54 component exports are outside this screen inventory.
+200 pairs include 196 distinct screen IDs out of 628. 432 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -198,10 +198,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Email configuration | Light | 1440 | 30:32372 | Pending |
 | Email configuration | Dark | 390 | 30:32578 | Pending |
 | Email configuration | Light | 390 | 30:32457 | Pending |
-| Empty files | Dark | 1440 | 30:35138 | Pending |
-| Empty files | Light | 1440 | 30:35058 | Pending |
-| Empty files | Dark | 390 | 30:35193 | Pending |
-| Empty files | Light | 390 | 30:35113 | Pending |
+| Empty files | Dark | 1440 | 30:35138 | empty-files |
+| Empty files | Light | 1440 | 30:35058 | empty-files |
+| Empty files | Dark | 390 | 30:35193 | empty-files |
+| Empty files | Light | 390 | 30:35113 | empty-files |
 | Empty history | Dark | 1440 | 30:34979 | Pending |
 | Empty history | Light | 1440 | 30:34900 | Pending |
 | Empty history | Dark | 390 | 30:35032 | Pending |
@@ -314,10 +314,10 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Link Discord | Light | 1440 | 30:18844 | Pending |
 | Link Discord | Dark | 390 | 30:19048 | Pending |
 | Link Discord | Light | 390 | 30:18932 | Pending |
-| Loading files | Dark | 1440 | 30:35294 | Pending |
-| Loading files | Light | 1440 | 30:35218 | Pending |
-| Loading files | Dark | 390 | 30:35346 | Pending |
-| Loading files | Light | 390 | 30:35270 | Pending |
+| Loading files | Dark | 1440 | 30:35294 | loading-files |
+| Loading files | Light | 1440 | 30:35218 | loading-files |
+| Loading files | Dark | 390 | 30:35346 | loading-files |
+| Loading files | Light | 390 | 30:35270 | loading-files |
 | Logs | Dark | 1440 | 30:33871 | Pending |
 | Logs | Light | 1440 | 30:33750 | Pending |
 | Logs | Dark | 390 | 30:33956 | Pending |
@@ -618,14 +618,14 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Upload failed | Light | 1440 | 30:10744 | upload-failed |
 | Upload failed | Dark | 390 | 30:10882 | upload-failed |
 | Upload failed | Light | 390 | 30:10800 | upload-failed |
-| Upload files | Dark | 1440 | 30:10468 | Pending |
-| Upload files | Light | 1440 | 30:10376 | Pending |
-| Upload files | Dark | 390 | 30:10529 | Pending |
-| Upload files | Light | 390 | 30:10437 | Pending |
-| Upload progress | Dark | 1440 | 30:10652 | Pending |
-| Upload progress | Light | 1440 | 30:10560 | Pending |
-| Upload progress | Dark | 390 | 30:10713 | Pending |
-| Upload progress | Light | 390 | 30:10621 | Pending |
+| Upload files | Dark | 1440 | 30:10468 | upload-files |
+| Upload files | Light | 1440 | 30:10376 | upload-files |
+| Upload files | Dark | 390 | 30:10529 | upload-files |
+| Upload files | Light | 390 | 30:10437 | upload-files |
+| Upload progress | Dark | 1440 | 30:10652 | upload-progress |
+| Upload progress | Light | 1440 | 30:10560 | upload-progress |
+| Upload progress | Dark | 390 | 30:10713 | upload-progress |
+| Upload progress | Light | 390 | 30:10621 | upload-progress |
 | Verification sent | Dark | 1440 | 38:12030 | Pending |
 | Verification sent | Light | 1440 | 38:11416 | Pending |
 | Verification sent | Dark | 390 | 38:12337 | Pending |

@@ -28,6 +28,10 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Login is signe
 | Streaming | [30:8272](light-streaming-1440.png) | [30:8403](dark-streaming-1440.png) | [30:8347](light-streaming-390.png) | [30:8478](dark-streaming-390.png) |
 | Stopped | [30:8534](light-stopped-1440.png) | [30:8665](dark-stopped-1440.png) | [30:8609](light-stopped-390.png) | [30:8740](dark-stopped-390.png) |
 | Response error | [30:9058](light-response-error-1440.png) | [30:9187](dark-response-error-1440.png) | [30:9132](light-response-error-390.png) | [30:9261](dark-response-error-390.png) |
+| Upload files | [30:10376](light-upload-files-1440.png) | [30:10468](dark-upload-files-1440.png) | [30:10437](light-upload-files-390.png) | [30:10529](dark-upload-files-390.png) |
+| Upload progress | [30:10560](light-upload-progress-1440.png) | [30:10652](dark-upload-progress-1440.png) | [30:10621](light-upload-progress-390.png) | [30:10713](dark-upload-progress-390.png) |
+| Empty files | [30:35058](light-empty-files-1440.png) | [30:35138](dark-empty-files-1440.png) | [30:35113](light-empty-files-390.png) | [30:35193](dark-empty-files-390.png) |
+| Loading files | [30:35218](light-loading-files-1440.png) | [30:35294](dark-loading-files-1440.png) | [30:35270](light-loading-files-390.png) | [30:35346](dark-loading-files-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |

@@ -3,7 +3,7 @@
 ## 2026-12-14 · Hybrid history and operator workflows
 
 - Show stopped and failed responses above the composer, including partial output and a manual draft restore when available.
-- Keep unfinished library uploads available for manual retry and warn about uncertain writes.
+- Show file selection, measured progress and listing recovery. Keep unfinished library uploads available for manual retry and warn about uncertain writes.
 - Added scoped conversation search and archive views, mobile quick search and private restoration.
 - Reworked memory, scheduling, invitations, team filters, service selection and controller diagnostics. Preserved the numeric interval scheduler and required invitation fields.
 - Added offline comparison pairs, targeted heading checks and permission, draft and keyboard regressions. The redesign is still under review.
