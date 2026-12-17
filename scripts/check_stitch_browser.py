@@ -111,7 +111,7 @@ def exercise(browser, url, token, _):
                     page.get_by_role("link", name="large-image.png", exact=True).click()
                 assert saved.value.path().read_bytes() == image
                 capture("large-upload")
-                page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
+                page.get_by_role("button", name="Close", exact=True).click()
                 bundle = BytesIO()
                 with ZipFile(bundle, "w") as archive:
                     archive.writestr("appendix.md", "# Results\nBrowser artifact status")
@@ -126,7 +126,7 @@ def exercise(browser, url, token, _):
                 paperclip.click()
                 expect(page.get_by_text("supported text indexed", exact=True)).to_be_visible()
                 capture("indexed-document")
-                page.get_by_role("dialog").get_by_role("button", name="Close", exact=True).click()
+                page.get_by_role("button", name="Close", exact=True).click()
         if width in (390, 1440):
             headers = {"Authorization": "Bearer " + token}
             title = f"Long-history summary {width}"
