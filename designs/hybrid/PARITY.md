@@ -148,3 +148,6 @@ Library controls passed member loading, listing retry, empty state, file removal
 Manual invitation entry WIP uses a separate masked field before acceptance. Direct links still open the account form. Bearer login keeps Remember me since the session endpoint honors it. Access captures precede all credential entry.
 
 Mobile light review of Other options, Invitation code and Token access confirmed the stacked actions and masked fields. Fixtures leave secrets blank. Remember me remains available on bearer sign-in for existing session duration control, shifting the action below its reference position. Account browser checked invitation links at 1280 and manual entry at 390.
+
+### Mobile selection · 2bbbcbb
+Run `DRAWER_IMAGES=/tmp/drawer python scripts/check_hybrid_drawer.py` and pass `--drawer /tmp/drawer` to the review script. The 390 × 844 Chromium fixture passed 24 route checks across owner and member, both themes. Providers highlights Administration. Members have no Administration entry. Escape restores focus. The 51-chat check passed all nine sizes (controller high water 75,180 KiB, disposable Linux fixture). Build passed with the existing chunk warning. Overlay checked 228 pairs, 224 distinct screens. Fixture dates, archive access, focus rings and the page behind the scrim differ from the export.

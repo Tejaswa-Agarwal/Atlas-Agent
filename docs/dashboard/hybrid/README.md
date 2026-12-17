@@ -35,6 +35,14 @@ Chromium 156, 100% zoom, reduced motion and disposable test data. Access screens
 | Other options | [38:11412](light-options-1440.png) | [38:12026](dark-options-1440.png) | [38:11719](light-options-390.png) | [38:12333](dark-options-390.png) |
 | Invitation code | [38:11414](light-invite-code-1440.png) | [38:12028](dark-invite-code-1440.png) | [38:11721](light-invite-code-390.png) | [38:12335](dark-invite-code-390.png) |
 | Token access | [30:4546](light-token-access-1440.png) | [30:4587](dark-token-access-1440.png) | [30:4567](light-token-access-390.png) | [30:4608](dark-token-access-390.png) |
+| Drawer active / Projects | — | — | [25:3998](light-drawer-projects-390.png) | [25:4406](dark-drawer-projects-390.png) |
+| Drawer active / Files | — | — | [25:4066](light-drawer-files-390.png) | [25:4474](dark-drawer-files-390.png) |
+| Drawer active / Settings | — | — | [25:4134](light-drawer-account-390.png) | [25:4542](dark-drawer-account-390.png) |
+| Drawer active / Administration | — | — | [25:4202](light-drawer-administration-390.png) | [25:4610](dark-drawer-administration-390.png) |
+| Drawer active / Providers | — | — | [25:4270](light-drawer-providers-390.png) | [25:4678](dark-drawer-providers-390.png) |
+| Drawer active / New chat | — | — | [25:4338](light-drawer-chat-390.png) | [25:4746](dark-drawer-chat-390.png) |
+| Drawer active / Automations | — | — | [31:11627](light-drawer-automations-390.png) | [31:11738](dark-drawer-automations-390.png) |
+| Drawer / Member | — | — | [25:3396](light-drawer-member-390.png) | [25:3697](dark-drawer-member-390.png) |
 | Generated files | [16:2561](light-artifact-1440.png) | [16:4023](dark-artifact-1440.png) | [16:2763](light-artifact-390.png) | [16:4225](dark-artifact-390.png) |
 | Pending change | [16:2561](light-approval-1440.png) | [16:4023](dark-approval-1440.png) | [16:2763](light-approval-390.png) | [16:4225](dark-approval-390.png) |
 | Expanded change | [19:3059](light-details-1440.png) | [19:3946](dark-details-1440.png) | [19:3508](light-details-390.png) | [19:4395](dark-details-390.png) |

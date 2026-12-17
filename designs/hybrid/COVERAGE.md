@@ -1,6 +1,6 @@
 # Offline Hybrid comparison inventory
 
-212 pairs include 208 distinct screen IDs out of 628. 420 have no capture in this run. 54 component exports are outside this screen inventory.
+228 pairs include 224 distinct screen IDs out of 628. 404 have no capture in this run. 54 component exports are outside this screen inventory.
 
 A capture means the viewer checked image dimensions and paired it with the listed reference. Visual acceptance requires separate review. Some references cover more than one fixture. See [PARITY.md](PARITY.md) for reproduction, role coverage and deviations.
 
@@ -170,26 +170,26 @@ A capture means the viewer checked image dimensions and paired it with the liste
 | Drawer / Account | Light | 390 | 25:3398 | Pending |
 | Drawer / Automations | Dark | 390 | 25:3700 | Pending |
 | Drawer / Automations | Light | 390 | 25:3399 | Pending |
-| Drawer / Member | Dark | 390 | 25:3697 | Pending |
-| Drawer / Member | Light | 390 | 25:3396 | Pending |
+| Drawer / Member | Dark | 390 | 25:3697 | drawer-member |
+| Drawer / Member | Light | 390 | 25:3396 | drawer-member |
 | Drawer / New chat | Dark | 390 | 25:3701 | Pending |
 | Drawer / New chat | Light | 390 | 25:3400 | Pending |
 | Drawer / Search chats | Dark | 390 | 25:3698 | quick-search |
 | Drawer / Search chats | Light | 390 | 25:3397 | quick-search |
-| Drawer active / Administration | Dark | 390 | 25:4610 | Pending |
-| Drawer active / Administration | Light | 390 | 25:4202 | Pending |
-| Drawer active / Automations | Dark | 390 | 31:11738 | Pending |
-| Drawer active / Automations | Light | 390 | 31:11627 | Pending |
-| Drawer active / Files | Dark | 390 | 25:4474 | Pending |
-| Drawer active / Files | Light | 390 | 25:4066 | Pending |
-| Drawer active / New chat | Dark | 390 | 25:4746 | Pending |
-| Drawer active / New chat | Light | 390 | 25:4338 | Pending |
-| Drawer active / Projects | Dark | 390 | 25:4406 | Pending |
-| Drawer active / Projects | Light | 390 | 25:3998 | Pending |
-| Drawer active / Providers | Dark | 390 | 25:4678 | Pending |
-| Drawer active / Providers | Light | 390 | 25:4270 | Pending |
-| Drawer active / Settings | Dark | 390 | 25:4542 | Pending |
-| Drawer active / Settings | Light | 390 | 25:4134 | Pending |
+| Drawer active / Administration | Dark | 390 | 25:4610 | drawer-administration |
+| Drawer active / Administration | Light | 390 | 25:4202 | drawer-administration |
+| Drawer active / Automations | Dark | 390 | 31:11738 | drawer-automations |
+| Drawer active / Automations | Light | 390 | 31:11627 | drawer-automations |
+| Drawer active / Files | Dark | 390 | 25:4474 | drawer-files |
+| Drawer active / Files | Light | 390 | 25:4066 | drawer-files |
+| Drawer active / New chat | Dark | 390 | 25:4746 | drawer-chat |
+| Drawer active / New chat | Light | 390 | 25:4338 | drawer-chat |
+| Drawer active / Projects | Dark | 390 | 25:4406 | drawer-projects |
+| Drawer active / Projects | Light | 390 | 25:3998 | drawer-projects |
+| Drawer active / Providers | Dark | 390 | 25:4678 | drawer-providers |
+| Drawer active / Providers | Light | 390 | 25:4270 | drawer-providers |
+| Drawer active / Settings | Dark | 390 | 25:4542 | drawer-account |
+| Drawer active / Settings | Light | 390 | 25:4134 | drawer-account |
 | Edit memory | Dark | 1440 | 30:15580 | edit-memory |
 | Edit memory | Light | 1440 | 30:15466 | edit-memory |
 | Edit memory | Dark | 390 | 30:15667 | edit-memory |

@@ -52,7 +52,7 @@ def exercise(browser, url, token, width):
                     expect(drawer.get_by_role("button", name="Administration")).to_have_count(0 if member else 1)
                     assert drawer.evaluate("e => e.scrollWidth <= e.clientWidth")
                     expect(drawer.locator(".recent-chat")).to_have_count(len(titles))
-                    if os.getenv("DRAWER_IMAGES") and (not member or route == "chat"):
+                    if os.getenv("DRAWER_IMAGES") and (not member or name == "Launch brief"):
                         folder = Path(os.environ["DRAWER_IMAGES"]) / theme
                         folder.mkdir(parents=True, exist_ok=True)
                         key = "member" if member else route.split("?")[0]

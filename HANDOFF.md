@@ -1,6 +1,6 @@
 # Atlas handoff for Codex Cloud
 
-**Hybrid access review (67748c4)** · Manual invitations and bearer sign-in passed mobile and desktop Chromium checks. The offline viewer pairs 212 images with 208 distinct screens. Continue drawer selection and role checks. See designs/hybrid/PARITY.md.
+**Hybrid access review (67748c4)** · Manual invitations and bearer sign-in passed mobile and desktop Chromium checks. The offline viewer pairs 228 images with 224 distinct screens. Drawer selection and role checks passed. Next check Account. See designs/hybrid/PARITY.md.
 
 ## Hybrid WIP · 2026-12-14 · v0.9.3 schema 57
 
