@@ -1,3 +1,123 @@
+# Atlas continuity handoff · 2026-12-31
+
+**Start here in a fresh Codex session.** Read [AGENTS.md](AGENTS.md) for engineering rules, [TASKS.md](TASKS.md) for the exact remaining gates and next actions, [PROJECT_STATUS.md](PROJECT_STATUS.md), [ROADMAP.md](ROADMAP.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DOCUMENT_AUDIT.md](DOCUMENT_AUDIT.md), [ACCOUNT_SECURITY_AUDIT.md](ACCOUNT_SECURITY_AUDIT.md), [OPENCLAW_AUDIT.md](OPENCLAW_AUDIT.md), [UI_REVIEW.md](UI_REVIEW.md), [CHANGELOG.md](CHANGELOG.md) and [README.md](README.md) for authoritative detail. The entire prior handoff is retained below, so previous decisions and failure investigations remain available. Historical notes reflect their own checkpoint, not necessarily current behavior.
+
+## Snapshot and branch choice
+
+| Item | Verified repository checkpoint |
+|---|---|
+| Repository | `Tejaswa-Agarwal/Atlas-Agent`, public, AGPL-3.0-only; preserve attribution and license notices. |
+| Public default branch at this handoff | `main` at `fbe6cccba732dcf16b08714fc3065bc8e790a6f0` (2026-12-12 merge PR #2). It was an ancestor, 69 commits behind the active development baseline. It does not contain the latest UI/document qualification. |
+| Active development before docs-only handoff | `atlas-clawui` at `76d510a81cea05728c5cb9247e3c99d941514e1b` (2026-12-13; Hybrid index added), tree `4de6116a4565d575f8b161636b5ae1f1229650fd`. |
+| This handoff branch | `handoff/2026-12-31` based on that exact active commit, docs-only continuity checkpoint. Main and active development code/history are untouched. |
+| Server version/schema | `app/main.py` declares v0.9.3; migrations through 057, SQLite schema 57; experimental, not stable v1.0. |
+| Last engineering qualification | 2026-12-13 branch checkpoint `80f55ab9ff49a6476858c0bc57a171b710d1aaa3`, tested through `b3866c1`; Phase 2 ready for owner review. Latest three commits add approved **design handoff only**, not implemented Hybrid UI. |
+| Deployment | Unknown at this checkpoint. GitHub source presence and reported disposable test passes do not prove a running VPS was upgraded. No service, live data, or build was changed by this documentation task. GitHub Actions workflow `oss-audit.yml` triggers push to `oss-release-prep` or manual dispatch; no main/atlas-clawui workflow runs listed during this check. |
+
+### Recover the work without relying on previous chat context
+
+```sh
+git clone https://github.com/Tejaswa-Agarwal/Atlas-Agent.git
+cd Atlas-Agent
+git fetch origin --prune
+git status --short --branch
+git log -1 --oneline origin/main
+git log -1 --oneline origin/atlas-clawui
+git switch --track origin/handoff/2026-12-31
+```
+
+On an existing clone, first inspect dirty changes and existing branches; do not force checkout. If the local handoff branch already exists, use `git switch handoff/2026-12-31` and fetch without overwriting work. Verify ancestry and new commits before selecting a base; use a fresh task branch from the reviewed current development state. If authorized to incorporate this handoff into the active branch, fast-forward it only if the exact expected source remains the ancestor; otherwise make a reviewed docs-only integration without rewriting history. Do not advance main or deploy simply because the docs exist.
+
+## Product and architecture decisions
+
+Atlas is a lightweight self-hosted browser-first multi-user agent, with companion Android client and optional Discord. Intended owner workflow: secure installation claim, provider configuration, create invitations, authorized members sign in and chat; routine operations should be in the UI rather than require SSH. It is independent of OpenClaw's runtime, though comparative UI/feature audit and a ClawUI-derived shell informed the interface. The long-term goal is autonomous-capable assistance, but experimental cognition and independent proactive loops are deliberately frozen pending explicit approval.
+
+- Controller: Python 3.12+, FastAPI/Pydantic/Uvicorn one worker (loopback by default), asynchronous HTTPX, SQLite in WAL mode via aiosqlite, APScheduler. SQLite >=3.35 with JSON/FTS5/WAL; the Python interpreter's linked SQLite matters. Keep the roughly 1 GiB host target and bounded concurrency (32), store large work in controlled files and queue expensive work to isolated optional workers.
+- Frontend: React/TypeScript/Tailwind + modular Lit ClawUI shell, Vite static bundle at `app/dashboard/next/`; FastAPI serves it. Browser entry `/dashboard/`, aliases `/dashboard/next/` and legacy redirect retained. Missing production bundle intentionally returns 503. Phone-size views must retain keyboard access, readable conversation and drawer, scrolling, direct attachments and inline approval.
+- Services and boundaries: `app/main.py`, `app/config.py`, `app/database/store.py`, `migrations/`, `app/api/`, `app/core/`, `app/providers/`, `app/tools/`, `app/workers/`, `app/memory/`, `app/interfaces/`, `frontend/src/`. See README architecture/runbook and architecture document for specifics.
+- Stable client APIs: stateless `POST /v1/chat` accepts authenticated messages array, independent session/conversation/project APIs and bounded run/SSE replay including `/v1/runs/*/stream` for durable execution. Do not alter documented payloads, auth or error semantics casually. Review `/docs` on local disposable app and `app/api/chat.py`, `runs.py`, `conversations.py` before client changes.
+- Providers: free-only eligible routes; NVIDIA NIM/OpenRouter plus supported configured route adapters for Gemini, Groq, local Ollama, AI Horde and custom compatible providers subject to policy. No assumed free endpoint, unlimited quota, automatic paid fallback or credential reuse. Each route's secret and policy belong to that route. `app/providers/router.py` and config/owner provider management are evidence; live route/fidelity checks remain opt-in.
+- Data: private and shared-project conversation, memory, document and workspace scopes. Identity, current membership, role, agent grants, quotas and approval policy are resolved server-side. Revalidate them before protected action/replay/publication; use durable leases, exact approvals and stable receipt identities. Do not disclose real prompts/artifacts, credentials or private metadata in logs or administrative views. Treat tool results, model text and documents as untrusted. Current database/companion key/workspaces must be protected together; do not advertise blanket encryption of all records.
+- Companion Android is a **separate repository/build**, not the Atlas backend. Keep endpoint and authorization compatibility, real server capability discovery and per-user bearer credentials. Coordinate cross-repo changes deliberately (version contracts, positive/negative tests, device-test and server rollout separately); never embed server/provider secrets or imply mobile features shipped from a backend-only commit. No Android repository or handset was modified/verified during this handoff.
+
+## Work already implemented and recorded
+
+Read the detailed checkpoint history below rather than re-implement completed paths.
+
+- Browser setup, expiring invitation admission, authentication, independent bearer access, scoped personal/team/project sessions, conversation history/search, provider configuration, tools and execution limits, model selection, streaming/replay/Stop, edit/regenerate, project files, audit and protected action approval.
+- Account schemas 48–55: editable profile and sessions; invitations and optional verified registration/SMTP; password recovery; TOTP with recovery protections; owner actions and private export/resumable deletion; role-based, session-bound two-party transfer and permanent old bootstrap credential retirement. Disposable lifecycle gate passed. Production SMTP, actual account recovery and live upgrade remain open.
+- Durable execution and queue: persistent jobs, bounded calls, cancellation, revision-bound approvals, grant revalidation, replay/receipt and publication fences. Schema 35 review/lease foundations; remote authenticated worker; optional reviewed MCP/HTTP/local sandbox/Git/ZIP skills. Ordinary and managed chat use authorized scoped tools. Search fallback SearXNG and approved public webpage fetch have strict host/redirect/timeout/byte and permission policy. Hosted fidelity/load unverified.
+- Memory and managed agents: scoped SQLite FTS5 retrieval, opt-in capture/summaries, owner management of roles/settings/identity documents, explicit user × agent scope controls. Existing experimental cognition and managed autonomous state exist; do not conclude autonomous production qualification or restart frozen work by default.
+- Schema 56 document lineage and 57 folders/batches: scoped immutable revisions, separate personal/project saves, paging, search/sort, folder rename, atomic move/copy/delete/archive/extract. Existing durable queue stages large bounded work and publishes once in a transaction with receipt/final state. Reconnect/retry/cancellation, stale names, current role/lease and quota checks; review [DOCUMENT_AUDIT.md](DOCUMENT_AUDIT.md) for exact per-format gates.
+- Optional document workflows: indexed text, PDF pages, images, XLSX/CSV/TSV, office extraction and editing, multi-source PDF assembly, image conversion/resize, authenticated previews, static markup downloads, generated paginated reports, bounded multiple sandbox downloads; preserve format/provenance, resource limits and source immutability. Not unrestricted office editing: optional renderer limits and known fidelity exclusions apply.
+- Phase 2 UI: quiet responsive chat-first shell, direct scoped history/project/file navigation, account settings separated from administration, keyboard search, contextual inline approvals/progress/attachments, mobile drawer and focused section navigation. 42 desktop/phone comparisons in `docs/dashboard/phase-2/README.md`. No schema/dependency changes for the Phase 2 UI. One narrow queue resilience fix `007cb479027689c5eb4692f88942e55ecd33822a`: retry only initial idempotent stale-WAL-snapshot update once after 50 ms. Never wrap claim, publish or delivery in a broad retry.
+- Approved Hybrid design packet (latest commits `d1d60d1`, `4788a1c`, `76d510a`): [prompt](designs/hybrid/Atlas-Codex-Prompt.md), [spec](designs/hybrid/Atlas-Hybrid-Spec.md), [frame index](designs/hybrid/Atlas-Hybrid-Index.json). This is a design artifact, not an implementation or fresh permission to start. If requested, use exact current Figma frames in both themes, 1440 × 920 / 390 × 844, measured tokens, real API and access states; newest compact drawer/auth decisions override older mockups. Do not invent inaccessible frames. See TASKS for the gate.
+
+## Last reported verification and known issues
+
+- Latest Phase 2 status: **319 Python tests passed, 2 warnings, 10 live opt-in skipped** (9 provider, 1 cognition). Vite production build passed, main chunk warning ~572.86 kB / 178.36 kB gzip. Chromium: 360/390/430/768/1024/1440/1920 widths; 31-surface check 1360 and 390; chat/account/workspace/approval 1280 and 390. Scope, denial, approval, reconnect, background controls and keyboard checks verified on disposable fixtures.
+- Queue/job checks 12 each on SQLite 3.37.2 and 3.53.1. Prior scheduler lock during concurrent browser sweep, reproduced stale WAL snapshot; only the initial permission update has bounded retry. Final sweep had no lock, one teardown cancellation was recorded. Production contention is still unqualified. Reproduce with synthetic WAL readers/writers and staging concurrency rather than dismiss.
+- Milestone 4 prior gate `d0e334e`: 317 Python tests passed with 10 live skips, 66 focused SQLite 3.37.2 checks; 19 bounded per-process 512 MiB checks, optional LibreOffice test excluded. Populated schema 56→57 upgrade and restore/re-upgrade retained file bytes/timestamps. Current controller + worker concurrent 1 GB host qualification remains missing.
+- LibreOffice Impress needed 768 MiB virtual space; Calc exceeded limit. Preserve bounded ReportLab spreadsheet PDF fallback and explicit optional render limitations. Original files stay intact; do not relax parser/sandbox limits for broad claims. Historical preview issues fixed by same-origin authenticated normalized image responses instead of blocked data URLs. Earlier cancelled status became stale on retry; clear inactive results and enforce exact immutable source snapshots.
+- Real hardware phone keyboard/safe areas and full accessibility, hosted provider streaming/vision, external SMTP/Discord and other connector delivery, target host memory/concurrency, production rollout/rollback are not established by local fixtures.
+- Existing documentation contains earlier checkpoints with different test totals, a 503 when Cloud preview had no listener or gateway auth, stale fixture names/selection locators and outdated migration reconstruction. Preserve those tests and verify the current path; do not reintroduce obsolete startup wrappers, legacy UI or broad retries.
+- No test suite was rerun in this docs-only handoff; results above cite the prior source's checked-in reports, not today's new execution.
+
+## Repeatable development and verification
+
+Use a disposable environment with no existing production database or provider secrets. Follow README dependency details; install the optional sets only for tested surfaces. Example fresh development environment:
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+# For the documented full feature suite:
+.venv/bin/python -m pip install -r requirements-documents.txt -r requirements-mcp.txt -r requirements-worker.txt
+npm ci --prefix frontend
+npm run build --prefix frontend
+.venv/bin/python -m pytest -q -rs
+```
+
+Check Python-linked SQLite with `.venv/bin/python -c 'import sqlite3; print(sqlite3.sqlite_version)'`; actual startup also checks JSON, FTS5 and writable WAL. Current source uses Node 20.19+ / 22.12+ or newer compatible build versions. Keep Playwright/system Chromium ready for internal fixtures:
+
+```sh
+.venv/bin/python -m pip install playwright
+.venv/bin/python scripts/check_stitch_browser.py --screenshots /tmp/atlas-dashboard
+.venv/bin/python scripts/check_surface_browser.py --screenshots /tmp/atlas-surfaces
+.venv/bin/python scripts/check_chat_browser.py
+.venv/bin/python scripts/check_account_browser.py
+.venv/bin/python scripts/check_workspace_browser.py
+.venv/bin/python scripts/check_stitch_approvals.py
+MALLOC_ARENA_MAX=2 OPENBLAS_NUM_THREADS=1 .venv/bin/python scripts/check_document_capacity.py
+```
+
+A fresh local smoke app (new temporary database, blank explicit credentials, not a production clone):
+
+```sh
+atlas_smoke_dir="$(mktemp -d)"
+ATLAS_DB_PATH="$atlas_smoke_dir/atlas.sqlite3" ATLAS_API_TOKEN= NVIDIA_API_KEY= OPENROUTER_API_KEY= DISCORD_BOT_TOKEN= \
+  .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 32
+```
+
+From another shell check `curl -fsS http://127.0.0.1:8000/health`. Open `/dashboard/` locally; one-time setup claim next to the temporary DB is private and must not be copied into Git/logs. The browser checks run against disposable controllers and deterministic fixtures. Before running any opt-in live provider checks (which spend quota), request explicit consent and provision valid approved free routes privately; README documents `ATLAS_LIVE_TESTS`. Never enable experimental live cognition just to make the suite green.
+
+## Deployment and recovery (reference only; requires owner authorization)
+
+Use current README and `scripts/deploy.sh`; do not assume any real system is using the packaged layout. Inspect exact running service, working directory, venv, service overrides, state path, proxy and deployed version privately before changes. Fresh managed layout example uses loopback controller port 8000, one Uvicorn worker and managed state under `/var/lib/atlas`; root-only environment `/etc/atlas.env`. The separately configured optional worker has its own service and token. No credentials are present in this reference.
+
+- Build and qualify reviewed exact source with complete static assets and ordered migrations; use `./scripts/deploy.sh check` from intended checkout. Fresh installer example `sudo ./scripts/deploy.sh install` optional `--discord`, `--worker`, `--mcp`; never run against an existing installation as a workaround.
+- Existing installer-managed service: `./scripts/deploy.sh check-updates`, inspect intended remote commits, then `git merge --ff-only '@{upstream}'` and `sudo ./scripts/deploy.sh update` **only after authorization and target qualification**. For a custom service, follow README's upgrade runbook; do not install a second service or move state.
+- Stop services before consistent backup if required by runbook; preserve exact DB, WAL/sidecars, companion installation encryption key, workspace/attachments, configuration, unit/overrides and prior application/static bundle together. Retain previous release and matching backup under restrictive permissions; test restore on synthetic/staging state before relying on it.
+- Health and browser smoke after deployment: `curl -fsS http://127.0.0.1:8000/health`; verify old authorized conversation/job, existing users/membership, new login and streamed reply without exposing private content; verify revocation, new draft/protected action on test account, proxy HTTPS/origin/CSRF and disabled buffering on SSE. Inspect `sudo journalctl -u atlas -n 80` privately, redact before sharing.
+- If failure: stop affected services, preserve new state separately (do not delete it), use exact README managed rollback procedure with previous release and matching backup. Never start older code over migrated state or overwrite the only current copy. Recovery may exclude post-backup activity; disclose that and obtain authorization. Drain pending file jobs before downgrade. Do not rotate secrets or reset owner unless explicitly requested.
+
+## Exact recommended next task
+
+**P0: resume on the reviewed development baseline, confirm owner decision on Phase 2/Hybrid and keep Milestone 5 frozen.** The next low-risk engineering action (when asked to resume) is staging/disposable qualification: reproduce scheduler contention and recovery, prove current bounded queue retry/lease/receipt rules under concurrent jobs, check phone hardware and measure controller/worker memory with representative files on a real 1 GiB limit. If owner specifically requests Hybrid implementation first, follow the approved prompt and Figma evidence one verified UI slice at a time without silently changing backend or deployment. See [TASKS.md](TASKS.md) for sequencing, acceptance conditions and safe resume prompt.
+
+---
+
+## Preserved historical handoff (read as dated checkpoints)
+
 # Atlas handoff for Codex Cloud
 
 ## Current checkpoint

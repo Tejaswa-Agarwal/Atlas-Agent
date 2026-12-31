@@ -1,3 +1,19 @@
+<!-- Continuity note, 2026-12-31: newest checkpoint. -->
+# Start here for the next Atlas coding session
+
+Read [HANDOFF.md](HANDOFF.md) (the dated continuity summary at its top) and [TASKS.md](TASKS.md) before changing code. They distinguish the public default branch, the newer development baseline, verified offline work, and deploy/owner gates. Read the full relevant existing documentation and code too; do not treat a historical note as a present claim.
+
+- This continuity branch preserves the active `atlas-clawui` development baseline. Check the real remote refs and working tree; do not assume the default branch contains the newest work. Do not merge, deploy, or start the approved-design implementation solely because a handoff file exists.
+- The repo is currently **public**. The older reference below to a private repository is historical. Keep public documentation limited to project facts and illustrative commands. Never copy private deployment details, credentials, records, logs, real conversations, private Figma material, or account data into the repository.
+- Preserve the branch's tested API and authorization model, one-controller SQLite architecture, free-only inference policy, authenticated workers, and phone-first UI. Keep current functionality; build and test narrow vertical slices. Do not add unsupported controls or silently weaken server permissions to match a design.
+- In limited coding sessions, select one acceptance-tested task from TASKS, inspect source and existing tests, work until a safe checkpoint, then update HANDOFF, TASKS and affected project docs with commit, actual tests and remaining steps. Use synthetic fixtures; don't spend live provider quota or contact external services without explicit opt-in.
+- Never change the deployment, schema state, provider credentials, system service or reverse proxy without explicit authorization for that operation. Do not discard uncommitted work, force-push, or overwrite the only state backup.
+- Keep autonomously initiated research, experimental cognition and self-directed background work frozen unless explicitly resumed. User-requested jobs and approved schedules remain within scope.
+
+The existing engineering instructions below are preserved in full, including the previous context-persistence requirements. Apply the newer checkpoint and current branch evidence where historical metadata differs.
+
+---
+
 # Working on Atlas
 
 Atlas is a self-hosted team agent. The web application is the primary interface for members and operators. A fresh installation must lead an owner through setup, provider configuration and invitations, then let an invited member chat from a browser. Discord and Telegram are optional clients. Routine operation must be possible without SSH or editing configuration files.
